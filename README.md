@@ -32,6 +32,8 @@ the player's own copies: **Mario vs Luigi** (ice flower, blue shell, Mario's mod
    ```
    Put the result in `mod_assets/` (it is ignored by git), `$MOD_ASSETS` or `user://mod_assets`.
    Without it, the game falls back to the original DS content.
+4. For the menu, world map and saves, provide your own extracted copy of NSMB Wii (USA): set `WII_DIR` to its
+   `DATA/files` folder. Without it, the game starts directly in World 1-1.
 
 ## Tests
 - `port_tests/power_test.tscn`: tests the ice flower and leaf; set `SHELLTEST=1` to test the blue shell instead.
