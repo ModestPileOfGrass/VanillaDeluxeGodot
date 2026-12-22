@@ -59,8 +59,8 @@ F6 cambia entre sonidos de Wii y de DS. Código: `wii_assets.gd`, `wii_sound.gd`
 ### 1.3 MMIM
 
 - Descarga del autor: https://miibumm.itch.io/mmim (versión de Windows, Win64).
-- Las notas **no dicen con qué versión** se hizo el trabajo; en la web figura la 1.0.0.0. Pregúntale a
-  Seimy si algo no cuadra.
+- Las notas **no dicen con qué versión** se hizo el trabajo; en la web figura la 1.0.0.0. Pregúntale al
+  dueño del repositorio si algo no cuadra.
 - Descomprime y apunta a la carpeta que contiene `*_Data`, con archivos `.assets` dentro.
 - De aquí salen: cuerpo grande y pequeño, 10 trajes, tanuki con cola animada, pingüino, Luigi y su traje
   de zorro, los objetos de cada poder, el controlador de animaciones (68 estados) y los sonidos.
