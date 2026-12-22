@@ -42,7 +42,7 @@ the player's own copies: **Mario vs Luigi** (ice flower, blue shell, Mario's mod
 ## Layout
 - `scripts/port/`: the game. Main files: `mario.gd` (physics), `mario_model_view.gd` (3D model), `nds_sound.gd` (DS sound engine).
 - `tools/`: ROM reader, mod asset importer, FSB5 Vorbis decoder and a small .NET IL dumper.
-- `HANDOFF_HERO.md`: current status, what to fix and what to test (in Spanish). Start here.
+- `HANDOFF_HERO_EN.md`: current status, required files, what to fix and what to test. Start here (Spanish: `HANDOFF_HERO.md`).
 - `GUIA_RAPIDA.md`: developer guide (in Spanish).
 - `legado/`: old prototype and its notes, not used by the game.
 
