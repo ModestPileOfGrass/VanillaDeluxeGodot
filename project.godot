@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Vanilla Deluxe Godot Port"
 run/main_scene="res://scenes/port/rom_loader.tscn"
-config/features=PackedStringArray("4.7")
+config/features=PackedStringArray("4.8", "GL Compatibility")
 run/max_fps=60
 
 [autoload]

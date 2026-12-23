@@ -1,0 +1,210 @@
+class_name CorePlayer
+extends Control
+## Runs the original game (NsmbCore): 60 steps per second, drawing at any rate.
+##
+## One drawn frame:
+##   1. the engine reads the window's events (keyboard, mouse, pads) and calls _process
+##   2. CoreStepClock says how many steps are due, usually 0 or 1
+##   3. for each step: read every device now, run the step, take its sound
+##   4. the newest picture is drawn and shown
+## Input delay from this side:
+##   - The adapter is read on its own thread. The step uses its newest report.
+##   - V-Sync off: a step runs within one drawn frame of its time, so Unlimited or a high limit gives the least delay.
+##   - V-Sync on: the picture waits for the monitor, up to one monitor frame. late_input spends that wait before step 3
+##     instead of after it.
+##   - The original game adds its own delay. That is part of the game and stays.
+##
+## Start it with start(rom_bytes). With autostart it uses the variable FIXTURE or CoreOptions.rom_path().
+
+signal started
+signal stopped(reason: String)
+signal menu_requested             # the "menu" action was pressed
+signal item_requested             # the "use stored item" action was pressed
+
+## A test core (VD_CORE_DLL) must never write into the player's save.
+static var save_file := "user://core/save.bin" if OS.get_environment("VD_CORE_DLL") == "" else "user://core/test_save.bin"
+
+const SAVE_CHECK_STEPS := 60
+const RESERVE_USEC := 6000        # late_input: time kept free for drawing
+
+@export var autostart := true
+@onready var view: CoreView = %View
+@onready var audio: CoreAudio = %Audio
+@onready var message: Label = %Message
+
+var core: RefCounted
+var clock := CoreStepClock.new()
+var steps_done := 0
+var paused := false: set = set_paused
+var _running := false
+var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
+var _saved_hash := 0
+var _followed := -1.0             # monitor rate last given to the clock
+
+
+func _ready() -> void:
+	CoreOptions.changed().connect(_on_option)
+	CoreInput.shared().devices_changed.connect(_on_devices)
+	_apply_view_options()
+	_apply_options.call_deferred()   # after the start-up code of the older scenes, which sets a frame limit of its own
+	if autostart:
+		var path := OS.get_environment("FIXTURE")
+		if path == "":
+			path = CoreOptions.rom_path()
+		start(FileAccess.get_file_as_bytes(path) if path != "" else PackedByteArray())
+
+
+func _exit_tree() -> void:
+	stop()
+
+
+func start(rom: PackedByteArray) -> bool:
+	stop()
+	core = CoreNative.new_core()
+	if core == null:
+		return _fail(CoreNative.why())
+	if rom.is_empty():
+		return _fail(tr("Choose your New Super Mario Bros. (USA) ROM first."))
+	if FileAccess.file_exists(save_file):
+		core.set_save(FileAccess.get_file_as_bytes(save_file))
+	if not core.load_rom(rom):
+		return _fail(tr("This file is not New Super Mario Bros. (USA), or the core could not start."))
+	message.hide()
+	audio.begin(core)
+	clock.reset()
+	steps_done = 0
+	_saved_hash = hash(core.get_save())
+	if FileAccess.file_exists(save_file):
+		DirAccess.copy_absolute(save_file, save_file + ".bak")   # the save as it was before this session
+	_running = true
+	started.emit()
+	return true
+
+
+func stop() -> void:
+	if not _running:
+		return
+	_running = false
+	_write_save()
+	audio.end()
+	core = null
+
+
+func is_running() -> bool:
+	return _running
+
+
+func set_paused(on: bool) -> void:
+	paused = on
+	clock.reset()
+	if view:
+		view.release_touch()
+
+
+func _process(_delta: float) -> void:
+	if not _running or paused:
+		return
+	if CoreOptions.late_input() and clock.is_following_monitor():
+		_wait_for_late_input()
+	var due := clock.advance(Time.get_ticks_usec())
+	if due == 0:
+		return
+	var from := Time.get_ticks_usec()
+	for i in due:
+		step()
+	view.show_screens(core)
+	_slowest = maxf(_slowest * 0.98, Time.get_ticks_usec() - from)
+
+
+## One game step with the input of this moment.
+func step() -> void:
+	var input := CoreInput.shared()
+	var pads := input.read_pads()
+	core.step(pads, view.take_touch())
+	audio.feed(core)
+	steps_done += 1
+	if input.is_front_pressed("swap_screens"):
+		view.other_screen = not view.other_screen
+	if input.is_front_pressed("use_item"):
+		item_requested.emit()
+	if input.is_front_pressed("menu"):
+		menu_requested.emit()
+	if steps_done % SAVE_CHECK_STEPS == 0:
+		_write_save()
+		_check_monitor()
+
+
+func _wait_for_late_input() -> void:
+	var frame := 1000000.0 / CoreOptions.monitor_rate()
+	var wait := int(frame - _slowest - RESERVE_USEC)
+	if wait > 500:
+		OS.delay_usec(wait)
+		DisplayServer.process_events()   # what was pressed during the wait
+
+
+func _input(event: InputEvent) -> void:
+	if _running and not paused:
+		CoreInput.shared().note_event(event)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and view:
+		view.release_touch()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		stop()
+
+
+func _apply_options() -> void:
+	CoreOptions.apply_frame_options()
+	_followed = -1.0
+	_check_monitor()
+	_apply_view_options()
+
+
+## Follows the monitor only when it really sets the pace, whoever changed V-Sync or the frame limit last.
+func _check_monitor() -> void:
+	var rate := 0.0
+	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+		rate = CoreOptions.monitor_rate()
+		if Engine.max_fps > 0 and Engine.max_fps < rate - 1.0:
+			rate = 0.0
+	if rate != _followed:
+		_followed = rate
+		clock.follow_monitor(rate)
+
+
+func _apply_view_options() -> void:
+	view.layout = CoreOptions.layout() as CoreOptions.Layout
+	view.sharp = CoreOptions.sharp()
+	view.queue_redraw()
+	audio.volume_linear = CoreOptions.volume()
+
+
+func _on_option(_key: String) -> void:
+	_apply_options()
+
+
+func _on_devices() -> void:
+	view.release_touch()
+
+
+func _write_save() -> void:
+	var data: PackedByteArray = core.get_save()
+	if data.is_empty() or hash(data) == _saved_hash:
+		return
+	DirAccess.make_dir_recursive_absolute(save_file.get_base_dir())
+	var f := FileAccess.open(save_file + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_buffer(data)
+	f.close()
+	if DirAccess.rename_absolute(save_file + ".tmp", save_file) == OK:
+		_saved_hash = hash(data)
+
+
+func _fail(reason: String) -> bool:
+	core = null
+	message.text = reason
+	message.show()
+	stopped.emit(reason)
+	return false

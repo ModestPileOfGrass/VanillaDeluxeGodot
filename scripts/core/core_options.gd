@@ -1,0 +1,154 @@
+class_name CoreOptions
+## Picture, timing and device options of the core player, for any options screen:
+##     CoreOptions.set_vsync(true)
+##     CoreOptions.changed().connect(_refresh)
+## Every set function saves and takes effect at once.
+
+static var settings_file := "user://core/options.cfg"   # tests use another one
+const SECTION := "core"
+
+enum Fps { UNLIMITED, MONITOR, CAP }
+## MAIN: one picture, the one with the action. BOTH_VERTICAL and BOTH_SIDE: the two DS screens. TOP, BOTTOM: only that one.
+enum Layout { MAIN, BOTH_VERTICAL, BOTH_SIDE, TOP, BOTTOM }
+
+const FPS_NAMES: Array[String] = ["Unlimited", "Monitor", "Limit"]
+const LAYOUT_NAMES: Array[String] = ["One screen", "Both, stacked", "Both, side by side", "Top screen", "Bottom screen"]
+const FPS_MIN := 60
+const FPS_MAX := 1000
+
+const DEFAULTS := {
+	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0,
+	"late_input": false, "share_adapter": true, "adapter": true, "rom_path": "",
+}
+
+
+class Bus extends RefCounted:
+	signal changed(key: String)
+
+
+static var _values := {}
+static var _bus: Bus
+
+
+## Signal changed(key). Emitted after every change.
+static func changed() -> Signal:
+	if _bus == null:
+		_bus = Bus.new()
+	return _bus.changed
+
+
+# ---------------------------------------------------------------- picture rate
+static func fps_mode() -> int: return _read("fps_mode")
+static func set_fps_mode(mode: int) -> void: _write("fps_mode", clampi(mode, 0, Fps.size() - 1))
+static func fps_cap() -> int: return _read("fps_cap")
+static func set_fps_cap(fps: int) -> void: _write("fps_cap", clampi(fps, FPS_MIN, FPS_MAX))
+static func vsync() -> bool: return _read("vsync")
+static func set_vsync(on: bool) -> void: _write("vsync", on)
+
+
+## The monitor's rate, or 60 when the system does not say.
+static func monitor_rate() -> float:
+	var r := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+	return r if r > 0.0 else 60.0
+
+
+## What the engine's frame limit must be for these options (0 = none).
+static func max_fps_for(mode: int, cap: int, refresh: float) -> int:
+	match mode:
+		Fps.UNLIMITED: return 0
+		Fps.MONITOR: return ceili(refresh)
+		_: return cap
+
+
+## Sets the engine's frame limit and V-Sync. The core player calls it when it starts and after a change.
+static func apply_frame_options() -> void:
+	# With V-Sync the monitor itself is the limit. A second limit at the same rate would make frames late.
+	var follow := vsync() and fps_mode() == Fps.MONITOR
+	Engine.max_fps = 0 if follow else max_fps_for(fps_mode(), fps_cap(), monitor_rate())
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync() else DisplayServer.VSYNC_DISABLED)
+
+
+# ---------------------------------------------------------------- screen
+static func layout() -> int: return _read("layout")
+static func set_layout(value: int) -> void: _write("layout", clampi(value, 0, Layout.size() - 1))
+## true: only whole-number scales, every pixel the same size. false: fill the window.
+static func sharp() -> bool: return _read("sharp")
+static func set_sharp(on: bool) -> void: _write("sharp", on)
+
+
+# ---------------------------------------------------------------- sound
+static func volume() -> float: return _read("volume")
+static func set_volume(value: float) -> void: _write("volume", clampf(value, 0.0, 1.0))
+
+
+# ---------------------------------------------------------------- input
+## With V-Sync only: wait inside each frame and read the controller as late as possible. Lower delay, but a slow PC
+## may miss frames.
+static func late_input() -> bool: return _read("late_input")
+static func set_late_input(on: bool) -> void: _write("late_input", on)
+## Use a GameCube adapter that has the WinUSB, libusbK or HID driver.
+static func adapter() -> bool: return _read("adapter")
+static func set_adapter(on: bool) -> void: _write("adapter", on)
+## Give the adapter back to other programs while this window is in the background.
+static func share_adapter() -> bool: return _read("share_adapter")
+static func set_share_adapter(on: bool) -> void: _write("share_adapter", on)
+## Every connected device: [{id, name, kind, player}]. player is 0 for all players, or 1 to 4.
+static func devices() -> Array[Dictionary]:
+	return CoreInput.shared().describe_devices()
+## player: 0 = this device controls whoever has no own device (in the solo game: Mario), 1 to 4 = only that player.
+static func set_device_player(id: String, player: int) -> void:
+	CoreInput.shared().set_player(id, player)
+	changed().emit("devices")
+
+
+# ---------------------------------------------------------------- game
+## Where the player's ROM is. The core needs the whole file, the port's own cache only has parts of it.
+static func rom_path() -> String: return _read("rom_path")
+static func set_rom_path(file: String) -> void: _write("rom_path", file)
+
+
+# ---------------------------------------------------------------- storage
+static func reset() -> void:
+	_values = DEFAULTS.duplicate()
+	_save()
+	for key: String in DEFAULTS:
+		changed().emit(key)
+
+
+## (Not called "reload": every script already has a function with that name, and it would be called instead.)
+static func read_file() -> void:
+	_values = DEFAULTS.duplicate()
+	var file := ConfigFile.new()
+	if file.load(settings_file) != OK:
+		return
+	for key: String in DEFAULTS:
+		var v: Variant = file.get_value(SECTION, key, DEFAULTS[key])
+		if typeof(v) == typeof(DEFAULTS[key]):
+			_values[key] = v
+	_values.fps_mode = clampi(_values.fps_mode, 0, Fps.size() - 1)
+	_values.layout = clampi(_values.layout, 0, Layout.size() - 1)
+	_values.fps_cap = clampi(_values.fps_cap, FPS_MIN, FPS_MAX)
+	_values.volume = clampf(_values.volume, 0.0, 1.0)
+
+
+static func _read(key: String) -> Variant:
+	if _values.is_empty():
+		read_file()
+	return _values[key]
+
+
+static func _write(key: String, value: Variant) -> void:
+	if _read(key) == value:
+		return
+	_values[key] = value
+	_save()
+	changed().emit(key)
+
+
+static func _save() -> void:
+	DirAccess.make_dir_recursive_absolute(settings_file.get_base_dir())
+	var file := ConfigFile.new()
+	for key: String in _values:
+		file.set_value(SECTION, key, _values[key])
+	file.save(settings_file)

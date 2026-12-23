@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Builds the engine extension and what it loads. Output goes to core/build/.
+
+Usage: build.py [--test] [--copy-to FOLDER] [--core-lib FILE]
+  nsmb_core.windows.x86_32.dll   the extension: NsmbCore and NsmbAdapter
+  fake_core.dll                  test picture instead of the game
+  nsmb_game.dll                  the real core, from core/build/core.lib ("core/build.py core.lib" makes it)
+  --copy-to FOLDER               copies the two DLLs an exported game needs beside its program
+  --test                         also builds and runs the adapter tests (no USB device is opened)
+
+Needs clang++ with lld and the x86 libraries of Visual Studio Build Tools. CORE_CLANG can name the folder of clang++.
+"""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+EXT = Path(__file__).resolve().parent
+CORE = EXT.parent
+BUILD = CORE / "build"
+PRIORITY = 0x4000 | 0x08000000 if os.name == "nt" else 0  # below normal, no console window
+
+# Static C runtime, so players need no runtime installer. The core is called with a 16-byte aligned stack, which its
+# compiler assumes.
+FLAGS = ["--target=i686-pc-windows-msvc", "-std=c++17", "-O2", "-Wall", "-Wextra", "-fno-exceptions", "-fno-rtti",
+         "-fms-runtime-lib=static", "-mstack-alignment=16", "-mstackrealign", "-D_CRT_SECURE_NO_WARNINGS",
+         "-DUNICODE", "-D_WIN32_WINNT=0x0A00"]
+
+
+def tool(name):
+    folder = os.environ.get("CORE_CLANG")
+    if folder:
+        return str(Path(folder) / name)
+    return shutil.which(name) or str(Path(r"C:\Program Files\LLVM\bin") / (name + ".exe"))
+
+
+def run(cmd):
+    p = subprocess.run([str(c) for c in cmd], creationflags=PRIORITY, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if p.stdout.strip():
+        print(p.stdout.strip())
+    if p.returncode:
+        sys.exit(f"failed: {Path(cmd[-1]).name if cmd else ''}")
+
+
+def make_room(out):
+    """A DLL that a running engine has open cannot be overwritten, but it can be renamed."""
+    for old in out.parent.glob(out.name + ".old*"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    if out.exists():
+        try:
+            out.unlink()
+        except OSError:
+            out.rename(out.with_name(f"{out.name}.old{os.getpid()}"))
+
+
+def build(out, sources, libs=(), extra=()):
+    """Links in core/build/link and moves the result when it is complete, so a failed build keeps the old file."""
+    (BUILD / "link").mkdir(exist_ok=True)
+    new = BUILD / "link" / out.name
+    kind = ["-shared"] if out.suffix == ".dll" else []
+    run([tool("clang++"), *FLAGS, *kind, *extra, "-fuse-ld=lld", *sources, *[f"-l{l}" for l in libs], "-o", new])
+    make_room(out)
+    new.replace(out)
+    print("built", out.name)
+
+
+def build_game(lib, optional):
+    """Links the objects listed in core.lib one by one, with the same settings and in the same order as core_test.exe in
+    core/build.py. The game finds its modules by their place between marker objects, and a linker that takes the files
+    out of a library changes that order."""
+    names = subprocess.run([tool("lld-link"), "/lib", "/list", str(lib)], creationflags=PRIORITY, capture_output=True,
+                           text=True, check=True).stdout.split("\n")
+    listing = BUILD / "nsmb_game.rsp"
+    listing.write_text("\n".join(f'"{BUILD / n.strip()}"' for n in names if n.strip()))
+    build(BUILD / "nsmb_game.dll", [EXT / "core_dll.cpp"], ("dbghelp", "oldnames"), [f"-Wl,/def:{EXT / 'core.def'}", *optional,
+        "-Wl,/export:hw_shutdown", f"-Wl,@{listing}", "-Wl,/debug", "-Wl,/fixed:no", "-Wl,/base:0x10000000",
+        "-Wl,/dynamicbase:no", "-Wl,/safeseh:no", "-Wl,/opt:noref", "-Wl,/opt:noicf"])
+
+
+def argument(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv[:-1] else None
+
+
+def main():
+    BUILD.mkdir(exist_ok=True)
+    pads = [CORE / "input" / f for f in ("gc_protocol.cpp", "gc_adapter.cpp", "usb_win.cpp")]
+    usb = ("setupapi", "hid", "winusb", "ole32", "advapi32", "user32")
+    build(BUILD / "nsmb_core.windows.x86_32.dll", [EXT / "nsmb_core.cpp", EXT / "gd.cpp", *pads], usb)
+    optional = [f"-Wl,/export:{n}" for n in ("hw_state_json", "hw_save_get", "hw_save_set")]
+    exports = [f"-Wl,/def:{EXT / 'core.def'}"]
+    build(BUILD / "fake_core.dll", [EXT / "fake_core.cpp"], extra=exports + optional)
+    lib = Path(argument("--core-lib") or BUILD / "core.lib")
+    if lib.exists():
+        build_game(lib, optional)
+    else:
+        print("core.lib is not there yet: nsmb_game.dll was not built")
+    if argument("--copy-to"):
+        folder = Path(argument("--copy-to"))
+        for name in ("nsmb_core.windows.x86_32.dll", "nsmb_game.dll"):
+            if (BUILD / name).exists():
+                shutil.copy2(BUILD / name, folder / name)
+                print("copied", name)
+    if "--test" in sys.argv:
+        exe = BUILD / "test_gc.exe"
+        build(exe, [CORE / "input" / "tests" / "test_gc.cpp", *pads[:2]])
+        run([exe])
+
+
+if __name__ == "__main__":
+    main()
