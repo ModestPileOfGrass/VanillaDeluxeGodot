@@ -18,6 +18,9 @@
 //   --start SCENE TURN      turn at which the original reached that scene, when a script differs from the usual ones
 //   --no-align              leave the turn counter alone at scene changes
 //   --save FILE             save memory: read at start if it exists, written at the end
+//   --map FILE CHARACTER MODE   starts on the world map with core_start(): file 0..2, character 0..1, mode 0 = continue,
+//                           1 = new. The turn counter then begins with the map (scene 9)
+//   --memory TURN FILE      writes all game memory after that turn, for compare_memory.py
 //   --no-draw               skips drawing, for speed
 //   --wav OUT.wav           records the sound
 //   --boots N               starts the game N times in one process (checks that a restart is clean)
@@ -37,6 +40,8 @@
 #include <unordered_map>
 #include <vector>
 #include "platform.h"
+
+extern "C" uint8_t hw_main_arena[0x24fe20];
 
 struct Input {
     int from, to;
@@ -288,6 +293,37 @@ static void compare_player(const uint8_t *want, int turn, std::map<std::string, 
     }
 }
 
+// For compare_memory.py: blocks of address, size, name[16], data.
+static void write_memory(const char *path) {
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    auto block = [&](const char *name, const void *data, size_t size) {
+        struct {
+            unsigned address, size;
+            char name[16];
+        } head = {(unsigned) (UINT_PTR) data, (unsigned) size, {}};
+        strncpy(head.name, name, sizeof head.name - 1);
+        fwrite(&head, 1, sizeof head, f);
+        fwrite(data, 1, size, f);
+    };
+    for (int i = 0; i < hw_group_count; i++) {
+        const OverlayGroup &g = hw_groups[i];
+        char name[16];
+        snprintf(name, sizeof name, "data %d", g.id);
+        block(name, g.data_begin, g.data_end - g.data_begin);
+        snprintf(name, sizeof name, "bss %d", g.id);
+        block(name, g.bss_begin, g.bss_end - g.bss_begin);
+    }
+    block("arena", hw_main_arena, 0x24fe20);
+    block("io", hw_io, sizeof hw_io);
+    block("palette", hw_pal, sizeof hw_pal);
+    block("vram", hw_vram, sizeof hw_vram);
+    block("oam", hw_oam, sizeof hw_oam);
+    block("shared", hw_shared, sizeof hw_shared);
+    block("save", hw_save, 0x2000);
+    fclose(f);
+}
+
 static struct {
     int scene, turn;
 } kSceneStart[] = {{4, 155}, {9, 2204}, {13, 2756}, {3, 2860}};
@@ -333,7 +369,8 @@ int main(int argc, char **argv) {
     std::vector<Input> inputs;
     std::vector<Shot> shots;
     std::vector<Watch> watches;
-    std::vector<Shot> dumps;
+    std::vector<Shot> dumps, memories;
+    int map[3] = {-1, 0, 0};
     Reference reference;
     ReferenceObjects objects;
     ReferencePlayers players;
@@ -353,6 +390,11 @@ int main(int argc, char **argv) {
         } else if (a == "--dump") {
             int n = atoi(next());
             dumps.push_back({n, next()});
+        } else if (a == "--memory") {
+            int n = atoi(next());
+            memories.push_back({n, next()});
+        } else if (a == "--map") {
+            for (int &m : map) m = atoi(next());
         } else if (a == "--shots") {
             every = atoi(next());
             prefix = next();
@@ -442,6 +484,10 @@ int main(int argc, char **argv) {
         if (error) return fprintf(stderr, "hw_boot failed: %d\n", error), 1;
         int scene = 0;
         bool seen[4] = {};
+        if (map[0] >= 0) {
+            if ((error = core_start(map[0], map[1], map[2])) != 0) return fprintf(stderr, "core_start failed: %d\n", error), 1;
+            seen[0] = true;
+        }
         LARGE_INTEGER t0, t1, freq;
         QueryPerformanceFrequency(&freq);
         QueryPerformanceCounter(&t0);
@@ -458,6 +504,10 @@ int main(int argc, char **argv) {
                 }
             int before = turn;
             hw_step(pad, x, y);
+            if (core_left()) {
+                fprintf(stderr, "turn %d: the game has left for the title\n", turn);
+                break;
+            }
             if (checkHeaps)
                 if (const char *e = state_check_heaps()) return fprintf(stderr, "turn %d: %s\n", turn, e), 5;
             if (wav) {
@@ -534,6 +584,8 @@ int main(int argc, char **argv) {
             }
             for (auto &s : shots)
                 if (s.turn == turn && !write_bmp(s.file.c_str())) fprintf(stderr, "cannot write %s\n", s.file.c_str());
+            for (auto &m : memories)
+                if (m.turn == turn) write_memory(m.file.c_str());
             for (auto &d : dumps)
                 if (d.turn == turn) {
                     CreateDirectoryA(d.file.c_str(), nullptr);

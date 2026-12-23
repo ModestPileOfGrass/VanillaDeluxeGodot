@@ -127,9 +127,9 @@ extern "C" const char *hw_state_json(void) {
     static char text[2048];
     s32 n = snprintf(text, sizeof text,
                      "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
-                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"players\":[",
+                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,\"players\":[",
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
-                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(0), GetCoinCount(0), GetScore(0), gTimeRemaining);
+                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(0), GetCoinCount(0), GetScore(0), gTimeRemaining, core_left());
     for (u32 i = 0; i < 2; i++) {
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;

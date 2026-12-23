@@ -8,11 +8,12 @@
 // Both sides look at the number for a short time before they sleep on an event, see link_os.h.
 #pragma once
 #include <stdint.h>
+#include "../platform/ahead.h"
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 1,         // change it with every change of this file
-    LINK_SLOTS = 3,           // finished steps kept: the display may read one while the core writes the next
+    LINK_VERSION = 2,         // change it with every change of this file
+    LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
     LINK_SAVE = 0x2000,
@@ -36,6 +37,7 @@ enum : uint32_t {
     LINK_STEP,      // arg[0] steps with `input`
     LINK_QUERY,     // arg[0] = LINK_ASK_*, the answer is in `reply`
     LINK_QUIT,
+    LINK_RUN,       // the game runs on its own clock, see link_show.h. arg[0]: 0 = off, 1 = run, 2 = hold. arg[1]: AheadConfig.show
 };
 enum : uint32_t {
     LINK_ASK_TILES,          // arg 1..4: first column, first row, columns, rows (wide_tiles)
@@ -46,6 +48,7 @@ enum : uint32_t {            // want
     LINK_PICTURES = 1,       // the two Classic pictures
     LINK_LIST_3D = 2,        // core/hw/gfx3d.h
     LINK_LIST_WIDE = 4,      // core/hw/wide.h
+    LINK_MASKS = 8,          // for tests: which pixels of the DS picture show 3D models and which show sprites
 };
 typedef struct LinkCommand {
     uint32_t type;
@@ -82,6 +85,9 @@ typedef struct LinkFrame {
     uint32_t array_count;
     uint32_t blob_used;
     uint32_t blob_full;             // 1: something did not fit and is missing
+    uint32_t final_step;            // LINK_RUN: steps after this one are previews and may still change
+    uint32_t reserved;
+    alignas(8) AheadPicture ahead;  // LINK_RUN: which step it is, when it belongs on the screen, what moved
     LinkArray array[LINK_ARRAYS];
     uint32_t picture[2][192][256];  // 0 = top, 1 = bottom screen, 0xffBBGGRR
     uint8_t blob[LINK_BLOB];
@@ -103,10 +109,11 @@ typedef struct LinkMemory {
     int32_t result;
     volatile uint32_t newest;                  // slot of the newest finished step
     volatile uint32_t reading;                 // slot the display is reading, LINK_SLOTS = none
+    uint32_t writing;                          // LINK_RUN: the core's own note
     int64_t time_seen, time_answered;          // of the last command, by the core's clock
 
-    // Input samples with their times, newest at input_written - 1. The step uses command.input. Whoever wants to guess
-    // ahead or use a sample from the middle of a step can read them here.
+    // LINK_RUN: every change of the buttons with its time, newest at input_written - 1. Whoever writes one sets the request
+    // event when core_sleeps is not 0 (link_input in link_show.cpp).
     alignas(64) volatile uint32_t input_written;
     LinkInput input[LINK_INPUTS];
 
@@ -128,3 +135,4 @@ typedef struct LinkMemory {
 
 // Both sides must agree about every byte.
 static_assert(sizeof(LinkInput) == 40 && sizeof(LinkCommand) == 88 && sizeof(LinkArray) == 40, "link.h");
+static_assert(sizeof(AheadSteer) == 16 && sizeof(AheadPicture) == 32 + 2 * (8 + 96 * 16), "ahead.h");

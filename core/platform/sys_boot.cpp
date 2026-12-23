@@ -129,9 +129,11 @@ extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
     sTickExtra = 0;
     hw_g3_write(0x600, 0x04000000);
     gfx3d_reset();
+    draw3d_connect();
     host_install_division_fix();
     host_fibers_begin();
     services_reset();
+    start_reset();
     game_start(game_entry);
     sBooted = TRUE;
     return 0;
@@ -191,6 +193,8 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
     }
     if (draw) gfx2d_frame_end();
 }
+
+extern "C" int game_is_booted(void) { return sBooted; }
 
 extern "C" void hw_shutdown(void) {
     if (!sBooted) return;

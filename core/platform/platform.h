@@ -68,6 +68,7 @@ void overlay_run_destructors(int id);
 extern int hw_no_draw;               // 1 = hw_step skips the picture (faster tests)
 void gfx2d_frame_end(void);          // see gfx2d.h
 void gfx3d_shutdown(void);           // see gfx3d.h
+void draw3d_connect(void);           // sys_draw3d.cpp: names for the 3D draw list
 extern int hw_line;                  // current scanline, 0..262
 uint64_t hw_ticks(void);             // SDK ticks since boot (64 bus cycles each)
 
@@ -98,7 +99,27 @@ typedef struct StateObject {
 } StateObject;
 int state_objects(StateObject *out, int max);
 const void *state_player_memory(int slot, unsigned *size);  // the whole player object
+// Where the camera (id 0xffffffff) and the objects of the level are: id, x, y, z for each. Returns how many (sys_checksum.cpp).
+int state_poses(uint32_t *out, int max);
 uint32_t state_ds_address(uint32_t pc);  // PC address of game memory or hardware -> DS address, else 0
+
+// ---------------------------------------------------------------- sys_start.cpp: start on the world map
+// Goes straight to the world map of a save file (0..2) with Mario (0) or Luigi (1), without title, file menu and opening.
+// Call it between two hw_step(), after hw_boot() has been called once in this process; it starts the game again when it
+// was already running. The save memory (hw_save_set before, hw_save_get after) keeps its contents.
+//   CORE_START_CONTINUE  loads the file; an empty file starts a new game
+//   CORE_START_NEW       empties the file first
+// Returns 0, 1 = bad argument, 2 = no ROM yet, 0x100 + hw_boot's error.
+// Damaged save memory: the game shows its own message, repairs it and then leaves for the title.
+enum { CORE_START_CONTINUE = 0, CORE_START_NEW = 1 };
+int core_start(int file, int character, int mode);
+// 1 when a game started this way has left for the title (quit on the map, game over, end of the credits, or the buttons
+// L + R + START + SELECT). Both screens are black and the game waits: show the menu, stop calling hw_step(). core_start()
+// begins the next game. hw_state_json() has it as "left".
+int core_left(void);
+extern void (*core_title_hook)(void);  // called once when that happens, from the game's stack: only take a note
+void start_reset(void);
+int game_is_booted(void);              // sys_boot.cpp
 
 // ---------------------------------------------------------------- for the host, optional exports
 const char *hw_state_json(void);

@@ -1,0 +1,538 @@
+// The scheduler of the game's steps. See ahead.h.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <math.h>
+#include <string.h>
+#include "ahead.h"
+#include "platform.h"
+#include "state.h"
+
+namespace {
+
+enum { STAMPS = 256, SOUND_QUEUE = 32768, POSES = 256, SAVE_SIZE = 0x2000 };
+const uint32_t NONE = 0xffffffff;
+
+// Buttons of one player for one step
+struct Entry {
+    uint32_t step;       // NONE = empty
+    uint32_t pad, held;  // held: for the steps after it
+    int16_t touch_x, touch_y;
+    bool pen;            // still down after it
+};
+
+struct Pose { uint32_t id; int32_t x, y, z; };
+
+// What one run of a step left behind
+struct Record {
+    uint32_t step;       // NONE = empty
+    AheadInput used;
+    uint32_t version;    // how often it ran
+    bool shown;          // its newest run made a picture for the display
+    int sound_frames;
+    int pose_count;
+    bool saved;          // the game wrote to the save chip
+    int64_t input_time;
+    AheadSteer next_steer[AHEAD_STEER];  // for the next step's picture
+    int next_steer_count;
+    Pose pose[POSES];    // after the step
+    Pose first[POSES];   // after its first run
+    int first_count;
+    int16_t sound[AHEAD_SOUND * 2];
+    uint8_t save[SAVE_SIZE];
+};
+
+AheadConfig sConfig;
+bool sRunning, sPaused;
+int64_t sPausedAt;
+Record sRecord[AHEAD_RING];
+Entry sEntry[AHEAD_PLAYERS][AHEAD_RING];
+AheadInput sBase;            // buttons held before the oldest entry that counts
+uint32_t sBaseStep;
+uint32_t sDone[AHEAD_PLAYERS];  // partners: no more changes up to this step
+bool sChanged;               // the table changed since the last look
+uint32_t sLive, sFinal, sSounded;
+int64_t sNewestInput;        // time of the newest press in the table
+int64_t sWorkStart;          // for react_us
+bool sReacting;
+uint8_t sSave[SAVE_SIZE];
+uint32_t sSaveNumber;
+int16_t sSound[SOUND_QUEUE * 2];
+uint32_t sSoundIn, sSoundOut;
+AheadStats sStats;
+
+// ---------------------------------------------------------------- shared with the controller thread
+SRWLOCK sLock = SRWLOCK_INIT;
+struct Locked {
+    Locked() { AcquireSRWLockExclusive(&sLock); }
+    ~Locked() { ReleaseSRWLockExclusive(&sLock); }
+};
+int64_t sStart;              // step sStartStep is due then
+uint32_t sStartStep;
+double sPerStep = 1;         // clock counts
+uint32_t sClosed;            // no more stamps for steps up to this one
+AheadStamp sStamp[STAMPS];
+uint32_t sStampNumber, sStampTaken;
+struct Local {
+    uint32_t held;           // now
+    uint32_t step;           // the next stamp's step: the values below belong to it
+    uint32_t before;         // buttons of the step before it
+    uint32_t pad, fixed;     // its buttons, and which of them have changed already
+    int touch_x, touch_y, tap_x, tap_y;
+} sLocal[AHEAD_PLAYERS];
+
+int64_t due_time(uint32_t step) { return sStart + (int64_t) llround((double) (int32_t) (step - sStartStep) * sPerStep); }
+
+uint32_t due_at(int64_t now) {
+    if (now < sStart) return sStartStep - 1;
+    uint32_t n = sStartStep + (uint32_t) ((double) (now - sStart) / sPerStep);
+    // The division may be off by one count at the border
+    while (due_time(n + 1) <= now) n++;
+    while (due_time(n) > now) n--;
+    return n;
+}
+
+// ---------------------------------------------------------------- table of buttons
+Entry &entry_of(uint32_t player, uint32_t step) { return sEntry[player][step % AHEAD_RING]; }
+Record &record_of(uint32_t step) { return sRecord[step % AHEAD_RING]; }
+
+void set_entry(uint32_t player, uint32_t step, uint32_t pad, uint32_t held, int touch_x, int touch_y, bool pen) {
+    Entry &e = entry_of(player, step);
+    e.step = step;
+    e.pad = pad;
+    e.held = held;
+    e.touch_x = (int16_t) touch_x;
+    e.touch_y = (int16_t) touch_y;
+    e.pen = pen;
+    sChanged = true;
+}
+
+AheadInput buttons_for(uint32_t step) {
+    AheadInput in = {{0, 0, 0, 0}, -1, -1};
+    for (uint32_t p = 0; p < AHEAD_PLAYERS; p++) {
+        if (!((sConfig.local | sConfig.remote) >> p & 1)) continue;
+        const Entry &e = entry_of(p, step);
+        if (e.step == step) {
+            in.pad[p] = e.pad;
+            if (p == 0) in.touch_x = e.touch_x, in.touch_y = e.touch_y;
+            continue;
+        }
+        // Not known (yet): what was held last
+        in.pad[p] = sBase.pad[p];
+        if (p == 0) in.touch_x = sBase.touch_x, in.touch_y = sBase.touch_y;
+        for (uint32_t k = step - 1; k > sBaseStep; k--) {
+            const Entry &o = entry_of(p, k);
+            if (o.step != k) continue;
+            in.pad[p] = o.held;
+            if (p == 0) in.touch_x = o.pen ? o.touch_x : -1, in.touch_y = o.pen ? o.touch_y : -1;
+            break;
+        }
+    }
+    return in;
+}
+
+bool same_input(const AheadInput &a, const AheadInput &b) { return !memcmp(&a, &b, sizeof a); }
+
+// Steps up to `step` will never be asked for again: keep what was held after them.
+void move_base(uint32_t step) {
+    if ((int32_t) (step - sBaseStep) <= 0) return;
+    AheadInput held = sBase;
+    for (uint32_t p = 0; p < AHEAD_PLAYERS; p++)
+        for (uint32_t k = step; k > sBaseStep; k--) {
+            const Entry &o = entry_of(p, k);
+            if (o.step != k) continue;
+            held.pad[p] = o.held;
+            if (p == 0) held.touch_x = o.pen ? o.touch_x : -1, held.touch_y = o.pen ? o.touch_y : -1;
+            break;
+        }
+    sBase = held;
+    sBaseStep = step;
+}
+
+// ---------------------------------------------------------------- running
+const Pose *find_pose(const Record &r, uint32_t id, int hint) {
+    if (hint < r.pose_count && r.pose[hint].id == id) return &r.pose[hint];
+    for (int i = 0; i < r.pose_count; i++)
+        if (r.pose[i].id == id) return &r.pose[i];
+    return nullptr;
+}
+
+void run_step(uint32_t step, bool shown) {
+    LARGE_INTEGER t0, t1;
+    if (sConfig.show > 0 || sConfig.back > 0) state_save();
+    const AheadInput in = buttons_for(step);
+    Record &r = record_of(step);
+    const bool again = r.step == step;
+    if (!again) {
+        r.step = step;
+        r.version = 0;
+    }
+    r.used = in;
+    r.input_time = sNewestInput;
+    const int writes = hw_save_writes;
+    if (sConfig.before) sConfig.before(step, shown);
+    QueryPerformanceCounter(&t0);
+    if (sConfig.run) sConfig.run(step, &in);
+    else hw_step(in.pad[0] & 0xfff, in.touch_x, in.touch_y);
+    QueryPerformanceCounter(&t1);
+    sLive = step;
+    sStats.runs++;
+    const double us = (double) (t1.QuadPart - t0.QuadPart) * 1e6 / (double) sConfig.rate;
+    sStats.run_us += (us - sStats.run_us) * (sStats.run_us == 0 ? 1.0 : 0.05);
+
+    int frames = snd_ready();
+    r.sound_frames = frames > AHEAD_SOUND ? (int) AHEAD_SOUND : frames;
+    if (r.sound_frames) snd_mix(r.sound, r.sound_frames);
+    for (frames -= r.sound_frames; frames > 0;) {  // more than a step makes: only after a start or a load
+        int16_t rest[256 * 2];
+        const int n = frames > 256 ? 256 : frames;
+        snd_mix(rest, n);
+        frames -= n;
+    }
+    r.saved = hw_save_writes != writes;
+    if (r.saved) memcpy(r.save, hw_save, SAVE_SIZE);
+
+    // The picture of the next step shows this step. How far it is from where the first version of it was:
+    r.pose_count = state_poses((uint32_t *) r.pose, POSES);
+    if (!again) {
+        r.first_count = r.pose_count;
+        memcpy(r.first, r.pose, sizeof(Pose) * (size_t) r.pose_count);
+    }
+    r.next_steer_count = 0;
+    for (int i = 0; again && i < r.first_count && r.next_steer_count < AHEAD_STEER; i++) {
+        const Pose *now = find_pose(r, r.first[i].id, i);
+        if (!now) continue;
+        const int32_t dx = r.first[i].x - now->x, dy = r.first[i].y - now->y, dz = r.first[i].z - now->z;
+        if (dx | dy | dz) r.next_steer[r.next_steer_count++] = {r.first[i].id, dx, dy, dz};
+    }
+    r.shown = shown;
+    r.version++;
+    if (sConfig.after) sConfig.after(step, shown);
+}
+
+uint32_t partner_limit(uint32_t due) {
+    uint32_t limit = due;
+    for (uint32_t p = 0; p < AHEAD_PLAYERS; p++)
+        if ((sConfig.remote >> p & 1) && (int32_t) (sDone[p] - limit) < 0) limit = sDone[p];
+    return limit;
+}
+
+void queue_sound(const Record &r) {
+    for (int i = 0; i < r.sound_frames; i++) {
+        if (sSoundIn - sSoundOut >= SOUND_QUEUE) return;  // nobody takes it
+        memcpy(&sSound[(sSoundIn++ % SOUND_QUEUE) * 2], &r.sound[i * 2], 4);
+    }
+}
+
+void reset_all(int64_t now) {
+    for (Record &r : sRecord) r.step = NONE, r.pose_count = r.next_steer_count = 0;
+    for (auto &player : sEntry)
+        for (Entry &e : player) e.step = NONE;
+    sLive = sFinal = sSounded = sBaseStep = hw_frame;
+    Locked lock;
+    sStart = now;
+    sStartStep = hw_frame + 1;
+    sClosed = hw_frame;
+    sStampTaken = sStampNumber;
+    for (uint32_t p = 0; p < AHEAD_PLAYERS; p++) {
+        sDone[p] = hw_frame;
+        sBase.pad[p] = sConfig.local >> p & 1 ? sLocal[p].held : 0;
+        sLocal[p].step = 0;  // the next stamp starts from what is held
+    }
+    sBase.touch_x = (int16_t) sLocal[0].touch_x;
+    sBase.touch_y = (int16_t) sLocal[0].touch_y;
+    sChanged = false;
+}
+
+}  // namespace
+
+extern "C" {
+
+int ahead_start(const AheadConfig *config, int64_t now) {
+    ahead_stop();
+    sConfig = *config;
+    if (sConfig.rate <= 0) return 1;
+    if (sConfig.steps_per_second <= 0) sConfig.steps_per_second = 60;
+    if (sConfig.back < 0) sConfig.back = 0;
+    if (sConfig.back > AHEAD_MAX_BACK) sConfig.back = AHEAD_MAX_BACK;
+    sConfig.show = sConfig.show < 0 ? 0 : sConfig.show > AHEAD_MAX_SHOW ? (int) AHEAD_MAX_SHOW : sConfig.show;
+    if (!state_is_open() && state_open(STATE_MAX_SAVES) != 0) return 2;
+    sPerStep = (double) sConfig.rate / sConfig.steps_per_second;
+    for (Local &l : sLocal) l = {0, 0, 0, 0, 0, -1, -1, -1, -1};
+    sBase = {{0, 0, 0, 0}, -1, -1};
+    memset(&sStats, 0, sizeof sStats);
+    sSoundIn = sSoundOut = 0;
+    memcpy(sSave, hw_save, SAVE_SIZE);
+    sSaveNumber = 1;
+    sNewestInput = 0;
+    sReacting = false;
+    sPaused = false;
+    reset_all(now);
+    sRunning = true;
+    return 0;
+}
+
+uint32_t ahead_settle(void) {
+    if (sRunning && sLive != sFinal && state_load(sFinal) == 0) sLive = sFinal;
+    return sLive;
+}
+
+void ahead_stop(void) {
+    ahead_settle();  // the game must stand at a step that really happened, not at a preview
+    sRunning = false;
+}
+
+void ahead_restart(int64_t now) {
+    state_drop_after(0);
+    memcpy(sSave, hw_save, SAVE_SIZE);
+    sSaveNumber++;
+    reset_all(now);
+}
+
+void ahead_pause(int on, int64_t now) {
+    if (!sRunning || (on != 0) == sPaused) return;
+    sPaused = on != 0;
+    if (sPaused) {
+        sPausedAt = now;
+        return;
+    }
+    Locked lock;
+    sStart += now - sPausedAt;
+}
+
+void ahead_set_show(int show) { sConfig.show = show < 0 ? 0 : show > AHEAD_MAX_SHOW ? (int) AHEAD_MAX_SHOW : show; }
+
+void ahead_shift_clock(int64_t counts) {
+    Locked lock;
+    sStart += counts;
+}
+
+// ---------------------------------------------------------------- stamps
+uint32_t ahead_stamp(uint32_t player, uint32_t held, int touch_x, int touch_y, int64_t time) {
+    if (player >= AHEAD_PLAYERS) return 0;
+    if (touch_x < 0) touch_x = touch_y = -1;
+    Locked lock;
+    Local &l = sLocal[player];
+    if (l.held == held && l.touch_x == touch_x && l.touch_y == touch_y) return 0;
+    // The first step that is not due at `time`, and that the game has not closed.
+    uint32_t step = due_at(time) + 1;
+    if (due_time(step - 1) == time) step--;  // read exactly when it is due: still in time
+    if ((int32_t) (step - sClosed) <= 0) step = sClosed + 1;
+    step += (uint32_t) sConfig.delay;
+    // The first change of a button after a step decides what it is in the next step. A second one within the same step
+    // waits for the step after it: so nothing that was stamped is ever taken back, and no short press or short release
+    // is lost.
+    if (step != l.step) {
+        l.before = step - 1 == l.step ? l.pad : l.held;
+        l.fixed = l.before ^ l.held;
+        l.pad = l.held;
+        l.step = step;
+        l.tap_x = l.tap_y = -1;
+    }
+    const uint32_t changed = (l.before ^ held) & ~l.fixed;
+    l.fixed |= changed;
+    l.pad = (l.pad & l.fixed & ~changed) | (held & changed) | (l.before & ~l.fixed);
+    if (touch_x >= 0 && l.touch_x < 0) l.tap_x = touch_x, l.tap_y = touch_y;
+    l.held = held;
+    l.touch_x = touch_x;
+    l.touch_y = touch_y;
+    AheadStamp &s = sStamp[++sStampNumber % STAMPS];
+    s.number = sStampNumber;
+    s.step = step;
+    s.time = time;
+    s.player = player;
+    s.held = held;
+    s.pad = l.pad;
+    s.touch_x = (int16_t) (touch_x >= 0 ? touch_x : l.tap_x);
+    s.touch_y = (int16_t) (touch_x >= 0 ? touch_y : l.tap_y);
+    s.pen = touch_x >= 0;
+    return s.number;
+}
+
+int ahead_next_stamp(uint32_t after, AheadStamp *out) {
+    Locked lock;
+    if (after >= sStampNumber) return 0;
+    uint32_t n = after + 1;
+    if (sStampNumber - n >= STAMPS) n = sStampNumber - STAMPS + 1;
+    *out = sStamp[n % STAMPS];
+    return 1;
+}
+
+void ahead_input(uint32_t step, uint32_t player, uint32_t pad, int known) {
+    if (player >= AHEAD_PLAYERS) return;
+    if ((int32_t) (step - sFinal) <= 0 || step - sFinal >= AHEAD_RING - AHEAD_MAX_SHOW) {
+        if ((int32_t) (step - sFinal) <= 0 && record_of(step).step == step && record_of(step).used.pad[player] == pad) return;
+        sStats.too_old++;
+        return;
+    }
+    set_entry(player, step, pad, pad, -1, -1, false);
+    if (known) ahead_partner_done(player, step);
+}
+
+void ahead_partner(const AheadStamp *c) {
+    if (c->player >= AHEAD_PLAYERS) return;
+    if ((int32_t) (c->step - sFinal) <= 0 || c->step - sFinal >= AHEAD_RING - AHEAD_MAX_SHOW) {
+        sStats.too_old++;
+        return;
+    }
+    set_entry(c->player, c->step, c->pad, c->held, c->touch_x, c->touch_y, c->pen != 0);
+}
+
+void ahead_partner_done(uint32_t player, uint32_t step) {
+    if (player < AHEAD_PLAYERS && (int32_t) (step - sDone[player]) > 0) sDone[player] = step;
+}
+
+// ---------------------------------------------------------------- work
+int ahead_work(int64_t now) {
+    if (!sRunning || sPaused) return 0;
+    int did = 0;
+    uint32_t due;
+    {
+        Locked lock;
+        due = due_at(now);
+        // The computer stood still: a game for one goes on from here instead of racing to catch up.
+        if (!sConfig.remote && (int32_t) (due - sLive) > 6) {
+            sStart += due_time(due) - due_time(sLive + 1);
+            sStats.late += due - sLive - 1;
+            due = sLive + 1;
+        }
+        if ((int32_t) (due - sClosed) > 0) sClosed = due;
+        for (; sStampTaken != sStampNumber; sStampTaken++) {
+            if (sStampNumber - sStampTaken > STAMPS) sStampTaken = sStampNumber - STAMPS;
+            const AheadStamp &s = sStamp[(sStampTaken + 1) % STAMPS];
+            if (!(sConfig.local >> s.player & 1)) continue;
+            set_entry(s.player, s.step, s.pad, s.held, s.touch_x, s.touch_y, s.pen != 0);
+            if (!sReacting) {
+                LARGE_INTEGER t;
+                QueryPerformanceCounter(&t);
+                sWorkStart = t.QuadPart;
+                sReacting = true;
+            }
+            sNewestInput = s.time;
+        }
+    }
+
+    // The first step that ran with other buttons than those we know now
+    if (sChanged) {
+        sChanged = false;
+        for (uint32_t k = sFinal + 1; (int32_t) (sLive - k) >= 0; k++) {
+            const AheadInput in = buttons_for(k);
+            if (record_of(k).step == k && same_input(record_of(k).used, in)) continue;
+            if (state_load(k - 1) != 0) {
+                sStats.too_old++;
+                break;
+            }
+            sStats.corrections++;
+            sStats.steps_again += sLive - (k - 1);
+            sLive = k - 1;
+            did |= AHEAD_DID_CORRECT;
+            break;
+        }
+    }
+
+    // Steps whose time has come and that ran with the right buttons
+    for (uint32_t k = sSounded + 1; (int32_t) (due - k) >= 0 && (int32_t) (sLive - k) >= 0; k++) {
+        queue_sound(record_of(k));
+        sSounded = k;
+        sStats.steps++;
+        did |= AHEAD_NEW_SOUND;
+    }
+    uint32_t last = partner_limit(due);
+    if ((int32_t) (last - sLive) > 0) last = sLive;
+    if ((int32_t) (last - sFinal) > 0) {
+        for (uint32_t k = sFinal + 1; (int32_t) (last - k) >= 0; k++)
+            if (record_of(k).saved) {
+                memcpy(sSave, record_of(k).save, SAVE_SIZE);
+                sSaveNumber++;
+            }
+        sFinal = last;
+        move_base(last);
+        state_drop_before(last);
+        did |= AHEAD_NEW_FINAL;
+    }
+
+    // Run what is missing for the picture of this moment, then prepare the next one.
+    const uint32_t wanted = due + (uint32_t) sConfig.show;
+    // Far behind a partner's buttons: do not run further than can be taken back.
+    const uint32_t limit = sFinal + (uint32_t) sConfig.back + (uint32_t) sConfig.show + 1;
+    const bool may_run = !sConfig.remote || (int32_t) (limit - sLive) > 0;
+    if ((int32_t) (wanted - sLive) > 0 && may_run) {
+        if ((int32_t) (due - sLive) > 1) sStats.late++;
+        run_step(sLive + 1, sLive + 1 == wanted);
+        did |= AHEAD_DID_RUN;
+        if (sLive == wanted) {
+            did |= AHEAD_NEW_PICTURE;
+            if (sReacting) {
+                LARGE_INTEGER t;
+                QueryPerformanceCounter(&t);
+                const double us = (double) (t.QuadPart - sWorkStart) * 1e6 / (double) sConfig.rate;
+                sStats.react_us += (us - sStats.react_us) * (sStats.react_us == 0 ? 1.0 : 0.1);
+                sReacting = false;
+            }
+        }
+    } else if (sConfig.show > 0 && sLive == wanted && may_run) {
+        run_step(sLive + 1, true);
+        did |= AHEAD_DID_RUN | AHEAD_NEW_PICTURE;
+    } else {
+        sReacting = false;
+    }
+    return did;
+}
+
+int64_t ahead_next_time(void) {
+    Locked lock;
+    return due_time(sClosed + 1);
+}
+
+uint32_t ahead_due_step(int64_t now) {
+    Locked lock;
+    return due_at(now);
+}
+uint32_t ahead_final_step(void) { return sFinal; }
+uint32_t ahead_live_step(void) { return sLive; }
+int64_t ahead_step_time(uint32_t step) {
+    Locked lock;
+    return due_time(step);
+}
+
+// ---------------------------------------------------------------- results
+const AheadPicture *ahead_picture(uint32_t step) {
+    static AheadPicture out;
+    const Record &r = record_of(step);
+    if (r.step != step || !r.shown || (int32_t) (sLive - step) < 0) return nullptr;
+    out.step = step;
+    out.version = r.version;
+    out.from = ahead_step_time(step - (uint32_t) sConfig.show);
+    out.to = ahead_step_time(step - (uint32_t) sConfig.show + 1);
+    out.input_time = r.input_time;
+    const Record &shows = record_of(step - 1), &last = record_of(step - 2);
+    out.steer_count = shows.step == step - 1 ? shows.next_steer_count : 0;
+    memcpy(out.steer, shows.next_steer, sizeof(AheadSteer) * (size_t) out.steer_count);
+    out.before_version = shows.step == step - 1 ? shows.version : 0;
+    out.before_count = last.step == step - 2 ? last.next_steer_count : 0;
+    memcpy(out.before, last.next_steer, sizeof(AheadSteer) * (size_t) out.before_count);
+    return &out;
+}
+
+uint32_t ahead_shown_step(int64_t time) { return ahead_due_step(time) + (uint32_t) sConfig.show; }
+
+int ahead_take_sound(int16_t *stereo, int max_frames) {
+    int n = 0;
+    for (; n < max_frames && sSoundOut != sSoundIn; n++, sSoundOut++) memcpy(&stereo[n * 2], &sSound[(sSoundOut % SOUND_QUEUE) * 2], 4);
+    return n;
+}
+
+uint32_t ahead_save_data(uint8_t out[0x2000]) {
+    if (out) memcpy(out, sSave, SAVE_SIZE);
+    return sSaveNumber;
+}
+
+int ahead_used_input(uint32_t step, AheadInput *out) {
+    const Record &r = record_of(step);
+    if (r.step != step || (int32_t) (sLive - step) < 0) return 1;
+    *out = r.used;
+    return 0;
+}
+
+void ahead_get_stats(AheadStats *out) { *out = sStats; }
+
+}  // extern "C"

@@ -218,11 +218,15 @@ void SetupScreenTransitionAndFirstKind(void) {
     gIsRequestedObjectCreated = FALSE;
 }
 
+BOOL start_may_create_scene(void);  // PORT
 Process *CreateMainLoopRequestedObject(void) {
     u16 requestedKind;
     Process *requestedObject;
 
     if (gIsRequestedObjectCreated != 0 || gRequestedKind == 0x181) {
+        return NULL;
+    }
+    if (!start_may_create_scene()) {  // PORT: start on the map, core/platform/sys_start.cpp
         return NULL;
     }
     requestedKind = gRequestedKind;

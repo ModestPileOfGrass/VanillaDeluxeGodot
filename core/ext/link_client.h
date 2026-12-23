@@ -26,7 +26,12 @@ bool link_step(const LinkInput *input, const LinkWish *wish, int count);
 void link_begin(const LinkInput *input, const LinkWish *wish, int count);
 bool link_finish(void);
 
-const LinkFrame *link_frame(void);   // the newest finished step, NULL before the first. Stays valid until the next call
+const LinkFrame *link_frame(void);   // with LINK_RUN: the one that link_moment() (link_show.h) chose
+//   // the newest finished step, NULL before the first. Stays valid until the next call
+bool link_command(uint32_t type, const int32_t *arg, int args, const LinkWish *wish);  // waits for the answer
+void link_pin(const LinkFrame *frame);  // what link_frame() returns, NULL = the newest
+void *link_request_event(void);
+void *link_core_process(void);
 LinkMemory *link_memory(void);       // NULL when no core was started
 bool link_query(uint32_t what, const int32_t *arg, int args);  // the answer is in link_memory()->reply
 int link_take_audio(int16_t (*out)[2], int frames);            // frames < 0: all there is, at most LINK_AUDIO

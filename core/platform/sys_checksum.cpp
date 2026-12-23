@@ -1,4 +1,4 @@
-// A number for the shared game, for two PCs that play together. See state.h.
+// A number for the shared game, for two PCs that play together (state.h), and where everything is (ahead.cpp).
 #include "ov010/slot_player.h"
 #include "platform.h"
 #include "types.h"
@@ -6,8 +6,12 @@
 #include "autoload_2/approach_target_values.h"
 #include "autoload_3/course_and_remembered_game_state.h"
 #include "main/display_and_geometry_init.h"
+#include "main/save_blocks.h"
 #include "main/set_next_and_loaded_object_id.h"
 #include "main/slot_players.h"
+#include "autoload_2/object_lists.h"
+#include "autoload_2/process_create_delete.h"
+#include "main/process_lists.h"
 #include "main/wireless_connection_stages.h"
 #include "ov000/course_scene.h"
 
@@ -76,7 +80,7 @@ static u32 all_values(Values *v) {
         put(v, "kind", o->kind);
         put(v, "param", o->param);
         put(v, "life", o->lifecycle);
-        if (gCurrentKind == 3 && (o->category == 2 || o->category == 1)) {  // GUESS: only these have a place and a speed
+        if (o->category == 2) {  // things in the level. The others have no place or speed, there may be addresses there
             put(v, "x", o->x);
             put(v, "y", o->y);
             put(v, "vx", o->vx);
@@ -97,4 +101,23 @@ extern "C" int state_describe(char *out, int size) {
     if (size > 0) out[0] = 0;
     all_values(&v);
     return v.mUsed;
+}
+
+extern "C" int state_poses(uint32_t *out, int max) {
+    if (gCurrentKind != 3 || max < 1) return 0;
+    *out++ = 0xffffffff;
+    *out++ = gViewLeft[0];
+    *out++ = -gViewTop[0];
+    *out++ = 0;
+    s32 n = 1;
+    for (ObjectLink *link = gExecuteList.mUnk_00; link != NULL && n < max; link = link->mNextLink) {
+        const s32 *o = (const s32 *) link->mOwner;
+        if (link->mOwner->mCategory != 2) continue;
+        *out++ = link->mOwner->mId;
+        *out++ = o[0x60 / 4];
+        *out++ = o[0x64 / 4];
+        *out++ = o[0x68 / 4];
+        n++;
+    }
+    return n;
 }

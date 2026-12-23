@@ -12,6 +12,7 @@
 //                    compare a run that goes ahead: both games must be equal in memory, too
 //   --exchange EVERY turns the game into bytes, plays something else and takes the bytes back
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <windows.h>
 #include <algorithm>
 #include <string>
@@ -84,6 +85,12 @@ static void ahead(uint32_t pad, int x, int y, int depth, bool wander, uint32_t h
     }
 }
 
+// The sound queue is a part of the state, so every way to play must empty it in the same way.
+static void drain(void) {
+    int16_t rest[1024 * 2];
+    for (int n; (n = snd_ready()) > 0;) snd_mix(rest, n > 1024 ? 1024 : n);
+}
+
 // Hashes of all pages every 16 pictures, to compare this game with one that never went ahead
 static void hashes(void) {
     if (!sWriteHashes && !sReadHashes) return;
@@ -137,6 +144,7 @@ static void test_step(uint32_t pad, int x, int y) {
         hw_step(pad, x, y);
         tStep.add((ms_now() - t) * 1000);
         sOfficial++;
+        drain();
         hashes();
         return;
     }
@@ -164,6 +172,7 @@ static void test_step(uint32_t pad, int x, int y) {
     sOfficial++;
     state_get_stats(&s);
     sFaults = s.faults;
+    drain();
     const double t2 = ms_now();
     sSum += state_checksum();
     tSum.add((ms_now() - t2) * 1000);

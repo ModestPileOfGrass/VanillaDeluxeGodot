@@ -55,6 +55,7 @@ static bool receive(uint32_t timeout_ms) {
 }
 
 void link_stop(void) {
+    pinned = nullptr;
     if (process.handle) {
         if (alive && mem) {
             if (open_command) receive(2000);
@@ -147,11 +148,29 @@ bool link_step(const LinkInput *input, const LinkWish *wish, int count) {
     return link_finish();
 }
 
+static const LinkFrame *pinned;
+void link_pin(const LinkFrame *frame) { pinned = frame; }
+void *link_request_event(void) { return request_event; }
+void *link_core_process(void) { return process.handle; }
+
 const LinkFrame *link_frame(void) {
     if (!mem) return nullptr;
+    if (pinned) return pinned;
     const uint32_t slot = mem->newest % LINK_SLOTS;
     mem->reading = slot;
     return mem->frame[slot].number ? &mem->frame[slot] : nullptr;
+}
+
+bool link_command(uint32_t type, const int32_t *arg, int args, const LinkWish *wish) {
+    if (!alive || open_command) return false;
+    LinkCommand c = {};
+    c.type = type;
+    c.want = wish->want;
+    c.wide_width = wish->wide_width;
+    c.muted = wish->muted;
+    for (int i = 0; i < args && i < 8; i++) c.arg[i] = arg[i];
+    send(&c);
+    return receive(5000) && mem->result == 0;
 }
 
 bool link_query(uint32_t what, const int32_t *arg, int args) {

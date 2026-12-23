@@ -89,7 +89,7 @@ enum {
     WIDE_OBJ_PLAYER = 8,
     WIDE_OBJ_REACTIVE = 16,   // behaviour, power and size are filled
     WIDE_OBJ_DEFEATED = 32,
-    WIDE_OBJ_MODEL = 64,      // draws with a 3D model: model, animation and anim_frame are filled
+    WIDE_OBJ_MODEL = 64,      // model and anim_frame are filled (only with the optional hook wide_note_model)
     WIDE_OBJ_SPRITE = 128,    // draws with sprites
 };
 typedef struct WideObject {
@@ -110,8 +110,10 @@ typedef struct WideObject {
     int32_t step;             // step inside the running action
     const void *action;       // the running action function. Compare only; hw_function_name() gives its name in tests
     int16_t half_w, half_h;   // size the game uses for "is it in view", DS pixels
-    const void *model;        // model resource drawn first by this object, NULL = none
-    int32_t animation;        // player: animation number of the game; others: number of the animation resource, -1 = none
+    // Which 3D models it draws, with animation and frame: gfx3d_model in gfx3d.h with the same number in `object`.
+    // Which picture a sprite shows: WideSprite.tile.
+    const void *model;        // model resource drawn first by this object, NULL = unknown
+    int32_t animation;        // player: animation number of the game. Others: -1
     wide_fx anim_frame;       // 4096 = one animation frame
     int16_t first_sprite, sprite_count;        // its entries in WideFrame.sprite, sprite_count 0 = none
 } WideObject;
@@ -257,6 +259,13 @@ int wide_is_still(void);
 
 // Width in DS pixels that the game side prepares, 0 = off (then the game runs without any extra work).
 extern int wide_wanted;
+// 1: the picture of the next step will not be shown, so nothing is prepared for it (steps that only run ahead).
+// hw_step(k) prepares what hw_step(k + 1) shows. Without it a shown picture is only 256 wide and has no objects.
+extern int wide_skip_pass;
+// Tests: wide_check = 1 compares every tile column beside the DS picture with the level (cells, wrong ones, columns that
+// had to be filled). wide_clocks: processor clocks for saving, drawing, putting back, and the number of passes.
+extern int wide_check, wide_check_cells, wide_check_bad, wide_check_filled;
+extern uint64_t wide_clocks[4];
 
 // What the registers do not tell, by the game side (core/platform/sys_wide.cpp). NULL: only the registers are used.
 typedef struct WideSide {

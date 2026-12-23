@@ -82,9 +82,9 @@ void core_step(void *, const void *const *args, Var &) {
     }
 }
 
-// what: 1 = Classic pictures, 2 = 3D list, 4 = level lists, added together. width: DS pixels to prepare, 0 = 256.
+// what: 1 = Classic pictures, 2 = 3D list, 4 = level lists, 8 = test masks, added together. width: DS pixels to prepare, 0 = 256.
 void core_set_output(void *, const void *const *args, Var &) {
-    game.wish.want = (uint32_t) gd::to_int(args[0]) & 7;
+    game.wish.want = (uint32_t) gd::to_int(args[0]) & 15;
     game.wish.wide_width = (int32_t) gd::to_int(args[1]);
 }
 

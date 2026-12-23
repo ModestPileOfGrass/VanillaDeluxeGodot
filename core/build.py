@@ -110,6 +110,8 @@ REPLACED = {
     "libs/autoload_2/src/exception_table_find.c", "libs/autoload_2/src/exit_abort_and_flush.c",
     "libs/autoload_2/src/array_delete.c",
 }
+# Parts of core/platform that only watch the game: their variables are not saved with it.
+NOT_STATE = {"sys_draw3d"}
 # Extra flags for single files.
 FILE_FLAGS = {
     "src/main/main_entry.cpp": "-DCORE_DONT_INLINE -Dmain=game_main",
@@ -270,13 +272,16 @@ def write_ninja(opt, ubsan, stubs):
     own = ["obj/mark_own_BEGIN.obj"]
     for src in sorted((CORE / "platform").glob("sys_*.cpp")):
         compile_one("gcc", src, f"obj/{src.stem}.obj", src.name, lang="-x c++ -std=c++14 -fno-sized-deallocation")
-        own.append(f"obj/{src.stem}.obj")
+        if src.stem not in NOT_STATE:
+            own.append(f"obj/{src.stem}.obj")
     sound = parts([("snd", ["snd", "snd_spu"])])
     own += [f"obj/{src.stem}.obj" for src in sound] + ["obj/mark_own_END.obj"]
     compile_one("pcc", BUILD / "groups.cpp", "obj/groups.obj", "groups.cpp", lang="-std=c++17")
     own.append("obj/groups.obj")
-    rest = sorted((CORE / "platform").glob("host_*.cpp")) + [p for p in (CORE / "platform/state.cpp", CORE / "platform/ahead.cpp") if p.exists()]
+    rest = sorted((CORE / "platform").glob("host_*.cpp")) + [p for p in (CORE / "platform/state.cpp", CORE / "platform/ahead.cpp", CORE / "platform/ahead_view.cpp") if p.exists()]
     rest += parts([("gfx2d", ["gfx2d"]), ("gfx3d", ["gfx3d"])])
+    rest += [p for p in (HW_FOLDER[0] / "wide.cpp",) if p.exists()]
+    own += [f"obj/{name}.obj" for name in sorted(NOT_STATE)]
     own += [f"obj/{src.stem}.obj" for src in rest]
     for src in sound + rest:
         compile_one("pcc", src, f"obj/{src.stem}.obj", src.name, lang="-std=c++17")

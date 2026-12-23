@@ -31,6 +31,17 @@ static LONG CALLBACK on_crash(EXCEPTION_POINTERS *e) {
     return report ? report(e) : EXCEPTION_EXECUTE_HANDLER;
 }
 
+// The test picture (fake_core.exe) has no scheduler.
+extern "C" {
+bool host_no_ahead(void) { return false; }
+int host_no_command(const LinkCommand *) { return -1; }
+void host_no_stop(void) {}
+}
+#pragma comment(linker, "/alternatename:_host_ahead_running=_host_no_ahead")
+#pragma comment(linker, "/alternatename:_host_ahead_command=_host_no_command")
+#pragma comment(linker, "/alternatename:_host_ahead_run=_host_no_ahead")
+#pragma comment(linker, "/alternatename:_host_ahead_stop=_host_no_stop")
+
 static int run(const LinkCommand *c) {
     switch (c->type) {
         case LINK_BOOT: {
@@ -41,6 +52,7 @@ static int run(const LinkCommand *c) {
         }
         case LINK_STEP: return host_step(c);
         case LINK_QUERY: return host_query(c);
+        case LINK_RUN: return host_ahead_command(c);
     }
     return -1;
 }
@@ -68,6 +80,7 @@ int main(int argc, char **argv) {
     host_link->status = LINK_READY;
     uint32_t done = 0;
     for (;;) {
+        if (host_ahead_running() && !host_ahead_run(done + 1, request_event, parent)) break;
         // The next step usually comes 16 ms later: a short look, then sleep.
         if (link_wait(&host_link->request, done + 1, &host_link->core_sleeps, request_event, parent, 50, 0) != LINK_WAIT_OK) break;
         host_link->time_seen = link_now();
@@ -77,6 +90,7 @@ int main(int argc, char **argv) {
         link_signal(&host_link->answer, ++done, &host_link->display_sleeps, answer_event);
         if (c.type == LINK_QUIT) break;
     }
+    host_ahead_stop();
     hw_shutdown();
     return 0;
 }

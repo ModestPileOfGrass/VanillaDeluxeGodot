@@ -14,6 +14,7 @@
 extern "C" {
 const gfx3d_list *link_no_list(void) { return nullptr; }
 void link_no_enable(int) {}
+void link_no_render(uint32_t *, int) {}
 const WideFrame *link_no_frame(void) { return nullptr; }
 int link_no_tiles(int, int, int, int, WideTile *) { return 0; }
 void link_no_layer(int, int, int, int, int, uint32_t *, int) {}
@@ -27,6 +28,7 @@ extern int link_zero_width;
 int link_zero_width;
 }
 #pragma comment(linker, "/alternatename:_gfx3d_draw_list=_link_no_list")
+#pragma comment(linker, "/alternatename:_gfx3d_render=_link_no_render")
 #pragma comment(linker, "/alternatename:_gfx3d_list_enable=_link_no_enable")
 #pragma comment(linker, "/alternatename:_gfx2d_layers=_link_no_layers")
 #pragma comment(linker, "/alternatename:_gfx2d_obj_pixels=_link_no_obj")
@@ -348,6 +350,17 @@ static void pack_wide(LinkFrame *f, const WideFrame *w) {
     if (int32_t *o = ints(f, "w_wipe", 10)) memcpy(o, wipe, sizeof wipe);
 }
 
+// d3_mask: 256 x 192 bytes, not 0 = this pixel of the DS picture shows a 3D model. d3_color: its colours without the 2D
+// layers. Drawn by the exact Classic renderer.
+static void pack_masks(LinkFrame *f) {
+    static uint32_t picture[192 * 256];
+    if (uint8_t *o = (uint8_t *) host_array(f, "d3_mask", LINK_U8, 192 * 256)) {
+        gfx3d_render(picture, 1);
+        for (int i = 0; i < 192 * 256; i++) o[i] = picture[i] >> 24;
+    }
+    if (uint8_t *o = (uint8_t *) host_array(f, "d3_color", LINK_U8, 192 * 256 * 4)) memcpy(o, picture, sizeof picture);
+}
+
 // ----------------------------------------------------------------
 static const bool scene_has_layers = state_column_count > 0;  // false in the test picture core
 void host_lists_want(const LinkCommand *c) {
@@ -374,6 +387,7 @@ void host_lists_pack(LinkFrame *f, uint32_t want) {
     }
     if (want & LINK_LIST_3D)
         if (const gfx3d_list *l = gfx3d_draw_list()) pack_3d(f, l);
+    if (want & LINK_MASKS && scene_has_layers) pack_masks(f);
 }
 
 int host_query(const LinkCommand *c) {

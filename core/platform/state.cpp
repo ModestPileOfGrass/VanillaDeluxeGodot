@@ -22,6 +22,9 @@ extern "C" {
 void gfx3d_state_save(int slot);
 void gfx3d_state_load(int slot);
 void gfx3d_state_drop(int slot);
+void gfx2d_state_save(int slot);
+void gfx2d_state_load(int slot);
+void gfx2d_state_drop(int slot);
 void wide_state_save(int slot);
 void wide_state_load(int slot);
 void wide_state_drop(int slot);
@@ -30,6 +33,9 @@ void __cdecl state_no_module(int slot) { (void) slot; }
 #pragma comment(linker, "/alternatename:_gfx3d_state_save=_state_no_module")
 #pragma comment(linker, "/alternatename:_gfx3d_state_load=_state_no_module")
 #pragma comment(linker, "/alternatename:_gfx3d_state_drop=_state_no_module")
+#pragma comment(linker, "/alternatename:_gfx2d_state_save=_state_no_module")
+#pragma comment(linker, "/alternatename:_gfx2d_state_load=_state_no_module")
+#pragma comment(linker, "/alternatename:_gfx2d_state_drop=_state_no_module")
 #pragma comment(linker, "/alternatename:_wide_state_save=_state_no_module")
 #pragma comment(linker, "/alternatename:_wide_state_load=_state_no_module")
 #pragma comment(linker, "/alternatename:_wide_state_drop=_state_no_module")
@@ -37,6 +43,7 @@ void __cdecl state_no_module(int slot) { (void) slot; }
 namespace {
 
 const StateModule GFX3D = {"gfx3d", nullptr, gfx3d_state_save, gfx3d_state_load, gfx3d_state_drop, nullptr, nullptr};
+const StateModule GFX2D = {"gfx2d", nullptr, gfx2d_state_save, gfx2d_state_load, gfx2d_state_drop, nullptr, nullptr};
 const StateModule WIDE = {"wide", nullptr, wide_state_save, wide_state_load, wide_state_drop, nullptr, nullptr};
 
 
@@ -383,6 +390,7 @@ int state_has(uint32_t step) { return find_save(step) >= 0; }
 int state_open(int saves) {
     if (saves < 1 || saves > STATE_MAX_SAVES) return 1;
     state_close();
+    state_add_module(&GFX2D);
     state_add_module(&GFX3D);
     state_add_module(&WIDE);
     for (int i = 0; i < sModules; i++)
@@ -789,40 +797,6 @@ int state_compare(const void *copy, char *text, int size) {
     free(now);
     return bytes;
 }
-
-static uint64_t mix(uint64_t h, const uint8_t *p, size_t size) {
-    size_t i = 0;
-    uint64_t v;
-    for (; i + 8 <= size; i += 8) {
-        memcpy(&v, p + i, 8);
-        h = (h ^ v) * 0x9e3779b97f4a7c15ull;
-        h ^= h >> 29;
-    }
-    for (; i < size; i++) h = (h ^ p[i]) * 0x100000001b3ull;
-    return h;
-}
-
-int state_page_hashes(uint32_t *out, int max) {
-    for (int i = 0; i < sPages && i < max; i++) {
-        uint64_t h = 0;
-        for (int k = 0; k < sPage[i].pieces; k++) {
-            const Piece &e = sPiece[sPage[i].first + k];
-            h = mix(h, (const uint8_t *) e.address, e.size);
-        }
-        out[i] = (uint32_t) (h >> 32) ^ (uint32_t) h;
-    }
-    if (sPages < max) {
-        const size_t size = host_fibers_size();
-        uint8_t *stacks = (uint8_t *) need(malloc(size));
-        host_fibers_save(stacks);
-        const uint64_t h = mix(0, stacks, size);
-        out[sPages] = (uint32_t) (h >> 32) ^ (uint32_t) h;
-        free(stacks);
-    }
-    return sPages + 1;
-}
-
-uint32_t state_page_address(int page) { return page < sPages ? sPage[page].address : 0; }
 
 int state_page_hashes(uint32_t *out, int max) {
     for (int i = 0; i < sPages && i < max; i++) {
