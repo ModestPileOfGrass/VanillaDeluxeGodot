@@ -1,0 +1,75 @@
+{
+	"title": "Knitted wool: pattern blankets, braids and fringes, pompom bushes and clouds of fleece",
+	"world": "style_L_wool",
+	"ground": {
+		"grass": {"top": "#5cb83e", "braid": ["#6cc644", "#93dc58", "#4aa83c"], "tones": ["#23773a", "#2f8c3c", "#46a63e", "#5cbb42", "#80d04c", "#a4e264"]},
+		"materials": {
+			"blanket": {"shader": "style_L_earth", "tone_a": "#f3b863", "tone_b": "#dc7038", "tone_c": "#fbe6b8", "tone_d": "#a8482e"},
+			"border": {"shader": "style_L_knit"},
+			"braid": {"shader": "style_L_strand", "sway": 0.0, "turns": 1.0, "ends": 1.0},
+			"fringe": {"shader": "style_L_strand"}
+		}
+	},
+	"plants": {
+		"bush": {"near": ["#1c5c30", "#2a7a38", "#3f9a3e", "#62b848", "#92d45c"], "far": ["#3f8f6c", "#52a57c", "#6cba8c", "#8ccea0"]},
+		"colours": {"wood": "#c08a5a", "wood_light": "#d6a474", "wood_dark": "#8a5a3a", "nail": "#f4e4c4", "stem": "#74c44c", "stem_dark": "#2f8040",
+			"blue": "#68bcf0", "blue_dark": "#2a66cc", "pink": "#ffa8cc", "pink_dark": "#e05a90", "toadstool": "#c4583a"},
+		"materials": {
+			"felt": {"shader": "style_L_knit", "felt": 1.0},
+			"hair": {"shader": "style_L_hair"},
+			"far_felt": {"shader": "style_L_knit", "felt": 1.0, "haze": 0.06},
+			"yarn": {"shader": "style_L_strand", "sway": 0.1, "ends": 0.35},
+			"far_yarn": {"shader": "style_L_strand", "sway": 0.1, "ends": 0.45, "haze": 0.08},
+			"fleece": {"shader": "style_L_strand", "sway": 0.1, "ends": 0.80, "turns": 0.8, "fuzz": 0.9},
+			"petal": {"shader": "style_L_knit", "felt": 1.0},
+			"matte": {"shader": "style_L_knit", "felt": 1.0},
+			"wood": {"shader": "style_L_knit", "stitch": [1.7, 1.4], "lumps": 0.15}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 2.8, "frame": 1.9, "brick_gap": 0.3, "brick_round": 1.3},
+		"colours": {
+			"gold": "#ffc63a", "gold_dark": "#e08e28", "mark": "#fffcf2", "mark_side": "#b8641c",
+			"used": "#b0744c", "used_dark": "#825034", "brick": "#d4643c", "mortar": "#8c3e2c",
+			"block": "#e6c08a", "block_dark": "#b88a58", "coin": "#ffc52a", "coin_mark": "#fff2b0",
+			"pipe": "#3db04a", "pipe_dark": "#1c6a34", "fort": "#c4744a", "fort_light": "#dc9660", "fort_dark": "#884a34",
+			"wall": "#fbf4e6", "wall_trim": "#bccde6", "roof": "#e0524a", "roof_trim": "#f6c456", "window": "#4c74ba", "door": "#a8683e", "flag": "#ee6270"
+		},
+		"materials": {
+			"gold": {"shader": "style_L_knit", "stitch": [2.0, 1.6]},
+			"mark": {"shader": "style_L_knit", "felt": 1.0},
+			"used": {"shader": "style_L_knit", "stitch": [2.0, 1.6]},
+			"brick": {"shader": "style_L_knit", "stitch": [1.6, 1.3], "lumps": 0.1},
+			"block": {"shader": "style_L_knit", "stitch": [2.0, 1.6]},
+			"coin": {"shader": "style_L_knit", "spin": 1.0, "stitch": [1.3, 1.1], "gold": 0.8, "fuzz": 0.2},
+			"pipe": {"shader": "style_L_knit", "ribs": 4.2, "stitch": [2.1, 1.8]},
+			"fort": {"shader": "style_L_knit", "joints": [12, 8]},
+			"pole": {"shader": "style_L_knit", "stitch": [1.5, 1.2]}
+		}
+	},
+	"hills": {
+		"stage": {"far": -250, "near": -165, "sky": -259, "depth": 0.32},
+		"colours": {"far_ground": "#4fae6c"},
+		"materials": {
+			"far_ground": {"shader": "style_L_knit"},
+			"hill": {"shader": "style_L_knit", "kind": 2, "colour": "#74c45c", "second": "#f4d8a0"},
+			"castle": {"shader": "style_L_knit", "stitch": [1.5, 1.2], "fuzz": 0.4},
+			"dome_gold": {"shader": "style_L_knit", "kind": 1, "colour": "#ffce48", "second": "#ec7a38", "lumps": 0.4},
+			"dome_sand": {"shader": "style_L_knit", "kind": 1, "colour": "#fae0a4", "second": "#ea9670", "lumps": 0.4, "haze": 0.05},
+			"dome_peach": {"shader": "style_L_knit", "kind": 1, "colour": "#fad2b0", "second": "#e08478", "lumps": 0.4, "haze": 0.08},
+			"dome_teal": {"shader": "style_L_knit", "kind": 1, "colour": "#aee4d6", "second": "#66b6c4", "lumps": 0.4, "haze": 0.18},
+			"dome_cream": {"shader": "style_L_knit", "kind": 1, "colour": "#e6f0cc", "second": "#c49ac8", "lumps": 0.4, "haze": 0.18},
+			"dome_pink": {"shader": "style_L_knit", "kind": 1, "colour": "#f6cce2", "second": "#d48cca", "lumps": 0.4, "haze": 0.18},
+			"dome_blue": {"shader": "style_L_knit", "kind": 1, "colour": "#bcd2f6", "second": "#90a2e2", "lumps": 0.4, "haze": 0.18}
+		}
+	},
+	"sky": {
+		"sky": {"tones": ["#2a6cc4", "#3f86d8", "#5aa2e6", "#7cbcf0", "#a2d4f6", "#c8e8f8"]},
+		"cloud": {"near": ["#c2d2ea", "#dfe8f6", "#f4f6fb", "#ffffff"], "far": ["#a2c6ec", "#bcd8f4", "#d2e6f9", "#e4f1fc"]},
+		"light": {"sun": "#fff2e0", "sun_power": 1.12, "sky": "#bccdf0", "sky_power": 0.30, "height": -46, "side": -34, "softness": 0, "shadow_blur": 3.0, "shadow_depth": 420, "shadow_opacity": 0.70,
+			"ao": 2.2, "ao_radius": 8.0, "ao_direct": 0.2, "glow": 0.15, "bloom": 0.0, "blur": 0.0},
+		"materials": {
+			"sky": {"shader": "style_L_sky", "stitch": [4.2, 3.4], "depth_": 0.8}
+		}
+	}
+}
