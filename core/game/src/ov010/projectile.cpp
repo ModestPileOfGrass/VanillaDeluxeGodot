@@ -73,16 +73,16 @@ ProjectilePool *gProjectilePool;
 TileContact gProjectileContacts[16];
 LineAttachment gProjectilePlacements[16];
 Collider gProjectileCollider;
-extern "C" const s16 gProjectileDirectionAngles[2] = {0x4000, -16384};
-extern "C" const s32 gSlotKindVelocityXs[2] = {0x3a00, -14848};
-extern "C" const s32 gKindThreeVelocityXs[2] = {0x1d00, -7424};
-extern "C" const s32 gDiagonalVelocityYs[2] = {0xb00, 0x500};
-extern "C" const s32 gDiagonalVelocityXs[2] = {0xb00, 0xe00};
-extern "C" const TileBoundsRecord gProjectileSideBounds = {0, 0x4000, 0x4000};
-extern "C" const TileBoundsRecord gProjectileTopBounds = {0, 0, 0};
-extern "C" const TileBoundsRecord gProjectileUndersideBounds = {0, 0, 0x8000};
-extern "C" const BoundsRect gProjectileBoundsRect = {0, 0, 0x8000, 0x8000};
-extern "C" const ColliderParams gSlotColliderParams = {0, 0, 0x3000, 0x3000, 7, 1, 0x373, 0, 0, SlotColliderCallback};
+const s16 gProjectileDirectionAngles[2] = {0x4000, -16384};  // PORT: C++ linkage, as in the header
+const s32 gSlotKindVelocityXs[2] = {0x3a00, -14848};  // PORT: C++ linkage, as in the header
+const s32 gKindThreeVelocityXs[2] = {0x1d00, -7424};  // PORT: C++ linkage, as in the header
+const s32 gDiagonalVelocityYs[2] = {0xb00, 0x500};  // PORT: C++ linkage, as in the header
+const s32 gDiagonalVelocityXs[2] = {0xb00, 0xe00};  // PORT: C++ linkage, as in the header
+const TileBoundsRecord gProjectileSideBounds = {0, 0x4000, 0x4000};  // PORT: C++ linkage, as in the header
+const TileBoundsRecord gProjectileTopBounds = {0, 0, 0};  // PORT: C++ linkage, as in the header
+const TileBoundsRecord gProjectileUndersideBounds = {0, 0, 0x8000};  // PORT: C++ linkage, as in the header
+const BoundsRect gProjectileBoundsRect = {0, 0, 0x8000, 0x8000};  // PORT: C++ linkage, as in the header
+const ColliderParams gSlotColliderParams = {0, 0, 0x3000, 0x3000, 7, 1, 0x373, 0, 0, SlotColliderCallback};  // PORT: C++ linkage, as in the header
 
 ProjectilePool::ProjectilePool() {
     gProjectilePool = this;
@@ -562,14 +562,14 @@ void Projectile::SetupKindThree() {
     SetCurrentFunc(&Projectile::AdvanceKindThree, 0);
 }
 
-extern "C" const ColliderParams gOverlapColliderParams = {0, 0, 0x3000, 0x3000, 4, 0, 3, 0, 0, NULL};
-extern "C" const s32 gSlopeVelocityXs[5][2] = {
+const ColliderParams gOverlapColliderParams = {0, 0, 0x3000, 0x3000, 4, 0, 3, 0, 0, NULL};  // PORT: C++ linkage, as in the header
+const s32 gSlopeVelocityXs[5][2] = {  // PORT: C++ linkage, as in the header
     {0x3a00, 0x3a00}, {0x3800, 0x3a00}, {0x3800, 0x3a00}, {0x3300, 0x3a00}, {0x3100, 0x3a00}};
-extern "C" const s32 gKindThreeSlopeVelocityXs[5][2] = {
+const s32 gKindThreeSlopeVelocityXs[5][2] = {  // PORT: C++ linkage, as in the header
     {0x2a00, 0x2a00}, {0x2800, 0x2a00}, {0x2800, 0x2a00}, {0x2300, 0x2a00}, {0x2100, 0x2a00}};
-extern "C" const s32 gKindThreeSlopeVelocityYs[5][2] = {
+const s32 gKindThreeSlopeVelocityYs[5][2] = {  // PORT: C++ linkage, as in the header
     {0x3000, 0x3000}, {0x4c00, 0x2000}, {0x4c00, 0x2000}, {0x6800, 0x1000}, {0x9400, 0x800}};
-extern "C" const s32 gSlopeVelocityYs[5][2] = {
+const s32 gSlopeVelocityYs[5][2] = {  // PORT: C++ linkage, as in the header
     {0x4000, 0x4000}, {0x5c00, 0x3000}, {0x5c00, 0x3000}, {0x7800, 0x2000}, {0xa400, 0x1000}};
 
 BOOL Projectile::AdvanceKindThree(s32 funcArgument) {

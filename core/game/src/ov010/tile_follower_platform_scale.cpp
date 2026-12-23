@@ -133,7 +133,8 @@ void ThreePartQuadObject::SetScaleFull() {
     mScaleState = 2;
 }
 
-ThreePartQuadObject::~ThreePartQuadObject() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline ThreePartQuadObject::~ThreePartQuadObject() {}
 
 LoadedFile *LoadFileById(u32 fileId) {
     return AcquireHeapFileInActiveSlots(fileId, 0);

@@ -70,7 +70,8 @@ s32 ModelObject::DrawObject() {
     return 1;
 }
 
-ModelObject::~ModelObject() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline ModelObject::~ModelObject() {}
 
 Process *CreateSceneDriver(void) {
     return new SceneDriver();

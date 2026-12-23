@@ -95,6 +95,15 @@ struct TileBoundsRecord {
     /* 0c */ s32 mThirdValues[];
 };
 
+// PORT: a point record as a class member. A base class may not hold a flexible array, so the array is left out here;
+// taking the address gives the usual record pointer.
+struct TileBoundsRecordMember {
+    /* 00 */ u32 mFlags;
+    /* 04 */ s32 mFirst;
+    /* 08 */ s32 mSecond;
+    TileBoundsRecord *operator&() { return (TileBoundsRecord *) this; }
+};
+
 struct FixedTileBoundsRecord {
     /* 00 */ u32 mFlags;
     /* 04 */ s32 mFirst;

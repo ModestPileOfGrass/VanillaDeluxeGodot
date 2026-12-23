@@ -103,4 +103,5 @@ s32 WaveSurface::DrawObject() {
     return TRUE;
 }
 
-WaveSurface::~WaveSurface() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline WaveSurface::~WaveSurface() {}

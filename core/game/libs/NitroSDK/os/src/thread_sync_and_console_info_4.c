@@ -23,11 +23,7 @@ u32 OSi_GetDeviceType(void) {
         savedInterrupts = OS_DisableInterrupts();
         if ((OS_ReadOwnerOfLockWord(&SYSTEM_WORK_PTR->mLockCartridge) & 0x40) != 0 ||
             (lockResult = OS_TryLockCartridge(cartLockId)) == 0) {
-            if (*(u32 *) 0x8000000 == 0x544e494e && *(u32 *) 0x8000004 == 0x4f444e45) {
-                deviceType = 0x1000000;
-            } else {
-                deviceType = 0x2000000;
-            }
+            deviceType = 0x2000000;  // PORT: no second cartridge slot to look at
             if (lockResult == 0) {
                 OS_UnlockCartridge(cartLockId);
                 isDone = 1;

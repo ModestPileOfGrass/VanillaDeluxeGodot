@@ -69,7 +69,8 @@ static inline BOOL IsMoveStateNonzero(s32 moveState) {
 }
 
 static inline SubBg2Control ReadSubBg2Control() {
-    volatile SubBg2Control &subBg2Control = *(volatile SubBg2Control *) &reg_G2S_DB_BG2CNT;
+    SubBg2Control subBg2Control;  // PORT: no copy constructor from volatile
+    subBg2Control.mRaw = reg_G2S_DB_BG2CNT;
     return subBg2Control;
 }
 

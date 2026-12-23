@@ -14,5 +14,5 @@ void WaitAndStartDmaTransfer(u32 a, const void *b, void *c, u32 d) {
 }
 
 u32 MI_IsDmaBusy(u32 a) {
-    return (*(vu32 *) (0x4000000 + (a * 3 + 2) * 4 + 0xb0) & 0x80000000) >> 31;
+    return (*(vu32 *) (HW_ADDR(0x4000000) + (a * 3 + 2) * 4 + 0xb0) & 0x80000000) >> 31;
 }

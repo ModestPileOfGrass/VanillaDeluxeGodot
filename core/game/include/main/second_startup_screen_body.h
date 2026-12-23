@@ -9,11 +9,13 @@
 
 #pragma dont_inline on
 
+// PORT: inline, so that the linker accepts the copies of both files.
+
 #include "autoload_3/bg_scroll_dispcnt_fades_scene_hooks.h"
 #include "main/remembered_game_state.h"
 #include "vram_load_2d_graphics.h"
 
-s32 SecondStartupScreen::TryInitOnCreate() {
+__attribute__((used)) inline s32 SecondStartupScreen::TryInitOnCreate() {
     u16 paletteEntry;
 
     paletteEntry = 0;
@@ -33,7 +35,7 @@ s32 SecondStartupScreen::TryInitOnCreate() {
     return TRUE;
 }
 
-s32 SecondStartupScreen::AdvanceOnExecute() {
+__attribute__((used)) inline s32 SecondStartupScreen::AdvanceOnExecute() {
     if (gSecondStartupThreadDone == 0) {
         gSecondStartupThreadDone = TryFreeThreadStackIfTerminated();
         if (gSecondStartupThreadDone == 0) {
@@ -63,7 +65,7 @@ s32 SecondStartupScreen::AdvanceOnExecute() {
     return 1;
 }
 
-void SecondStartupScreen::ProcessDeleteResult(s32 deleteResult) {
+__attribute__((used)) inline void SecondStartupScreen::ProcessDeleteResult(s32 deleteResult) {
     if (deleteResult == 2) {
         gEndFadeRequestBlocked = 0;
     }

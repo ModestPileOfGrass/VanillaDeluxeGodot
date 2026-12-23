@@ -216,7 +216,9 @@ static inline void SetBgAffineCenter(s32 i, s16 centerX, s16 centerY) {
 }
 
 static inline Bg1ControlWord ReadBg1Control() {
-    return *(volatile Bg1ControlWord *) &reg_G2_BG1CNT;
+    Bg1ControlWord control;  // PORT: no copy constructor from volatile
+    control.mRaw = reg_G2_BG1CNT;
+    return control;
 }
 
 s32 gSlotLeftBounds[2];
@@ -625,7 +627,7 @@ TileMapViewIndexFn gBg3VerticalModeHandlers[6] = {
 };
 u16 *gSecondBg1LineScrollBuffer;
 s32 gSurfaceHeights[2];
-u8 *gFileLoadBuffer = (u8 *) 0x06000000;
+u8 *gFileLoadBuffer = hw_vram;  // PORT: was 0x06000000
 u8 gRegionEntryPassCount[2];
 u8 *gQuadGridCellValues;
 LineScrollRow gBg1LineScrollRowsKind17[3] = {

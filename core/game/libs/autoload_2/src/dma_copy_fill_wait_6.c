@@ -22,7 +22,7 @@ void MI_SendGXCommandAsyncFast(u32 dmaNo, void *src, u32 commandLength, void (*c
     MIi_CheckDma0SourceAddress(dmaNo, src, commandLength, 0);
     MI_WaitDma(dmaNo);
     OSi_EnterDmaCallback(dmaNo, MIi_DMAFastCallback, 0);
-    StartDmaTransfer(dmaNo, src, 0x04000400, 0xfc400000 | (commandLength >> 2));
+    StartDmaTransfer(dmaNo, src, HW_ADDR(0x04000400), 0xfc400000 | (commandLength >> 2));
 }
 
 void MIi_DMAFastCallback(u32 arg) {
@@ -47,7 +47,7 @@ void MI_DmaFill32(u32 dmaNo, void *dest, u32 data, u32 size) {
     }
     s = OS_DisableInterrupts();
     *(&reg_MI_DMA0_CLR_DATA + dmaNo) = data;
-    StartDmaTransferAndChannel0DummyWithoutIrqDisable(dmaNo, 0x040000e0 + dmaNo * 4, (u32) dest,
+    StartDmaTransferAndChannel0DummyWithoutIrqDisable(dmaNo, HW_ADDR(0x040000e0) + dmaNo * 4, (u32) dest,
                                                       (size >> 2) | 0x85000000);
     OS_RestoreInterrupts(s);
     while (*p & 0x80000000) {
@@ -98,12 +98,12 @@ void MI_DmaFill32Async(u32 dmaNo, void *dest, u32 data, u32 size, void (*callbac
         OSi_EnterDmaCallback(dmaNo, callback, arg);
         s = OS_DisableInterrupts();
         *(vu32 *) ((u32) &reg_MI_DMA0_CLR_DATA + dmaNo * 4) = data;
-        StartDmaTransferWithoutIrqDisable(dmaNo, 0x040000e0 + dmaNo * 4, (u32) dest, (size >> 2) | 0xc5000000);
+        StartDmaTransferWithoutIrqDisable(dmaNo, HW_ADDR(0x040000e0) + dmaNo * 4, (u32) dest, (size >> 2) | 0xc5000000);
         OS_RestoreInterrupts(s);
     } else {
         s = OS_DisableInterrupts();
         *(vu32 *) ((u32) &reg_MI_DMA0_CLR_DATA + dmaNo * 4) = data;
-        StartDmaTransferWithoutIrqDisable(dmaNo, 0x040000e0 + dmaNo * 4, (u32) dest, (size >> 2) | 0x85000000);
+        StartDmaTransferWithoutIrqDisable(dmaNo, HW_ADDR(0x040000e0) + dmaNo * 4, (u32) dest, (size >> 2) | 0x85000000);
         OS_RestoreInterrupts(s);
     }
 }

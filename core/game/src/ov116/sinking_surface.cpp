@@ -177,7 +177,7 @@ void SinkingSurface::UpdateTargetsFromRiders() {
         }
         segmentIndex++;
     } while (segmentIndex < mLastSegmentIndex + 1);
-    __memcpy(mSlotOnSurface, slotPresence, sizeof(mSlotOnSurface));
+    __builtin_memcpy(mSlotOnSurface, slotPresence, sizeof(mSlotOnSurface));
 }
 
 void SinkingSurface::ClampTargetsToSlope() {

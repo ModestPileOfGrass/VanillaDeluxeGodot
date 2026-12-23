@@ -26,19 +26,11 @@ s32 FSi_GetOverlayBinarySize(FSOverlayInfo *info) {
     return info->mRamSize;
 }
 
-// Invalidates the caches over the overlay and zeroes its uninitialized part.
-void FS_ClearOverlayImage(FSOverlayInfo *info) {
-    u8 *image;
-    s32 imageSize;
-    s32 totalSize;
-
-    imageSize = info->mRamSize;
-    totalSize = imageSize + info->mBssSize;
-    image = info->mRamAddress;
-    IC_InvalidateRange(image, totalSize);
-    DC_InvalidateRange(image, totalSize);
-    MI_CpuFill8(image + imageSize, 0, totalSize - imageSize);
-}
+// PORT: an overlay is part of the program. Loading it restores its initial data, clears its variables and runs its
+// constructors (core/platform/sys_overlay.cpp). Its image in the ROM is not read.
+void overlay_restore(int id);
+void overlay_run_constructors(int id);
+void overlay_run_destructors(int id);
 
 void FS_GetOverlayFileID(FSFileID *fileID, FSOverlayInfo *info) {
     FSFileID id;
@@ -117,29 +109,14 @@ u32 FS_LoadOverlayInfo(FSOverlayInfo *info, u32 selector, u32 index) {
         FS_CloseFile(&d);
         return 1;
     }
-    h = &((OSSystemWork *) 0x027ffc00)->mRomHeader.mHead.mOverlayTable0;
-    i = &((OSSystemWork *) 0x027ffc00)->mRomHeader.mHead.mOverlayTable1;
+    h = &((OSSystemWork *) HW_PTR(0x027ffc00))->mRomHeader.mHead.mOverlayTable0;
+    i = &((OSSystemWork *) HW_PTR(0x027ffc00))->mRomHeader.mHead.mOverlayTable1;
     return FSi_LoadOverlayInfoCore(info, selector, index, &fsi_arc_rom, h->mOffset, h->mLength, i->mOffset,
                                    i->mLength);
 }
 
 u32 FS_LoadOverlayImage(FSOverlayInfo *info) {
-    FSFileID fileID;
-    FSFile file;
-    s32 size;
-
-    FS_InitFile(&file);
-    FS_GetOverlayFileID(&fileID, info);
-    if (FS_OpenFileFast(&file, fileID) == 0) {
-        return 0;
-    }
-    size = FSi_GetOverlayBinarySize(info);
-    FS_ClearOverlayImage(info);
-    if (size != FS_ReadFile(&file, info->mRamAddress, size)) {
-        FS_CloseFile(&file);
-        return 0;
-    }
-    FS_CloseFile(&file);
+    overlay_restore(info->mId);
     return 1;
 }
 
@@ -171,92 +148,11 @@ u32 FSi_CompareDigest(const Unk0206ae18 *expected, const u8 *data, u32 size) {
 }
 
 void FS_StartOverlay(FSOverlayInfo *info) {
-    s32 b;
-    u32 c;
-    void (**d)(void);
-    void (**e)(void);
-
-    b = FSi_GetOverlayBinarySize(info);
-    if (((OSSystemWork *) 0x027ffc00)->mWmBootBuf.mBootType == 2) {
-        c = 0;
-        if (info->mCompressedSizeAndFlags.bytes[3] & 2) {
-            if (info->mId < (&SDK_OVERLAY_DIGEST_END - OverlaySignatures)) {
-                c = FSi_CompareDigest(&OverlaySignatures[info->mId], info->mRamAddress, b);
-            }
-        }
-        if (c == 0) {
-            MI_CpuFill8(info->mRamAddress, 0, b);
-            HaltWithRegisters();
-            return;
-        }
-    }
-    if (info->mCompressedSizeAndFlags.bytes[3] & 1) {
-        MIi_UncompressBackward(info->mRamAddress + b);
-    }
-    DC_FlushRange(info->mRamAddress, info->mRamSize);
-    d = info->mSinitInit;
-    e = info->mSinitInitEnd;
-    for (; d < e; d++) {
-        if (*d != 0) {
-            (*d)();
-        }
-    }
+    overlay_run_constructors(info->mId);
 }
 
 void FS_EndOverlay(FSOverlayInfo *info) {
-    Unk0206ac14 *d;
-    Unk0206ac14 *g;
-    Unk0206ac14 *h;
-    Unk0206ac14 *e;
-    Unk0206ac14 *f;
-    Unk0206ac14 *c;
-    u32 i;
-    u32 j;
-    OSIntrMode k;
-    u32 b;
-    while (1) {
-        i = (u32) info->mRamAddress;
-        j = i + (info->mRamSize + info->mBssSize);
-        g = 0;
-        h = 0;
-        k = OS_DisableInterrupts();
-        e = gGlobalDestructorChain;
-        d = 0;
-        for (f = e; f != 0; f = c) {
-            c = f->mUnk_00;
-            b = (u32) f->mUnk_04;
-            if (f->mUnk_08 == 0 && b >= i && (u32) f->mUnk_04 < j || f->mUnk_08 >= i && f->mUnk_08 < j) {
-                if (h != 0) {
-                    h->mUnk_00 = f;
-                } else {
-                    g = f;
-                }
-                if (e == f) {
-                    gGlobalDestructorChain = c;
-                    e = c;
-                }
-                f->mUnk_00 = 0;
-                h = f;
-                if (d != 0) {
-                    d->mUnk_00 = c;
-                }
-            } else {
-                d = f;
-            }
-        }
-
-        OS_RestoreInterrupts(k);
-        if (g == 0) {
-            return;
-        }
-        do {
-            f = g->mUnk_00;
-            if (g->mUnk_04 != 0) {
-                g->mUnk_04(g->mUnk_08);
-            }
-            g = f;
-        } while (f != 0);
-    }
+    overlay_run_destructors(info->mId);
 }
 
 u32 FS_UnloadOverlayImage(FSOverlayInfo *info) {
@@ -353,11 +249,11 @@ s32 FSi_EmptyArchiveProc(FSFile *file, u32 command) {
 }
 
 static inline const CARDRomRegion *func_0206a820_inline1(void) {
-    return (const CARDRomRegion *) 0x027ffe40;
+    return (const CARDRomRegion *) HW_PTR(0x027ffe40);
 }
 
 static inline const CARDRomRegion *func_0206a820_inline2(void) {
-    return (const CARDRomRegion *) 0x027ffe48;
+    return (const CARDRomRegion *) HW_PTR(0x027ffe48);
 }
 
 void FSi_InitRom(u32 dmaNo) {
@@ -370,7 +266,7 @@ void FSi_InitRom(u32 dmaNo) {
     CARD_Init();
     FS_InitArchive(&fsi_arc_rom);
     FS_RegisterArchiveName(&fsi_arc_rom, gRomArchiveLabel, 3);
-    if (((OSSystemWork *) 0x027ffc00)->mWmBootBuf.mBootType == 2) {
+    if (((OSSystemWork *) HW_PTR(0x027ffc00))->mWmBootBuf.mBootType == 2) {
         fsi_ovt9.mUnk_00 = -1;
         fsi_ovt9.mUnk_04 = 0;
         fsi_ovt7.mUnk_00 = -1;

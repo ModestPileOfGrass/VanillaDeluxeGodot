@@ -61,7 +61,11 @@ void WriteRotationsYXZ(MtxFx43 *a, s16 b, s16 c, s16 d);
 void WriteRotationMatrixX(MtxFx43 *matrix, s16 angle);
 void WriteRotationMatrixY(MtxFx43 *a, s16 b);
 void WriteRotationMatrixZ(MtxFx43 *a, s16 b);
-extern const MtxFx43 gNoRotationMatrix;
+#ifdef __cplusplus
+}
+extern const MtxFx43 gNoRotationMatrix;  // PORT: C++ linkage, as in main/g3x_init.h
+extern "C" {
+#endif
 
 void NopInitDisplay(void);
 u16 GetInputDown(void);

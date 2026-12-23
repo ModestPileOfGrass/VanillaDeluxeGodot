@@ -1,0 +1,165 @@
+// Reads the game's own variables for the host (docs/CORE_INTERFACE.md) and for the test program's trace.
+#include "ov010/slot_player.h"
+#include "platform.h"
+#include "types.h"
+#include "autoload_2/approach_target_values.h"
+#include "autoload_3/course_and_remembered_game_state.h"
+#include "autoload_3/root_list_and_random_state.h"
+#include "main/display_and_geometry_init.h"
+#include "main/random_init_from_ticks.h"
+#include "main/save_blocks.h"
+#include "main/set_next_and_loaded_object_id.h"
+#include "main/slot_players.h"
+#include "main/wireless_connection_stages.h"
+#include "ov000/camera_process.h"
+#include "ov000/course_scene.h"
+#include "ov000/tile_contact_find.h"
+
+extern "C" int snprintf(char *out, __SIZE_TYPE__ size, const char *format, ...);
+
+static SlotPlayer *player_of(u32 slot) {
+    if (gCurrentKind != 3) return NULL;
+    return GetObjectBySlot(slot);
+}
+
+extern "C" {
+
+int state_scene(void) { return gCurrentKind; }
+int state_turn(void) { return gElapsedFrames; }
+
+void state_set_level_random(uint32_t shared, uint32_t particle) {
+    gByteExchangeRandomState.mStateWord = shared;
+    gParticleRandomState = particle;
+}
+
+// Same columns as the reference traces of the original game, without the vertical blank count.
+const StateColumn state_columns[] = {
+    {"elapsed_frames", STATE_DEC, 0}, {"scene_kind", STATE_DEC, 0},     {"course_frames", STATE_DEC, 0},
+    {"random", STATE_HEX8, 0},        {"random_count", STATE_DEC, 0},   {"random_shared", STATE_HEX8, 0},
+    {"random_tick", STATE_HEX8, 0},   {"random_particle", STATE_HEX8, 0}, {"score", STATE_DEC, 0},
+    {"coins", STATE_DEC, 0},          {"lives", STATE_DEC, 0},          {"time", STATE_DEC, 0},
+    {"zoom", STATE_HEX, 0},           {"view_left", STATE_DEC, 0},      {"view_top", STATE_DEC, 0},
+    {"view_width", STATE_DEC, 0},     {"view_height", STATE_DEC, 0},    {"area", STATE_DEC, 0},
+    {"x", STATE_DEC, 1},              {"y", STATE_DEC, 1},              {"z", STATE_DEC, 1},
+    {"vx", STATE_DEC, 1},             {"vy", STATE_DEC, 1},             {"move_speed", STATE_DEC, 1},
+    {"target_speed", STATE_DEC, 1},   {"vert_accel", STATE_DEC, 1},     {"extra_vx", STATE_DEC, 1},
+    {"extra_vy", STATE_DEC, 1},       {"rot_y", STATE_DEC, 1},          {"state_func", STATE_FUNC, 1},
+    {"state_step", STATE_DEC, 1},     {"action_func", STATE_FUNC, 1},   {"action_step", STATE_DEC, 1},
+    {"animation", STATE_DEC, 1},      {"motion_flags", STATE_HEX8, 1},  {"action_flags", STATE_HEX8, 1},
+    {"status_flags", STATE_HEX8, 1},  {"extra_flags", STATE_HEX8, 1},   {"contact_flags", STATE_HEX8, 1},
+    {"surface_flags", STATE_HEX8, 1}, {"power", STATE_DEC, 1},          {"facing", STATE_DEC, 1},
+    {"jump_stage", STATE_DEC, 1},     {"jump_kind", STATE_DEC, 1},      {"invulnerable", STATE_DEC, 1},
+};
+const int state_column_count = sizeof state_columns / sizeof state_columns[0];
+
+int state_read(int *v) {
+    *v++ = gElapsedFrames;
+    *v++ = gCurrentKind;
+    *v++ = gCourseFrames;
+    *v++ = gCountedRandomState.mStateWord;
+    *v++ = gCountedRandomAdvanceCount;
+    *v++ = gByteExchangeRandomState.mStateWord;
+    *v++ = gTickSeededRandomState.mStateWord;
+    *v++ = gParticleRandomState;
+    *v++ = GetScore(0);
+    *v++ = GetCoinCount(0);
+    *v++ = GetSlotLivesRemaining(0);
+    *v++ = gTimeRemaining;
+    *v++ = gCameraZoom;
+    *v++ = gViewLeft[0];
+    *v++ = gViewTop[0];
+    *v++ = gViewWidth[0];
+    *v++ = gViewHeight[0];
+    *v++ = gCurrentSubgroup;
+    SlotPlayer *p = player_of(0);
+    if (p == NULL) return 0;
+    *v++ = p->mPos.x;
+    *v++ = p->mPos.y;
+    *v++ = p->mPos.z;
+    *v++ = p->mVelocity.x;
+    *v++ = p->mVelocity.y;
+    *v++ = p->mMoveSpeed;
+    *v++ = p->mTargetSpeed;
+    *v++ = p->mVerticalAcceleration;
+    *v++ = p->mExtraVelocity.x;
+    *v++ = p->mExtraVelocity.y;
+    *v++ = p->mRotation.mAngleY;
+    *v++ = *(s32 *) &p->mCurrentFunc;
+    *v++ = p->mCurrentFuncStep;
+    *v++ = *(s32 *) &p->mActionFunc;
+    *v++ = p->mActionFuncStep;
+    *v++ = p->mAnimationIndex;
+    *v++ = p->mMotionFlags;
+    *v++ = p->mActionFlags;
+    *v++ = p->mStatusFlags;
+    *v++ = p->mExtraFlags;
+    *v++ = p->mContactFlags;
+    *v++ = p->mSurfaceFlags;
+    *v++ = p->mPower;
+    *v++ = p->mFacing;
+    *v++ = p->mJumpStage;
+    *v++ = p->mJumpKind;
+    *v++ = p->mInvulnerableTimer;
+    return 1;
+}
+
+}  // extern "C"
+
+static const char *scene_name(void) {
+    switch (gCurrentKind) {
+        case 3: return "level";
+        case 4: return "title";
+        case 7:
+        case 8:
+        case 9: return "map";
+        case 12: return "ending";
+    }
+    return gCurrentKind >= 0x140 && gCurrentKind < 0x160 ? "minigame" : "other";
+}
+
+extern "C" const char *hw_state_json(void) {
+    static char text[2048];
+    s32 n = snprintf(text, sizeof text,
+                     "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
+                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"players\":[",
+                     scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
+                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(0), GetCoinCount(0), GetScore(0), gTimeRemaining);
+    for (u32 i = 0; i < 2; i++) {
+        SlotPlayer *p = player_of(i);
+        if (p == NULL) continue;
+        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d}",
+                      text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower);
+    }
+    snprintf(text + n, sizeof text - n, "]}");
+    return text;
+}
+
+// Walks the block lists of the game's heaps. Returns NULL when they are intact. For finding stray writes.
+#include "heap_block_free_and_resize.h"
+#include "heap_expanded_allocator.h"
+#include "main/file_slot.h"
+static const char *check_heap(const char *name, Heap *heap) {
+    static char text[200];
+    if (heap == NULL || heap->mHandle == NULL) return NULL;
+    NNSiFndHeapHead *h = (NNSiFndHeapHead *) heap->mHandle;
+    if (h->mSignature != 0x45585048) return NULL;  // "EXPH"
+    NNSiFndExpHeapHead *body = EXP_HEAP_BODY(h);
+    for (s32 used = 0; used < 2; used++) {
+        NNSiFndExpHeapMBlockHead *prev = NULL;
+        for (NNSiFndExpHeapMBlockHead *b = used ? body->mMbUsedList.mHead : body->mMbFreeList.mHead; b != NULL;
+             prev = b, b = b->mMBHeadNext) {
+            if ((u8 *) b < h->mHeapStart || (u8 *) (b + 1) > h->mHeapEnd || b->mSignature != (used ? 0x5544 : 0x4652) ||
+                b->mMBHeadPrev != prev || (u8 *) (b + 1) + b->mBlockSize > h->mHeapEnd) {
+                snprintf(text, sizeof text, "%s heap: %s block %p is damaged, the one before it is %p (0x%x bytes)", name,
+                         used ? "used" : "free", b, prev, prev ? prev->mBlockSize : 0);
+                return text;
+            }
+        }
+    }
+    return NULL;
+}
+
+extern "C" const char *state_check_heaps(void) {
+    const char *error = check_heap("main", gMainHeap);
+    return error ? error : check_heap("process", gProcessHeap);
+}

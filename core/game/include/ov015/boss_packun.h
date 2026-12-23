@@ -141,7 +141,7 @@ class Process;
 // BossPackun: packun is the Japanese name of the Piranha Plant.
 class BossPackun : public ReactiveObject {
 public:
-    static void *operator new(unsigned long size) {
+    static void *operator new(__SIZE_TYPE__ size) {
         return Process::operator new(size);
     }
     BossPackun() {}

@@ -71,4 +71,4 @@ void InitMicSampleAnalysisFromState();
 
 #define MICROPHONE_SAMPLE_TYPE_HALFWORDS_FOURTH 5
 
-extern s8 *gMicReadPtr;
+#define gMicReadPtr (*(s8 **) ((u8 *) &gMicState + 0x34))  // PORT: was a symbol inside gMicState

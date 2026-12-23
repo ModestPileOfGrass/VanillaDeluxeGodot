@@ -4,29 +4,32 @@
 extern "C" {
 #endif
 
-extern char SDK_OVERLAY_OV000_ID[];
-extern char SDK_OVERLAY_OV001_ID[];
-extern char SDK_OVERLAY_OV002_ID[];
-extern char SDK_OVERLAY_OV004_ID[];
-extern char SDK_OVERLAY_OV005_ID[];
-extern char SDK_OVERLAY_OV006_ID[];
-extern char SDK_OVERLAY_OV007_ID[];
-extern char SDK_OVERLAY_OV008_ID[];
-extern char SDK_OVERLAY_OV009_ID[];
-extern char SDK_OVERLAY_OV010_ID[];
-extern char SDK_OVERLAY_OV011_ID[];
-extern char SDK_OVERLAY_OV020_ID[];
-extern char SDK_OVERLAY_OV022_ID[];
-extern char SDK_OVERLAY_OV032_ID[];
-extern char SDK_OVERLAY_OV042_ID[];
-extern char SDK_OVERLAY_OV052_ID[];
-extern char SDK_OVERLAY_OV053_ID[];
-extern char SDK_OVERLAY_OV054_ID[];
-extern char SDK_OVERLAY_OV126_ID[];
-extern char SDK_OVERLAY_OV127_ID[];
-extern char SDK_OVERLAY_OV128_ID[];
-extern char SDK_OVERLAY_OV129_ID[];
-extern char SDK_OVERLAY_OV130_ID[];
+// PORT: were linker symbols whose addresses are the numbers.
+enum {
+    SDK_OVERLAY_OV000_ID = 0,
+    SDK_OVERLAY_OV001_ID = 1,
+    SDK_OVERLAY_OV002_ID = 2,
+    SDK_OVERLAY_OV004_ID = 4,
+    SDK_OVERLAY_OV005_ID = 5,
+    SDK_OVERLAY_OV006_ID = 6,
+    SDK_OVERLAY_OV007_ID = 7,
+    SDK_OVERLAY_OV008_ID = 8,
+    SDK_OVERLAY_OV009_ID = 9,
+    SDK_OVERLAY_OV010_ID = 10,
+    SDK_OVERLAY_OV011_ID = 11,
+    SDK_OVERLAY_OV020_ID = 20,
+    SDK_OVERLAY_OV022_ID = 22,
+    SDK_OVERLAY_OV032_ID = 32,
+    SDK_OVERLAY_OV042_ID = 42,
+    SDK_OVERLAY_OV052_ID = 52,
+    SDK_OVERLAY_OV053_ID = 53,
+    SDK_OVERLAY_OV054_ID = 54,
+    SDK_OVERLAY_OV126_ID = 126,
+    SDK_OVERLAY_OV127_ID = 127,
+    SDK_OVERLAY_OV128_ID = 128,
+    SDK_OVERLAY_OV129_ID = 129,
+    SDK_OVERLAY_OV130_ID = 130,
+};
 
 #ifdef __cplusplus
 }

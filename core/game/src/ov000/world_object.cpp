@@ -30,12 +30,12 @@
 #include "main/remembered_game_state.h"
 #include "ov000/tile_contact_find.h"
 
-extern "C" SlotPlayer *(*gNearestFinderTable[3])(s32 goalColumn, s32 goalRow, void *outColumn, void *outRow) = {
+SlotPlayer *(*gNearestFinderTable[3])(s32 goalColumn, s32 goalRow, void *outColumn, void *outRow) = {  // PORT: C++ linkage, as in the header
     (SlotPlayer * (*) (s32, s32, void *, void *) ) FindNearest,
     (SlotPlayer * (*) (s32, s32, void *, void *) ) FindNearestWrapped,
     (SlotPlayer * (*) (s32, s32, void *, void *) ) FindNearestWrapped,
 };
-extern "C" u8 (*gLessFuncTable[3])(s32 leftValue, s32 rightValue) = {
+u8 (*gLessFuncTable[3])(s32 leftValue, s32 rightValue) = {  // PORT: C++ linkage, as in the header
     (u8(*)(s32, s32)) IsLess,
     (u8(*)(s32, s32)) IsLessWrapped,
     (u8(*)(s32, s32)) IsLessWrapped,

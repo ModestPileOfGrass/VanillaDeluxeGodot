@@ -20,7 +20,7 @@ u32 OS_GetConsoleType(void) {
         } else {
             b = a | 0x80000000;
         }
-        OSi_ConsoleTypeCache = b | ((OSSystemWork *) 0x027ffc00)->mMmemCheckerSub;
+        OSi_ConsoleTypeCache = b | ((OSSystemWork *) HW_PTR(0x027ffc00))->mMmemCheckerSub;
     }
     return OSi_ConsoleTypeCache;
 }

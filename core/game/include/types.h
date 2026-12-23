@@ -4,11 +4,13 @@
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
-typedef unsigned long long u64;
+// PORT: the original compiler aligns 64-bit numbers to 4 bytes, so members after them lie 4 bytes lower than Clang's
+// default would put them.
+typedef unsigned long long u64 __attribute__((aligned(4)));
 typedef signed char s8;
 typedef signed short s16;
 typedef signed int s32;
-typedef signed long long s64;
+typedef signed long long s64 __attribute__((aligned(4)));
 
 typedef volatile u8 vu8;
 typedef volatile u16 vu16;

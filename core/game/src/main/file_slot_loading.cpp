@@ -299,7 +299,7 @@ void UploadSlotFileToMainObjVram(u32 fileId, u32 offset) {
     if (data == NULL) {
         return;
     }
-    MI_CpuCopy8(data, (void *) (offset + 0x6400000), FindFileSlotInBothSets(fileId)->mSize);
+    MI_CpuCopy8(data, (void *) (offset + HW_ADDR(0x6400000)), FindFileSlotInBothSets(fileId)->mSize);
 }
 
 void LoadMainObjPalette(u32 fileId, u32 offset, s32 isCompressed) {

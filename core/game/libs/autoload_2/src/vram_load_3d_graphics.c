@@ -15,8 +15,9 @@ void GX_BeginLoadTex(void) {
     s32 r = GX_ResetBankForTex();
 
     gTextureLoadBankMask = r;
-    sTexLCDCBlk1 = gTextureBlockTable[r].mUnk_00 << 12;
-    sTex = gTextureBlockTable[r].mUnk_02 << 12;
+    // PORT: DS addresses to PC addresses; 0 (no second block) stays 0.
+    sTexLCDCBlk1 = HW_ADDR(gTextureBlockTable[r].mUnk_00 << 12);
+    sTex = HW_ADDR(gTextureBlockTable[r].mUnk_02 << 12);
     sTexLCDCBlk2 = gTextureBlockTable[r].mUnk_04 << 12;
 }
 
@@ -72,7 +73,7 @@ void GX_BeginLoadTexPltt(void) {
     s32 r = GX_ResetBankForTexPltt();
 
     gTexturePaletteLoadBankMask = r;
-    sTexPltt = gTexturePaletteBaseTable[r >> 4] << 12;
+    sTexPltt = HW_ADDR(gTexturePaletteBaseTable[r >> 4] << 12);  // PORT: PC address
 }
 
 void GX_LoadTexPltt(const void *src, u32 offset, u32 size) {

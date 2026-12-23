@@ -26,14 +26,9 @@
 struct OSThreadQueue;
 #include "protection_region_and_exception_handler.h"
 
-void CARDi_SetCardDma(void) {
-    CARDiCommon *const d = &gAccessState;
-    u32 a;
-    MIi_CardDmaCopy32(d->mDma, &reg_MI_MCD1, d->mDst, 0x200);
-    a = (u32) d->mSrc;
-    CARDi_SetRomOp(a >> 8 | 0xb7000000, a << 24);
-    reg_MI_MCCNT1 = rom_stat.mCtrl;
-}
+// PORT: a ROM read is a copy from the ROM image in memory (core/platform), finished before the call returns. The card
+// DMA, its interrupt and the 0x200-byte read loop are gone.
+void hw_rom_read(u32 offset, void *dst, u32 size);
 
 static inline void func_0206ee38_inline(void) {
     CARDiCommon *const d = &gAccessState;
@@ -55,146 +50,21 @@ static inline void func_0206ee38_inline(void) {
         e(f);
     }
 }
-void CARDi_OnReadCard(void) {
-
-    MI_StopDma(gAccessState.mDma);
-    gAccessState.mSrc += 0x200;
-    gAccessState.mDst += 0x200;
-    gAccessState.mLen -= 0x200;
-    if (gAccessState.mLen == 0) {
-        OS_DisableIrqMask(0x80000);
-        OS_ResetRequestIrqMask(0x80000);
-        func_0206ee38_inline();
-    } else {
-        CARDi_SetCardDma();
-    }
-}
-
-u32 CARDi_TryReadCardDma(CARDRomStat *romStat) {
-    CARDiCommon *d = &gAccessState;
-    u32 f = (u32) d->mDst;
-    u32 g = d->mLen;
-    u32 b = 0;
-    u32 c = 0;
-    u32 e = 0;
-    u32 h;
-    u32 j;
-    u32 k;
-    if ((f & 3) == 0 && d->mDma <= 3) {
-        h = OS_GetDTCMAddress();
-        j = 1;
-        k = 0;
-        if (f + g > 0x01ff8000) {
-            if (f < 0x02000000) {
-                k = 1;
-            }
-        }
-        if (k == 0) {
-            if (h >= f + g || h + 0x4000 <= f) {
-                j = 0;
-            }
-        }
-        if (j == 0) {
-            e = 1;
-        }
-    }
-    if (e != 0) {
-        if ((((u32) d->mSrc | g) & 0x1ff) == 0) {
-            c = 1;
-        }
-    }
-    if (c != 0) {
-        if (g != 0) {
-            b = 1;
-        }
-    }
-    romStat->mCtrl = ((OSSystemWork *) 0x027ffc00)->mRomHeader.mRomCtrl & ~0x7000000 | 0xa1000000;
-    if (b != 0) {
-        u32 l = OS_DisableInterrupts();
-        IC_InvalidateRange((void *) f, g);
-        if (f & 0x1f) {
-            f -= f & 0x1f;
-            DC_StoreRange((void *) f, 0x20);
-            DC_StoreRange((void *) (f + g), 0x20);
-            g += 0x20;
-        }
-        DC_InvalidateRange((void *) f, g);
-        DC_WaitWriteBufferEmpty();
-        OS_SetIrqFunction(0x80000, (void (*)(u32)) CARDi_OnReadCard);
-        OS_ResetRequestIrqMask(0x80000);
-        OS_EnableIrqMask(0x80000);
-        OS_RestoreInterrupts(l);
-        CARDi_SetCardDma();
-    }
-    return b;
-}
-
-void CARDi_ReadCard(CARDRomStat *romStat) {
-    u32 f;
-    u32 g;
-    u32 c;
-    u32 b;
-    CARDiCommon *d = &gAccessState;
-    u32 *e;
-    u32 *v1 = romStat->mCacheBuf;
-
-    while (1) {
-        b = (u32) d->mSrc;
-        c = b & ~0x1ff;
-        if (c != b || ((u32) (e = (u32 *) d->mDst) & 3) != 0 || d->mLen < 0x200) {
-            e = v1;
-            romStat->mCachePage = c;
-        }
-        CARDi_SetRomOp((c >> 8) | 0xb7000000, c << 24);
-        f = 0;
-        reg_MI_MCCNT1 = romStat->mCtrl;
-        for (;;) {
-            g = reg_MI_MCCNT1;
-
-            if (g & 0x800000) {
-                c = reg_MI_MCD1;
-
-                if (0x200 > f) {
-                    e[f] = c;
-                    f++;
-                }
-            }
-            if ((g & 0x80000000) == 0) {
-                break;
-            }
-        }
-        if (e == (u32 *) d->mDst) {
-            gAccessState.mSrc += 0x200;
-            gAccessState.mDst += 0x200;
-            gAccessState.mLen -= 0x200;
-            if (gAccessState.mLen == 0) {
-                return;
-            }
-        } else if (CARDi_ReadFromCache(romStat) == 0) {
-            return;
-        }
-    }
-}
-
 u32 CARDi_ReadRomIDCore(void) {
-    CARDi_SetRomOp(0xb8000000, 0);
-    reg_MI_MCCNT1 = (SYSTEM_WORK_PTR->mRomHeader.mRomCtrl & ~0x7000000 | 0xa7000000) & ~0x1fff;
-    while ((reg_MI_MCCNT1 & 0x800000) == 0) {
-    }
-    return reg_MI_MCD1;
+    return *(u32 *) HW_PTR(0x027ffc00);  // PORT: the card is never pulled out
 }
 
 void CARDi_ReadRomSyncCore(void *taskCommon) {
-    CARDRomStat *p = &rom_stat;
+    CARDiCommon *d = &gAccessState;
 
-    if (CARDi_ReadFromCache(p) != 0) {
-        p->mReadFunc(p);
-    }
+    hw_rom_read((u32) d->mSrc, d->mDst, d->mLen);
+    d->mSrc += d->mLen;
+    d->mDst += d->mLen;
+    d->mLen = 0;
     func_0206ee38_inline();
 }
 
 void CARDi_ReadRom(u32 dma, u32 src, u32 dst, u32 len, void (*callback)(void *dma), void *callbackArg, s32 isAsync) {
-    CARDRomStat *q = &rom_stat;
     CARDiCommon *const p = &gAccessState;
     u32 h;
     CARD_CheckEnabled();
@@ -214,17 +84,6 @@ void CARDi_ReadRom(u32 dma, u32 src, u32 dst, u32 len, void (*callback)(void *dm
     if (dma <= 3) {
         MI_StopDma(dma);
     }
-    if (CARDi_TryReadCardDma(q) != 0) {
-        if (isAsync != 0) {
-            return;
-        }
-        CARD_WaitRomAsync();
-        return;
-    }
-    if (isAsync != 0) {
-        CARDi_SetTask(CARDi_ReadRomSyncCore);
-        return;
-    }
     p->mCurTh = OSi_ThreadInfo.mUnk_04;
     CARDi_ReadRomSyncCore(p);
 }
@@ -242,16 +101,11 @@ void CARD_Init(void) {
     d->mCallbackArg = 0;
     gRomBaseOffset = 0;
     CARDi_InitCommon();
-    rom_stat.mReadFunc = CARDi_GetRomAccessor();
     CARD_InitPulledOutCallback();
 }
 
 s32 CARD_WaitRomAsync(void) {
     return CARDi_WaitAsync();
-}
-
-void (*CARDi_GetRomAccessor(void))(CARDRomStat *a) {
-    return CARDi_ReadCard;
 }
 
 void CARDi_RequestStreamCommandCore(CARDiCommon *common) {
@@ -535,8 +389,8 @@ void CARDi_InitCommon(void) {
     p->mCmd = (Unk0206e084B *) gRequestBlock;
     MIi_CpuClearFast(0, gRequestBlock, 0x60);
     DC_FlushRange(gRequestBlock, 0x60);
-    if (((OSSystemWork *) 0x027ffc00)->mWmBootBuf.mBootType != 2) {
-        MI_CpuCopy8(&((OSSystemWork *) 0x027ffc00)->mRomHeader, (void *) 0x027ffa80, 0x160);
+    if (((OSSystemWork *) HW_PTR(0x027ffc00))->mWmBootBuf.mBootType != 2) {
+        MI_CpuCopy8(&((OSSystemWork *) HW_PTR(0x027ffc00))->mRomHeader, (void *) HW_PTR(0x027ffa80), 0x160);
     }
     p->mLockQueue.mHead = (p->mLockQueue.mTail = 0);
     p->mBusyQ.mHead = (p->mBusyQ.mTail = 0);
@@ -545,7 +399,7 @@ void CARDi_InitCommon(void) {
                     sizeof(gTaskThreadStack), p->mPriority);
     OS_WakeupThreadDirect(&p->mThread);
     PXI_SetFifoRecvCallback(11, (void (*)(u32 a, u32 b))CARDi_OnFifoRecv);
-    if (((OSSystemWork *) 0x027ffc00)->mWmBootBuf.mBootType == 2) {
+    if (((OSSystemWork *) HW_PTR(0x027ffc00))->mWmBootBuf.mBootType == 2) {
         return;
     }
     CARD_Enable(1);

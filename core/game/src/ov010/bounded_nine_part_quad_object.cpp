@@ -95,4 +95,5 @@ s32 BoundedNinePartQuadObject::Release() {
     return 1;
 }
 
-BoundedNinePartQuadObject::~BoundedNinePartQuadObject() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline BoundedNinePartQuadObject::~BoundedNinePartQuadObject() {}

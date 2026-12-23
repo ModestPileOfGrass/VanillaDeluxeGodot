@@ -34,7 +34,7 @@ public:
     void DrawModel();
     void ResetToStartPos();
     void InitModel();
-    static void *operator new(unsigned long size) {
+    static void *operator new(__SIZE_TYPE__ size) {
         return ForwardAllocFromCurrentHeap(size);
     }
     static void operator delete(void *memory) {

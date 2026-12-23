@@ -36,7 +36,7 @@ void LoadFileTableToObjVram(FileTableEntry *table) {
     offset = gObjVramLoadOffset;
     while (table->mFileId != FILE_TABLE_ENTRY_END_FILE_ID) {
         if (offset < 0x20000) {
-            loadedSize = LoadCompressedFileInto(table->mFileId, (void *) (offset + 0x6400000));
+            loadedSize = LoadCompressedFileInto(table->mFileId, (void *) (offset + HW_ADDR(0x6400000)));
             RefreshTileIndicesForOffset(table, offset >> 7);
         }
         table++;

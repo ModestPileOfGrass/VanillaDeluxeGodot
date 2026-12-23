@@ -15,54 +15,54 @@
 
 void GX_LoadBGPltt(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1 && size > 0x1c) {
-        MI_DmaCopy16(GXi_DmaId, src, (void *) (0x5000000 + offset), size);
+        MI_DmaCopy16(GXi_DmaId, src, (void *) (HW_ADDR(0x5000000) + offset), size);
     } else {
-        MIi_CpuCopy16(src, (void *) (0x5000000 + offset), size);
+        MIi_CpuCopy16(src, (void *) (HW_ADDR(0x5000000) + offset), size);
     }
 }
 
 void GXS_LoadBGPltt(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1 && size > 0x1c) {
-        MI_DmaCopy16(GXi_DmaId, src, (void *) (0x5000400 + offset), size);
+        MI_DmaCopy16(GXi_DmaId, src, (void *) (HW_ADDR(0x5000400) + offset), size);
     } else {
-        MIi_CpuCopy16(src, (void *) (0x5000400 + offset), size);
+        MIi_CpuCopy16(src, (void *) (HW_ADDR(0x5000400) + offset), size);
     }
 }
 
 void GX_LoadOBJPltt(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1 && size > 0x1c) {
-        MI_DmaCopy16(GXi_DmaId, src, (void *) (0x5000200 + offset), size);
+        MI_DmaCopy16(GXi_DmaId, src, (void *) (HW_ADDR(0x5000200) + offset), size);
     } else {
-        MIi_CpuCopy16(src, (void *) (0x5000200 + offset), size);
+        MIi_CpuCopy16(src, (void *) (HW_ADDR(0x5000200) + offset), size);
     }
 }
 
 void GXS_LoadOBJPltt(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1 && size > 0x1c) {
-        MI_DmaCopy16(GXi_DmaId, src, (void *) (0x5000600 + offset), size);
+        MI_DmaCopy16(GXi_DmaId, src, (void *) (HW_ADDR(0x5000600) + offset), size);
     } else {
-        MIi_CpuCopy16(src, (void *) (0x5000600 + offset), size);
+        MIi_CpuCopy16(src, (void *) (HW_ADDR(0x5000600) + offset), size);
     }
 }
 
 void GX_LoadOAM(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1 && size > 0x30) {
-        MI_DmaCopy32(GXi_DmaId, src, (void *) (0x7000000 + offset), size);
+        MI_DmaCopy32(GXi_DmaId, src, (void *) (HW_ADDR(0x7000000) + offset), size);
     } else {
-        MIi_CpuCopy32(src, (void *) (0x7000000 + offset), size);
+        MIi_CpuCopy32(src, (void *) (HW_ADDR(0x7000000) + offset), size);
     }
 }
 
 void GXS_LoadOAM(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1 && size > 0x30) {
-        MI_DmaCopy32(GXi_DmaId, src, (void *) (0x7000400 + offset), size);
+        MI_DmaCopy32(GXi_DmaId, src, (void *) (HW_ADDR(0x7000400) + offset), size);
     } else {
-        MIi_CpuCopy32(src, (void *) (0x7000400 + offset), size);
+        MIi_CpuCopy32(src, (void *) (HW_ADDR(0x7000400) + offset), size);
     }
 }
 
 void GXS_LoadOBJ(const void *src, u32 offset, u32 size) {
-    enum { SUB_OBJ_BASE_ADDRESS_TYPE } base = 0x6600000;
+    u32 base = HW_ADDR(0x6600000);  // PORT: was an enum variable
 
     if (GXi_DmaId != -1 && size > 0x30) {
         MI_DmaCopy32(GXi_DmaId, src, (void *) (base + offset), size);
@@ -72,7 +72,7 @@ void GXS_LoadOBJ(const void *src, u32 offset, u32 size) {
 }
 
 void GXS_LoadBG0Scr(const void *src, u32 offset, u32 size) {
-    u8 *p = G2S_GetBG0ScrPtr();
+    u8 *p = (u8 *) G2S_GetBG0ScrPtr();
 
     if (GXi_DmaId != -1 && size > 0x1c) {
         MI_DmaCopy16(GXi_DmaId, src, p + offset, size);
@@ -82,7 +82,7 @@ void GXS_LoadBG0Scr(const void *src, u32 offset, u32 size) {
 }
 
 void GX_LoadBG1Scr(const void *src, u32 offset, u32 size) {
-    u8 *p = G2_GetBG1ScrPtr();
+    u8 *p = (u8 *) G2_GetBG1ScrPtr();
 
     if (GXi_DmaId != -1 && size > 0x1c) {
         MI_DmaCopy16(GXi_DmaId, src, p + offset, size);
@@ -92,7 +92,7 @@ void GX_LoadBG1Scr(const void *src, u32 offset, u32 size) {
 }
 
 void GX_LoadBG2Scr(const void *src, u32 offset, u32 size) {
-    u8 *p = G2_GetBG2ScrPtr();
+    u8 *p = (u8 *) G2_GetBG2ScrPtr();
 
     if (GXi_DmaId != -1 && size > 0x1c) {
         MI_DmaCopy16(GXi_DmaId, src, p + offset, size);
@@ -102,7 +102,7 @@ void GX_LoadBG2Scr(const void *src, u32 offset, u32 size) {
 }
 
 void GXS_LoadBG2Scr(const void *src, u32 offset, u32 size) {
-    u8 *p = G2S_GetBG2ScrPtr();
+    u8 *p = (u8 *) G2S_GetBG2ScrPtr();
 
     if (GXi_DmaId != -1 && size > 0x1c) {
         MI_DmaCopy16(GXi_DmaId, src, p + offset, size);
@@ -112,7 +112,7 @@ void GXS_LoadBG2Scr(const void *src, u32 offset, u32 size) {
 }
 
 void GX_LoadBG3Scr(const void *src, u32 offset, u32 size) {
-    u8 *p = G2_GetBG3ScrPtr();
+    u8 *p = (u8 *) G2_GetBG3ScrPtr();
 
     if (GXi_DmaId != -1 && size > 0x1c) {
         MI_DmaCopy16(GXi_DmaId, src, p + offset, size);
@@ -122,7 +122,7 @@ void GX_LoadBG3Scr(const void *src, u32 offset, u32 size) {
 }
 
 void GXS_LoadBG3Scr(const void *src, u32 offset, u32 size) {
-    u8 *p = G2S_GetBG3ScrPtr();
+    u8 *p = (u8 *) G2S_GetBG3ScrPtr();
 
     if (GXi_DmaId != -1 && size > 0x1c) {
         MI_DmaCopy16(GXi_DmaId, src, p + offset, size);
@@ -132,7 +132,7 @@ void GXS_LoadBG3Scr(const void *src, u32 offset, u32 size) {
 }
 
 void GXS_LoadBG0Char(const void *src, u32 offset, u32 size) {
-    u8 *p = G2S_GetBG0CharPtr();
+    u8 *p = (u8 *) G2S_GetBG0CharPtr();
 
     if (GXi_DmaId != -1 && size > 0x30) {
         MI_DmaCopy32(GXi_DmaId, src, p + offset, size);
@@ -142,7 +142,7 @@ void GXS_LoadBG0Char(const void *src, u32 offset, u32 size) {
 }
 
 void GX_LoadBG1Char(const void *src, u32 offset, u32 size) {
-    u8 *p = G2_GetBG1CharPtr();
+    u8 *p = (u8 *) G2_GetBG1CharPtr();
 
     if (GXi_DmaId != -1 && size > 0x30) {
         MI_DmaCopy32(GXi_DmaId, src, p + offset, size);
@@ -159,16 +159,16 @@ void GX_BeginLoadBGExtPltt(void) {
     case 0:
         break;
     case 16:
-        gBgExtPaletteLoadBase = 0x06880000;
+        gBgExtPaletteLoadBase = HW_ADDR(0x06880000);
         gBgExtPaletteLoadBaseOffset = 0;
         break;
     case 64:
-        gBgExtPaletteLoadBase = 0x06894000;
+        gBgExtPaletteLoadBase = HW_ADDR(0x06894000);
         gBgExtPaletteLoadBaseOffset = 0x4000;
         break;
     case 32:
     case 96:
-        gBgExtPaletteLoadBase = 0x06890000;
+        gBgExtPaletteLoadBase = HW_ADDR(0x06890000);
         gBgExtPaletteLoadBaseOffset = 0;
         break;
     }
@@ -203,10 +203,10 @@ void GX_BeginLoadOBJExtPltt(void) {
     }
     switch (r) {
     case 32:
-        gObjExtPaletteLoadBase = 0x06890000;
+        gObjExtPaletteLoadBase = HW_ADDR(0x06890000);
         break;
     case 64:
-        gObjExtPaletteLoadBase = 0x06894000;
+        gObjExtPaletteLoadBase = HW_ADDR(0x06894000);
         break;
     }
 }
@@ -236,9 +236,9 @@ void GXS_BeginLoadBGExtPltt(void) {
 
 void GXS_LoadBGExtPltt(const void *src, u32 offset, u32 size) {
     if (GXi_DmaId != -1) {
-        MI_DmaCopy32Async(GXi_DmaId, src, (void *) (offset + 0x6898000), size, 0, 0);
+        MI_DmaCopy32Async(GXi_DmaId, src, (void *) (offset + HW_ADDR(0x6898000)), size, 0, 0);
     } else {
-        MIi_CpuCopy32(src, (void *) (offset + 0x6898000), size);
+        MIi_CpuCopy32(src, (void *) (offset + HW_ADDR(0x6898000)), size);
     }
 }
 
@@ -250,8 +250,8 @@ void GXS_EndLoadBGExtPltt(void) {
     sSubBGExtPltt = 0;
 }
 
+// PORT: writes the command port by name instead of through a pointer.
 void LoadOrWriteMatrix44(s32 a, s32 b, s32 c, s32 d, s32 e, s32 f, s32 g, MtxFx44 *h) {
-    vu32 *o;
     s64 n;
     s64 m;
     s32 l;
@@ -266,7 +266,6 @@ void LoadOrWriteMatrix44(s32 a, s32 b, s32 c, s32 d, s32 e, s32 f, s32 g, MtxFx4
     reg_CP_DIV_DENOM = (u32) c;
     if (g != 0) {
         reg_G3_MTX_MODE = 0;
-        o = &reg_G3_MTX_LOAD_4x4;
     }
     if (h != 0) {
         h->mRows[0].y = 0;
@@ -286,16 +285,16 @@ void LoadOrWriteMatrix44(s32 a, s32 b, s32 c, s32 d, s32 e, s32 f, s32 g, MtxFx4
     reg_CP_DIV_NUMER = 0x100000000000ULL;
     reg_CP_DIV_DENOM = (u32) (d - e);
     if (g != 0) {
-        *o = j;
-        *o = 0;
-        *o = 0;
-        *o = 0;
-        *o = 0;
-        *o = i;
-        *o = 0;
-        *o = 0;
-        *o = 0;
-        *o = 0;
+        reg_G3_MTX_LOAD_4x4 = j;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = i;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
     }
     if (h != 0) {
         h->mRows[0].x = j;
@@ -309,12 +308,12 @@ void LoadOrWriteMatrix44(s32 a, s32 b, s32 c, s32 d, s32 e, s32 f, s32 g, MtxFx4
     k = m * (e + d) + 0x80000000 >> 32;
     l = m * (s32) n + 0x80000000 >> 32;
     if (g != 0) {
-        *o = k;
-        *o = -f;
-        *o = 0;
-        *o = 0;
-        *o = l;
-        *o = 0;
+        reg_G3_MTX_LOAD_4x4 = k;
+        reg_G3_MTX_LOAD_4x4 = -f;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = l;
+        reg_G3_MTX_LOAD_4x4 = 0;
     }
     if (h != 0) {
         h->mRows[2].z = k;

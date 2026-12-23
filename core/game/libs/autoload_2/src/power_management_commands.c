@@ -404,7 +404,7 @@ u32 PMi_SetLCDPower(u32 sw, u32 led, u32 skip, u32 isSync) {
     switch (sw) {
         case 1:
             if (skip == 0) {
-                if (((OSSystemWork *) 0x027ffc00)->mVblankCount - PMi_LCDCount <= 7) {
+                if (((OSSystemWork *) HW_PTR(0x027ffc00))->mVblankCount - PMi_LCDCount <= 7) {
                     return 0;
                 }
             }
@@ -419,7 +419,7 @@ u32 PMi_SetLCDPower(u32 sw, u32 led, u32 skip, u32 isSync) {
             break;
         case 0:
             reg_GX_POWCNT &= ~1;
-            PMi_LCDCount = ((OSSystemWork *) 0x027ffc00)->mVblankCount;
+            PMi_LCDCount = ((OSSystemWork *) HW_PTR(0x027ffc00))->mVblankCount;
             if (led != 0) {
                 if (isSync != 0) {
                     PMi_SetLED(led);

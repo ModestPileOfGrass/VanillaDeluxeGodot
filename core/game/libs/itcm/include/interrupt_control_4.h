@@ -12,7 +12,7 @@ typedef struct OSIrqCallbackInfo {
     /* 08 */ u32 mArg;
 } OSIrqCallbackInfo;
 
-extern void (*gWordBase[22])(void);
+extern void (*gWordBase[0x1000])(void);  // PORT: the whole 0x4000 bytes of data TCM; code indexes past the table
 extern OSIrqCallbackInfo OSi_IrqCallbackInfo[];
 extern u16 OSi_IrqCallbackInfoIndex[];
 

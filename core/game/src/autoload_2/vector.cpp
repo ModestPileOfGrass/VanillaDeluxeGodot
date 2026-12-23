@@ -21,11 +21,11 @@ u32 AdvanceRandomState(u32 *state) {
     seed = *state;
     multiplier = 0x19660d;
     increment = 0x3c6ef35f;
-    asm {
-        umull seed, multiplier, seed, multiplier
-        adds increment, increment, seed
-        adc multiplier, multiplier, increment
-    }
+    // PORT: was umull, adds, adc. The sum's carry goes into the high word together with the sum itself.
+    u64 product = (u64) seed * multiplier;
+    u64 sum = (u64) increment + (u32) product;
+    increment = (u32) sum;
+    multiplier = (u32) (product >> 32) + increment + (u32) (sum >> 32);
     *state = multiplier;
     return multiplier;
 }

@@ -1,0 +1,96 @@
+// Private to core/platform and core/tests. Everything else uses hw.h.
+//
+// Two kinds of files live here:
+//   sys_*.cpp   built like the game (its headers, its compiler settings): the SDK functions that were assembly or
+//               talked to hardware or to the second CPU
+//   host_*.cpp  built like a normal Windows program: stacks, crash reports, 64-bit division
+#pragma once
+#include "hw.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// ---------------------------------------------------------------- host_win.cpp
+typedef struct HostFiber HostFiber;
+void host_fibers_begin(void);                                    // the calling thread becomes the host
+HostFiber *host_fiber_create(void (*entry)(void *), void *arg);  // 1 MB stack, fully committed
+void host_fiber_delete(HostFiber *fiber);
+void host_fiber_switch(HostFiber *fiber);                        // NULL = the host
+HostFiber *host_fiber_current(void);                             // NULL = the host
+void host_install_division_fix(void);
+void host_print_stack(const char *reason);
+void host_install_crash_reports(void);  // test programs only
+void hw_panic(const char *fmt, ...);                             // reports and ends the program
+extern void (*hw_panic_hook)(const char *text);                  // called first, may not return
+void host_clock(int out[7]);                                     // year month day weekday hour minute second
+void host_name_of(const void *address, char *out, int size);     // function name, for reports
+
+// ---------------------------------------------------------------- sys_irq.cpp: interrupts and threads
+void irq_raise(uint32_t mask);       // sets the request bits, does not run anything
+void irq_poll(void);                 // game side: runs handlers that are due
+void game_start(void (*entry)(void *));  // prepares the first game stack
+void game_run(void);                 // host side: runs the game until it is idle again
+int game_is_running(void);           // 1 on a game stack
+void game_shutdown(void);
+extern uint32_t hw_idle_yields;      // times the game gave control back
+
+// ---------------------------------------------------------------- sys_memory.cpp
+void dma_on_hblank(void);
+void dma_on_vblank(void);
+void hw_rom_read(uint32_t offset, void *dst, uint32_t size);
+extern const uint8_t *hw_rom;
+extern uint32_t hw_rom_size;
+
+// ---------------------------------------------------------------- sys_services.cpp: the second CPU
+void services_reset(void);
+void services_frame(uint32_t pad_bits, int touch_x, int touch_y);
+extern uint8_t hw_save[0x2000];      // the 8 KB save chip
+extern int hw_save_writes;           // counts writes
+extern int hw_fixed_clock;           // 1 = the clock starts at a fixed date and follows hw_frame (tests)
+
+// ---------------------------------------------------------------- sys_overlay.cpp
+typedef struct OverlayGroup {
+    int id;                          // overlay number, -1 = the part that is always loaded
+    unsigned char *data_begin, *data_end, *bss_begin, *bss_end;
+    void (**ctors_begin)(void), (**ctors_end)(void);
+} OverlayGroup;
+extern const OverlayGroup hw_groups[];  // written by build.py
+extern const int hw_group_count;
+void overlays_boot(void);            // keeps or restores the initial data of every group
+void overlay_restore(int id);        // fresh .data, zero .bss
+void overlay_run_constructors(int id);
+void overlay_run_destructors(int id);
+
+// ---------------------------------------------------------------- sys_boot.cpp
+extern int hw_no_draw;               // 1 = hw_step skips the picture (faster tests)
+void gfx2d_frame_end(void);           // see gfx2d.h
+extern int hw_line;                  // current scanline, 0..262
+uint64_t hw_ticks(void);             // SDK ticks since boot (64 bus cycles each)
+
+// ---------------------------------------------------------------- sys_state.cpp
+const char *state_check_heaps(void);  // NULL = intact
+int state_scene(void);               // the game's number of the running scene (process kind)
+int state_turn(void);                // finished turns of the main loop
+int state_power_on_done(void);       // 1 once the main loop runs
+void state_set_level_random(uint32_t shared, uint32_t particle);
+// One value per column of kStateColumns. player = 0 when the player does not exist (its columns are then not filled).
+typedef enum { STATE_DEC, STATE_HEX, STATE_HEX8, STATE_FUNC } StateFormat;
+typedef struct StateColumn {
+    const char *name;
+    StateFormat format;
+    int player;
+} StateColumn;
+extern const StateColumn state_columns[];
+extern const int state_column_count;
+int state_read(int *values);         // returns 1 when the player exists
+
+// ---------------------------------------------------------------- for the host, optional exports
+const char *hw_state_json(void);
+const uint8_t *hw_save_get(uint32_t *size);
+int hw_save_set(const uint8_t *data, uint32_t size);
+void hw_shutdown(void);
+
+#ifdef __cplusplus
+}
+#endif

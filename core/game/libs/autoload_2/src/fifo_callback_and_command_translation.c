@@ -76,7 +76,7 @@ void PXI_InitFifo(void) {
     s32 n;
     u32 k;
     s32 j;
-    OSSystemWork *w = (OSSystemWork *) 0x027ffc00;
+    OSSystemWork *w = (OSSystemWork *) HW_PTR(0x027ffc00);
 
     s = OS_DisableInterrupts();
     if (FifoCtrlInit == 0) {
@@ -85,34 +85,17 @@ void PXI_InitFifo(void) {
         for (i = 0; i < 32; i++) {
             FifoRecvCallbackTable[i] = 0;
         }
-        reg_PXI_SUBP_FIFO_CNT = 0xc408;
         OS_ResetRequestIrqMask(0x40000);
         OS_SetIrqFunction(0x40000, (void (*)(u32))PXIi_HandlerRecvFifoNotEmpty);
         OS_EnableIrqMask(0x40000);
-        j = 0;
-        for (;;) {
-            k = reg_PXI_SUBPINTF & 15;
-            reg_PXI_SUBPINTF = k << 8;
-            if (k == 0 && j > 4) {
-                break;
-            }
-            n = 1000;
-            while ((reg_PXI_SUBPINTF & 15) == k) {
-                if (n <= 0) {
-                    j = 0;
-                    break;
-                }
-                n--;
-            }
-            j++;
-        }
+        // PORT: the start-up handshake with the second CPU is gone.
     }
     OS_RestoreInterrupts(s);
 }
 
 void PXI_SetFifoRecvCallback(s32 fifotag, void (*callback)(u32 fifotag, u32 callback)) {
     u32 s = OS_DisableInterrupts();
-    OSSystemWork *w = (OSSystemWork *) 0x027ffc00;
+    OSSystemWork *w = (OSSystemWork *) HW_PTR(0x027ffc00);
 
     FifoRecvCallbackTable[fifotag] = (void (*)(u32, u32, u32)) callback;
     if (callback != 0) {

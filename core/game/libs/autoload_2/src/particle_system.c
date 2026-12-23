@@ -2128,11 +2128,11 @@ SPLManager *SPLManager_Create(void *(*alloc)(u32), s32 maxEmitters, s32 maxParti
                               u16 maxPolyId) {
     SPLManager *m;
     s32 i;
-    void *p;
-    void *q;
+    u8 *p;  // PORT: was void *
+    u8 *q;
     s32 j;
 
-    m = alloc(76);
+    m = (SPLManager *) alloc(76);  // PORT: cast
     MI_CpuFill8(m, 0, 76);
     m->mMaxEmitters = maxEmitters;
     m->mMaxParticles = maxParticles;
@@ -2151,16 +2151,16 @@ SPLManager *SPLManager_Create(void *(*alloc)(u32), s32 maxEmitters, s32 maxParti
     m->mUnk_1c.mFront = 0;
     m->mMiscPolygonAttr = 0;
     m->mCurrentCycle = 0;
-    p = alloc(maxEmitters * 164);
+    p = (u8 *) alloc(maxEmitters * 164);
     MI_CpuFill8(p, 0, maxEmitters * 164);
     for (i = 0; i < maxEmitters; i++) {
-        SPLList_PushFront(&m->mUnk_10, p);
+        SPLList_PushFront(&m->mUnk_10, (ParticleInstance *) p);
         p = p + 164;
     }
-    q = alloc(maxParticles * 68);
+    q = (u8 *) alloc(maxParticles * 68);
     MI_CpuFill8(q, 0, maxParticles * 68);
     for (j = 0; j < maxParticles; j++) {
-        SPLList_PushFront(&m->mUnk_1c, q);
+        SPLList_PushFront(&m->mUnk_1c, (ParticleInstance *) q);
         q = q + 68;
     }
     m->mResources = 0;
@@ -2182,7 +2182,7 @@ void SPLManager_LoadResources(SPLManager *mgr, ParticleFileHeader *data) {
     mgr->mResCount = data->mResCount;
     mgr->mTexCount = data->mTexCount;
     o = 32;
-    mgr->mResources = mgr->mUnk_00(mgr->mResCount << 5);
+    mgr->mResources = (ParticleResource *) mgr->mUnk_00(mgr->mResCount << 5);
     MI_CpuFill8(mgr->mResources, 0, mgr->mResCount << 5);
     for (i = 0; i < mgr->mResCount; i++) {
         e = &mgr->mResources[i];
@@ -2221,7 +2221,7 @@ void SPLManager_LoadResources(SPLManager *mgr, ParticleFileHeader *data) {
         }
         e->mBehaviorCount = h.mHasGravity + h.mHasRandomMotion + h.mHasMagnet + h.mHasSpin + h.mHasCollisionPlane + h.mHasConvergence;
         if (e->mBehaviorCount != 0) {
-            e->mBehaviors = mgr->mUnk_00(e->mBehaviorCount << 3);
+            e->mBehaviors = (Unk0204ff64G *) mgr->mUnk_00(e->mBehaviorCount << 3);
             q = (u32 *) e->mBehaviors;
             if (h.mHasGravity != 0) {
                 q[1] = (u32) ((u8 *) data + o);
@@ -2262,7 +2262,7 @@ void SPLManager_LoadResources(SPLManager *mgr, ParticleFileHeader *data) {
             e->mBehaviors = 0;
         }
     }
-    mgr->mTextures = mgr->mUnk_00(mgr->mTexCount * 20);
+    mgr->mTextures = (ParticleTexture *) mgr->mUnk_00(mgr->mTexCount * 20);
     MI_CpuFill8(mgr->mTextures, 0, mgr->mTexCount * 20);
     for (i = 0; i < mgr->mTexCount; i++) {
         g = &mgr->mTextures[i];
@@ -2541,7 +2541,7 @@ void RestoreSoundHeapBaseState(void) {
 }
 
 void RestoreSoundHeapStateBy(s32 a) {
-    void *h = gSndHeap;
+    NNSSndHeap *h = (NNSSndHeap *) gSndHeap;  // PORT: was void *
 
     if (h != 0) {
         gCurrentSoundHeapState -= a;

@@ -58,7 +58,7 @@ public:
     BOOL TryGetNodeMatrix(s32 nodeIndex, MtxFx43 *matrixOut);
     BOOL TryGetNodePosition(s32 nodeIndex, Vector *nodePosition);
     BOOL TryRestoreNodeMatrix(s32 nodeIndex);
-    static void *operator new(unsigned long size);
+    static void *operator new(__SIZE_TYPE__ size);
 
     /* 04 */ NNSG3dRenderObj mRenderObject;
     /* 58 */ NNSG3dResMdl *mModelResource;

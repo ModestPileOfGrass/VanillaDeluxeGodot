@@ -11,7 +11,7 @@
 #include "parent_start_and_heap_forwarding.h"
 #include "particle_system.h"
 
-extern "C" u16 gExchangeHandlerMask = 1;
+u16 gExchangeHandlerMask = 1;  // PORT: C++ linkage, as in the header
 
 static inline BOOL IsConnectionActive() {
     return gConnectionState != 0 && gConnectionState != CONNECTION_STATE_SHUT_DOWN;

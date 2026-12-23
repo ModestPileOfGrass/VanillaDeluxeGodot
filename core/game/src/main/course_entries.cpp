@@ -16,18 +16,18 @@
 #include "main/remembered_game_state.h"
 #include "timing.h"
 
-extern "C" s32 gSeqIdOverride = 0x1e;
-extern "C" u8 gSlotSkipFlagMasks[4] = {4, 2, 0, 0};
-extern "C" u8 gEntranceTypeValues[24] = {0,   0,   5,   1,   2,    3,    4,    6,    7,   8,    9, 0xa,
+s32 gSeqIdOverride = 0x1e;  // PORT: C++ linkage, as in the header
+u8 gSlotSkipFlagMasks[4] = {4, 2, 0, 0};  // PORT: C++ linkage, as in the header
+u8 gEntranceTypeValues[24] = {0,   0,   5,   1,   2,    3,    4,    6,    7,   8,    9, 0xa,  // PORT: C++ linkage, as in the header
                                          0xb, 0xc, 0xe, 0xf, 0x11, 0x12, 0x13, 0x14, 0xd, 0x10, 0, 0};
 
-extern "C" const u8 gStuckWatchModeByFlatItem[188] = {
+const u8 gStuckWatchModeByFlatItem[188] = {  // PORT: C++ linkage, as in the header
     1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 2, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 2,
     2, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1,
     1, 1, 1, 1, 2, 2, 1, 2, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1,
     1, 1, 1, 0, 0, 1, 1, 1, 2, 0, 2, 0, 1, 0, 0, 1, 1, 0, 0, 1, 2, 1, 1, 0, 1, 1, 1, 0, 1, 2, 1, 1, 1, 2, 0, 1, 0, 1,
     1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 2, 1, 1, 1, 0, 2, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-extern "C" s32 gEntranceTypeOffsets[22][4] = {{0, -65536, 0x8000, 0},
+s32 gEntranceTypeOffsets[22][4] = {{0, -65536, 0x8000, 0},  // PORT: C++ linkage, as in the header
                                               {0, 0, 0x8000, 0},
                                               {0x10000, -65536, 0, 0},
                                               {0x10000, -131072, 0, 0},

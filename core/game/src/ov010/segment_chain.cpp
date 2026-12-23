@@ -291,7 +291,8 @@ s32 SegmentChain::Release() {
     return 1;
 }
 
-SegmentChain::~SegmentChain() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline SegmentChain::~SegmentChain() {}
 
 s32 ComputeSegmentLengthSum(void *unusedArgument, ChainSegment *segment, ChainSegment *segmentsEnd) {
     s32 total = 0;

@@ -5,35 +5,11 @@
 #include "arm_fifo_messaging.h"
 #include "registers.h"
 
+// PORT: the FIFO between the two CPUs is a queue in core/platform. It never fails; -4 means empty.
+int hw_pxi_receive(u32 *word);
+
 static inline s32 func_01ffa7ec_inline1(u32 *p) {
-    u32 c;
-    if (reg_PXI_SUBP_FIFO_CNT & 0x4000) {
-        reg_PXI_SUBP_FIFO_CNT |= 0xc000;
-        return -3;
-    }
-    c = OS_DisableInterrupts();
-    if (reg_PXI_SUBP_FIFO_CNT & 0x100) {
-        OS_RestoreInterrupts(c);
-        return -4;
-    }
-    *p = reg_PXI_RECV_FIFO;
-    OS_RestoreInterrupts(c);
-    return 0;
-}
-static inline s32 func_01ffa7ec_inline2(u32 v) {
-    u32 c;
-    if (reg_PXI_SUBP_FIFO_CNT & 0x4000) {
-        reg_PXI_SUBP_FIFO_CNT |= 0xc000;
-        return -1;
-    }
-    c = OS_DisableInterrupts();
-    if (reg_PXI_SUBP_FIFO_CNT & 2) {
-        OS_RestoreInterrupts(c);
-        return -2;
-    }
-    reg_PXI_SEND_FIFO = v;
-    OS_RestoreInterrupts(c);
-    return 0;
+    return hw_pxi_receive(p) ? 0 : -4;
 }
 void PXIi_HandlerRecvFifoNotEmpty(void) {
     PxiWord a;
@@ -55,11 +31,7 @@ void PXIi_HandlerRecvFifoNotEmpty(void) {
             FifoRecvCallbackTable[d](d, a.mData, a.mErr);
             continue;
         }
-        if (a.mErr) {
-            continue;
-        }
-        a.mErr = 1;
-        func_01ffa7ec_inline2(a.mWhole);
+        // PORT: the original sends the word back as an error here. Nobody would read it.
     }
 }
 

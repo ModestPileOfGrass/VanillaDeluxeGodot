@@ -90,7 +90,7 @@ static inline s32 ComputeAbsoluteTouchPosX(TouchPoint *touchPoint) {
     return absPosX;
 }
 
-inline Ribbon::Ribbon() {
+__attribute__((used)) inline Ribbon::Ribbon() {  // PORT: always written, ribbon_scene.cpp calls it
     mStatus = 0;
 }
 

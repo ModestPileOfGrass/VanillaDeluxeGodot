@@ -159,23 +159,23 @@ inline SubScreenPanelVoidNoArgFn SubScreenPanel::HandlerForGroup1(s32 use) {
     return use == HANDLER_SHRINK_MOSAIC ? &SubScreenPanel::ShrinkMosaic : &SubScreenPanel::ReloadBg3ScreenAtFullMosaic;
 }
 u32 gBoxStateTimers[2];
-extern "C" const u16 gStoredPowerCreateKinds[6] = {0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x0};
+const u16 gStoredPowerCreateKinds[6] = {0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x0};  // PORT: C++ linkage, as in the header
 OamSourceEntry *gSlotCharacterMarkerEntries[2] = {gSlotCharacterMarkerEntry0, gSlotCharacterMarkerEntry1};
-extern "C" const u16 gPickedCreateKinds[6] = {0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f};
-extern "C" const u32 gStoredPowerCreateParams[5] = {0x1088, 0x1089, 0x108b, 0x1099, 0x1085};
+const u16 gPickedCreateKinds[6] = {0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f};  // PORT: C++ linkage, as in the header
+const u32 gStoredPowerCreateParams[5] = {0x1088, 0x1089, 0x108b, 0x1099, 0x1085};  // PORT: C++ linkage, as in the header
 u32 gBoxStates[2];
-extern "C" const s32 gPickLimitsMoreCoinsGoalCount10[18] = {0x3, 0xa,  0xe,  0xf, 0x10, 0x10, 0x3,  0x8,  0xc,
+const s32 gPickLimitsMoreCoinsGoalCount10[18] = {0x3, 0xa,  0xe,  0xf, 0x10, 0x10, 0x3,  0x8,  0xc,  // PORT: C++ linkage, as in the header
                                                             0xe, 0x10, 0x10, 0x8, 0xe,  0xf,  0x10, 0x10, 0x10};
-extern "C" const s32 gPickLimitsFewerCoinsGoalCount5[18] = {0x2, 0x6, 0xb,  0xd, 0x10, 0x10, 0x1, 0x3, 0x6,
+const s32 gPickLimitsFewerCoinsGoalCount5[18] = {0x2, 0x6, 0xb,  0xd, 0x10, 0x10, 0x1, 0x3, 0x6,  // PORT: C++ linkage, as in the header
                                                             0x9, 0xd, 0x10, 0x0, 0x0,  0x2,  0x4, 0x8, 0x10};
 u32 gIsCheckpointFlagDefeated;
-extern "C" const s32 gPickLimitsFewerCoinsGoalCount3[12] = {0x1, 0x3, 0x8, 0xa, 0xd, 0x10,
+const s32 gPickLimitsFewerCoinsGoalCount3[12] = {0x1, 0x3, 0x8, 0xa, 0xd, 0x10,  // PORT: C++ linkage, as in the header
                                                             0x0, 0x0, 0x2, 0x4, 0x8, 0x10};
 u8 gStarCoinPulseFlags;
 s32 gLastNonNegativeSlotProgress[2];
-extern "C" const s32 gRememberedMarkerLinearCoefficients[3] = {0x0, 0x83, 0x42};
-extern "C" const s32 gPickLimitsEqualCoins[6] = {0x2, 0x9, 0xc, 0xd, 0x10, 0x10};
-extern "C" const u8 gSubBg1PaletteOffsets[28] = {0x0,  0x4,  0x6,  0x8,  0xa,  0xc,  0xe,  0x10, 0x12, 0x14,
+const s32 gRememberedMarkerLinearCoefficients[3] = {0x0, 0x83, 0x42};  // PORT: C++ linkage, as in the header
+const s32 gPickLimitsEqualCoins[6] = {0x2, 0x9, 0xc, 0xd, 0x10, 0x10};  // PORT: C++ linkage, as in the header
+const u8 gSubBg1PaletteOffsets[28] = {0x0,  0x4,  0x6,  0x8,  0xa,  0xc,  0xe,  0x10, 0x12, 0x14,  // PORT: C++ linkage, as in the header
                                                  0x16, 0x18, 0x1a, 0x1c, 0x1e, 0x1c, 0x1a, 0x18, 0x16, 0x14,
                                                  0x12, 0x10, 0xe,  0xc,  0xa,  0x8,  0x6,  0x4};
 SubScreenPanel::SubScreenPanel() {}
@@ -306,11 +306,11 @@ void SubScreenPanel::AdvanceButtonState(s32 slot) {
     (this->*buttonStateHandlers[mButtonState[slot]])(slot);
 }
 
-extern "C" const s32 gPickLimitsFewerCoinsGoalCount10[18] = {0x2, 0x6, 0xb,  0xd, 0x10, 0x10, 0x1, 0x3, 0x6,
+const s32 gPickLimitsFewerCoinsGoalCount10[18] = {0x2, 0x6, 0xb,  0xd, 0x10, 0x10, 0x1, 0x3, 0x6,  // PORT: C++ linkage, as in the header
                                                              0x9, 0xd, 0x10, 0x0, 0x0,  0x2,  0x4, 0x8, 0x10};
 u8 gSubBg3ScreenIndex;
-extern "C" const u32 gPickedCreateParams[6] = {0x1099, 0x1088, 0x1089, 0x108b, 0x1081, 0x1085};
-extern "C" const s32 gPickLimitsMoreCoinsGoalCount3[12] = {0x3, 0xa, 0xe, 0xf,  0x10, 0x10,
+const u32 gPickedCreateParams[6] = {0x1099, 0x1088, 0x1089, 0x108b, 0x1081, 0x1085};  // PORT: C++ linkage, as in the header
+const s32 gPickLimitsMoreCoinsGoalCount3[12] = {0x3, 0xa, 0xe, 0xf,  0x10, 0x10,  // PORT: C++ linkage, as in the header
                                                            0x8, 0xe, 0xf, 0x10, 0x10, 0x10};
 u32 gBoxYOffsets[2];
 u16 gBoxAngles[2];
@@ -539,8 +539,8 @@ void SubScreenPanel::DrawByButtonState(s32 slot) {
 
 OamSourceEntry *gProgressMarkerEntriesByCharacter[2] = {gProgressMarkerEntriesCharacterZero,
                                                         gProgressMarkerEntriesCharacterOne};
-extern "C" const u32 gSubScreenPanelBg3FileIds[5] = {0x755, 0x757, 0x756, 0x758, 0x759};
-extern "C" const u32 gCollectiblePulseScales[20] = {0x10cc, 0x1198, 0x1264, 0x1330, 0x13fc, 0x14c8, 0x1594,
+const u32 gSubScreenPanelBg3FileIds[5] = {0x755, 0x757, 0x756, 0x758, 0x759};  // PORT: C++ linkage, as in the header
+const u32 gCollectiblePulseScales[20] = {0x10cc, 0x1198, 0x1264, 0x1330, 0x13fc, 0x14c8, 0x1594,  // PORT: C++ linkage, as in the header
                                                     0x1660, 0x172c, 0x17f8, 0x17f8, 0x172c, 0x1660, 0x1594,
                                                     0x14c8, 0x13fc, 0x1330, 0x1264, 0x1198, 0x10cc};
 void SubScreenPanel::DrawPanelOrBoxAndProgressBar(s32 slot) {
@@ -1216,10 +1216,10 @@ void SubScreenPanel::AdvanceMosaicTransition() {
     (this->*mosaicHandlers[mMosaicState - 1])();
 }
 
-extern "C" const s32 gPickLimitsMoreCoinsGoalCount5[18] = {0x3, 0xa,  0xe,  0xf, 0x10, 0x10, 0x3,  0x8,  0xc,
+const s32 gPickLimitsMoreCoinsGoalCount5[18] = {0x3, 0xa,  0xe,  0xf, 0x10, 0x10, 0x3,  0x8,  0xc,  // PORT: C++ linkage, as in the header
                                                            0xe, 0x10, 0x10, 0x8, 0xe,  0xf,  0x10, 0x10, 0x10};
 OamSourceEntry *gLivesDigitEntriesByCharacter[2] = {gLivesDigitEntriesCharacterZero, gLivesDigitEntriesCharacterOne};
-extern "C" const u16 gSubBg1CycleTiles[4] = {0x80e0, 0x80e1, 0x8100, 0x8101};
+const u16 gSubBg1CycleTiles[4] = {0x80e0, 0x80e1, 0x8100, 0x8101};  // PORT: C++ linkage, as in the header
 PlaneVector gBoxScales[2];
 PlaneVector gBoxScaleByState[4] = {
     PlaneVector(0x1000, 0x1000),
@@ -1360,7 +1360,7 @@ void SubScreenPanel::CycleSubBg1ScreenAndPalette() {
         } else {
             mPaletteTimer = SUB_SCREEN_PANEL_PALETTE_STEP_FRAMES;
         }
-        MI_CpuCopy8((void *) (gSubBg1PaletteOffsets[mPaletteIndex] + 0x05000500), (void *) (0x05000400 + 0x102), 2);
+        MI_CpuCopy8((void *) (gSubBg1PaletteOffsets[mPaletteIndex] + HW_ADDR(0x05000500)), HW_PTR(0x05000400 + 0x102), 2);
     }
 }
 

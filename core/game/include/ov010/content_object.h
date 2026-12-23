@@ -154,7 +154,7 @@ public:
     /* 3f4 */ ChildBlockParent *mParent;
     /* 3f8 */ ModelRenderAnimation mModelAndAnimation;
     /* 4a0 */ ModelRender mModelRender;
-    /* 530 */ TileBoundsRecord mTopBounds;
+    /* 530 */ TileBoundsRecordMember mTopBounds;
     /* 53c */ ContentObjectFn mHandlerFunc;
     /* 544 */ struct SlotPlayer *mCollisionObject;
     /* 548 */ Vector mModelScale;

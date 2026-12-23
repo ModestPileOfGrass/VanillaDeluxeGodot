@@ -448,7 +448,8 @@ void BgVBlankWriter::RequestVBlankWrite(s32 nextWrite) {
 }
 
 static inline SubBg2Control ReadSubBg2Control() {
-    volatile SubBg2Control &subBg2Control = *(volatile SubBg2Control *) &reg_G2S_DB_BG2CNT;
+    SubBg2Control subBg2Control;  // PORT: no copy constructor from volatile
+    subBg2Control.mRaw = reg_G2S_DB_BG2CNT;
     return subBg2Control;
 }
 
@@ -457,12 +458,13 @@ BOOL BgVBlankWriter::TryContinueVBlankWrite() {
         case VBLANK_WRITE_SAVE_PALETTES_AND_CONTROL:
             CopyBgPalettesAndFlush();
             UploadSubBgPalette();
-        case VBLANK_WRITE_SAVE_CONTROL:
+        case VBLANK_WRITE_SAVE_CONTROL: {  // PORT: braces, a jump may not skip an initializer
             SubBg2Control subBg2Control = ReadSubBg2Control();
             mSavedSubBg2Control = subBg2Control;
             reg_G2S_DB_BG2CNT =
                 mSavedSubBg2Control.mUnk_07 << 7 | reg_G2S_DB_BG2CNT & 0x43 | 0x600 | mSavedSubBg2Control.mUnk_02 << 2;
             break;
+        }
         case VBLANK_WRITE_RESTORE_PALETTES_CONTROL:
             UploadMainAndSubBgPalettes();
         case VBLANK_WRITE_RESTORE_CONTROL:

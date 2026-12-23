@@ -51,7 +51,7 @@ void G3X_Reset(void) {
 
 // Writes 128 zero words to the geometry FIFO, then waits for the geometry engine.
 void G3X_ClearFifo(void) {
-    GXi_NopClearFifo128_(&reg_G3X_GXFIFO);
+    GXi_NopClearFifo128_((void *) &reg_G3X_GXFIFO);
     while (reg_G3X_GXSTAT & 0x8000000) {
     }
 }
@@ -119,7 +119,7 @@ s32 G3X_GetClipMtx(void *dest) {
     if (reg_G3X_GXSTAT & 0x8000000) {
         return -1;
     }
-    MI_Copy64B((const void *) 0x4000640, dest);
+    MI_Copy64B((const void *) HW_PTR(0x04000640), dest);
     return 0;
 }
 
@@ -128,17 +128,17 @@ s32 G3X_GetVectorMtx(void *dest) {
     if (reg_G3X_GXSTAT & 0x8000000) {
         return -1;
     }
-    MI_Copy36B((const void *) 0x4000680, dest);
+    MI_Copy36B((const void *) HW_PTR(0x04000680), dest);
     return 0;
 }
 
 // Copies the 8 words of fogTable to the fog table registers.
 void G3X_SetFogTable(const void *fogTable) {
-    MI_Copy32B(fogTable, (void *) 0x4000360);
+    MI_Copy32B(fogTable, (void *) HW_PTR(0x04000360));
 }
 
 void G3X_SetToonTable(const u16 *toonTable) {
-    MIi_CpuCopy16(toonTable, (void *) 0x4000380, 0x40);
+    MIi_CpuCopy16(toonTable, (void *) HW_PTR(0x04000380), 0x40);
 }
 
 void G3X_SetClearColor(u32 rgb, u32 alpha, u16 depth, u32 polygonID, s32 fog) {

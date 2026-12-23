@@ -15,7 +15,7 @@ enum {
 
 // memset lives here, with a size_t size, so that small memset(p, 0, n) calls are written out inline as stores or a
 // byte loop.
-typedef unsigned long size_t;
+typedef __SIZE_TYPE__ size_t;  // PORT: unsigned int on 32-bit PC
 
 // Output cursor of the formatter: room left, next write position, start of the output.
 typedef struct dst_string {

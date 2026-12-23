@@ -78,10 +78,7 @@ void InitHaltScreen(void) {
 }
 
 void BusyLoopUntilVBlankStart(void) {
-    while ((s32) reg_GX_VCOUNT >= 192) {
-    }
-    while ((s32) reg_GX_VCOUNT < 192) {
-    }
+    hw_wait_vblank();  // PORT: was two loops on the line counter
 }
 
 void UpdateHaltScreen(void) {
@@ -417,7 +414,7 @@ void UpdateSleep(void) {
     flags = gSleepFlags;
     hasHighFlags = (flags & ~0x1f) != 0;
     isLcdCutMode = (flags & 0x1f) != 0;
-    buttonXyBits = ((OSSystemWork *) 0x027ffc00)->mButtonXY;
+    buttonXyBits = ((OSSystemWork *) HW_PTR(0x027ffc00))->mButtonXY;
     amountPerCall = gSleepIrqsPerFrame;
     hasButtonXyTopBit = (buttonXyBits & 0x8000) >> 15;
     if (sleepState == 0 && hasButtonXyTopBit != 0 && !hasHighFlags) {

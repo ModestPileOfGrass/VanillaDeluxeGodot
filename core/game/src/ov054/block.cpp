@@ -70,11 +70,11 @@ inline BlockFn Block::AdvanceActivateFunc() {
     return &Block::AdvanceActivate;
 }
 ProcessKindRecord gRedTileSwitchRecord = {{CreateRedTileSwitch, 0xf7, 0x65}, NULL};
-extern "C" const TileBoundsRecord gBlockZeroBoundsRecord = {0, 0, 0};
+const TileBoundsRecord gBlockZeroBoundsRecord = {0, 0, 0};  // PORT: C++ linkage, as in the header
 ProcessKindRecord gBlueSwitchRecord = {{CreateBlueSwitch, 0xf4, 0x62}, NULL};
-extern "C" const u16 gBlockTileImageIndices[4] = {0xa, 0xb, 0xc, 0xd};
-extern "C" const u16 gHoldTimerStartValues[10] = {0, 0x165, 0x56, 0xab, 0x50, 0x64, 0x78, 0x8c, 0xb4, 0};
-extern "C" const u16 gBlockSequenceImageIndices[12] = {0, 1, 2, 0, 3, 4, 5, 0, 6, 7, 8, 0};
+const u16 gBlockTileImageIndices[4] = {0xa, 0xb, 0xc, 0xd};  // PORT: C++ linkage, as in the header
+const u16 gHoldTimerStartValues[10] = {0, 0x165, 0x56, 0xab, 0x50, 0x64, 0x78, 0x8c, 0xb4, 0};  // PORT: C++ linkage, as in the header
+const u16 gBlockSequenceImageIndices[12] = {0, 1, 2, 0, 3, 4, 5, 0, 6, 7, 8, 0};  // PORT: C++ linkage, as in the header
 ProcessKindRecord gRedSwitchRecord = {{CreateRedSwitch, 0xf6, 0x64}, NULL};
 const BoundsContactFn gBlockBottomCallbackByOrientation[2] = {NULL, (BoundsContactFn) ResolveBlockPlayerContact};
 Process *CreateBlock(void) {

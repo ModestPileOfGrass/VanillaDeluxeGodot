@@ -1,3 +1,4 @@
+// PORT: both functions write the load ports by name instead of through a pointer.
 #include "geometry_engine_setup.h"
 #include "fixed_vector_math_4.h"
 #include "registers.h"
@@ -14,12 +15,10 @@ void G3i_OrthoW_(s32 top, s32 bottom, s32 left, s32 right, s32 nearPlane, s32 fa
     s32 xScale;
     s32 yScale;
     s32 zScale;
-    vu32 *fifo;
 
     FX_InvAsync(right - left);
     if (draw != 0) {
         reg_G3_MTX_MODE = 0;
-        fifo = &reg_G3_MTX_LOAD_4x4;
     }
     if (mtx != 0) {
         mtx->mRows[0].y = 0;
@@ -41,11 +40,11 @@ void G3i_OrthoW_(s32 top, s32 bottom, s32 left, s32 right, s32 nearPlane, s32 fa
     }
     xScale = ((invWidth << 13) + 0x80000000) >> 32;
     if (draw != 0) {
-        *fifo = xScale;
-        *fifo = 0;
-        *fifo = 0;
-        *fifo = 0;
-        *fifo = 0;
+        reg_G3_MTX_LOAD_4x4 = xScale;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
     }
     if (mtx != 0) {
         mtx->mRows[0].x = xScale;
@@ -58,11 +57,11 @@ void G3i_OrthoW_(s32 top, s32 bottom, s32 left, s32 right, s32 nearPlane, s32 fa
     }
     yScale = ((invHeight << 13) + 0x80000000) >> 32;
     if (draw != 0) {
-        *fifo = yScale;
-        *fifo = 0;
-        *fifo = 0;
-        *fifo = 0;
-        *fifo = 0;
+        reg_G3_MTX_LOAD_4x4 = yScale;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
+        reg_G3_MTX_LOAD_4x4 = 0;
     }
     if (mtx != 0) {
         mtx->mRows[1].y = yScale;
@@ -73,8 +72,8 @@ void G3i_OrthoW_(s32 top, s32 bottom, s32 left, s32 right, s32 nearPlane, s32 fa
     }
     zScale = ((invDepth << 13) + 0x80000000) >> 32;
     if (draw != 0) {
-        *fifo = zScale;
-        *fifo = 0;
+        reg_G3_MTX_LOAD_4x4 = zScale;
+        reg_G3_MTX_LOAD_4x4 = 0;
     }
     if (mtx != 0) {
         mtx->mRows[2].z = zScale;
@@ -87,10 +86,10 @@ void G3i_OrthoW_(s32 top, s32 bottom, s32 left, s32 right, s32 nearPlane, s32 fa
         s32 yTranslate = (invHeight * negSumTB + 0x80000000) >> 32;
         s32 zTranslate = (invDepth * sumNF + 0x80000000) >> 32;
         if (draw != 0) {
-            *fifo = xTranslate;
-            *fifo = yTranslate;
-            *fifo = zTranslate;
-            *fifo = scaleW;
+            reg_G3_MTX_LOAD_4x4 = xTranslate;
+            reg_G3_MTX_LOAD_4x4 = yTranslate;
+            reg_G3_MTX_LOAD_4x4 = zTranslate;
+            reg_G3_MTX_LOAD_4x4 = scaleW;
         }
         if (mtx != 0) {
             mtx->mRows[3].x = xTranslate;
@@ -109,7 +108,6 @@ void G3i_LookAt_(const Vec3 *camPos, const Vec3 *camUp, const Vec3 *target, int 
     s32 transX;
     s32 transY;
     s32 transZ;
-    vu32 *fifo;
 
     look.x = camPos->x - target->x;
     look.y = camPos->y - target->y;
@@ -120,24 +118,23 @@ void G3i_LookAt_(const Vec3 *camPos, const Vec3 *camUp, const Vec3 *target, int 
     VEC_CrossProduct(&look, &right, &up);
     if (draw != 0) {
         reg_G3_MTX_MODE = 2;
-        fifo = &reg_G3_MTX_LOAD_4x3;
-        *fifo = right.x;
-        *fifo = up.x;
-        *fifo = look.x;
-        *fifo = right.y;
-        *fifo = up.y;
-        *fifo = look.y;
-        *fifo = right.z;
-        *fifo = up.z;
-        *fifo = look.z;
+        reg_G3_MTX_LOAD_4x3 = right.x;
+        reg_G3_MTX_LOAD_4x3 = up.x;
+        reg_G3_MTX_LOAD_4x3 = look.x;
+        reg_G3_MTX_LOAD_4x3 = right.y;
+        reg_G3_MTX_LOAD_4x3 = up.y;
+        reg_G3_MTX_LOAD_4x3 = look.y;
+        reg_G3_MTX_LOAD_4x3 = right.z;
+        reg_G3_MTX_LOAD_4x3 = up.z;
+        reg_G3_MTX_LOAD_4x3 = look.z;
     }
     transX = -VEC_DotProduct(camPos, &right);
     transY = -VEC_DotProduct(camPos, &up);
     transZ = -VEC_DotProduct(camPos, &look);
     if (draw != 0) {
-        *fifo = transX;
-        *fifo = transY;
-        *fifo = transZ;
+        reg_G3_MTX_LOAD_4x3 = transX;
+        reg_G3_MTX_LOAD_4x3 = transY;
+        reg_G3_MTX_LOAD_4x3 = transZ;
     }
     if (mtx != 0) {
         mtx->mRows[0].x = right.x;

@@ -17,7 +17,7 @@
 #include "fixed_vector_math_3.h"
 #include "linked_list_ops.h"
 
-inline void *ModelRender::operator new(unsigned long size) {
+inline void *ModelRender::operator new(__SIZE_TYPE__ size) {
     return ForwardAllocFromCurrentHeap(size);
 }
 

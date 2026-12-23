@@ -27,16 +27,11 @@ u32 CARD_GetBackupTotalSize(void);
 s32 CARDi_RequestStreamCommand(u32 src, u32 dst, u32 len, u32 callback, void *callbackArg, s32 isAsync, u32 reqType,
                                u32 reqRetry, u32 reqMode);
 void CARDi_RequestStreamCommandCore(CARDiCommon *common);
-void (*CARDi_GetRomAccessor(void))(CARDRomStat *a);
 s32 CARD_WaitRomAsync(void);
 void CARD_Init(void);
 void CARDi_ReadRom(u32 dma, u32 src, u32 dst, u32 len, void (*callback)(void *dma), void *callbackArg, s32 isAsync);
 void CARDi_ReadRomSyncCore(void *taskCommon);
 u32 CARDi_ReadRomIDCore(void);
-void CARDi_ReadCard(CARDRomStat *romStat);
-u32 CARDi_TryReadCardDma(CARDRomStat *romStat);
-void CARDi_OnReadCard(void);
-void CARDi_SetCardDma(void);
 
 #ifdef __cplusplus
 }

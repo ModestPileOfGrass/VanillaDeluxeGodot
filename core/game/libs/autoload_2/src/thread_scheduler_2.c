@@ -51,8 +51,8 @@ void OSi_RemoveThreadFromList(OSThread *thread) {
     }
 }
 
-extern void SDK_SYS_STACKSIZE(void);
-extern void SDK_IRQ_STACKSIZE(void);
+enum { SDK_SYS_STACKSIZE = 0 };  // PORT: was a linker symbol
+enum { SDK_IRQ_STACKSIZE = 0x600 };  // PORT: was a linker symbol
 
 void OS_InitThread(void) {
     u8 *t;
@@ -70,7 +70,7 @@ void OS_InitThread(void) {
     OSi_ThreadInfo.mUnk_08 = &OSi_LauncherThread;
     OSi_ThreadInfo.mUnk_04 = &OSi_LauncherThread;
     e = (s32) SDK_SYS_STACKSIZE <= 0
-            ? (u8 *) 0x027e0840 - (s32) SDK_SYS_STACKSIZE
+            ? (u8 *) gWordBase + 0x840 - (s32) SDK_SYS_STACKSIZE  // PORT: was 0x027e0840
             : (u8 *) ((u32) gWordBase + 0x3f80 - (u32) SDK_IRQ_STACKSIZE) - (s32) SDK_SYS_STACKSIZE;
     t = (u8 *) ((u32) gWordBase + 0x3f80 - (u32) SDK_IRQ_STACKSIZE);
     OSi_LauncherThread.mStackBottom = t;
@@ -82,7 +82,7 @@ void OS_InitThread(void) {
     OSi_LauncherThread.mJoinQueue.mHead = 0;
     OSi_ThreadInfo.mUnk_00 = 0;
     OSi_ThreadInfo.mUnk_02 = 0;
-    ((OSSystemWork *) 0x027ffc00)->mUnk_3a0 = &OSi_ThreadInfo;
+    ((OSSystemWork *) HW_PTR(0x027ffc00))->mUnk_3a0 = &OSi_ThreadInfo;
     OS_SetSwitchThreadCallback(0);
     OS_CreateThread(&OSi_IdleThread, (void (*)(u32)) OSi_IdleThreadProc, 0, OSi_IdleThreadStack + sizeof(OSi_IdleThreadStack),
                     sizeof(OSi_IdleThreadStack), 31);

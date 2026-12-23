@@ -3,16 +3,9 @@
 #include "autoload_3/tick_counter_state.h"
 #include "registers.h"
 
-u64 OS_GetTick(void) {
-    volatile Unk01ffa9a0 a;
-    u32 c;
+// PORT: the tick comes from the picture and line counters of core/platform, not from a hardware timer.
+u64 hw_ticks(void);
 
-    c = OS_DisableInterrupts();
-    a.mUnk_00 = reg_OS_TM0CNT_L;
-    a.mUnk_04 = OSi_TickCounter & 0xffffffffffffULL;
-    if ((reg_OS_IF & 8) != 0 && (a.mUnk_00 & 0x8000) == 0) {
-        a.mUnk_04 += 1;
-    }
-    OS_RestoreInterrupts(c);
-    return (a.mUnk_04 << 16) | a.mUnk_00;
+u64 OS_GetTick(void) {
+    return hw_ticks();
 }

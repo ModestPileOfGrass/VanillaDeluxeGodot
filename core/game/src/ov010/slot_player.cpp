@@ -2904,7 +2904,7 @@ BOOL SlotPlayer::AdvanceEntranceBehindLayer(s32 funcArgument) {
     s8 createdSlot = slot;
     Vector createPosition;
     switch (mActionFuncStep) {
-        case 0:
+        case 0: {  // PORT: braces, a jump may not skip an initializer
             mActionFuncStep++;
             mTargetPos.SetComponents(mPos.x, mPos.y + 0x30000, mPos.z);
             StopAndPlaceBehindLayer();
@@ -2918,6 +2918,7 @@ BOOL SlotPlayer::AdvanceEntranceBehindLayer(s32 funcArgument) {
             mPos.y += 0x8000;
             SetSlotSignal(createdSlot, 1);
             break;
+        }
         case -1:
             mActionFlags &= ~PLAYER_FLAG_HIDDEN;
             break;
@@ -4292,7 +4293,7 @@ BOOL SlotPlayer::AdvanceDeathAtFixedDepth(s32 funcArgument) {
     Vector position;
     SkipEmitterAdvanceUnlessPowerChange();
     switch (mActionFuncStep) {
-        case 0:
+        case 0: {  // PORT: braces, a jump may not skip an initializer
             mActionFuncStep++;
             BlockActions();
             mVerticalAcceleration = 0;
@@ -4316,6 +4317,7 @@ BOOL SlotPlayer::AdvanceDeathAtFixedDepth(s32 funcArgument) {
             mActionFlags |= PLAYER_FLAG_HIDDEN;
             mIsVisible = 0;
             break;
+        }
         case -1:
             mActionFlags &= ~PLAYER_FLAG_HIDDEN;
             break;
@@ -8703,7 +8705,7 @@ BOOL SlotPlayer::AdvanceKnockBackLight(s32 recordArgument) {
     PlaneVector *record = (PlaneVector *) recordArgument;
     s32 directedMoveSpeed;
     switch (mCurrentFuncStep) {
-        case 0:
+        case 0: {  // PORT: braces, a jump may not skip an initializer
             mCurrentFuncStep++;
             RemoveCoinsCreateSecondPickupCoin(0, 0);
             UnlinkObjectIfLinked();
@@ -8748,6 +8750,7 @@ BOOL SlotPlayer::AdvanceKnockBackLight(s32 recordArgument) {
                 NopSlotPlayer();
             }
             break;
+        }
 
         case -1:
             mActionFlags &= ~PLAYER_FLAG_CONTROL_LOCKED;
@@ -9649,7 +9652,7 @@ BOOL SlotPlayer::AdvancePaddleCarry(s32 funcArgument) {
 
 BOOL SlotPlayer::AdvanceCarryThrow(s32 unusedArgument) {
     switch (mCurrentFuncStep) {
-        case 0:
+        case 0: {  // PORT: braces, a jump may not skip an initializer
             mCurrentFuncStep++;
             if ((mContactFlags & SLOT_PLAYER_CONTACT_CENTER_UNDER_SURFACE) != 0 &&
                 (mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) == 0) {
@@ -9665,6 +9668,7 @@ BOOL SlotPlayer::AdvanceCarryThrow(s32 unusedArgument) {
             StartSoundStacked(gCarryThrowSoundIds[mTableSetIndex][soundIndex], &mPos);
             mStatusFlags |= PLAYER_FLAG_NO_SWIM_START;
             break;
+        }
         case -1:
             UnlinkObject();
             mMotionFlags &= ~0x100;
@@ -11624,7 +11628,7 @@ BOOL SlotPlayer::ResolveContactWhenRegular(SlotPlayer *other, s32 *colliderEntry
         return TRUE;
     }
     switch (other->mPower) {
-        case SLOT_PLAYER_STATE_POWER_TINY:
+        case SLOT_PLAYER_STATE_POWER_TINY: {  // PORT: braces, a jump may not skip an initializer
             if (IsInvincibleForRegularContact(other)) {
                 this->TryTakeDamage(other, 0, 0x4000, 0);
                 return TRUE;
@@ -11657,6 +11661,7 @@ BOOL SlotPlayer::ResolveContactWhenRegular(SlotPlayer *other, s32 *colliderEntry
                 ShoveOtherUnlessSelfSlides(other, colliderEntryPtr);
             }
             return TRUE;
+        }
         case SLOT_PLAYER_STATE_POWER_GIANT:
             this->TryTakeDamage(other, 0, 0x4000, 0);
             return TRUE;

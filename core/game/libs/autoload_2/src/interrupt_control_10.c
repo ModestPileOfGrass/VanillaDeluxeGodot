@@ -15,7 +15,7 @@ void OSi_EnterTimerCallback(s32 timerNo, void (*callback)(u32), s32 arg) {
     (OSi_IrqCallbackInfo + 4)[timerNo].mEnable = 1;
 }
 
-extern void SDK_IRQ_STACKSIZE(void);
+enum { SDK_IRQ_STACKSIZE = 0x600 };  // PORT: was a linker symbol
 
 void OS_SetIrqStackChecker(void) {
     *(u32 *) ((u32) gWordBase + 0x3000 + 0xf7c) = 0xfddb597d;

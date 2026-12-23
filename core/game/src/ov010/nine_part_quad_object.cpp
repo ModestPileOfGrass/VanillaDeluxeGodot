@@ -47,4 +47,5 @@ void NinePartQuadObject::SetupSizeFromUnits(s32 lengthUnits, s32 heightUnits) {
     mNinePartQuad.SetupSize(lengthUnits - 2, heightUnits - 1, 0);
 }
 
-NinePartQuadObject::~NinePartQuadObject() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline NinePartQuadObject::~NinePartQuadObject() {}

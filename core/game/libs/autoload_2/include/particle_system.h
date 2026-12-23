@@ -343,10 +343,7 @@ typedef struct ParticleEmitter ParticleEmitter;
 typedef struct ParticleInstance ParticleInstance;
 typedef struct ParticleInstance ParticleInstance;
 
-typedef enum {
-    UNK_02050AA4_0,
-    UNK_02050AA4_7 = 7
-} Unk02050aa4A;
+typedef u32 Unk02050aa4A;  // PORT: was an enum; the callers pass bit-field values
 
 #ifdef __cplusplus
 extern "C" {
@@ -463,7 +460,7 @@ typedef struct MtxFx43 MtxFx43;
 extern "C" {
 #endif
 
-extern const s16 FX_SinCosTable_[];
+#include "autoload_2/sine_table.h"  // PORT: one declaration of FX_SinCosTable_, with C++ linkage
 
 void SPLEmitter_EmitParticles(ParticleEmitter *a, ParticleList *b, MtxFx43 *c);
 

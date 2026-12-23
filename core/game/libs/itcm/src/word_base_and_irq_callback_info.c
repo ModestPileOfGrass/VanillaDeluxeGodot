@@ -4,7 +4,7 @@
 #include "interrupt_control_6.h"
 #include "interrupt_control_7.h"
 
-void (*gWordBase[22])(void) = {
+void (*gWordBase[0x1000])(void) = {  // PORT: size, see the header
     NopInterruptTableEntry, NopInterruptTableEntry, NopInterruptTableEntry, OSi_IrqTimer0, OSi_IrqTimer1, OSi_IrqTimer2,
     OSi_IrqTimer3, NopInterruptTableEntry, OSi_IrqDma0,   OSi_IrqDma1,   OSi_IrqDma2,   OSi_IrqDma3,
     NopInterruptTableEntry, NopInterruptTableEntry, NopInterruptTableEntry, NopInterruptTableEntry, NopInterruptTableEntry, NopInterruptTableEntry,

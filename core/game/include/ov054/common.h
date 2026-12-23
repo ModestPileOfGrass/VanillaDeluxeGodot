@@ -300,7 +300,7 @@ typedef struct GaugeStateEntry {
 
 class ValueGauge : public EndOnFailedCreateProcess {
 public:
-    static void *operator new(unsigned long size) {
+    static void *operator new(__SIZE_TYPE__ size) {
         return Process::operator new(size);
     }
     static void operator delete(void *memory) {

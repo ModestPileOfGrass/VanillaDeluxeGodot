@@ -294,7 +294,7 @@ BOOL TiltingMushroom::AdvanceTilt(s32 funcArgument) {
 
 void TiltingMushroom::AdvanceTiltAngle(s32 side) {
     switch (side) {
-        case 0:
+        case 0: {  // PORT: braces, a jump may not skip an initializer
             if (mSide != 0) {
                 mAngleAcceleration = mAngleSpeed >> 3;
                 if (mAngleAcceleration < 0) {
@@ -322,6 +322,7 @@ void TiltingMushroom::AdvanceTiltAngle(s32 side) {
             }
             mSide = 0;
             break;
+        }
         case TILTING_MUSHROOM_SIDE_INCREASE_ANGLE:
             if (mSide == 0) {
                 AngleAccelerations accelerationTable = gAngleAccelerations;

@@ -20,23 +20,15 @@ void MIi_FIFOCallback(u32 p) {
     MIi_GXDmaParams.mSrc = b + a;
     if (MIi_GXDmaParams.mLength == 0) {
         OSi_EnterDmaCallback(MIi_GXDmaParams.mDmaNo, MIi_DMACallback, 0);
-        StartDmaTransfer(MIi_GXDmaParams.mDmaNo, b, 0x04000400, 0xc4400000 | (a >> 2));
+        StartDmaTransfer(MIi_GXDmaParams.mDmaNo, b, HW_ADDR(0x04000400), 0xc4400000 | (a >> 2));
         OS_ResetRequestIrqMask(0x200000);
         return;
     }
-    StartDmaTransfer(MIi_GXDmaParams.mDmaNo, b, 0x04000400, 0x84400000 | (a >> 2));
+    StartDmaTransfer(MIi_GXDmaParams.mDmaNo, b, HW_ADDR(0x04000400), 0x84400000 | (a >> 2));
     OS_ResetRequestIrqMask(0x200000);
 }
 
-void StartDmaTransfer(u32 channelIndex, u8 *source, u32 destination, u32 control) {
-    u32 e;
-
-    e = OS_DisableInterrupts();
-    ((vu32 *) ((u8 *) &reg_MI_DMA0SAD + channelIndex * 12))[0] = (u32) source;
-    ((vu32 *) ((u8 *) &reg_MI_DMA0SAD + channelIndex * 12))[1] = destination;
-    ((vu32 *) ((u8 *) &reg_MI_DMA0SAD + channelIndex * 12))[2] = control;
-    OS_RestoreInterrupts(e);
-}
+// PORT: StartDmaTransfer is in core/platform/sys_memory.cpp.
 
 void MIi_DMACallback(u32 arg) {
     u32 b;

@@ -421,7 +421,7 @@ s32 Lift::TryInitOnCreate() {
     u32 liftKind = (param & 0x300) >> 8;
     u32 tableIndex = (param & 0x1000000) >> 24;
     switch (liftKind) {
-        case LIFT_KIND_PAUSE:
+        case LIFT_KIND_PAUSE: {  // PORT: braces, a jump may not skip an initializer
             mStopIndex = 0;
             mPauseMax = gLiftPauseFrameCounts[tableIndex];
             u32 directionBit = (param & 0x10000) >> 16;
@@ -456,6 +456,7 @@ s32 Lift::TryInitOnCreate() {
                 }
             }
             break;
+        }
         case LIFT_KIND_BALANCE:
             if (isFlagControlled != 0) {
                 if ((gCreationFlagMask & gFlags) != 0) {

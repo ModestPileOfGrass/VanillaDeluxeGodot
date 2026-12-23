@@ -37,52 +37,8 @@ void CTRDG_Init(void) {
 }
 
 void CTRDGi_InitModuleInfo(void) {
-    CTRDGLockByProc a;
-    CTRDGLockByProc b;
-    s32 i;
-    u32 q;
-    s32 x;
-    u16 e;
-    CTRDGModuleInfo *c;
-    Unk020980c0 *d;
-    if (gModuleInfoInitStarted != 0) {
-        return;
-    }
-    gModuleInfoInitStarted = 1;
-    if ((reg_OS_PAUSE & 1) == 0) {
-        return;
-    }
-    q = OS_SetIrqMask(0x40000);
-    e = reg_OS_IME;
-    reg_OS_IME = 1;
-    CTRDGi_LockByProcessor(CTRDGi_Work[1], &a);
-    x = (reg_MI_EXMEMCNT & 0x8000) >> 15;
-    CTRDGi_ChangeLatestAccessCycle(&b);
-    reg_MI_EXMEMCNT &= ~0x8000;
-    DC_InvalidateRange((u8 *) (&gCartridgeHeaderCopy) + 0x80, 0x40);
-    MI_DmaCopy16(1, (void *) 0x08000080, (u8 *) (&gCartridgeHeaderCopy) + 0x80, 0x40);
-    reg_MI_EXMEMCNT = reg_MI_EXMEMCNT & ~0x8000 | x << 15;
-    CTRDGi_RestoreAccessCycle(&b);
-    CTRDGi_UnlockByProcessor(CTRDGi_Work[1], &a);
-    c = &((OSSystemWork *) 0x027ffc00)->mCartridgeModuleInfo;
-    d = &gCartridgeHeaderCopy;
-    c->mIdHalfword = d->mUnk_be;
-    for (i = 0; i < 3; i++) {
-        *((u8 *) (0x027ffc32 + i)) = d->mUnk_b5[i];
-    }
-
-    c->mMakerCode = d->mUnk_b0;
-    c->mIdWord = d->mUnk_ac;
-    MIi_CpuCopy32((void *) 0xffff0020, gCartridgeHeaderCopy.mUnk_04, 0x9c);
-    DC_FlushAll();
-    CTRDGi_SendtoPxi((u32) (&gCartridgeHeaderCopy) - 0x2000000 >> 5 << 6 | 1);
-    while (CTRDGi_Work[0] != 1) {
-        SVC_WaitByLoop(1);
-    }
-
-    reg_OS_IME;
-    reg_OS_IME = e;
-    OS_SetIrqMask(q);
+    // PORT: the second cartridge slot is empty. The original reads its header through the bus here.
+    ((OSSystemWork *) HW_PTR(0x027ffc00))->mCartridgeModuleInfo.mIdHalfword = 0xffff;
 }
 
 void CTRDGi_CallbackForInitModuleInfo(s32 a, u32 b, s32 c) {
@@ -131,7 +87,7 @@ s32 CTRDG_IsExisting(void) {
     CTRDGModuleInfo *m;
 
     r = 1;
-    m = &((OSSystemWork *) 0x027ffc00)->mCartridgeModuleInfo;
+    m = &((OSSystemWork *) HW_PTR(0x027ffc00))->mCartridgeModuleInfo;
     if (m->mIdHalfword == 0xffff) {
         return 0;
     }

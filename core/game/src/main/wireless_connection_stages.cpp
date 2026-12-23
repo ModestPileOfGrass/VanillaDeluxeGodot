@@ -788,7 +788,8 @@ void DrawLinkLevelTiles(u32 tileIndex, u32 paletteIndex, u8 isSubDisplay) {
         return;
     }
     linkLevel = GetLinkLevel();
-    UploadObjTilePair(isSubDisplay ? HW_DB_OBJ_VRAM : OBJ_VRAM_PTR, gLinkLevelTiles[linkLevel][0],
+    UploadObjTilePair(isSubDisplay ? SUB_OBJ_VRAM_PTR : OBJ_VRAM_PTR,  // PORT: same type on both sides
+                      gLinkLevelTiles[linkLevel][0],
                       gLinkLevelTiles[linkLevel][1], tileIndex, isSubDisplay);
     gLinkLevelOamCallback(tileIndex, paletteIndex);
 }

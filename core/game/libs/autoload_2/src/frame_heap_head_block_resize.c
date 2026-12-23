@@ -16,7 +16,7 @@ u32 ResizeFrameHeapHeadBlock(NNSFndHeapHandle a, void *b, u32 c) {
     c = (c + 3) & ~3;
     f = d->mHeadAllocator;
     e = (u8 *) (c + (u32) b);
-    g = f - b;
+    g = f - (u8 *) b;  // PORT: cast
     if (c == g) {
         return c;
     }

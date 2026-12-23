@@ -113,7 +113,7 @@ void NNS_G3dGetCurrentMtx(void *pos, void *vec) {
     if (pos != 0) {
         while (G3X_GetClipMtx(m) != 0) {
         }
-        MTX_Copy44To43_((const MtxFx44 *) m, pos);
+        MTX_Copy44To43_((const MtxFx44 *) m, (MtxFx43 *) pos);  // PORT: cast
     }
     if (vec != 0) {
         while (G3X_GetVectorMtx(vec) != 0) {
@@ -130,7 +130,7 @@ void NNS_G3dInit(void) {
 }
 
 BOOL NNS_G3dResDefaultSetup(u32 *file) {
-    void *tex;
+    NNSG3dResTex *tex;  // PORT: was void *
     u32 v7;
     u32 v6;
     u32 vl;
@@ -144,7 +144,7 @@ BOOL NNS_G3dResDefaultSetup(u32 *file) {
             fb = 1;
             f9 = 1;
             f8 = 1;
-            tex = NNS_G3dGetTex((NNSG3dResFileHeader *) file);
+            tex = (NNSG3dResTex *) NNS_G3dGetTex((NNSG3dResFileHeader *) file);
             if (tex != 0) {
                 v7 = NNS_G3dTexGetRequiredSize(tex);
                 v6 = NNS_G3dTex4x4GetRequiredSize(tex);
@@ -186,7 +186,7 @@ BOOL NNS_G3dResDefaultSetup(u32 *file) {
                 NNS_G3dPlttLoad(tex, 1);
             }
             if (file[0] == 0x30444d42) {
-                void *m = NNS_G3dGetMdlSet((const NNSG3dResFileHeader *) file);
+                NNSG3dResMdlSet *m = (NNSG3dResMdlSet *) NNS_G3dGetMdlSet((const NNSG3dResFileHeader *) file);
 
                 if (tex != 0) {
                     NNS_G3dBindMdlSet(m, tex);

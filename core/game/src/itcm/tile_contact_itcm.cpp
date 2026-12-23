@@ -138,7 +138,7 @@ void TileMapView::StopOrResetDmaChannels() {
             MI_StopDma(1);
             WaitAndStartDmaTransfer(
                 1, gLineScrollBufferIndex == 1 ? gSecondBg3LineScrollBuffer : gFirstBg3LineScrollBuffer,
-                (void *) 0x04000038, 4);
+                (void *) HW_PTR(0x04000038), 4);
         }
     }
 }

@@ -22,7 +22,7 @@
 #include "file_references_touch_and_rotation_matrices.h"
 #include "vram_bank_display_setup_4.h"
 
-extern "C" u8 gIsG3xEnabled = 1;
+u8 gIsG3xEnabled = 1;  // PORT: C++ linkage, as in the header
 
 #pragma thumb on
 void InitDisplayAndG3x(void) {
@@ -30,9 +30,9 @@ void InitDisplayAndG3x(void) {
     reg_GX_POWCNT = (reg_GX_POWCNT & 0xfffffdf1) | 0x20e;
     GX_VBlankIntr(1);
     GX_SetBankForLCDC(0x1ff);
-    MIi_CpuClearFast(0, (u32 *) 0x06800000, 0xa4000);
+    MIi_CpuClearFast(0, (u32 *) HW_PTR(0x06800000), 0xa4000);
     GX_DisableBankForLCDC();
-    MIi_CpuClearFast(0xc0, (u32 *) 0x07000000, 0x400);
+    MIi_CpuClearFast(0xc0, (u32 *) HW_PTR(0x07000000), 0x400);
     MIi_CpuClearFast(0, BG_PLTT_PTR, 0x400);
     gSceneHooks = NULL;
     gActiveObjectFade = NULL;

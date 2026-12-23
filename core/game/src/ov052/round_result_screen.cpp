@@ -227,7 +227,7 @@ OamSourceEntry gOwnWinsOamEntriesKindZero0[1] = {{0x81f000f0, 0xffff1342}};
 OamSourceEntry gOwnWinsOamEntriesKindOne1[2] = {{0x800000f0, 0x1347}, {0x81e000f0, 0xffff1347}};
 OamSourceEntry gOwnWinsOamEntriesKindZero2[3] = {{0x801000f0, 0x1342}, {0x81f000f0, 0x1342}, {0x81d000f0, 0xffff1342}};
 s32 gOwnWinsOamIndexIfNotLastWinner[2] = {3, 4};
-extern "C" const u8 gBg1BitsByIndex[8] = {0x6, 0x7, 0x8, 0x9, 0x8, 0x7, 0x0, 0x0};
+const u8 gBg1BitsByIndex[8] = {0x6, 0x7, 0x8, 0x9, 0x8, 0x7, 0x0, 0x0};  // PORT: C++ linkage, as in the header
 OamSourceEntry gSecondButtonOamEntries[12] = {{0x81b040f8, 0x5c}, {0x81d040f8, 0x64}, {0x81f040f8, 0x6c},
                                               {0x801040f8, 0x74}, {0x803040f8, 0x7c}, {0x406080f0, 0x28},
                                               {0x804000f0, 0x2c}, {0x802000f0, 0x3c}, {0x800000f0, 0x3c},
@@ -337,7 +337,7 @@ void RoundResultScreen::AdvanceHoldThenRequestScene() {
         }
         ShutDownConnection();
         BOOL isMultibootChild =
-            ((OSSystemWork *) 0x027ffc00)->mWmBootBuf.mBootType == BOOT_INFO_BOOT_TYPE_MULTIBOOT_CHILD;
+            ((OSSystemWork *) HW_PTR(0x027ffc00))->mWmBootBuf.mBootType == BOOT_INFO_BOOT_TYPE_MULTIBOOT_CHILD;
         if (isMultibootChild) {
             RunMessageScreen();
         }
@@ -526,7 +526,7 @@ OamSourceEntry *gOwnWinsOamEntriesKindOne[3] = {gOwnWinsOamEntriesKindOne0, gOwn
 OamSourceEntry gOwnWinsOamEntriesKindOne0[1] = {{0x81f000f0, 0xffff1347}};
 ProcessKind gKindRecord10 = {CreateRoundResultScreen, 0xa, 0x11};
 OamSourceEntry gOtherWinsOamEntriesKindOne2[3] = {{0x400c00f8, 0x1340}, {0x41f800f8, 0x1340}, {0x41e400f8, 0xffff1340}};
-extern "C" const u8 gSelectionPaletteOffsets[4] = {0xa0, 0x40, 0x20, 0x60};
+const u8 gSelectionPaletteOffsets[4] = {0xa0, 0x40, 0x20, 0x60};  // PORT: C++ linkage, as in the header
 inline RoundResultScreenFn RoundResultScreen::HandlerForGroup2(s32 use) {
     return use == HANDLER_DRAW_WINS_AND_BUTTONS_WRAPPER_HOLD ? &RoundResultScreen::DrawWinsAndButtonsWrapperHold
            : use == HANDLER_ADVANCE_BUTTON_INPUT             ? &RoundResultScreen::AdvanceButtonInput

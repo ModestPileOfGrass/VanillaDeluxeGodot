@@ -64,16 +64,16 @@ void ReadHeaderAndTwoRegionsFromCard(void) {
     u32 g;
     u32 h;
     u32 i;
-    a = *((u32 *) 0x027ffc2c);
+    a = *((u32 *) HW_PTR(0x027ffc2c));
     if (a >= 0x8000) {
-        ReadCardBlocksToBuffer(a, (u8 *) 0x027ffe00, 0x160);
+        ReadCardBlocksToBuffer(a, (u8 *) HW_PTR(0x027ffe00), 0x160);
     }
-    b = *((u32 *) 0x027ffe20);
-    c = *((u32 *) 0x027ffe28);
-    d = *((u32 *) 0x027ffe2c);
-    e = *((u32 *) 0x027ffe30);
-    f = *((u32 *) 0x027ffe38);
-    g = *((u32 *) 0x027ffe3c);
+    b = *((u32 *) HW_PTR(0x027ffe20));
+    c = *((u32 *) HW_PTR(0x027ffe28));
+    d = *((u32 *) HW_PTR(0x027ffe2c));
+    e = *((u32 *) HW_PTR(0x027ffe30));
+    f = *((u32 *) HW_PTR(0x027ffe38));
+    g = *((u32 *) HW_PTR(0x027ffe3c));
     h = OS_DisableInterrupts();
     DC_StoreAll();
     InvalidateEntireDataCache();
@@ -98,7 +98,7 @@ void ReadCardBlocksToBuffer(u32 a, u8 *b, s32 c) {
     u32 f;
     u32 g;
 
-    d = (*(u32 *) 0x027ffe60 & ~0x07000000) | 0xa1000000;
+    d = (*(u32 *) HW_PTR(0x027ffe60) & ~0x07000000) | 0xa1000000;
     e = -(a & 0x1ff);
     while (reg_MI_MCCNT1 & 0x80000000) {
     }

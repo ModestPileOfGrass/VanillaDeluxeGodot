@@ -62,7 +62,7 @@ class Heap;
 
 class Process {
 public:
-    static void *operator new(unsigned long size);
+    static void *operator new(__SIZE_TYPE__ size);
     static void operator delete(void *memory);
     Process();
     virtual s32 TryInitOnCreate();

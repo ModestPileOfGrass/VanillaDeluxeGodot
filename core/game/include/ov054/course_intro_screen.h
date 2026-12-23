@@ -97,7 +97,7 @@ public:
 
 extern OamSourceEntry *gDigitEntries[];
 extern OamSourceEntry *gCourseIntroEntriesByNodeKind[];
-extern OamSourceEntry *gCourseIntroEntriesByWorld[];
+#define gCourseIntroEntriesByWorld (gCourseIntroEntriesByNodeKind + 1)  // PORT: was a symbol inside that table
 extern BoundsRecord gRedCoinBoundsRecord;
 extern u16 gCourseIntroSubBgPalette[];
 extern u16 gCourseIntroMainBgPalette[];

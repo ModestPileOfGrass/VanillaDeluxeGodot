@@ -42,7 +42,7 @@ void MIC_Init(void) {
     PXI_Init();
     while (PXI_IsCallbackReady(9, 1) == 0) {
     }
-    ((OSSystemWork *) 0x027ffc00)->mMicLastAddress = 0;
+    ((OSSystemWork *) HW_PTR(0x027ffc00))->mMicLastAddress = 0;
     PXI_SetFifoRecvCallback(9, (void (*)(u32 a, u32 b))MicCommonCallback);
 }
 
@@ -146,7 +146,7 @@ u32 MIC_StopAutoSampling(void) {
 }
 
 u32 MIC_GetLastSamplingAddress(void) {
-    return ((OSSystemWork *) 0x027ffc00)->mMicLastAddress;
+    return ((OSSystemWork *) HW_PTR(0x027ffc00))->mMicLastAddress;
 }
 
 void MicCommonCallback(u32 tag, u32 data, u32 err) {
@@ -200,7 +200,7 @@ void MicCommonCallback(u32 tag, u32 data, u32 err) {
     }
     if (e == 0x40) {
         if (micWork.mDstBuf != 0) {
-            *micWork.mDstBuf = ((OSSystemWork *) 0x027ffc00)->mMicSamplingData;
+            *micWork.mDstBuf = ((OSSystemWork *) HW_PTR(0x027ffc00))->mMicSamplingData;
         }
     }
     if (micWork.mLock != 0) {

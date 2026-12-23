@@ -45,8 +45,8 @@ const s32 gOverlayIdTable[16][10] = {
     {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1},           {12, 13, 14, 15, 16, 17, 18, 19, 20, 21},
 };
 
-extern "C" u8 gEndFadeRequestBlocked = TRUE;
-extern "C" u8 gEndFadeLatch = TRUE;
+u8 gEndFadeRequestBlocked = TRUE;  // PORT: C++ linkage, as in the header
+u8 gEndFadeLatch = TRUE;  // PORT: C++ linkage, as in the header
 
 static inline BOOL IsWirelessStageOrStatusBitSet(void) {
     return (gCurrentStage != 0 && IsWirelessState8To10() != 0) || (gStatusBits & 0x2000) != 0;
@@ -57,18 +57,18 @@ static inline BOOL IsLinkSessionActive(void) {
 }
 
 u32 AdvanceRandomAndSetCaller(void) {
-    register u32 callerAddress;
+    // PORT: was `mov callerAddress, lr`. Only recorded, never used by game logic.
+    u32 callerAddress = (u32) __builtin_return_address(0);
 
-    asm { mov callerAddress, lr }
     gRandomCallerAddress = callerAddress;
     gRandomAdvanceCount++;
     AdvanceRandomState(&gByteExchangeRandomState.mStateWord);
 }
 
 s32 AdvanceRandomAndSetCallerShifted(void) {
-    register u32 callerAddress;
+    // PORT: was `mov callerAddress, lr`. Only recorded, never used by game logic.
+    u32 callerAddress = (u32) __builtin_return_address(0);
 
-    asm { mov callerAddress, lr }
     gRandomCallerAddress = callerAddress;
     gRandomAdvanceCount++;
     return (AdvanceRandomState(&gByteExchangeRandomState.mStateWord) & 0x7fffffff) >> 19;

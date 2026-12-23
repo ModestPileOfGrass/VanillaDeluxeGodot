@@ -915,7 +915,7 @@ BOOL TryStartMeasureWithMacSeed(void) {
     s32 r;
     u32 a;
     OS_GetMacAddress(mac);
-    a = ((OSSystemWork *) 0x027ffc00)->mVblankCount;
+    a = ((OSSystemWork *) HW_PTR(0x027ffc00))->mVblankCount;
     gChannelPickSeed = mac[0] + a + mac[1] + mac[2];
     gChannelPickSeed = gChannelPickSeed * 0x10dcd + 0x3039;
     gPickedChannel = 0;
@@ -1699,7 +1699,7 @@ void ReadHeaderRangesIntoBlock(FSFile *a, s32 b) {
     if (c) {
         s = 0;
         o = s;
-        h = (Unk020496c0 *) 0x027ffe00;
+        h = (Unk020496c0 *) HW_PTR(0x027ffe00);
     } else {
         h = &hd;
         s32 n = a->mPosition - a->mProp.w.mUnk_04;
@@ -1719,8 +1719,8 @@ void ReadHeaderRangesIntoBlock(FSFile *a, s32 b) {
         v[3].mUnk_04 = h->mUnk_5c;
     } else {
         o = 0;
-        v[0] = *(Unk020496c0B *) 0x027ffe48;
-        v[1] = *(Unk020496c0B *) 0x027ffe40;
+        v[0] = *(Unk020496c0B *) HW_PTR(0x027ffe48);
+        v[1] = *(Unk020496c0B *) HW_PTR(0x027ffe40);
         v[2].mUnk_00 = h->mUnk_50 + s;
         v[2].mUnk_04 = h->mUnk_54;
         v[3].mUnk_00 = h->mUnk_58 + s;
@@ -3274,7 +3274,7 @@ u8 *FindChildRecordUnlessStage0Or1(u32 a) {
 
 void *GetBootDataPointerIfMultiBootChild(void) {
     if (func_02046c88_inline()) {
-        return (void *) 0x027ffbe0;
+        return (void *) HW_PTR(0x027ffbe0);
     }
     return 0;
 }

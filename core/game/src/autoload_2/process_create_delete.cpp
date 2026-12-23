@@ -292,7 +292,7 @@ BOOL Process::TryCreateModelsOrLocateTexture() {
     return TRUE;
 }
 
-void *Process::operator new(unsigned long size) {
+void *Process::operator new(__SIZE_TYPE__ size) {
     void *memory = AllocFromHeapEx(gProcessHeap, size, -4);
     if (memory == NULL) {
         return NULL;

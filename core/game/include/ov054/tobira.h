@@ -26,7 +26,7 @@ public:
     BOOL AdvanceFirstAnimation();
     BOOL DrawModel();
     BOOL TryInitModelAndAnimationByKind(s32 kind);
-    static void *operator new(unsigned long size) {
+    static void *operator new(__SIZE_TYPE__ size) {
         return ForwardAllocFromCurrentHeap(size);
     }
     static void operator delete(void *memory) {

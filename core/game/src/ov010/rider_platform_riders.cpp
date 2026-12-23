@@ -170,4 +170,5 @@ u32 RiderPlatform::IsAnyRiderOn() {
     return anyFlag;
 }
 
-RiderPlatform::~RiderPlatform() {}
+// PORT: inline and always written, because other files define an inline copy too.
+__attribute__((used)) inline RiderPlatform::~RiderPlatform() {}

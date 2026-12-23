@@ -329,8 +329,8 @@ public:
     /* 0x105 */ u8 pad_105[3];
 };
 
-void *operator new(unsigned long size);
-inline void *operator new(unsigned long size, void *address) {
+void *operator new(__SIZE_TYPE__ size);
+inline void *operator new(__SIZE_TYPE__ size, void *address) {
     return address;
 }
 void operator delete(void *memory);

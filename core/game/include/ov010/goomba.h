@@ -62,7 +62,7 @@ public:
     /* 400 */ s32 mColliderY;
     /* 404 */ s32 mColliderWidth;
     /* 408 */ s32 mColliderHeight;
-    /* 40c */ TileBoundsRecord mFallingTopBounds;
+    /* 40c */ TileBoundsRecordMember mFallingTopBounds;
     /* 418 */ u8 pad_418[4];
     /* 41c */ s32 mTargetX;
     /* 420 */ s32 mTargetY;

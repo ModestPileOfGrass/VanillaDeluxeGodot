@@ -235,7 +235,7 @@ typedef struct OSSystemWork {
     /* 3fc */ u8 mUnk_3fc[4];
 } OSSystemWork;
 
-#define HW_MAIN_MEM_SYSTEM 0x027ffc00
+#define HW_MAIN_MEM_SYSTEM ((u32) (hw_shared + 0xc00))  // PORT: was 0x027ffc00
 
 #define SYSTEM_WORK_PTR ((OSSystemWork *) HW_MAIN_MEM_SYSTEM)
 

@@ -876,9 +876,9 @@ void InitDisplay(void) {
     reg_GX_POWCNT = (reg_GX_POWCNT & 0xfffffdf1) | 0x20e;
     reg_GX_DISPSTAT = 8;
     GX_SetBankForLCDC(0x1ff);
-    MIi_CpuClearFast(0, (u32 *) 0x6800000, 0xa4000);
+    MIi_CpuClearFast(0, (u32 *) HW_PTR(0x06800000), 0xa4000);
     GX_DisableBankForLCDC();
-    MIi_CpuClearFast(0xc0, (u32 *) 0x7000000, 0x400);
+    MIi_CpuClearFast(0xc0, (u32 *) HW_PTR(0x07000000), 0x400);
     if (GetStartupScreenValue() == 0) {
         paletteFill = -1;
         brightness = 16;

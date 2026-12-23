@@ -31,9 +31,9 @@ void TPi_TpCallback(u32 tag, u32 data, u32 err) {
         if (gTouchPanelState.mUnk_0c >= gTouchPanelState.mUnk_14) {
             gTouchPanelState.mUnk_0c = 0;
         }
-        d.mUnk_00 = *(u16 *) 0x027fffaa;
+        d.mUnk_00 = *(u16 *) HW_PTR(0x027fffaa);
         i = &gTouchPanelState.mUnk_10[gTouchPanelState.mUnk_0c];
-        d.mUnk_02 = *(u16 *) 0x027fffac;
+        d.mUnk_02 = *(u16 *) HW_PTR(0x027fffac);
         i->mX = d.mUnk_00_0;
         i->mY = d.mUnk_00_12;
         i->mTouch = (u8) d.mUnk_00_24;
@@ -50,8 +50,8 @@ void TPi_TpCallback(u32 tag, u32 data, u32 err) {
         case 0:
             switch (f) {
             case 0:
-                e.mUnk_00 = *(u16 *) 0x027fffaa;
-                e.mUnk_02 = *(u16 *) 0x027fffac;
+                e.mUnk_00 = *(u16 *) HW_PTR(0x027fffaa);
+                e.mUnk_02 = *(u16 *) HW_PTR(0x027fffac);
                 gTouchPanelState.mUnk_32 = 0;
                 gTouchPanelState.mUnk_04 = e.mUnk_00_0;
                 gTouchPanelState.mUnk_06 = e.mUnk_00_12;

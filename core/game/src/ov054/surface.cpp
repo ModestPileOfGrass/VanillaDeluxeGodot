@@ -49,7 +49,7 @@ SurfaceStateEntry gStateEntries[3] = {{0, &Surface::AdvanceMoveByFlags, 0},
                                       {0, &Surface::AdvanceMoveClampedToView, 0},
                                       {&Surface::RefreshHoldFrameCounts, &Surface::AdvanceWave, 0}};
 
-extern "C" const WaveSegmentSigns gWaveSegmentSigns[6] = {{1, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}, {-1, -1}};
+const WaveSegmentSigns gWaveSegmentSigns[6] = {{1, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}, {-1, -1}};  // PORT: C++ linkage, as in the header
 
 Process *CreateSurface(void) {
     return new Surface;

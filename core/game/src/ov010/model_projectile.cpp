@@ -56,7 +56,7 @@
 #define MODEL_PROJECTILE_VELOCITY_X_DELAY_FRAMES 0x40
 #define MODEL_PROJECTILE_VELOCITY_X_STAGE_FRAMES 0x30
 
-inline void *KindModel::operator new(unsigned long size) {
+inline void *KindModel::operator new(__SIZE_TYPE__ size) {
     return ForwardAllocFromCurrentHeap(size);
 }
 

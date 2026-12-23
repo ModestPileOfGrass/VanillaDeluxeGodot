@@ -164,11 +164,11 @@ BOOL FlyingRandomBlock::AdvanceBumpUp(s32 funcArg) {
     return TRUE;
 }
 
-extern "C" const s32 gFlyingRandomHoldTimerStartValues[3] = {0, 0x180, 0x199};
+const s32 gFlyingRandomHoldTimerStartValues[3] = {0, 0x180, 0x199};  // PORT: C++ linkage, as in the header
 inline FlyingRandomBlockCurrentFn FlyingRandomBlock::AdvanceBumpUpFunc() {
     return &FlyingRandomBlock::AdvanceBumpUp;
 }
-extern "C" const TileBoundsRecord gFlyingRandomSideBounds = {TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS, 0x18000, 0x8000};
+const TileBoundsRecord gFlyingRandomSideBounds = {TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS, 0x18000, 0x8000};  // PORT: C++ linkage, as in the header
 BOOL FlyingRandomBlock::AdvanceUsedBlock(s32 funcArg) {
     if (mCurrentFuncStep == 0) {
         mBounds.mOptionFlags = 0;
@@ -216,7 +216,7 @@ BOOL FlyingRandomBlock::TryStartStrike(s32 strikeCode) {
     return TRUE;
 }
 
-extern "C" const Vec3 gFlyingRandomWallSideBounds = {-1073741824, 0x18000, 0x8000};
+const Vec3 gFlyingRandomWallSideBounds = {-1073741824, 0x18000, 0x8000};  // PORT: C++ linkage, as in the header
 BOOL FlyingRandomBlock::TryCreateContent(s32 strikeCode) {
     FlyingRandomBlockCurrentFn flyingFunc = &FlyingRandomBlock::AdvanceFlying;
     BOOL isFlying = mCurrentFunc == flyingFunc;
@@ -258,7 +258,7 @@ BOOL FlyingRandomBlock::TryCreateContent(s32 strikeCode) {
     return TRUE;
 }
 
-extern "C" const s8 gFlyingRandomContentIndices[2][10] = {{0, 0, 0, 3, 3, 3, 2, 1, 1, 1},
+const s8 gFlyingRandomContentIndices[2][10] = {{0, 0, 0, 3, 3, 3, 2, 1, 1, 1},  // PORT: C++ linkage, as in the header
                                                           {0, 0, 3, 3, 4, 4, 4, 4, 1, 1}};
 ProcessKindRecord gFlyingRandomBlockRecord = {{CreateFlyingRandomBlock, 0x105, 0x105}, LoadFlyingRandomBlockFiles};
 s32 FlyingRandomBlock::FindWallSide() {
@@ -563,9 +563,9 @@ BOOL FlyingRandomBlock::AdvanceNormalState() {
     return TRUE;
 }
 
-extern "C" const TileBoundsRecord gFlyingRandomTopBounds = {TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS, 0, -65536};
-extern "C" const TileBoundsRecord gFlyingRandomUndersideBounds = {TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS, 0, 0x20000};
-extern "C" const u8 gFlyingRandomContentKinds[8] = {4, 5, 3, 6, 7, 0, 0, 0};
+const TileBoundsRecord gFlyingRandomTopBounds = {TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS, 0, -65536};  // PORT: C++ linkage, as in the header
+const TileBoundsRecord gFlyingRandomUndersideBounds = {TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS, 0, 0x20000};  // PORT: C++ linkage, as in the header
+const u8 gFlyingRandomContentKinds[8] = {4, 5, 3, 6, 7, 0, 0, 0};  // PORT: C++ linkage, as in the header
 BOOL FlyingRandomBlock::IsReadyToEnd() {
     if ((gCourseSetupFlags & 2) != 0) {
         return FALSE;

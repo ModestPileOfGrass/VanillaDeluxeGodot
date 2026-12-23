@@ -54,13 +54,15 @@ void *OS_GetArenaLo(OSArenaId id) {
 }
 
 extern u8 gWordBase[];
-extern void SDK_SYS_STACKSIZE(void);
-extern void SDK_IRQ_STACKSIZE(void);
+// PORT: the free memory of the main arena, as large as on the DS (0x021901e0 to 0x023e0000).
+extern u8 hw_main_arena[0x24fe20];
+enum { SDK_SYS_STACKSIZE = 0 };  // PORT: was a linker symbol
+enum { SDK_IRQ_STACKSIZE = 0x600 };  // PORT: was a linker symbol
 
 void *OS_GetInitArenaHi(s32 id) {
     switch (id) {
         case 0:
-            return (void *) 0x023e0000;
+            return hw_main_arena + sizeof hw_main_arena;  // PORT: was 0x023e0000
 
         case 2:
             if (OSi_MainExArenaEnabled == 0 || (OS_GetConsoleType() & 3) == 1) {
@@ -69,29 +71,26 @@ void *OS_GetInitArenaHi(s32 id) {
             return (void *) 0x2700000;
 
         case 3:
-            return (void *) 0x2000000;
+            return NULL;  // PORT: no instruction TCM
 
         case 4: {
             u32 lo = (u32) gWordBase;
             u32 hi = lo + 0x3f80 - (u32) SDK_IRQ_STACKSIZE;
             s32 k = (s32) SDK_SYS_STACKSIZE;
             if (k == 0) {
-                if (lo < 0x027e0840) {
-                    lo = 0x027e0840;
-                }
-                return (void *) lo;
+                return (void *) (lo + 0x840);  // PORT: was 0x027e0840
             }
             if (k < 0) {
-                return (void *) (0x027e0840 - k);
+                return (void *) (lo + 0x840 - k);
             }
             return (void *) (hi - k);
         }
 
         case 5:
-            return (void *) 0x027ff680;
+            return (void *) HW_PTR(0x027ff680);
 
         case 6:
-            return (void *) 0x037f8000;
+            return NULL;  // PORT: no shared work RAM
 
         default:
             return NULL;
@@ -101,20 +100,20 @@ void *OS_GetInitArenaHi(s32 id) {
 void *OS_GetInitArenaLo(u32 id) {
     switch (id) {
     case 0:
-        return (void *) 0x021901e0;
+        return hw_main_arena;  // PORT: was 0x021901e0
     case 2:
         if (OSi_MainExArenaEnabled == 0 || (OS_GetConsoleType() & 3) == 1) {
             return 0;
         }
         return (void *) 0x023e0000;
     case 3:
-        return (void *) 0x01ffffa0;
+        return NULL;  // PORT
     case 4:
-        return (void *) 0x027e0840;
+        return gWordBase + 0x840;  // PORT: was 0x027e0840
     case 5:
-        return (void *) 0x027ff000;
+        return (void *) HW_PTR(0x027ff000);
     case 6:
-        return (void *) 0x037f8000;
+        return NULL;  // PORT
     default:
         return 0;
     }

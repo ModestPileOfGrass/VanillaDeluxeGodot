@@ -145,7 +145,7 @@ s32 HubScreen::AdvanceOnExecute() {
                 mState = HUB_SCREEN_STATE_TAKE_HUB_PRESS;
             }
             break;
-        case HUB_SCREEN_STATE_TAKE_HUB_PRESS:
+        case HUB_SCREEN_STATE_TAKE_HUB_PRESS: {  // PORT: braces, a jump may not skip an initializer
             if (IsMultiBootParentActive() != 0) {
                 AdvanceMessageCycle();
             }
@@ -167,6 +167,7 @@ s32 HubScreen::AdvanceOnExecute() {
                 mState = HUB_SCREEN_STATE_OBJECT_REQUESTED;
             }
             break;
+        }
         case HUB_SCREEN_STATE_OBJECT_REQUESTED:
             break;
     }

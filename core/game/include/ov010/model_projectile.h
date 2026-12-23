@@ -128,7 +128,7 @@ public:
     virtual ~KindModel();
     virtual BOOL TryCreateModel();
     virtual void DrawProjectileModel(ModelProjectile *projectile);
-    static void *operator new(unsigned long size);
+    static void *operator new(__SIZE_TYPE__ size);
 };
 
 class ModelProjectilePool {

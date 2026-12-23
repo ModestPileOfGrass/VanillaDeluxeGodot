@@ -451,7 +451,7 @@ void NNS_G3dGeFlushBuffer(void) {
         NNS_G3dGeWaitSendDL();
     }
     if (NNS_G3dGeBuffer != 0 && NNS_G3dGeBuffer->mUnk_00 != 0) {
-        MIi_CpuSend32(NNS_G3dGeBuffer->mUnk_04, (void *) 0x04000400, NNS_G3dGeBuffer->mUnk_00 << 2);
+        MIi_CpuSend32(NNS_G3dGeBuffer->mUnk_04, (void *) HW_PTR(0x04000400), NNS_G3dGeBuffer->mUnk_00 << 2);
         NNS_G3dGeBuffer->mUnk_00 = 0;
     }
 }

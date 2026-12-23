@@ -38,7 +38,7 @@ public:
 
     /* 4a0 */ AnimationHolder mDossunNsbtp;
     /* 4cc */ DossunFn *mCurrentFuncEntry;
-    /* 4d0 */ TileBoundsRecord mTopBounds;
+    /* 4d0 */ TileBoundsRecordMember mTopBounds;
     /* 4dc */ s32 mUnk_4dc;
     /* 4e0 */ u8 pad_4e0[4];
     /* 4e4 */ s32 mIsBig;

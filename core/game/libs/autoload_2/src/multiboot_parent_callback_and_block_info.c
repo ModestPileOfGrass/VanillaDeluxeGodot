@@ -215,7 +215,7 @@ u32 MB_GetSegmentLength(FSFile *file) {
         }
         FS_SeekFile(file, off, 0);
     } else {
-        hdr = (Unk02076b84H *) 0x027ffe00;
+        hdr = (Unk02076b84H *) HW_PTR(0x027ffe00);
     }
     if (hdr != 0) {
         r = hdr->mUnk_2c + 616 + hdr->mUnk_3c;
@@ -261,7 +261,7 @@ s32 MB_ReadSegment(FSFile *a, SegmentBuffer *b, u32 c) {
                 base = 0x1000000;
             }
         } else {
-            rom = (SegmentBuffer *) 0x027ffe00;
+            rom = (SegmentBuffer *) HW_PTR(0x027ffe00);
             base = rom->mUnk_080;
             if (base == 0) {
                 base = 0x1000000;

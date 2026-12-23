@@ -14,8 +14,7 @@ typedef struct NeighborSlopeRule {
 } NeighborSlopeRule;
 
 extern const NeighborSlopeRule gNeighborSlopeRules[8][2];
-class TileMapView;
-extern TileMapView *gTileMapView;
+// PORT: gTileMapView is declared with C++ linkage in the other headers.
 
 #ifdef __cplusplus
 }

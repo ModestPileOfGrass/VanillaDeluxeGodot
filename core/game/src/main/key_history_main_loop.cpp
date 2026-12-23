@@ -36,7 +36,7 @@
 #include "main/input_repeat.h"
 
 #pragma thumb on
-extern "C" u8 gBackupString[8] = "Mario2d";
+u8 gBackupString[8] = "Mario2d";  // PORT: C++ linkage, as in the header
 
 s32 MuteAndClearSeqCounts(void) {
     gIsVolumeMuted = 1;

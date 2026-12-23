@@ -143,7 +143,7 @@ void CloudPlatform::UpdateSinkTargets() {
         }
         segmentIndex++;
     } while (segmentIndex < mLastSegmentIndex + 1);
-    __memcpy(&mSlotOnSurface, &onSurface, sizeof(mSlotOnSurface));
+    __builtin_memcpy(&mSlotOnSurface, &onSurface, sizeof(mSlotOnSurface));
 }
 
 void CloudPlatform::UpdateCollisionPointHeights() {
