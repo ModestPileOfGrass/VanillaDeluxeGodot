@@ -1,3 +1,7 @@
+> **NEW DIRECTION, 2026-12-22. Read first:** `docs/SEIMY_START_HERE.md`, `docs/PLAN.md`, `docs/STATUS.md`, `docs/CORE_INTERFACE.md`.
+> The plan is to run the original game code inside the engine. Do not tune physics and do not add enemies by hand. Engine version: 4.8 stable.
+> Where the rules below disagree with those documents, the documents win.
+
 # Reglas permanentes — NSMB DS Vanilla Deluxe (Godot 4.7.2)
 
 - Motor: Godot 4.7.2, GDScript. No cambiar de motor. Escena principal: `scenes/port/rom_loader.tscn`.

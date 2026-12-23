@@ -12,6 +12,10 @@ the player's own copies: **Mario vs Luigi** (ice flower, blue shell, Mario's mod
 > your own legally obtained copy of the game; the ROM is read at runtime and nothing extracted from it
 > is stored here. This is an unofficial fan project, not affiliated with or endorsed by Nintendo.
 
+> **New direction (December 22, 2026):** the plan is to run the original game code inside the engine. Start with
+> [docs/SEIMY_START_HERE.md](docs/SEIMY_START_HERE.md) and [docs/PLAN.md](docs/PLAN.md). Progress is in
+> [docs/STATUS.md](docs/STATUS.md).
+
 ## Features
 - 1:1 reproduction of Mario's movement, enemies, blocks, score and timer in World 1-1, verified against melonDS traces.
 - The original DS assets (models, textures, sequenced music and sound effects) are loaded straight from the ROM.
@@ -45,6 +49,10 @@ the player's own copies: **Mario vs Luigi** (ice flower, blue shell, Mario's mod
 - `HANDOFF_HERO_EN.md`: current status, required files, what to fix and what to test. Start here (Spanish: `HANDOFF_HERO.md`).
 - `GUIA_RAPIDA.md`: developer guide (in Spanish).
 - `legado/`: old prototype and its notes, not used by the game.
+
+## Credits
+- [tylzars/nsmbds](https://github.com/tylzars/nsmbds), the decompilation of New Super Mario Bros. DS by Tyler Zars. Used with
+  permission for the native core.
 
 ## License
 The code is released under the MIT License (see `LICENSE`). It covers only the code in this
