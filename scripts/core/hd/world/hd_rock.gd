@@ -36,6 +36,18 @@ static func _cuts(kind: String, seed: int) -> Array:
 				[Vector3(f.call(-0.3, 0.3), -1, f.call(0.0, 0.5)), 0.46],
 				[Vector3(f.call(0.7, 1.2), f.call(-0.9, 0.5), 1), f.call(0.54, 0.62)],
 				[Vector3(f.call(-1.2, -0.7), f.call(-0.9, 0.5), 1), f.call(0.54, 0.62)]]
+		"crag":  # massive block: few broad planes on the front, breaks of medium size at the edges
+			out = [[Vector3(f.call(-0.30, -0.08), f.call(0.10, 0.34), 1), f.call(0.40, 0.45)], [Vector3(f.call(0.10, 0.36), f.call(-0.30, -0.02), 1), f.call(0.40, 0.45)]]
+			var turn: float = f.call(0.0, TAU)
+			for i in 6:
+				var a: float = turn + TAU * (i + f.call(-0.30, 0.30)) / 6.0
+				out.append([Vector3(cos(a), sin(a), f.call(0.05, 0.35)), f.call(0.41, 0.49)])
+			for i in 4:
+				var a: float = turn + TAU * (i + f.call(-0.35, 0.35)) / 4.0
+				out.append([Vector3(cos(a), sin(a), f.call(0.7, 1.1)), f.call(0.45, 0.54)])
+			for i in 2:
+				var a: float = f.call(0.0, TAU)
+				out.append([Vector3(cos(a) * 0.55, sin(a) * 0.55, 1), f.call(0.44, 0.48)])
 		"left", "right":  # flat upper side and one flat side at exactly 0.5
 			var s := -1.0 if kind == "left" else 1.0
 			out = [[Vector3(0, 1, 0), 0.5], [Vector3(s, 0, 0), 0.5],
@@ -259,7 +271,8 @@ static func _put(places: Dictionary, kind: String, number: int, at: Transform3D,
 	places[key][1].append(colour)
 
 
-static func nodes(places: Dictionary, material: Material) -> Array:
+## shadows: off for even walls, where stones only throw a pattern of dots on themselves. What lies behind them still does.
+static func nodes(places: Dictionary, material: Material, shadows := true) -> Array:
 	var out := []
 	for key: String in places:
 		var mm := MultiMesh.new()
@@ -271,6 +284,7 @@ static func nodes(places: Dictionary, material: Material) -> Array:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = material
+		if not shadows: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.append(node)
 	return out
 
@@ -352,7 +366,7 @@ static func on_ground(ground: HdGround, k: int) -> Array:
 			var c := Color.html(d.near).lerp(Color.html(d.deep), smoothstep(0.0, 0.8, inside + 0.25 * (rnd(salt, 25.0) - 0.5)))
 			_put(places, "boulder", int(rnd(salt, 26.0) * 0.999 * KINDS), _lying(p, r, look.num("ground.front"), lerpf(0.42, 0.26, inside), salt), Color(c, 0.0))
 		y += 1.0
-	return nodes(places, look.material("rock")) + _crystals(ground, k, d)
+	return nodes(places, look.material("cave_stone")) + _crystals(ground, k, d)
 
 
 ## Groups of glowing crystals that stick in the rock, well inside. One for some of the pieces.
@@ -485,45 +499,30 @@ static func cave_wall(look: HdTheme) -> ArrayMesh:
 				var p := mid + d * l
 				wall.vert(Vector3(p.x, -p.y, [-40.0, -4.0, 0.0, 0.0][row]), Vector3.BACK if row > 0 else Vector3(-d.x, d.y, 0.3), p, Color([0.45, 0.8, 0.45, 0.22][row], 0, 0))
 		wall.grid(first, 4, angles.size(), true)
-		# broken rock around it: large flat faces that rise from the depth, lit at the edge and lost in the dark further out
-		var cols := 23 if o[4] > 60.0 else 15
-		var net := []
-		var tints := []
-		for row in 6:
-			var line := []
-			var line2 := []
-			for i in cols:
-				var a := TAU * (i + 0.5 * (row % 2) + 0.55 * (rnd(i + row * 31.0, number) - 0.5)) / cols
-				var d := Vector2.from_angle(a)
-				var l := _ray(edge, d) + float([-7, -1, 9, 21, 36, 52][row]) + float([3, 3, 5, 9, 12, 8][row]) * (rnd(i + row * 13.0, number + 4) - 0.5)
-				var p := mid + d * l
-				line.append(Vector3(p.x, -p.y, float([-46, -6, 9, 7, 0, -9][row]) + float([6, 7, 9, 13, 11, 2][row]) * (rnd(i + row * 57.0, number + 8) - 0.5)))
-				line2.append(dark.lerp(lit, [0.0, 0.75, 1.0, 0.75, 0.25, 0.0][row]) * [0.5, 1.0, 1.0, 0.9, 0.7, 0.35][row])
-			net.append(line)
-			tints.append(line2)
-		facets(rock, net, tints, number)
+		# massive rock around it: large blocks that sink into each other. First those deeper in the opening, then the lit edge,
+		# then the ones that get lost in the wall
 		var round_ := 0.0
 		for i in sides: round_ += edge[i].distance_to(edge[(i + 1) % sides])
-		for ring: int in [2]:  # single stones in front of it
+		var small := 0.72 if o[4] < 60.0 else 1.0
+		for ring in 4:
 			var u := 0.0
 			var n := 0
 			while u < round_:
 				var salt := number * 100.0 + ring * 37.0 + n * 7.3
-				var w: float = lerpf([18, 20, 26][ring], [36, 46, 50][ring], rnd(salt, 1.0)) * (0.75 if o[4] < 60.0 else 1.0)
-				if round_ - u < 12.0: break
-				if round_ - u - w < 12.0: w = round_ - u
-				var at := _along(edge, u + w * 0.5)
+				var w: float = lerpf([46, 44, 60, 20][ring], [74, 92, 104, 34][ring], rnd(salt, 1.0)) * small
+				var at := _along(edge, u + w * 0.3)
 				var p: Vector2 = at[0]
 				var out := (-p).normalized().lerp(at[1], 0.6).normalized()  # towards the middle of the opening
-				var h: float = lerpf(15, 26, rnd(salt, 2.0)) * (0.8 if o[4] < 60.0 else 1.0)
-				var away: float = [2.0, 5.0, 6.0][ring] + 34.0 * rnd(salt, 3.0)
+				var h: float = lerpf([30, 34, 48, 14][ring], [42, 54, 70, 24][ring], rnd(salt, 2.0)) * small
+				var away: float = [-3.0, 0.0, 34.0, 8.0][ring] * small + [4.0, 9.0, 14.0, 34.0][ring] * (rnd(salt, 3.0) - 0.3) + h * 0.45
 				var q := mid + p - out * away
 				var b := Basis(Vector3(-out.y, -out.x, 0), Vector3(out.x, -out.y, 0), Vector3.BACK)
-				b = b * Basis(Vector3.BACK, (rnd(salt, 4.0) - 0.5) * 0.5) * Basis.from_scale(Vector3(w * 1.12, h * 1.1, 26))
-				var c: Color = [dark, lit, lit.lerp(dark, 0.35)][ring]
-				c = c * (0.85 + 0.3 * rnd(salt, 5.0))
-				if rnd(salt, 6.0) < 0.55: into(rock, "slab" if ring == 1 else "boulder", int(rnd(salt, 8.0) * 0.999 * KINDS), Transform3D(b, Vector3(q.x, -q.y, [-26.0, 2.0, -1.0][ring])), Color(c, 0), 14)
-				u += w
+				b = b * Basis(Vector3.BACK, (rnd(salt, 4.0) - 0.5) * 0.55) * Basis.from_scale(Vector3(w, h, [30, 44, 40, 30][ring]))
+				var c: Color = [dark, lit, lit.lerp(dark, 0.62), lit.lerp(dark, 0.25)][ring]
+				c = c * (0.9 + 0.2 * rnd(salt, 5.0))
+				if ring < 3 or rnd(salt, 6.0) < 0.4:
+					into(rock, "crag", int(rnd(salt, 8.0) * 0.999 * KINDS), Transform3D(b, Vector3(q.x, -q.y, [-30.0, -9.0, -17.0, 2.0][ring] + 7.0 * (rnd(salt, 9.0) - 0.5))), Color(c, 0), 18)
+				u += w * (0.62 if ring < 3 else 1.6)
 				n += 1
 	var out := rock.build(null, look.material("cave_rock"))
 	return wall.build(out, look.material("cave_wall"))
@@ -548,46 +547,6 @@ static func rubble(look: HdTheme) -> ArrayMesh:
 	for q in [[0, 0], [256, 0], [256, -256], [0, -256]]: m.vert(Vector3(q[0], q[1], -26), Vector3.BACK, Vector2.ZERO, Color(0.05, 0.06, 0.10, 0))
 	m.quad(first, first + 1, first + 2, first + 3)
 	return m.build(null, look.material("cave_rock"))
-
-
-## Net of points as broken rock: every triangle is a flat face with a light, slightly rounded edge. net: rows of points
-## that run around (the last joins the first), tints: a colour for each point.
-static func facets(m: HdMesh, net: Array, tints: Array, seed: float, closed := true) -> void:
-	var cols: int = net[0].size()
-	var faces := []
-	var soft := {}  # normal of each point
-	for j in net.size() - 1:
-		for i in cols if closed else cols - 1:
-			var i2 := (i + 1) % cols
-			var q := [[j, i], [j, i2], [j + 1, i2], [j + 1, i]]
-			var two := [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] if rnd(i * 3.0 + j * 17.0, seed + 21.0) < 0.5 else [[q[0], q[1], q[3]], [q[1], q[2], q[3]]]
-			for t in two:
-				var a: Vector3 = net[t[0][0]][t[0][1]]
-				var b: Vector3 = net[t[1][0]][t[1][1]]
-				var c: Vector3 = net[t[2][0]][t[2][1]]
-				var n := (b - a).cross(c - a)
-				if n.z < 0.0:
-					n = -n
-					t = [t[0], t[2], t[1]]
-				n = n.normalized()
-				faces.append([t, n])
-				for p in t: soft[p] = soft.get(p, Vector3.ZERO) + n
-	for f in faces:
-		var t: Array = f[0]
-		var p := []
-		for k in t: p.append(net[k[0]][k[1]])
-		var mid: Vector3 = (p[0] + p[1] + p[2]) / 3.0
-		var id := rnd(mid.x * 0.37 + mid.y * 0.91, seed)
-		var first := m.v.size()
-		for ring in 2:
-			for k in 3:
-				var at: Vector3 = p[k]
-				if ring: at = at.move_toward(mid, minf(1.7, at.distance_to(mid) * 0.35))
-				m.vert(at, f[1] if ring else (soft[t[k]] as Vector3).normalized(), Vector2(0.0 if ring else 0.55, id), Color(tints[t[k][0]][t[k][1]], 0))
-		m.idx.append_array([first + 3, first + 5, first + 4])
-		for k in 3:
-			var k2 := (k + 1) % 3
-			m.idx.append_array([first + k, first + 3 + k, first + 3 + k2, first + k, first + 3 + k2, first + k2])
 
 
 ## Distance from the middle to a polygon around it in direction d.
@@ -625,19 +584,13 @@ static func chamber(look: HdTheme, seed: int, material: String, far := false) ->
 	var fill := HdMesh.new()  # the rock between this chamber and the one below
 	for q in [[-129, -118], [129, -118], [129, -176], [-129, -176]]: fill.vert(Vector3(q[0], q[1], -9), Vector3.BACK, Vector2(q[0], -q[1]), Color(0.12, 0, 0))
 	fill.quad(0, 1, 2, 3)
-	var net := []
-	var tints := []
-	for j in 5:
-		var line := []
-		var line2 := []
-		for i in 13:  # both ends are the same, the chambers stand side by side
-			var side := 0.0 if i == 0 or i == 12 else 1.0
-			line.append(Vector3(-128.0 + 256.0 * i / 12.0 + 14.0 * side * (rnd(i + j * 19.0, seed) - 0.5) + (6.0 * side if j % 2 else 0.0),
-				-114.0 - 16.0 * j + 11.0 * (rnd(i % 12 + j * 7.0, 3.0) - 0.5), [-4, 7, 9, 6, -5][j] + 9.0 * (rnd(i % 12 + j * 23.0, 5.0) - 0.5)))
-			line2.append(c * [0.85, 0.75, 0.45, 0.3, 0.2][j])
-		net.append(line)
-		tints.append(line2)
-	facets(m, net, tints, seed, false)
+	for row in 2:  # large blocks, one row over the other
+		for i in 5:
+			var salt := seed * 50.0 + row * 9.0 + i
+			var size := Vector3(lerpf(62, 96, rnd(salt, 1.0)), lerpf(24, 33, rnd(salt, 2.0)), 34)
+			var turn := Basis(Vector3.BACK, (rnd(salt, 3.0) - 0.5) * 0.35)
+			into(m, "crag", int(rnd(salt, 4.0) * 0.999 * KINDS), Transform3D(turn * Basis.from_scale(size), Vector3(-128.0 + 51.2 * (i + 0.5 * (row % 2)) + 14.0 * rnd(salt, 5.0), [-138.0, -156.0][row] + 6.0 * (rnd(salt, 6.0) - 0.5), [-8.0, -12.0][row])),
+				Color(c * [0.62, 0.36][row] * (0.9 + 0.2 * rnd(salt, 7.0)), 0), 18)
 	for i in 7:  # walls at both sides
 		var x: float = [-128, -118, -106, 98, 108, 119, 128][i]
 		spike(m, Transform3D(Basis.IDENTITY, Vector3(x, -132, 2)), 17.0, 78.0 + 50.0 * rnd(i, seed + 11.0), seed * 20 + 80 + i, c * 0.7)

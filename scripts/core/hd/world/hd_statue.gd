@@ -2,22 +2,57 @@ extends RefCounted
 ## Statues: a figure of the game itself, standing still in a chosen pose, as one plain mesh for a stone material. The model
 ## comes from the player's own files of the newer games (scripts/core/hd/wii/library.gd). The model of the ROM has too few
 ## faces to be a sculpture.
-##   figure(key, clips, share, high) -> ArrayMesh or null. clips: the first one the model has, none = as it was modelled.
+##   figure(key, clips, share, high) -> arrays of a mesh, empty = not possible. clips: the first one the model has, none = as it was modelled.
 ##   share 0..1: moment of the clip.
 ##   The figure stands on y = 0, high pixels tall, and looks to the left.
+## The first time this takes seconds (large files of the newer game). Then the finished figure is kept in user://hd. Ask
+## kept() for that one. When it is empty but possible() is true, call figure() on a
+## worker thread: it only works with plain data, so it is safe there, also while the game is being closed.
 
 const Library := preload("../wii/library.gd")
 const Model := preload("../wii/model.gd")
 
 
-static func figure(key: String, clips: Array, share: float, high: float, colour: Color, turn := -90.0, files := Callable(), only := ["wiiu", "wii"]) -> ArrayMesh:
+const NEWER := ["wiiu", "wii"]
+
+
+## Runs work on a worker thread. When the game is closed meanwhile, closing waits for it.
+class Later extends Node:
+	var job := -1
+	func _exit_tree() -> void:
+		if job >= 0 and not WorkerThreadPool.is_task_completed(job): WorkerThreadPool.wait_for_task_completion(job)
+	func _process(_d: float) -> void:
+		if WorkerThreadPool.is_task_completed(job):
+			WorkerThreadPool.wait_for_task_completion(job)
+			job = -1
+			queue_free()
+
+
+static func later(work: Callable) -> void:  # from any thread
+	(func() -> void:
+		var l := Later.new()
+		l.job = WorkerThreadPool.add_task(work)
+		(Engine.get_main_loop() as SceneTree).root.add_child(l)).call_deferred()
+
+
+static func possible() -> bool:
 	var lib := Library.new()
-	if not only.any(func(x): return lib.available(x)): return null
-	# unpacking the model takes seconds, so the finished statue is kept on the player's PC
-	var kept := "user://hd/statue_%s.res" % str(hash([1, key, clips, share, high, colour.to_html(), turn, only, OS.get_environment("WIIU_DIR"), OS.get_environment("WII_DIR")]))
-	if ResourceLoader.exists(kept):
-		var had := load(kept) as ArrayMesh
-		if had: return had
+	return NEWER.any(func(x): return lib.available(x))
+
+
+static func _place(key: String, clips: Array, share: float, high: float, colour: Color, turn: float) -> String:
+	return "user://hd/statue_%s.dat" % str(hash([2, key, clips, share, high, colour.to_html(), turn, str(Library.new()._roots)]))
+
+
+static func kept(key: String, clips: Array, share: float, high: float, colour: Color, turn: float) -> Array:
+	var file := FileAccess.open(_place(key, clips, share, high, colour, turn), FileAccess.READ)
+	var had: Variant = file.get_var() if file else null
+	return had if had is Array and had.size() == Mesh.ARRAY_MAX else []
+
+
+static func figure(key: String, clips: Array, share: float, high: float, colour: Color, turn := -90.0, files := Callable(), only := NEWER) -> Array:
+	var lib := Library.new()
+	if not only.any(func(x): return lib.available(x)): return []
 	if files.is_valid(): lib.ds_file = files
 	else: lib._ds_warm(key)
 	if not only.is_empty(): lib.sources.assign(only)
@@ -28,7 +63,7 @@ static func figure(key: String, clips: Array, share: float, high: float, colour:
 			if key in inside[f]: lib._found[key] = {"source": "wiiu", "archive": pack, "file": f, "model": key}
 	lib._read(key)
 	var got: Array = lib._ready.get(key, [])
-	if got.is_empty() or got[0] == null: return null
+	if got.is_empty() or got[0] == null: return []
 	var m := Model.new()
 	m.data = got[0]
 
@@ -43,13 +78,18 @@ static func figure(key: String, clips: Array, share: float, high: float, colour:
 		rows = rows.slice(line * int(share * (c.frames - 1)), line * (int(share * (c.frames - 1)) + 1))
 		break
 	var out := _solid(m, rows, high, turn, colour)
-	if out:
+	if not out.is_empty():
+		var place := _place(key, clips, share, high, colour, turn)
 		DirAccess.make_dir_recursive_absolute("user://hd")
-		ResourceSaver.save(out, kept)
+		var file := FileAccess.open(place + ".new", FileAccess.WRITE)
+		if file:
+			file.store_var(out)
+			file.close()
+			DirAccess.rename_absolute(place + ".new", place)
 	return out
 
 
-static func _solid(m: Model, rows: PackedFloat32Array, high: float, turn: float, colour: Color) -> ArrayMesh:
+static func _solid(m: Model, rows: PackedFloat32Array, high: float, turn: float, colour: Color) -> Array:
 	var bones := []
 	for i in m.data.bone_name.size():
 		var o := i * 12
@@ -74,7 +114,7 @@ static func _solid(m: Model, rows: PackedFloat32Array, high: float, turn: float,
 			v.append(spin * p)
 			n.append((spin * q).normalized())
 		for i in s.idx: idx.append(first + i)
-	if v.is_empty(): return null
+	if v.is_empty(): return []
 	var box := AABB(v[0], Vector3.ZERO)
 	for p in v: box = box.expand(p)
 	var k := high / box.size.y
@@ -94,9 +134,7 @@ static func _solid(m: Model, rows: PackedFloat32Array, high: float, turn: float,
 	c.resize(v.size())
 	c.fill(colour)
 	a[Mesh.ARRAY_COLOR] = c
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return out
+	return a
 
 
 static func clip_names(key: String, files: Callable, only := []) -> PackedStringArray:

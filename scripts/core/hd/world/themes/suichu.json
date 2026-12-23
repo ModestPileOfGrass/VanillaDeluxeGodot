@@ -60,7 +60,7 @@
 			"reef_near": { "shader": "coral", "haze": 0.24, "caustic": 0.3, "pores": 0.08, "bumps": 0.15, "rough": 0.55, "s_rim": 0.1 },
 			"bed_far": { "shader": "coral", "haze": 0.62, "caustic": 0.3, "pores": 0.0, "bumps": 0.3, "ripples": 0.25, "s_rim": 0.0 },
 			"bed_near": { "shader": "coral", "haze": 0.34, "caustic": 0.55, "pores": 0.0, "bumps": 0.3, "ripples": 0.45, "s_rim": 0.0 },
-			"rock": { "growth": 2.2, "moss": "#6fae3c", "foot": 3, "foot_size": 6, "faces": 0.22, "edge": 0.5, "caustic": 0.35 },
+			"cave_stone": { "shader": "rock", "growth": 2.2, "moss": "#6fae3c", "foot": 3, "foot_size": 6, "faces": 0.22, "edge": 0.5, "caustic": 0.35 },
 			"reef_play": { "shader": "coral", "haze": 0.03, "caustic": 0.25, "pores": 0.0, "bumps": 0.08, "rough": 0.45 },
 			"specks": { "shader": "drift", "kind": 0, "strength": 0.55 },
 			"bubbles": { "shader": "drift", "kind": 1, "size": [1.2, 4.2], "speed": [0, 22, 0], "colour": "#e6fff4", "strength": 0.6 },

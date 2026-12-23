@@ -22,6 +22,10 @@ static func make(style: String) -> HdWorld:
 	return load(HERE + d.world + ".gd").new() if d.has("world") else HdWorld.new()
 
 
+## Caves, towers, castles and the like are built as in all other styles, with the blocks, colours and surfaces of this one.
+var inside := false
+
+
 func open(from: HdCourse, style := "H_miniature") -> void:
 	for c in get_children(): c.queue_free()
 	_pieces.clear()
@@ -30,8 +34,11 @@ func open(from: HdCourse, style := "H_miniature") -> void:
 	var set_name := course.tileset.trim_prefix("I_M_")
 	if FileAccess.file_exists(HdTheme.DIR + set_name + ".json"): names.append(set_name)
 	look = HdTheme.open(names, style)
+	inside = names.size() > 1 and not look.get_at("outdoors", false)
+	if inside: super.open(from, style)
 	_ink()
 	for name in ["gold", "mark"]: look.material(name).set_shader_parameter("shine", look.num("blocks.shine", 0.55))
+	if inside: return
 	shapes = new_shapes()
 	_ground_again()
 	things = HdThings.new()
@@ -88,6 +95,9 @@ func _ground_again() -> int:
 
 ## Blocks, coins and pipes change at once, ground at the end of the frame and only where it was touched.
 func set_tiles(changes: Dictionary) -> void:
+	if inside:
+		super.set_tiles(changes)
+		return
 	var earth := false
 	for c: Vector2i in changes:
 		var id: int = changes[c]
@@ -101,7 +111,8 @@ func set_tiles(changes: Dictionary) -> void:
 
 
 func look_at_view(camera: Vector3, time: float) -> void:
-	back.look_at_view(camera, time)
+	if inside: super.look_at_view(camera, time)
+	else: back.look_at_view(camera, time)
 	for name in ["coin", "gold", "mark"]:
 		var m: ShaderMaterial = look.material(name)
 		m.set_shader_parameter("clock", time)

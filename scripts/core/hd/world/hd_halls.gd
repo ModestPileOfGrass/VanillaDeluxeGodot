@@ -187,12 +187,25 @@ func _statue_bowser() -> ArrayMesh:
 	for b in [["36x6x24x10", Vector3(36, 6, 24), 0.0], ["28x8x20x8", Vector3(28, 8, 20), 5.0], ["32x4x24x8", Vector3(34, 4, 24), 12.6]]:
 		HdRock.into(stone, b[0], 1, Transform3D(Basis.IDENTITY, Vector3(8, b[2] + b[1].y * 0.5, 0)), c)
 	var out := stone.build(null, s.look.material("stones"))
-	var figure: ArrayMesh = HdStatue.figure("koopa", [], 0.0, s.look.num("statue.high", 46.0), _c("statue"), s.look.num("statue.turn", -70.0), s.files)
-	if figure == null: return _crest(out)
-	var a := figure.surface_get_arrays(0)
-	a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, Vector3(4, 16, 0)) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	out.surface_set_material(out.get_surface_count() - 1, s.look.material("statue"))
+	if not HdStatue.possible(): return _crest(out)
+	var high := s.look.num("statue.high", 46.0)
+	var turn := s.look.num("statue.turn", -70.0)
+	var colour := _c("statue")
+	var files := s.files
+	var material := s.look.material("statue")
+	var put := func(a: Array) -> void:
+		if a.is_empty():
+			_crest(out)
+			return
+		a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, Vector3(4, 16, 0)) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(out.get_surface_count() - 1, material)
+	var had := HdStatue.kept("koopa", [], 0.0, high, colour, turn)
+	if not had.is_empty(): put.call(had)
+	else:  # the first time ever: the room does not wait, the figure comes as soon as it is made
+		HdStatue.later(func() -> void:
+			var figure := HdStatue.figure("koopa", [], 0.0, high, colour, turn, files)
+			put.call_deferred(figure))
 	return out
 
 
@@ -233,6 +246,55 @@ func _crest(out: ArrayMesh) -> ArrayMesh:
 		if i == 7 : continue  # where it stands
 		m.add_lathe(PackedVector2Array([Vector2(0.0, 6.0), Vector2(0.8, 4.4), Vector2(1.8, 2.0), Vector2(2.4, 0.0)]), 16)
 	return m.build(out, s.look.material("statue"))
+
+
+## Door to the boss, 48 x 48: two leaves of red planks, iron at the corners and in the middle, golden rings. Origin = middle of
+## the lower edge.
+func _boss_door() -> ArrayMesh:
+	var m := HdMesh.new()
+	var iron := HdMesh.new()
+	var gold := HdMesh.new()
+	m.tint = _c("door_red").darkened(0.6)
+	m.xf.origin = Vector3(0, 24, -2)
+	m.add_round_box(Vector3(47, 47.5, 4), 0.6, 1)
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			m.tint = _c("door_red").lerp(_c("door_orange"), [0.75, 0.45, 0.15][i])
+			m.xf.origin = Vector3(side * (4.0 + i * 7.1), 24, 0.6 - 0.25 * i)
+			m.add_round_box(Vector3(6.9, 46, 5), 1.1, 3)
+	iron.tint = _c("door_iron")
+	for y: float in [0.6, 47.4]:
+		iron.xf.origin = Vector3(0, y, 1.6)
+		iron.add_round_box(Vector3(48, 3.0, 8), 0.8, 2)
+	for x: float in [-22.9, 22.9]:
+		iron.xf.origin = Vector3(x, 24, 1.6)
+		iron.add_round_box(Vector3(2.8, 47, 8), 0.8, 2)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:  # plates over the corners
+			iron.xf = Transform3D(Basis.IDENTITY, Vector3(sx * 22.0, 24 + sy * 22.6, 3.4))
+			var p := PackedVector2Array([Vector2(0, 0), Vector2(-sx * 13, 0), Vector2(-sx * 9, -sy * 3.5), Vector2(-sx * 3.8, -sy * 8.5), Vector2(0, -sy * 13)])
+			if sx * sy > 0.0: p.reverse()
+			iron.add_plate(p, 2.0, 0.5, 2)
+	for y: float in [16.0, 24.0]:
+		iron.xf = Transform3D(Basis.IDENTITY, Vector3(0, y + 4.0, 3.2))
+		iron.add_round_box(Vector3(46, 2.4, 1.8), 0.6, 2)
+	iron.tint = _c("door_iron").lightened(0.5)
+	for q in [[-19.5, 44.0], [19.5, 44.0], [-19.5, 4.0], [19.5, 4.0], [-14.0, 28.0], [14.0, 28.0], [-14.0, 20.0], [14.0, 20.0]]:
+		iron.xf = Transform3D(Basis.IDENTITY, Vector3(q[0], q[1], 4.4))
+		iron.add_blob(Vector3(1.5, 1.5, 1.0), 14)
+	gold.tint = Color.WHITE
+	for x: float in [-5.2, 5.2]:
+		var ring := PackedVector2Array()
+		for i in 13:
+			var a := TAU * i / 12.0
+			ring.append(Vector2(4.0 + cos(a) * 0.95, sin(a) * 0.95))
+		gold.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.25), Vector3(x, 19.5, 6.0))
+		gold.add_lathe(ring, 32)
+		gold.xf = Transform3D(Basis.IDENTITY, Vector3(x, 23.8, 5.2))
+		gold.add_blob(Vector3(1.9, 1.9, 1.6), 16)
+	var out := m.build(null, s.look.material("wood"))
+	iron.build(out, s.look.material("iron"))
+	return gold.build(out, s.look.material("rail"))
 
 
 ## Iron holder for a flame. Origin = where the flame begins.

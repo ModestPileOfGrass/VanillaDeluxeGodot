@@ -14,6 +14,12 @@ signal finished
 const WORLD_1 := ["nohara", "chika", "chika3", "suichu", "toride", "toride_boss", "yakata", "yakata_boss", "kinoko", "kumo", "mame_bonus"]
 
 static var trace := false  ## prints how long every material took
+const BEHIND := Vector3(0, 0, 200000)
+
+var _ready_to_show := []  # [node, name]
+var _marks := -1
+var _waiting := true
+var _frames := 0
 var _last := ""
 var _since := 0
 
@@ -38,36 +44,65 @@ static func start(style := HdTheme.DEFAULT, places: Array = WORLD_1) -> HdWarmUp
 	return w
 
 
+# First everything is put into the scene behind the camera. Nothing is drawn, but the engine starts to prepare all materials
+# on its worker threads, many at the same time, while the picture goes on. Drawn right away, the picture would stop for
+# seconds for every one of them (2 to 5 s with a shader the graphics driver has never seen).
+func _begin() -> void:
+	var t := Time.get_ticks_usec()
+	for x in _todo:
+		var material: ShaderMaterial = x[0].material(x[1])
+		if _shown.has(material.shader): continue
+		_shown[material.shader] = true
+		var node := _sample(material)
+		node.position = BEHIND
+		add_child(node)
+		_ready_to_show.append([node, x[1] + " " + x[0].get_at("materials." + x[1] + ".shader", x[1])])
+	_todo.clear()
+	_count = maxi(_ready_to_show.size(), 1)
+	# runs when the engine's own work, which was there before, has been taken by the threads
+	_marks = WorkerThreadPool.add_group_task(func(_i: int) -> void: pass, OS.get_processor_count() * 2, -1, false)
+	if trace: print("WARM ", _count, " shaders put behind the camera in ", (Time.get_ticks_usec() - t) / 1000, " ms")
+
+
 func _process(_delta: float) -> void:
 	if trace:
 		if _last != "": print("WARM ", _last, " ", (Time.get_ticks_usec() - _since) / 1000, " ms")
 		_since = Time.get_ticks_usec()
-	if _todo.is_empty():
+	if _marks == -1:
+		_begin()
+		_last = "begin"
+		return
+	if _waiting:
+		_frames += 1
+		if _frames < 4 or not WorkerThreadPool.is_group_task_completed(_marks):
+			_last = "waiting"
+			progress = minf(0.6, progress + 0.002)
+			return
+		WorkerThreadPool.wait_for_group_task_completion(_marks)
+		_waiting = false
+	if _ready_to_show.is_empty():
 		set_process(false)
 		progress = 1.0
 		for i in 3: await get_tree().process_frame
 		finished.emit()
 		queue_free()
 		return
-	while not _todo.is_empty():  # go on to the next one that needs work, then give the frame back
-		var t: Array = _todo.pop_back()
-		var material: Material = t[0].material(t[1])
-		progress = 1.0 - float(_todo.size()) / _count
-		var key: Variant = (material as ShaderMaterial).shader
-		if _shown.has(key): continue
-		_shown[key] = true
-		_last = t[1] + " " + t[0].get_at("materials." + t[1] + ".shader", t[1])
-		_show(material)
-		break
+	var one: Array = _ready_to_show.pop_back()  # now in view, one per picture
+	one[0].position = Vector3(_ready_to_show.size() % 10, _ready_to_show.size() / 10, 0) * 2.0
+	_last = one[1]
+	progress = maxf(progress, 1.0 - 0.4 * float(_ready_to_show.size()) / _count)
 
 
-func _show(material: Material) -> void:
-	var at := Vector3(_shown.size() % 10, _shown.size() / 10, 0) * 2.0
+func _exit_tree() -> void:
+	if _waiting and _marks != -1: WorkerThreadPool.wait_for_group_task_completion(_marks)
+
+
+func _sample(material: Material) -> Node3D:
+	var all := Node3D.new()
 	var one := MeshInstance3D.new()
 	one.mesh = _mesh
 	one.material_override = material
-	one.position = at
-	add_child(one)
+	all.add_child(one)
 	for colours in 2:
 		var many := MultiMeshInstance3D.new()
 		many.multimesh = MultiMesh.new()
@@ -78,5 +113,5 @@ func _show(material: Material) -> void:
 		many.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(0, 0, 2 + colours)))
 		if colours: many.multimesh.set_instance_color(0, Color(0.5, 0.5, 0.5, 0.5))
 		many.material_override = material
-		many.position = at
-		add_child(many)
+		all.add_child(many)
+	return all

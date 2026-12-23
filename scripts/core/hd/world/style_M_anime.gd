@@ -58,6 +58,7 @@ func _sow(pts: Array, part: Dictionary, places: Array, tones: Array) -> void:
 
 func open(from: HdCourse, style := "M_anime") -> void:
 	super(from, style)
+	if inside: return
 	var m := HdMesh.new()
 	for i in 6:
 		var t := i / 5.0
@@ -82,7 +83,7 @@ func open(from: HdCourse, style := "M_anime") -> void:
 
 func look_at_view(camera: Vector3, time: float) -> void:
 	super(camera, time)
-	(look.material("petals") as ShaderMaterial).set_shader_parameter("camera", camera)
+	if not inside: (look.material("petals") as ShaderMaterial).set_shader_parameter("camera", camera)
 
 
 func new_shapes() -> HdShapes: return Shapes.new(look)

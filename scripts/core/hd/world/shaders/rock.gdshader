@@ -16,6 +16,7 @@ uniform float rough = 0.72;
 uniform float gloss = 0.45;
 uniform float foot = 0.0;        // darker where the stone sinks into the wall at this z
 uniform float foot_size = 0.0;   // 0 = off
+uniform float dents = 0.0;      // soft hollows on large stones
 uniform float haze = 0.0;
 uniform vec4 haze_colour : source_color = vec4(0.5, 0.6, 0.8, 1.0);
 uniform float fill = 0.0;
@@ -45,6 +46,11 @@ void fragment() {
 		float m = smoothstep(0.18, 0.55, up + (small - 0.5) * 1.3 + (texture(noise, p / 19.0).b - 0.5) * 0.35) * clamp(smoothstep(0.36, 0.54, texture(noise, p / 210.0 + 0.13).r) * COLOR.a * growth, 0.0, 1.0);
 		c = mix(c, moss.rgb * (0.75 + 0.5 * texture(noise, p / 9.0).b), m);
 		r = mix(r, 0.95, m);
+	}
+	if (dents > 0.0) {
+		float s1 = spot * 2.2;
+		vec2 g = vec2(texture(noise, (p + vec2(3.0, 0.0)) / s1).r - texture(noise, (p - vec2(3.0, 0.0)) / s1).r, texture(noise, (p + vec2(0.0, 3.0)) / s1).r - texture(noise, (p - vec2(0.0, 3.0)) / s1).r) * s1 * 0.17;
+		NORMAL = normalize(NORMAL - (VIEW_MATRIX[0].xyz * g.x + VIEW_MATRIX[1].xyz * g.y) * dents);
 	}
 	if (foot_size > 0.0) c *= mix(0.45, 1.0, smoothstep(0.0, 1.0, (world.z - foot) / foot_size));
 	if (caustic > 0.0) c += caustics(world.xy, c, up);

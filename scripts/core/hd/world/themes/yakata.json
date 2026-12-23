@@ -2,6 +2,8 @@
 	"title": "Castle: grey bricks, columns with torches, evening windows",
 	"ground_first": 256, "ground_last": 1023,
 	"grass": { "cover": 0 },
+	"things": [ { "shape": "boss_door", "z": -9, "ids": [[378, 379, 380], [394, 395, 396], [381, 382, 383]] } ],
+	"prepare": ["statue_bowser"],
 	"after": {
 		"scatter": 0,
 		"ground": { "round": 2, "front": 3 },

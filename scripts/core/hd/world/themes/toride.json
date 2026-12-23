@@ -2,6 +2,7 @@
 	"title": "Tower: blue and violet blocks, sunset in the windows, torches",
 	"ground_first": 256, "ground_last": 1023,
 	"grass": { "cover": 0 },
+	"things": [ { "shape": "boss_door", "z": -9, "ids": [[394, 395, 396], [410, 411, 412], [397, 398, 399]] } ],
 	"after": {
 		"scatter": 0,
 		"ground": { "round": 2, "front": 3 },

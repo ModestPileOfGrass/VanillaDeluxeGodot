@@ -42,7 +42,7 @@
 		"blue": "#39c3ff", "blue_dark": "#0f5ed8", "pink": "#ffa6d8", "pink_dark": "#e8489c", "pollen": "#ffd831",
 		"bell": "#ffffff", "bell_dark": "#a9d4f5",
 		"toadstool": "#b8702a", "toadstool_spot": "#ffe08a", "toadstool_stem": "#f3dcae",
-		"wood": "#b98150", "wood_light": "#d09a66", "wood_dark": "#8a5530", "nail": "#6b6f7a", "iron": "#4a3f3c", "statue": "#8a5a86", "statue_foot": "#6d6a94", "ledge": "#c08a4e", "pyramid": "#4f8f9c",
+		"wood": "#b98150", "wood_light": "#d09a66", "wood_dark": "#8a5530", "nail": "#6b6f7a", "iron": "#4a3f3c", "statue": "#8a5a86", "door_red": "#b52a16", "door_orange": "#ef6a22", "door_iron": "#3a3440", "statue_foot": "#6d6a94", "ledge": "#c08a4e", "pyramid": "#4f8f9c",
 		"column": "#9a93a4", "column_trim": "#b9b2ba", "arch": "#7a7490", "column_back": "#5a5470", "curtain": "#b0202c", "dusk_low": "#ffb45a", "dusk_high": "#9a6ac8",
 		"reef_rock": "#5a7f86", "reef_green": "#5fae6a", "reef_violet": "#9a6fb8", "sand": "#d9c08a", "shell": "#f4d9c4", "coral_stem": "#4c8f9a", "coral_a": "#c77fae", "coral_b": "#e0a86a", "coral_c": "#5fb48c", "weed": "#9ac24a", "weed_low": "#2f6a4a", "warm": "#ffa850", "bark": "#6b4a32", "pebble": "#8f8a80",
 		"fort": "#c4703a", "fort_light": "#dd8d4a", "fort_dark": "#7c3a22", "pole": "#f2f4ff", "pole_ball": "#2fd02c",

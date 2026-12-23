@@ -32,6 +32,7 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	look = HdTheme.open(names, style)
 	var shapes := HdShapes.new(look)
 	shapes.files = course.files
+	for name in look.list("prepare"): shapes.mesh(name)  # takes long and is needed soon, for example in the next room
 	ground = HdGround.new()
 	ground.shapes = shapes
 	ground.ids = course.cells

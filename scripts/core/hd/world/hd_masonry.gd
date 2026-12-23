@@ -21,7 +21,7 @@ static func on_ground(ground: HdGround, k: int) -> Array:
 	w._read()
 	for c: Vector2i in ground.solid:
 		if floori(float(c.x) / HdGround.CHUNK) == k and not ground.cut.has(c): w._cell(c)
-	return HdRock.nodes(w.places, look.material("stones")) + HdRock.nodes(w.rails, look.material("rail"))
+	return HdRock.nodes(w.places, look.material("stones"), false) + HdRock.nodes(w.rails, look.material("rail"), false)
 
 
 var g: HdGround
