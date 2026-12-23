@@ -1,0 +1,48 @@
+{
+	"title": "Natural: fine grass, earth with stones, worn bricks, low golden sun",
+	"ground": {
+		"grass": {"blades": 2.3, "rows": 6, "top_rows": 7, "blade_length": 5.2, "blade_width": 0.95, "top_length": 0.85, "messy": 1.1, "lift": 0.5},
+		"materials": {
+			"earth": {"light": "#c29258", "band": "#95592f", "deep": "#432613", "stone": "#b9ab97", "stones": 0.7, "stone_scale": 1.0, "grain": 0.8, "grain_colour": 0.22, "wander": 5, "fold": 3, "relief": 0.9, "rough": 0.95, "gloss": 0.15, "cracks": 0.35},
+			"grass": {"top": "#a5c84a", "mid": "#4d8f27", "low": "#1d4a16", "strands": 1.0, "rough": 0.8, "gloss": 0.2},
+			"blade": {"top": "#b4d455", "mid": "#58a02c", "low": "#1f4f18", "round_light": 0.45, "rough": 0.6}
+		}
+	},
+	"plants": {
+		"leaf": {"size": 3.2, "density": 0.34, "wide": 0.75, "messy": 1.3, "lift": 0.6},
+		"materials": {
+			"leaf": {"light": "#a9cc4a", "mid": "#3f8a2a", "dark": "#14401a", "body_light": 0.55},
+			"wood": {"grain": 1.1, "blotch": 0.35, "rough": 0.9}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 1.3, "frame": 1.3, "brick_gap": 0.7, "brick_round": 0.7},
+		"colours": {"brick": "#a9583a", "mortar": "#6e5a4a", "gold": "#e8ab2a", "gold_dark": "#a8701a", "pipe": "#2f8f38", "block": "#b89660", "block_dark": "#86683e"},
+		"materials": {
+			"brick": {"rough": 0.88, "gloss": 0.25, "grain": 0.9, "blotch": 0.3},
+			"block": {"rough": 0.85, "gloss": 0.2, "grain": 0.8, "blotch": 0.25},
+			"gold": {"rough": 0.38, "grain": 0.12, "blotch": 0.12, "mirror": 0.6},
+			"pipe": {"rough": 0.35, "blotch": 0.14, "grain": 0.06, "mirror": 0.7}
+		}
+	},
+	"hills": {
+		"colours": {"far_leaf_core": "#2c6b3a"},
+		"materials": {
+			"far_leaf": {"light": "#9cc46a", "mid": "#4a8f52", "dark": "#23593f", "haze": 0.2},
+			"hill": {"light": "#a9d060", "dark": "#4f9a45", "haze": 0.16},
+			"castle": {"haze": 0.18},
+			"dome_gold": {"colour": "#f0c84a", "colour_low": "#e0a838", "band": "#d97a3a", "haze": 0.12, "grain": 0.2},
+			"dome_sand": {"colour": "#eed79a", "colour_low": "#e2bc80", "band": "#d98f70", "haze": 0.25, "grain": 0.2},
+			"dome_peach": {"colour": "#ecd2a8", "colour_low": "#e2ba98", "band": "#d08f80", "haze": 0.35, "grain": 0.2}
+		}
+	},
+	"sky": {
+		"light": {"sun": "#ffd9a0", "sun_power": 2.2, "sky": "#b9cdf2", "sky_power": 0.42, "height": -36, "side": -42, "blur": 0.06},
+		"materials": {
+			"sky": {"high": "#2f74cf", "middle": "#86bdf0", "horizon": "#ffeccd", "sun": "#ffdca0", "sun_power": 0.55, "veil": 0.3},
+			"cloud": {"light": "#fff6e4", "shade": "#a9b8d6", "fluff": 0.8, "balls": 20}
+		},
+		"haze": "#ffeccd",
+		"haze_of": { "far_leaf": "#ccedff", "far_leaf_core": "#ccedff", "far_ground": "#ccedff", "hill": "#ccedff", "dome_teal": "#f4e6d6", "dome_cream": "#f4e6d6", "dome_pink": "#f4e6d6", "dome_blue": "#f4e6d6" }
+	}
+}

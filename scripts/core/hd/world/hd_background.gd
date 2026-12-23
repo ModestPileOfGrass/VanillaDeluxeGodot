@@ -1,0 +1,163 @@
+class_name HdBackground
+extends Node3D
+## The scenery far behind the level, with real distance. The theme lists what stands where, in the pixels of the original
+## background picture (512 x 512, row 288 is the top line of the screen). Each layer has the original's scroll factor:
+## it stands at the distance where the camera shows exactly that movement.
+
+const TOP_ROW := 288.0
+
+var look: HdTheme
+var shapes: HdShapes
+var _layers := []  # [node, factor, vertical movement]
+var _sky: MeshInstance3D
+var far_shadows := false  ## castle and hills throw shadows (a second shadow range far away)
+var _home := 0.0
+var _mist := []    # [node, height on the screen]
+var _moving := []  # [node, first x, pixels per second, period]
+
+
+## width: level width in pixels. home: height of the camera (y) for which the picture is as in the original.
+func build(theme: HdTheme, from: HdShapes, width: float, home: float) -> void:
+	for c in get_children(): c.queue_free()
+	_layers.clear()
+	_moving.clear()
+	_mist.clear()
+	_kept.clear()
+	look = theme
+	shapes = from
+	_home = home
+	far_shadows = look.num("light.far_shadows") > 0.0
+	_sky = MeshInstance3D.new()
+	_sky.mesh = QuadMesh.new()
+	_sky.mesh.size = Vector2(60000, 60000)
+	_sky.material_override = look.material("sky")
+	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sky)
+	for l in look.get_at("background", []): _layer(l, width)
+	if look.get_at("outdoors", false):  # what an art direction adds in the open air
+		for l in look.get_at("background_more", []): _layer(l, width)
+		for m in look.get_at("mist", []):
+			var sheet := MeshInstance3D.new()
+			sheet.mesh = QuadMesh.new()
+			var deep := 1.0 - float(m.z) / 700.0
+			sheet.mesh.size = Vector2(900.0 * deep, float(m.h) * deep)
+			sheet.material_override = look.material("mist").duplicate()
+			sheet.material_override.set_shader_parameter("strength", m.strength)
+			sheet.sorting_offset = float(m.z)
+			sheet.position.z = m.z
+			_mist.append([sheet, (96.0 - float(m.y)) * deep])
+			add_child(sheet)
+
+
+## time: seconds since the level began, moves the clouds.
+func look_at_view(camera: Vector3, time := 0.0) -> void:
+	for m in _moving: m[0].position.x = m[1] - fposmod(time * m[2], m[3])
+	for l in _layers:
+		var node: Node3D = l[0]
+		var k: float = l[1]
+		node.scale = Vector3.ONE / k
+		node.position = Vector3(128.0, camera.y - l[2] * (camera.y - _home) / k, -camera.z * (1.0 / k - 1.0))
+	for m in _mist: m[0].position = Vector3(camera.x, camera.y + m[1], m[0].position.z)
+	_sky.position = Vector3(camera.x, camera.y, -11000.0)
+
+
+func _layer(l: Dictionary, width: float) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	var k: float = l.factor
+	_layers.append([node, k, float(l.get("rise", 0.1))])
+	var from := -230.0
+	var to := width * k + 330.0
+	for item in l.items:
+		var every: float = item.get("every", 0.0)
+		var n := ceili((from - item.x) / every) if every else 0
+		while true:
+			var x: float = item.x + n * every
+			if every and x > to: break
+			var gap: Array = item.get("skip", [1e9, 1e9])  # nothing between these two
+			if x < gap[0] or x > gap[1]: _place(node, item, x, l)
+			n += 1
+			if not every: break
+
+
+func _place(parent: Node3D, item: Dictionary, x: float, l: Dictionary) -> void:
+	var made := _make(item, l)
+	if made == null: return
+	made.position = Vector3(x - 118.0 if l.factor > 0.15 else x - 123.0, TOP_ROW + 96.0 - float(item.y), float(item.get("z", 0)))
+	for c in [made] + made.get_children():
+		if c is GeometryInstance3D and far_shadows and item.shape != "cloud": continue
+		if c is GeometryInstance3D: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(made)
+	if item.has("drift"): _moving.append([made, made.position.x, float(item.drift) * 60.0, float(item.every)])
+
+
+var _kept := {}
+
+func _make(item: Dictionary, l: Dictionary) -> Node3D:
+	var m := MeshInstance3D.new()
+	match item.shape:
+		"dome":  # x = middle, y = top, w, h
+			var key := "dome%s_%s" % [item.w, item.h]
+			if not _kept.has(key):
+				var b := HdMesh.new()
+				var r: float = item.w * 0.5
+				var p := PackedVector2Array()
+				for i in 17:
+					var a := PI / 2 * i / 16.0
+					p.append(Vector2(r * sin(a), -r * 0.92 * (1.0 - cos(a))))
+				p.append(Vector2(r, -float(item.h)))
+				b.add_lathe(p, 48)
+				_kept[key] = b.build()
+			m.mesh = _kept[key]
+			m.material_override = look.material(item.look)
+			(m.material_override as ShaderMaterial).set_shader_parameter("radius", item.w * 0.5)
+		"cloud":  # x, y = middle, w, h
+			m.mesh = _quad()
+			m.scale = Vector3(item.w, item.h, 1)
+			m.material_override = look.material("cloud").duplicate()
+			var c: Color = Color(fposmod(item.x * 0.137 + item.y * 0.311, 1.0), item.get("alpha", 1.0), item.get("haze", 0.0))
+			m.mesh = _quad(c)
+		"hill":  # x = middle, y = top
+			var b := HdMesh.new()
+			b.xf.origin = Vector3(0, -item.h, 0)
+			b.add_blob(Vector3(item.w * 0.5, item.h, item.w * 0.25), 96)
+			m.mesh = b.build()
+			var mat: ShaderMaterial = look.material(item.look)
+			var way := PackedVector3Array()
+			for q in item.get("path", []): way.append(Vector3(q[0] - item.x, item.y - q[1], q[2]))
+			mat.set_shader_parameter("point_count", way.size())
+			while way.size() < 10: way.append(Vector3.ZERO)
+			mat.set_shader_parameter("points", way)
+			m.material_override = mat
+		"bush":  # x, y = lower middle, balls as in the things list
+			var key := "bush%s" % hash(item.balls)
+			if not _kept.has(key):
+				var balls := []
+				for b in item.balls: balls.append([Vector3(b[0], b[1], b[2]), float(b[3])])
+				_kept[key] = shapes.bush(balls, 7, item.look)
+			return _kept[key].duplicate()
+		"box":  # fills the ground: x, y = upper left corner
+			var b := HdMesh.new()
+			b.tint = look.colour("colours." + item.colour)
+			b.xf.origin = Vector3(item.w * 0.5, -item.h * 0.5, 0)
+			b.add_round_box(Vector3(item.w, item.h, 4), 1, 1)
+			m.mesh = b.build()
+			m.material_override = look.material(item.look)
+		"tree":  # x, y = foot
+			var key := "tree%s" % item.get("seed", 1)
+			if not _kept.has(key): _kept[key] = shapes.tree(int(item.get("seed", 1)), item.look)
+			var t: Node3D = _kept[key].duplicate()
+			t.scale = Vector3.ONE * float(item.get("size", 1.0))
+			return t
+		_:
+			m.mesh = shapes.mesh(item.shape)
+	return m
+
+
+static func _quad(c := Color.WHITE) -> ArrayMesh:
+	var b := HdMesh.new()
+	b.tint = c
+	for q in [[-0.5, 0.5, 0, 0], [0.5, 0.5, 1, 0], [0.5, -0.5, 1, 1], [-0.5, -0.5, 0, 1]]:
+		b.vert(Vector3(q[0], q[1], 0), Vector3.BACK, Vector2(q[2], q[3]))
+	b.quad(0, 1, 2, 3)
+	return b.build()

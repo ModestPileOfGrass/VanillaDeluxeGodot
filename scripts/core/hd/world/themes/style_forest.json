@@ -1,0 +1,53 @@
+{
+	"title": "Lush forest: dense grass, moss, ferns, tall trees, wet stones, aged pipes",
+	"from": "natural",
+	"ground": {
+		"grass": { "blades": 2.6, "rows": 6, "top_rows": 8, "blade_length": 6.4, "blade_width": 0.95, "top_length": 0.95, "messy": 1.6, "drop": 12.5 },
+		"scatter": [ { "shape": "fern", "every": 44, "size": [0.75, 1.3], "z": [-13, -9] }, { "shape": "pebble", "every": 90, "size": [0.7, 1.2], "z": [-9, -5] }, { "shape": "daisy", "every": 120, "size": [0.6, 0.9], "z": [-11, -7] } ],
+		"colours": { "stem": "#9ad64a", "stem_dark": "#2f7a2c" },
+		"materials": {
+			"earth": { "light": "#7d5a3a", "band": "#543521", "deep": "#1d120c", "stone": "#8d9189", "s_wet": 0.8, "stones": 1.0, "stone_scale": 0.85, "grain": 1.0, "grain_colour": 0.3, "wander": 6, "relief": 1.1, "rough": 0.85, "gloss": 0.4, "cracks": 0.2 },
+			"grass": { "top": "#8db53a", "mid": "#39751f", "low": "#123510" },
+			"blade": { "top": "#8ab838", "mid": "#386f1e", "low": "#143b12", "round_light": 0.35 }
+		}
+	},
+	"plants": {
+		"leaf": { "size": 3.0, "density": 0.42 },
+		"materials": { "leaf": { "light": "#9cc63c", "mid": "#33751f", "dark": "#0d3012", "gloss": 0.2 }, "wood": { "grain": 1.4, "blotch": 0.5 } }
+	},
+	"blocks": {
+		"colours": { "brick": "#96533a", "mortar": "#4e5a3a", "pipe": "#3f8a3c", "block": "#a48e68", "block_dark": "#6f6248", "gold": "#dda32c", "gold_dark": "#8f6420" },
+		"materials": { "pipe": { "s_wet": 0.5, "rough": 0.5, "blotch": 0.45, "grain": 0.35, "mirror": 0.35, "gloss": 0.4 }, "brick": { "s_wet": 0.4, "grain": 1.2, "blotch": 0.45 }, "block": { "s_wet": 0.4, "grain": 1.1, "blotch": 0.4 } }
+	},
+	"hills": {
+		"colours": { "far_leaf_core": "#1f4f2c", "bark": "#5e4a38" },
+		"background_more": [ { "factor": 0.27, "rise": 0.12, "items": [
+			{ "shape": "tree", "look": "tree_leaf", "seed": 3, "x": 268, "y": 474, "every": 290, "size": 1.0 },
+			{ "shape": "tree", "look": "tree_leaf", "seed": 8, "x": 402, "y": 474, "every": 290, "size": 0.85, "z": -40 },
+			{ "shape": "tree", "look": "tree_leaf", "seed": 5, "x": 4, "y": 474, "every": 580, "size": 0.95, "z": -20 } ] } ],
+		"materials": {
+			"tree_leaf": { "shader": "leaf", "light": "#a8d048", "mid": "#3d7f28", "dark": "#123a1c", "haze": 0.24, "wind": 0.6, "rough": 0.8, "gloss": 0.1 },
+			"tree_leaf_core": { "shader": "solid", "rough": 1.0, "gloss": 0.0, "haze": 0.05 },
+			"bark": { "haze": 0.30 },
+			"hill": { "light": "#9cc04c", "dark": "#3f7f38", "haze": 0.18 },
+			"far_leaf": { "light": "#84b04c", "mid": "#35703c", "dark": "#1a4a34", "gloss": 0.1, "haze": 0.24 },
+			"castle": { "haze": 0.24 },
+			"dome_gold": { "colour": "#c9b257", "colour_low": "#a8904c", "band": "#5f8a3c", "haze": 0.26, "grain": 0.5, "thick": 5.5 },
+			"dome_sand": { "colour": "#cdbd8a", "colour_low": "#b3a27c", "band": "#76985a", "haze": 0.38, "grain": 0.5, "thick": 5.5 },
+			"dome_peach": { "colour": "#c9b596", "colour_low": "#b09c86", "band": "#7d9a68", "haze": 0.46, "grain": 0.5, "thick": 5.5 },
+			"dome_teal": { "haze": 0.68 }, "dome_cream": { "haze": 0.66 }, "dome_pink": { "haze": 0.68 }, "dome_blue": { "haze": 0.72 }
+		}
+	},
+	"sky": {
+		"haze": "#7f9e7c", "haze_of": 0,
+		"mist": [ { "z": -1150, "y": 166, "h": 50, "strength": 0.35 } ],
+		"surface": { "wrap": 0.35, "shine": 1.2, "shadow": "#060d08", "rim": 0.12, "rim_colour": "#e6ffb8" },
+		"light": { "sun": "#fff0c4", "sun_power": 2.35, "sky": "#9fc4b8", "sky_power": 0.32, "height": -48, "side": -34, "blur": 0.045, "far_shadows": 1, "ao": 3.0 },
+		"materials": {
+			"mist": { "colour": "#e3efd8" },
+			"sky": { "high": "#4a90c4", "middle": "#8fc4cf", "horizon": "#dbe8bc", "sun": "#fffbd8", "sun_at": [0.2, 0.05], "sun_size": 0.8, "sun_power": 0.25, "veil": 0.3 },
+			"cloud": { "light": "#ffffff", "shade": "#b4c8d0" },
+			"finish": { "contrast": 1.14, "saturation": 1.02, "shafts": 0.18, "sun_at": [0.12, -0.05], "shaft_from": 0.8, "shaft_colour": "#f6ffd0", "vignette": 0.25 }
+		}
+	}
+}

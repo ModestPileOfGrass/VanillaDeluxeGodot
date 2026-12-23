@@ -1,0 +1,38 @@
+{
+	"title": "Vivid: Natural with rich, clean colours and a deep blue sky",
+	"from": "natural",
+	"ground": {
+		"scatter": [ { "shape": "daisy", "every": 46, "size": [0.75, 1.05], "z": [-12, -7] } ],
+		"grass": { "blade_length": 5.4, "blade_width": 1.1 },
+		"materials": {
+			"earth": { "light": "#e0a052", "band": "#b0562a", "deep": "#54260f", "stone": "#d3c6b4", "stones": 0.55, "grain": 0.6, "grain_colour": 0.15 },
+			"grass": { "top": "#b2ea38", "mid": "#3bb51e", "low": "#0f5c1a" },
+			"blade": { "top": "#bcf03e", "mid": "#42bd20", "low": "#11641c", "tip": 0.45 }
+		}
+	},
+	"plants": { "materials": { "leaf": { "light": "#a8ea36", "mid": "#2fa322", "dark": "#0b4a1a" } } },
+	"blocks": {
+		"colours": { "brick": "#c65a2c", "mortar": "#5c3a28", "gold": "#ffbe1c", "gold_dark": "#c87f12", "pipe": "#1faf32", "block": "#d3a558", "block_dark": "#96703a" },
+		"materials": { "brick": { "grain": 0.7, "blotch": 0.2 }, "pipe": { "blotch": 0.05, "grain": 0.0, "rough": 0.2, "mirror": 1.0 }, "gold": { "blotch": 0.05, "grain": 0.05, "mirror": 0.9 } }
+	},
+	"hills": {
+		"colours": { "far_leaf_core": "#177a3e" },
+		"materials": {
+			"hill": { "light": "#8fe24c", "dark": "#2fa548", "haze": 0.06 },
+			"far_leaf": { "light": "#86dd58", "mid": "#2aa250", "dark": "#0d6240", "haze": 0.10 },
+			"castle": { "haze": 0.06 },
+			"dome_gold": { "colour": "#ffd92a", "colour_low": "#ffb91c", "band": "#ff7a22", "haze": 0.02 },
+			"dome_sand": { "colour": "#ffe48c", "colour_low": "#ffc66e", "band": "#ff8c62", "haze": 0.12 },
+			"dome_peach": { "colour": "#ffdba6", "colour_low": "#ffc394", "band": "#ff8c7c", "haze": 0.2 }
+		}
+	},
+	"sky": {
+		"haze": "#9fcdfb", "haze_of": 0,
+		"light": { "sun": "#fff0d2", "sun_power": 1.95, "sky": "#a9c8ff", "sky_power": 0.40, "height": -44, "side": -36, "blur": 0.035, "far_shadows": 1 },
+		"materials": {
+			"sky": { "high": "#0850d2", "middle": "#2f97ff", "horizon": "#c3e4ff", "sun": "#fff2cc", "sun_power": 0.3, "veil": 0.10 },
+			"cloud": { "light": "#ffffff", "shade": "#8fb4ea" },
+			"finish": { "contrast": 1.12, "saturation": 1.08 }
+		}
+	}
+}

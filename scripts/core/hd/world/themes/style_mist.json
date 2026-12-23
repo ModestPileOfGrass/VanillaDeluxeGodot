@@ -1,0 +1,36 @@
+{
+	"title": "Morning mist: dew, soft haze between the hills, cool shadows and warm light",
+	"from": "natural",
+	"ground": {
+		"materials": {
+			"earth": { "light": "#b08a66", "band": "#805843", "deep": "#33272a", "rough": 0.7 },
+			"grass": { "top": "#a9c270", "mid": "#4f8548", "low": "#1b4236", "rough": 0.35, "gloss": 0.6 },
+			"blade": { "top": "#b4cc78", "mid": "#4f8a48", "low": "#1c4a3a", "tip": 0.6, "rough": 0.22, "gloss": 0.75 }
+		}
+	},
+	"plants": { "materials": { "leaf": { "light": "#b9cc72", "mid": "#477f48", "dark": "#163a32", "rough": 0.3, "gloss": 0.6 } } },
+	"blocks": { "colours": { "brick": "#a25a44", "pipe": "#2e8a55" } },
+	"hills": {
+		"colours": { "far_leaf_core": "#5b7f78" },
+		"materials": {
+			"hill": { "light": "#b5cc8c", "dark": "#6a9c7e", "haze": 0.34 },
+			"far_leaf": { "light": "#a9c48e", "mid": "#5f8f7c", "dark": "#3f6d6c", "haze": 0.38 },
+			"castle": { "haze": 0.36 },
+			"dome_gold": { "colour": "#efd07c", "colour_low": "#e2b878", "band": "#cf8f6c", "haze": 0.40, "foot": 45 },
+			"dome_sand": { "haze": 0.52, "foot": 45 }, "dome_peach": { "haze": 0.58, "foot": 45 },
+			"dome_teal": { "haze": 0.76, "foot": 40 }, "dome_cream": { "haze": 0.74, "foot": 45 }, "dome_pink": { "haze": 0.74, "foot": 40 }, "dome_blue": { "haze": 0.8, "foot": 40 }
+		}
+	},
+	"sky": {
+		"haze": "#8ea8b8", "haze_of": 0,
+		"mist": [ { "z": -90, "y": 172, "h": 46, "strength": 0.35 }, { "z": -2300, "y": 158, "h": 60, "strength": 0.5 }, { "z": -4300, "y": 146, "h": 74, "strength": 0.55 } ],
+		"surface": { "wrap": 0.5, "shine": 1.6, "shadow": "#0b1722", "rim": 0.25, "rim_colour": "#fff0cf" },
+		"light": { "sun": "#ffe3b4", "sun_power": 1.75, "sky": "#8fb0cc", "sky_power": 0.42, "height": -30, "side": -52, "blur": 0.05, "softness": 3.0, "shadow_blur": 3.0, "glow": 0.35, "bloom": 0.02 },
+		"materials": {
+			"mist": { "colour": "#d9e4e8" },
+			"sky": { "high": "#5f8fb8", "middle": "#9cbccb", "horizon": "#ead9bd", "sun": "#fff0cc", "sun_at": [0.28, 0.20], "sun_size": 0.8, "sun_power": 0.35, "veil": 0.3, "horizon_at": 0.75 },
+			"cloud": { "light": "#ffffff", "shade": "#c3d3df", "far": "#d8e4ea", "soft": 0.3 },
+			"finish": { "contrast": 1.2, "saturation": 0.95, "shafts": 0.13, "sun_at": [0.16, 0.12], "shaft_from": 0.8, "shaft_colour": "#fff0d0", "shadows": "#b4c3cc" }
+		}
+	}
+}
