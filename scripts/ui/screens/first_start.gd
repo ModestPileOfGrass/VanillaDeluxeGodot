@@ -206,6 +206,8 @@ func _process(delta: float) -> void:
 		wiiu_message = r.get("text", "")
 		UiSound.play("decide" if fine else "no")
 		place()
+		if fine and state == READY and not can_leave:
+			focus_id("play")
 	if can_leave and state == READY and now - _ready_at > 0.5:
 		state = ASK
 		app.rom_ready()
@@ -216,6 +218,8 @@ func _done(r: Dictionary) -> void:
 	if r.has("saved") and key == "":
 		MenuDraw.refresh()
 		MenuBack.refresh()
+		for part in back_parts:        # their pictures are new, also those of the parts that stand still
+			part.queue_redraw()
 		UiSound.start(app)
 		UiSound.play("decide")
 		state = READY
