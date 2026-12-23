@@ -31,6 +31,7 @@ var pieces := HdPieces.new()
 var sprites := HdSprites.new()
 var world: HdWorld
 var liquids := HdLiquids.new()
+var wipe := HdWipe.new()
 var map := HdMap.new()
 var panel := HdPanel.new()
 var _on_map := false
@@ -39,8 +40,6 @@ var quality := HdLight.Quality.HIGH
 var _rom: NdsRom
 var _area := ""
 var _worlds := {}               # area -> HdWorld, null = there is none
-const KEEP := 2                 # areas that stay ready: this one and the one the player came from
-var _visited: Array[String] = []
 var _tasks := {}                # area -> number of the thread task that builds it
 var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
@@ -62,6 +61,8 @@ func _init() -> void:
 	stage.add_child(pieces)
 	stage.add_child(liquids)
 	pieces.hide_liquids = true
+	pieces.wipe = wipe
+	add_child(wipe)
 	stage.add_child(sprites)
 
 
@@ -87,6 +88,7 @@ func start() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		light.show_finish(is_visible_in_tree() and not _on_map)
+		wipe.visible = is_visible_in_tree() and not _on_map
 
 
 func set_quality(value: int) -> void:
@@ -194,6 +196,7 @@ func _choose_place(on_map: bool) -> void:
 	stage.visible = not on_map
 	light.sun.visible = not on_map
 	light.show_finish(not on_map and is_visible_in_tree())
+	wipe.visible = not on_map and is_visible_in_tree()
 	light._place.environment = map.environment if on_map else light.environment
 	light._place.camera_attributes = null if on_map or not light._blur.dof_blur_far_enabled else light._blur
 	(map.camera if on_map else camera).make_current()
@@ -244,6 +247,7 @@ func show_moment(t: float, window: Vector2) -> void:
 	if actors:
 		actors.show_moment(feed, t)
 	liquids.show_moment(feed, t, camera.position)
+	wipe.show_moment(feed, t, window)
 	stage.line_up(camera.position)
 	stage.show_moment(t, feed)
 	if world:
@@ -357,6 +361,11 @@ func _built(area: String, w: HdWorld, style: String) -> void:
 	_tasks.erase(area)
 	if w == null:
 		push_warning("Deluxe: no level file %s" % area)
+	if area != _area and not _same_level(area, _area):   # built ahead for a level that is over
+		if w:
+			w.free()
+		_build_ahead()
+		return
 	if style != style_name:   # changed again in the meantime
 		if w:
 			w.free()
@@ -368,6 +377,7 @@ func _built(area: String, w: HdWorld, style: String) -> void:
 		_show_world(area)
 	if old:
 		old.queue_free()
+	_build_ahead()
 
 
 func _show_world(area: String) -> void:
@@ -376,18 +386,42 @@ func _show_world(area: String) -> void:
 	world = _worlds[area]
 	if world == null:
 		return
-	_visited.erase(area)
-	_visited.append(area)
-	while _visited.size() > KEEP:   # rooms left long ago give their memory back
-		var gone: String = _visited.pop_front()
-		if _worlds.get(gone) and not _tasks.has(gone):
-			_worlds[gone].queue_free()
-		_worlds.erase(gone)
+	for other: String in _worlds.keys():   # another level gives its memory back
+		if not _same_level(other, area) and not _tasks.has(other):
+			if _worlds[other]:
+				_worlds[other].queue_free()
+			_worlds.erase(other)
 	add_child(world)
-	for n: VisualInstance3D in world.find_children("*", "VisualInstance3D", true, false):
-		n.layers = HdLight.SCENERY
+	_light_as_scenery(world)
+	for holder: Node in [world, world.ground, world.things, world.props]:   # and all that is built again later
+		if holder and not holder.child_entered_tree.is_connected(_light_as_scenery):
+			holder.child_entered_tree.connect(_light_as_scenery)
 	light.set_theme(world.look, world as StyleWorld)
 	pieces.hide_blocks = true
+	_build_ahead()
+
+
+## Scenery and characters have lights of their own.
+static func _light_as_scenery(node: Node) -> void:
+	if node is VisualInstance3D:
+		node.layers = HdLight.SCENERY
+	for n: VisualInstance3D in node.find_children("*", "VisualInstance3D", true, false):
+		n.layers = HdLight.SCENERY
+
+
+static func _same_level(a: String, b: String) -> bool:
+	return a != "" and a.get_slice("_", 0) == b.get_slice("_", 0)
+
+
+## The other places of this level (behind pipes and doors), one after the other, so that nobody has to wait for them.
+func _build_ahead() -> void:
+	if _rom == null or _area == "" or not _tasks.is_empty() or not _worlds.has(_area):
+		return
+	for i in range(1, 6):
+		var next := "%s_%d" % [_area.get_slice("_", 0), i]
+		if not _worlds.has(next) and _rom.has_file("/course/%s.bin" % next):
+			_build(next)
+			return
 
 
 func _forget_worlds() -> void:
@@ -395,7 +429,6 @@ func _forget_worlds() -> void:
 		if _worlds[area]:
 			_worlds[area].queue_free()
 	_worlds.clear()
-	_visited.clear()
 
 
 func _exit_tree() -> void:

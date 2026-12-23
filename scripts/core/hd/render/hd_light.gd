@@ -54,7 +54,7 @@ func _init() -> void:
 	e.ssao_power = 1.6
 	_place.environment = e
 	add_child(_place)
-	_layer.layer = -1
+	_layer.layer = -2   # HdWipe is -1
 	_finish.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_finish.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_finish)

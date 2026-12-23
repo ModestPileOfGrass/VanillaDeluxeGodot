@@ -101,7 +101,7 @@ func _layer(l: Dictionary, width: float) -> void:
 	for item in l.items:
 		var every: float = item.get("every", 0.0)
 		var down: float = item.get("every_y", 0.0)
-		var rows := maxi(1, ceili((_high * k + 260.0) / down)) if down else 1
+		var rows := maxi(1, ceili((_high * k + 260.0) / down) + 1) if down else 1   # one more: the camera may also look a little above the zone
 		var n := ceili((from - item.x) / every) if every else 0
 		while true:
 			var x: float = item.x + n * every

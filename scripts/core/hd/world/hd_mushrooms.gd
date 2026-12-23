@@ -89,7 +89,7 @@ func _cap(length: float, colour: Color, spot: Color, look: HdTheme) -> ArrayMesh
 				m.add_blob(Vector3(4.6, 3.7, 0.75) if row == 0 else Vector3(4.0, 2.7, 0.7), 20)
 			x += step
 	m.xf = Transform3D.IDENTITY
-	return m.build(null, look.material("cap"))
+	return m.build(null, look.material("cap") if look.get_at("materials.cap") != null else null)
 
 
 func _stem(r: float, high: float, look: HdTheme) -> ArrayMesh:

@@ -11,6 +11,7 @@ const TILE := 16.0
 var hidden_objects := {}        # object id -> true: another module draws this object
 var hide_blocks := false        # the scenery draws ? blocks, bricks and coins itself
 var hide_liquids := false       # HdLiquids draws water, lava and poison
+var wipe: HdWipe                # takes the mask that opens and closes a level
 var pieces := 0                 # drawn now, for tests
 
 var _format: int
@@ -70,6 +71,7 @@ func update(feed: HdFeed) -> void:
 	for t: Thing in objects.values():
 		t.seen = false
 	pieces = 0
+	if wipe: wipe.clear()
 	var b: PackedInt32Array = l.d3_batch
 	var f: PackedFloat32Array = l.d3_batch_f
 	for i in b.size() / HdFeed.Batch.SIZE:
@@ -81,6 +83,9 @@ func update(feed: HdFeed) -> void:
 		if hide_liquids and (HdLiquids.draws(b[o + HdFeed.Batch.OBJECT_KIND]) or HdLiquids.is_sheet(b, o, f)):
 			continue
 		if hide_blocks and _is_block(feed, b, f, i):
+			continue
+		if wipe and HdWipe.is_wipe(b, o, f):
+			wipe.take(feed, b, o, _pictures.get(l.d3_tex[b[o + HdFeed.Batch.TEXTURE] * 3]) if b[o + HdFeed.Batch.TEXTURE] >= 0 else null)
 			continue
 		var place := b[o + HdFeed.Batch.PLACE]
 		var look := b[o + HdFeed.Batch.LOOK]
@@ -126,14 +131,17 @@ func show_moment(feed: HdFeed, t: float) -> void:
 		thing.node.set_instance_shader_parameter("last_place", Vector4(b.x + move.x, b.y + move.y, b.z, 0.0))
 
 
-## A square of one tile that lies on the tile grid: the game draws ? blocks, bricks and coins like this.
+## A square of one tile that lies on the tile grid: the level map draws ? blocks, bricks and coins like this. Lifts, moving pipes and
+## springy platforms look the same while they stand still on the grid, so it must really be the map.
+const LEVEL_MAP := 0x12f
+
 func _is_block(feed: HdFeed, b: PackedInt32Array, f: PackedFloat32Array, i: int) -> bool:
 	var o := i * HdFeed.Batch.SIZE
-	if b[o + HdFeed.Batch.MODEL] >= 0 or b[o + HdFeed.Batch.FLAGS] & 1 == 0:
+	if b[o + HdFeed.Batch.OBJECT_KIND] != LEVEL_MAP or b[o + HdFeed.Batch.MODEL] >= 0 or b[o + HdFeed.Batch.FLAGS] & 1 == 0:
 		return false
 	var left := f[i * 8 + 1] + feed.camera.x
 	var top := f[i * 8 + 2] + feed.camera.y
-	return absf(left - roundf(left / TILE) * TILE) < 0.6 and absf(top - roundf(top / TILE) * TILE) < 0.6
+	return absf(left - roundf(left / TILE) * TILE) < 1.05 and absf(top - roundf(top / TILE) * TILE) < 1.05   # drawn at whole pixels, the camera stands between them
 
 
 func _take_pictures(l: Dictionary) -> void:

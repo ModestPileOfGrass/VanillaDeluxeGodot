@@ -75,7 +75,7 @@ func update(core: RefCounted) -> void:
 		scene = state[State.SCENE]
 		if scene != LEVEL:
 			area_name = ""
-		elif area_name == "" or state[State.AREA] != _area:
+		elif info.size() < 17 and (area_name == "" or state[State.AREA] != _area):   # with the level lists: wait for them, the numbers here can still be old
 			var s: Dictionary = core.get_state()   # slow, only when the place changes
 			area_name = _name(int(s.get("world", 0)), int(s.get("level", 0)), state[State.AREA])
 		_area = state[State.AREA]

@@ -70,11 +70,14 @@ func _build_palms(cells: Dictionary) -> void:
 
 const HdWild := preload("hd_wild.gd")
 const HdMushrooms := preload("hd_mushrooms.gd")
+var _hidden := {}
 var _own := {}  # tile ids drawn by hd_mushrooms.gd
 
 
 func knows(id: int) -> bool:
-	return _own.has(id) or kind_of.has(id) or _parts.has(id) or _pipe_ids().has(id) or id in look.list("hidden") or id in look.list("hidden_more")
+	if _hidden.is_empty():
+		for x in look.list("hidden") + look.list("hidden_more"): _hidden[int(x)] = true   # numbers in the files are not whole ones
+	return _own.has(id) or kind_of.has(id) or _parts.has(id) or _pipe_ids().has(id) or _hidden.has(id)
 
 
 ## The game changed a tile. The map given to build() must already hold the new id.

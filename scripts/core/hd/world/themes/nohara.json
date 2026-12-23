@@ -1,5 +1,5 @@
 {
-	"outdoors": true,
+	"outdoors": true, "ground_fill": [790],
 	"ground_first": 256, "ground_last": 767,
 	"things": [
 		{ "shape": "bush", "z": -4, "ids": [[775, 776], [777, 778]],

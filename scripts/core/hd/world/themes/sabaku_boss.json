@@ -25,7 +25,7 @@
 			"vivid": 0.95,
 			"sets": {"plain": ["#c8b070"]}
 		},
-		"materials": {
+		"materials": { "sinking_sand": {"body": "#e07533", "deep": "#9e3d1f", "light": "#ffcc73"},
 			"earth": {"shader": "mortar", "colour": "#1a1824"}
 		}
 	}

@@ -49,11 +49,21 @@ static void send(const LinkCommand *c) {
     link_signal(&mem->request, ++number, &mem->core_sleeps, request_event);
 }
 
+static const uint32_t LATE_MS = 120000;
+
 static bool receive(uint32_t timeout_ms) {
     open_command = false;
     // A step takes 1 to 3 ms. Looking for a while longer than that saves the wake-up time of a sleeping thread.
-    const LinkWait w = link_wait(&mem->answer, number, &mem->display_sleeps, answer_event, process.handle, 4000, timeout_ms);
-    return w == LINK_WAIT_OK || lost(w);
+    LinkWait w = link_wait(&mem->answer, number, &mem->display_sleeps, answer_event, process.handle, 4000, timeout_ms);
+    if (w != LINK_WAIT_TIMEOUT) return w == LINK_WAIT_OK || lost(w);
+    // Late is not hung: on a busy PC, after sleep mode or with its memory on the disk the core gets no processor time. The game
+    // goes on when it does. Only a core that worked all the time without an answer has a fault, or one that stays away for good.
+    const uint32_t before = link_process_work(&process);
+    for (uint32_t waited = 0; waited < LATE_MS && link_process_work(&process) - before < timeout_ms; waited += 1000) {
+        w = link_wait(&mem->answer, number, &mem->display_sleeps, answer_event, process.handle, 0, 1000);
+        if (w != LINK_WAIT_TIMEOUT) return w == LINK_WAIT_OK || lost(w);
+    }
+    return lost(LINK_WAIT_TIMEOUT);
 }
 
 void link_stop(void) {

@@ -583,10 +583,11 @@ struct Instrument {
 static_assert(sizeof(Instrument) == 12, "layout");
 
 static bool find_instrument(const Bank *bank, int program, int key, Instrument *out) {
-    if ((uint32_t) program >= bank->count) return false;
+    if (!SND_READABLE(bank, sizeof *bank) || (uint32_t) program >= bank->count || !SND_READABLE(&bank->offset[program], 4)) return false;
     uint32_t entry = bank->offset[program];
     const uint8_t *p = (const uint8_t *) bank + (entry >> 8);
     int type = entry & 0xff;
+    if (!SND_READABLE(p, 104)) return false;
     out->type = type;
     if (type >= 1 && type <= 5) {
         memcpy(&out->wave, p, 10);
@@ -594,6 +595,7 @@ static bool find_instrument(const Bank *bank, int program, int key, Instrument *
     }
     if (type == 0x10) {  // drum set: one entry for each key of a range
         if (key < p[0] || key > p[1]) return false;
+        if (!SND_READABLE(p + 2 + (key - p[0]) * 12, 12)) return false;
         memcpy(out, p + 2 + (key - p[0]) * 12, 12);
         return true;
     }
@@ -608,8 +610,9 @@ static bool find_instrument(const Bank *bank, int program, int key, Instrument *
 }
 
 static const WaveInfo *find_wave(const Bank *bank, int arcNumber, uint32_t wave) {
+    if (arcNumber > 3) return nullptr;
     const WaveArc *arc = bank->link[arcNumber].arc;
-    if (!arc || wave >= arc->count) return nullptr;
+    if (!arc || !SND_READABLE(arc, sizeof *arc) || wave >= arc->count || !SND_READABLE(&arc->offset[wave], 4)) return nullptr;
     uint32_t entry = arc->offset[wave];
     if (entry == 0) return nullptr;
     // An offset inside the archive, or the address of a wave that was loaded alone. The game's own code
@@ -626,7 +629,7 @@ static bool voice_note(Voice *v, int key, int velocity, int length, const Bank *
     if (inst->type == 1 || inst->type == 4) {
         const WaveInfo *w = inst->type == 1 ? find_wave(bank, inst->arc, inst->wave)
                                             : (const WaveInfo *) (uintptr_t) (inst->wave | (uint32_t) inst->arc << 16);
-        if (!w) return false;
+        if (!w || !SND_READABLE(w, sizeof *w)) return false;
         v->type = TYPE_PCM;
         v->wave = *w;
         v->source = (uint32_t) (uintptr_t) (w + 1);
@@ -815,13 +818,15 @@ static int16_t *variable_of(Player *p, int n) {
     return n >= 16 ? &sWork->global[n - 16] : &sWork->player[p->number].variable[n];
 }
 
-static int read_u8(Track *t) { return *t->cur++; }
+static int read_u8(Track *t) { return SND_READABLE(t->cur, 1) ? *t->cur++ : 0xff; }  // 0xff ends the track
 static int read_u16(Track *t) {
+    if (!SND_READABLE(t->cur, 2)) return 0;
     int v = t->cur[0] | t->cur[1] << 8;
     t->cur += 2;
     return v;
 }
 static int read_u24(Track *t) {
+    if (!SND_READABLE(t->cur, 3)) return 0;
     int v = t->cur[0] | t->cur[1] << 8 | t->cur[2] << 16;
     t->cur += 3;
     return v;
@@ -829,7 +834,7 @@ static int read_u24(Track *t) {
 static int read_varlen(Track *t) {
     int v = 0, b;
     do {
-        b = read_u8(t);
+        b = SND_READABLE(t->cur, 1) ? read_u8(t) : 0;
         v = v << 7 | (b & 127);
     } while (b & 128);
     return v;
@@ -934,7 +939,9 @@ static bool track_step(Track *t, Player *p, bool play) {
     }
     if (t->wait > 0 && --t->wait > 0) return true;
 
+    int most = 5000;  // what was freed and overwritten could jump in a circle for ever
     while (t->wait == 0 && !t->waitForVoices) {
+        if (SND_SECOND && --most < 0) return false;
         bool run = true;
         int forced = -1;  // kind of the last argument when a prefix changes it
         int command = read_u8(t);
@@ -1100,7 +1107,7 @@ static void seq_prepare(int number, const uint8_t *data, uint32_t offset, const 
     t->base = data;
     t->cur = data + offset;
     p->track[0] = n;
-    if (*t->cur == 0xfe) {  // a list of the tracks the sequence will open
+    if (SND_READABLE(t->cur, 1) && *t->cur == 0xfe) {  // a list of the tracks the sequence will open
         t->cur++;
         uint32_t mask = (uint32_t) read_u16(t) >> 1;
         for (int i = 1; mask; i++, mask >>= 1) {
@@ -1210,6 +1217,14 @@ static bool inside(const void *p, uint32_t from, uint32_t to) {
 
 static void run_command(const Command &c) {
     const uint32_t *a = c.arg;
+#if defined(SND_FILL) && !SND_SECOND  // test builds: whoever reads what is about to go away finds this
+    struct Fill {
+        const Command &c;
+        ~Fill() {
+            if (c.id >= 0x1e && c.id <= 0x20 && c.arg[1] > c.arg[0]) memset((void *) (uintptr_t) c.arg[0], 0xcd, c.arg[1] - c.arg[0]);
+        }
+    } fill{c};
+#endif
     switch (c.id) {
         case 0x00:  // start a sequence
         case 0x02:  // prepare a sequence

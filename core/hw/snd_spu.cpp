@@ -72,7 +72,7 @@ static void fetch(Channel &c) {
         for (int i = 0; i < 4; i++) {
             uint32_t w = 0;
             if (c.next < c.words) {
-                memcpy(&w, (const uint8_t *) (uintptr_t) c.r.sad + c.next * 4, 4);
+                if (SND_READABLE(c.r.sad + c.next * 4, 4)) memcpy(&w, (const uint8_t *) (uintptr_t) c.r.sad + c.next * 4, 4);
                 c.next++;
                 if (c.next == c.words && ((c.r.cnt >> 27) & 3) != 2) {
                     c.next = c.r.pnt;

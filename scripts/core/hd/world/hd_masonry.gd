@@ -10,6 +10,7 @@ extends RefCounted
 ## Ground tiles the theme does not know become one stone each.
 
 const HdRock := preload("hd_rock.gd")
+const SLIPPERY := 0x11000  # kind of ground in the game's tile value
 const NUMBERS := 4  # different stones of each size
 
 static func on_ground(ground: HdGround, k: int) -> Array:
@@ -49,6 +50,13 @@ func _read() -> void:
 		for id in d.bricks.ids: _bricks[int(id)] = true
 	for s in d.sets: _colours[s] = (d.sets[s] as Array).map(func(c): return Color.html(c))
 	if d.get("auto", false) and g.pictures: _look_at_tiles()
+	# Blocks of ice stand in castles, too: their pictures are light and blue
+	if g.pictures:
+		for id: int in g.values:
+			if int(g.values[id]) & 0x1f000 != SLIPPERY or (_set.get(id, "") as String).begins_with("auto") or id < 256 or id > 1023: continue
+			var c: Array = _look_at_tile(id)
+			if not c.is_empty() and c[1].v > 0.7 and c[1].b > c[1].r * 1.25: _set[id] = "ice"
+	_colours["ice"] = [Color("#8fd4ff"), Color("#78c6f8"), Color("#a8e0ff"), Color("#84ccf6")]
 
 
 # Joints and colours taken from the original pictures: a dark line at the border of a tile is a joint. For tilesets whose
@@ -71,6 +79,7 @@ func _look_at_tiles() -> void:
 		var c: Color = known[id][1]
 		var boost := float(d.get("bright", 1.12))
 		c = Color.from_hsv(c.h, minf(c.s * float(d.get("vivid", 0.95)), 1.0), clampf(c.v * boost, 0.0, 1.0))
+		if int(g.values.get(id, 0)) & 0x1f000 == SLIPPERY: c = Color.from_hsv(0.55, clampf(c.s * 1.6, 0.34, 0.6), minf(c.v, 1.0) * 0.86)   # ice, also in the evening sun
 		var name := "auto%02d%02d%02d" % [int(c.r * 7), int(c.g * 7), int(c.b * 7)]
 		_colours[name] = [c, c.darkened(0.10), c.lightened(0.07)]
 		_set[id] = name
@@ -147,8 +156,13 @@ func _cell(c: Vector2i) -> void:
 			else: _stone(Rect2(o.x + p[0], o.y + p[1], p[2], p[3]), p[4], p[5] if p.size() > 5 else 0.0)
 	elif _bricks.has(id): _brickwork(c, Rect2(0, 0, 16, 16))
 	else:
-		if _before(c, Vector2i.LEFT) % 2 or _before(c, Vector2i.UP) % 2: return  # belongs to another one
-		var size := Vector2(32 if _one(c, Vector2i.RIGHT) else 16, 32 if _one(c, Vector2i.DOWN) else 16)
+		var step := Vector2i(_before(c, Vector2i.LEFT) % 2, _before(c, Vector2i.UP) % 2)
+		var size := Vector2(16, 16)
+		if step == Vector2i.ZERO: size = Vector2(32 if _one(c, Vector2i.RIGHT) else 16, 32 if _one(c, Vector2i.DOWN) else 16)
+		else:   # belongs to another one, if that really reaches this far
+			var a := c - step
+			var whole := _before(a, Vector2i.LEFT) % 2 == 0 and _before(a, Vector2i.UP) % 2 == 0
+			if whole and (step.x == 0 or _one(a, Vector2i.RIGHT)) and (step.y == 0 or _one(a, Vector2i.DOWN)): return
 		_stone(Rect2(o, size), _set.get(id, d.sets.keys()[0]), 0.0)
 
 

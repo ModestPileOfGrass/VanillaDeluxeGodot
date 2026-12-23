@@ -22,7 +22,16 @@ static func make(style: String) -> HdWorld:
 	return load(HERE + d.world + ".gd").new() if d.has("world") else HdWorld.new()
 
 
-## Caves, towers, castles and the like are built as in all other styles, with the blocks, colours and surfaces of this one.
+## The own ground and distance of a style are made for the meadow. Deserts, beaches, snow, lava .. need their own shapes behind them.
+func _meadow() -> bool:
+	if course.tileset != "nohara": return false
+	for l in look.get_at("background", []):
+		for item in l.items:
+			if not item.shape in ["dome", "cloud", "hill", "bush", "box"]: return false
+	return true
+
+
+## All other places, also caves, towers and castles, are built as in all other styles, with the blocks, colours and surfaces of this one.
 var inside := false
 
 
@@ -32,16 +41,20 @@ func open(from: HdCourse, style := "H_miniature") -> void:
 	course = from
 	var names := places(course)
 	look = HdTheme.open(names, style)
-	inside = not look.get_at("outdoors", false)
+	inside = not look.get_at("outdoors", false) or not _meadow()
 	if inside: super.open(from, style)
 	_ink()
 	for name in ["gold", "mark"]: look.material(name).set_shader_parameter("shine", look.num("blocks.shine", 0.55))
 	if inside: return
 	shapes = new_shapes()
+	_others = HdProps.not_ground(course.behaviour)
+	course.behaviour = _soil()
 	_ground_again()
 	things = HdThings.new()
 	add_child(things)
 	things.build(course.cells, look, shapes)
+	_build_rest(func(c: Vector2i) -> bool: return is_ground(course.cells[c]) and course.behaviour.get(course.cells[c], 0) != 0 and not HdGround.one_way(course.behaviour[course.cells[c]]))
+	_build_sand()
 	back = new_back()
 	add_child(back)
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
@@ -105,12 +118,15 @@ func set_tiles(changes: Dictionary) -> void:
 		else: course.cells.erase(c)
 		earth = earth or is_ground(id) != is_ground(old) or (is_ground(id) and course.behaviour.get(id, 0) != course.behaviour.get(old, 0))
 		things.set_tile(c, id)
+		if props: props.set_tile(c, id)
 	if earth: _ground_again.call_deferred()
 
 
 func look_at_view(camera: Vector3, time: float) -> void:
 	if inside: super.look_at_view(camera, time)
-	else: back.look_at_view(camera, time)
+	else:
+		back.look_at_view(camera, time)
+		if props: props.look_at_view(time)
 	for name in ["coin", "gold", "mark"]:
 		var m: ShaderMaterial = look.material(name)
 		m.set_shader_parameter("clock", time)

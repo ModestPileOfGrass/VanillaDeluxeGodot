@@ -79,7 +79,7 @@
 		"back_stones": { "shader": "rock", "edge": 0.4, "faces": 0.10, "wet": 0.2, "spot": 260.0, "mottle": 0.12 },
 		"rail": { "shader": "solid", "tint": "#b98a34", "rough": 0.3, "gloss": 0.7, "mirror": 0.8, "mirror_tint": 1.0, "mirror_sky": "#ffe8b0", "mirror_ground": "#5a3408", "blotch": 0.05, "coat": 0.4 },
 		"statue": { "shader": "rock", "edge": 0.0, "faces": 0.0, "wet": 0.0, "mottle": 0.10, "spot": 30.0, "rough": 0.42, "gloss": 0.7 },
-		"wild": { "shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12 }, "lava": {}, "sinking_sand": {}, "palm": { "shader": "solid", "rough": 0.6, "gloss": 0.3, "blotch": 0.08, "s_shade_min": 0.35 },
+		"wild": { "shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12 }, "lava": {}, "sinking_sand": { "body": "#c2a04a", "deep": "#8a6f30", "light": "#ecd07c" }, "palm": { "shader": "solid", "rough": 0.6, "gloss": 0.3, "blotch": 0.08, "s_shade_min": 0.35 },
 		"mortar": {},
 		"rim_stone": { "shader": "solid", "rough": 0.8, "gloss": 0.3, "grain": 0.5, "blotch": 0.25 },
 		"flame": { "shader": "glow", "kind": 0, "power": 1.6 },

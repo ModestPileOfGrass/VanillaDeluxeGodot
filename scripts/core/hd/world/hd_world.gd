@@ -20,6 +20,9 @@ var look: HdTheme
 var ground: HdGround
 var things: HdThings
 var background: HdBackground
+var props: HdProps
+var _others := {}     # spikes, belts and the like stand in the ground, but HdProps draws them
+var _fill := {}       # soil without a value in the game
 var _zone := Rect2i()  # camera zone the view is in
 
 
@@ -30,25 +33,18 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	var shapes := HdShapes.new(look)
 	shapes.files = course.files
 	for name in look.list("prepare"): shapes.mesh(name)  # takes long and is needed soon, for example in the next room
+	_others = HdProps.not_ground(course.behaviour)
 	ground = HdGround.new()
 	ground.shapes = shapes
 	ground.ids = course.cells
 	ground.pictures = course.pictures
 	add_child(ground)
-	ground.build(course.cells, course.behaviour, is_ground, look)
+	var values := _soil()
+	ground.build(course.cells, values, is_ground, look)
 	things = HdThings.new()
 	add_child(things)
 	things.build(course.cells, look, shapes)
-	if course.pictures:  # what nobody has built yet
-		var rest := {}
-		var boards := {}
-		for c: Vector2i in course.cells:
-			var id: int = course.cells[c]
-			if not things.knows(id) and not ground.solid.has(c) and not _sinking(id):
-				if HdGround.one_way(course.behaviour.get(id, 0)): boards[c] = id
-				else: rest[c] = id
-		for card in course.pictures.cards(rest, look, course.tileset): add_child(card)
-		for card in course.pictures.cards(boards, look, course.tileset, true): add_child(card)
+	_build_rest(func(c: Vector2i) -> bool: return ground.solid.has(c))
 	_build_sand()
 	background = HdBackground.new()
 	add_child(background)
@@ -56,6 +52,35 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	_zone = view
 	background.anchor(view)
 	background.build(look, shapes, view.end.x, -view.end.y + 96.0, view.size.y)
+
+
+## The game's tile values, with one for soil that has none there because it is only drawn (under a slope).
+func _soil() -> Dictionary:
+	var values := course.behaviour
+	_fill.clear()
+	for id in look.list("ground_fill"):
+		_fill[int(id)] = true
+		if values.get(int(id), 0) == 0:
+			values = values.duplicate()
+			values[int(id)] = 0x10000
+	return values
+
+
+## What nobody has built yet, from the original pictures. in_ground: cell -> is it part of the ground?
+func _build_rest(in_ground: Callable) -> void:
+	if course.pictures == null: return
+	props = HdProps.new()
+	add_child(props)
+	props.open(course.cells, look, course.tileset, course.pictures, course.behaviour)
+	var rest := {}
+	var boards := {}
+	for c: Vector2i in course.cells:
+		var id: int = course.cells[c]
+		if things.knows(id) or props.knows(id) or in_ground.call(c) or _sinking(id): continue
+		if HdGround.one_way(course.behaviour.get(id, 0)): boards[c] = id
+		else: rest[c] = id
+	for card in course.pictures.cards(rest, look, course.tileset): add_child(card)
+	for card in course.pictures.cards(boards, look, course.tileset, true): add_child(card)
 
 
 ## Theme files of a level: what its tiles are, then what lies behind them. The two change independently in the game: "back_*.json"
@@ -72,10 +97,14 @@ static func places(from: HdCourse) -> Array:
 	return names
 
 
-## Sand one sinks into. Like on the DS it lies before everybody, so what comes out of it is hidden until it is out.
-const SINKING := 0x1e000
+## Sand one sinks into. Like on the DS it lies before everybody. So does the floor the desert's boss comes out of: it is hidden
+## until it is out. Everywhere else that second kind of tile is the normal sandy top of the ground.
+const SINKING := 0x3000
+const SANDY := 0x1e000
 
-func _sinking(id: int) -> bool: return int(course.behaviour.get(id, 0)) & 0x1f000 == SINKING
+func _sinking(id: int) -> bool:
+	var kind := int(course.behaviour.get(id, 0)) & 0x1f000
+	return kind == SINKING or kind == SANDY and course.tileset == "sabaku_boss"
 
 
 func _build_sand() -> void:
@@ -100,7 +129,7 @@ func _build_sand() -> void:
 
 
 func is_ground(id: int) -> bool:
-	return not _sinking(id) and id >= int(look.num("ground_first", 256)) and id <= int(look.num("ground_last", 1023))
+	return _fill.has(id) or not _sinking(id) and not _others.has(id) and id >= int(look.num("ground_first", 256)) and id <= int(look.num("ground_last", 1023))
 
 
 func set_tile(cell: Vector2i, id: int) -> void:
@@ -119,6 +148,7 @@ func set_tiles(changes: Dictionary) -> void:
 		var value: int = course.behaviour.get(id, 0) if is_ground(id) else 0
 		if value != (course.behaviour.get(old, 0) if is_ground(old) else 0): earth[c] = value
 		things.set_tile(c, id)
+		if props: props.set_tile(c, id)
 	if not earth.is_empty(): ground.change(earth)
 
 
@@ -131,6 +161,7 @@ func look_at_view(camera: Vector3, time: float) -> void:
 				background.anchor(z)
 				break
 	background.look_at_view(camera, time)
+	if props: props.look_at_view(time)
 	for name in ["coin", "mark", "gold"]: look.material(name).set_shader_parameter("clock", time)
 
 

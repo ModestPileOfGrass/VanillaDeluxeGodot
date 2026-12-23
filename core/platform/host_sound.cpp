@@ -9,6 +9,29 @@
 
 extern "C" int sound_owner(const void *record);
 
+// What the second driver plays lies in the game's memory, which is part of this program's image.
+extern "C" const uint8_t __ImageBase[];
+#ifdef SND_FILL  // see hw/snd.cpp
+static uint32_t sLateReads;
+extern "C" uint32_t sound_late_reads(void) { return sLateReads; }
+#endif
+static bool in_image(uint32_t address, uint32_t size) {
+    static uint32_t from, to;
+    if (!to) {
+        from = (uint32_t) (uintptr_t) __ImageBase;
+        to = from + *(const uint32_t *) (__ImageBase + *(const uint32_t *) (__ImageBase + 0x3c) + 0x50);  // SizeOfImage
+    }
+    if (address < from || address >= to || size > to - address) return false;
+#ifdef SND_FILL
+    if (address >= from + 4 && *(const uint32_t *) (address & ~3u) == 0xcdcdcdcdu && sLateReads++ == 0) host_print_stack("read of freed sound data");
+#endif
+    return true;
+}
+#undef SND_READABLE
+#undef SND_SECOND
+#define SND_READABLE(address, size) in_image((uint32_t) (uintptr_t) (address), (uint32_t) (size))
+#define SND_SECOND 1
+
 namespace show {  // the second driver and its hardware. Its variables are not in the game's saves (it is no sys_ file)
 #include "../hw/snd_spu.cpp"
 #include "../hw/snd.cpp"
@@ -86,6 +109,17 @@ void on_command(const SndCommand *c) {
     switch (c->id) {  // the detour of the output effect has no place here
         case 0x0c: case 0x0d: case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12: case 0x13: case 0x19: case 0x1d: return;
     }
+    // Data that goes away: the second driver plays later than the game, but it must not read it any more either.
+    if (c->id >= 0x1e && c->id <= 0x20) {
+        const show::Command gone = {nullptr, (uint32_t) c->id, {c->arg[0], c->arg[1], c->arg[2], c->arg[3]}};
+        show::run_command(gone);
+        for (int i = 0; i < 16; i++) {  // and nothing that was just about to start, or fades out without a voice
+            show::Voice &v = show::sVoice[i];
+            const uint32_t from = c->arg[0], to = c->arg[1], playing = show::spu_regs(i)->sad;
+            if (v.type == show::TYPE_PCM && v.source >= from && v.source <= to) v.sync &= (uint8_t) ~show::SYNC_START;
+            if (playing >= from && playing <= to) show::chan_stop(i, 0);
+        }
+    }
     if (sNow->count == COMMANDS) return;
     Told &t = sNow->told[sNow->count++];
     t.id = (int16_t) c->id;
@@ -119,6 +153,21 @@ int free_player(void) {
     return oldest;
 }
 
+// Did the game free the sequence or the bank of a sound after the step that started it?
+bool gone_since(const Told &t, uint32_t made) {
+    for (uint32_t k = made; k != made + STEPS / 2; k++) {
+        const Log &l = log_of(k);
+        if (l.step != k) continue;
+        for (int i = k == made ? (int) (&t - l.told) + 1 : 0; i < l.count; i++) {
+            const Told &o = l.told[i];
+            if (o.id != 0x1e && o.id != 0x1f) continue;
+            const uint32_t at = o.id == 0x1e ? t.arg[1] + t.arg[2] : t.arg[3];
+            if (at >= o.arg[0] && at <= o.arg[1]) return true;
+        }
+    }
+    return false;
+}
+
 void play(const Told &t, uint32_t made, uint32_t step) {  // made: step of the game with this command, step: now
     show::Command c = {nullptr, (uint32_t) t.id, {t.arg[0], t.arg[1], t.arg[2], t.arg[3]}};
     if (t.id <= 0x0a) {
@@ -126,6 +175,10 @@ void play(const Told &t, uint32_t made, uint32_t step) {  // made: step of the g
         Sound &s = sSound[t.sound];
         if (t.id == 0 || t.id == 2) {
             if (s.heard) return;
+            if (gone_since(t, made)) {  // it would play what has been freed since then
+                s.heard = s.over = true;
+                return;
+            }
             const int p = free_player();
             for (Sound &o : sSound)
                 if (o.player == p) o.player = -1;

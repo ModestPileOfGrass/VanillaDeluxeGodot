@@ -24,6 +24,7 @@ var shapes: HdShapes
 
 
 var _job := -1     # task that builds changed pieces
+var _worker: HdGround   # what that task builds
 var _waiting := {}
 var _helper := false
 var _chunks := {}  # number -> node with the earth of 24 columns
@@ -34,6 +35,7 @@ var _lines := {}   # a stretch of grass (its points) -> its nodes
 func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme: HdTheme) -> void:
 	for c in get_children(): c.queue_free()
 	look = theme
+	values = behaviour
 	_chunks.clear()
 	_lines.clear()
 	solid.clear()
@@ -51,6 +53,7 @@ func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme:
 	_hang_lamps()
 
 
+var values := {}  # tile id -> the game's tile value
 var cut := {}  # cells that are not filled completely
 var ids := {}  # tile ids, set by HdWorld: walls of cut stone show the stones of the tiles
 var pictures: HdPictures  # the original tiles, to find the joints between stones
@@ -69,7 +72,7 @@ func _fill_cell(c: Vector2i, value: int) -> void:
 	if value & 0x400000 and SLOPES.has(value & 0xff):  # ceiling: the same slope, upside down
 		solid[c] = FULL
 		under[c] = [CELL - SLOPES[value & 0xff][0], CELL - SLOPES[value & 0xff][1]]
-	elif value & 0x200000: solid[c] = SLOPES.get(value & 0xff, FULL)
+	elif value & 0x600000: solid[c] = SLOPES.get(value & 0xff, FULL)   # 10 = the soil beside a slope
 	elif value & 0x10000 or value & 0xf000 == 0x9000: solid[c] = FULL
 	else: solid.erase(c)  # doors, spikes, rails and the like carry a value, too, but nobody stands on them
 
@@ -116,7 +119,7 @@ func _earth_chunks(numbers: Dictionary) -> void:
 ## thread, the old ones stay until then.
 func change(values: Dictionary) -> void:
 	_waiting.merge(values, true)
-	if _job < 0: _begin()
+	if _worker == null: _begin()
 
 
 func _begin() -> void:
@@ -135,9 +138,11 @@ func _begin() -> void:
 	w.under = under.duplicate()
 	w.cut = cut.duplicate()
 	w.ids = ids.duplicate()
+	w.values = self.values
 	w.pictures = pictures
 	w._lines = _lines.duplicate()
 	w._helper = true
+	_worker = w
 	_job = WorkerThreadPool.add_task(func() -> void:
 		w._measure_depth(w.solid.keys().filter(func(q): return columns.has(q.x)))
 		w._earth_chunks(numbers)
@@ -146,8 +151,8 @@ func _begin() -> void:
 
 
 func _take(w: HdGround, numbers: Dictionary) -> void:
-	WorkerThreadPool.wait_for_task_completion(_job)
-	_job = -1
+	_wait()
+	_worker = null
 	for k in numbers:
 		if _chunks.has(k): _chunks[k].queue_free()
 		_chunks.erase(k)
@@ -164,8 +169,18 @@ func _take(w: HdGround, numbers: Dictionary) -> void:
 	if not _waiting.is_empty(): _begin()
 
 
-func _exit_tree() -> void:
+func _wait() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+
+
+func _exit_tree() -> void: _wait()
+
+
+func _notification(what: int) -> void:   # also when it goes while it is not in the scene: the task still uses it
+	if what != NOTIFICATION_PREDELETE: return
+	_wait()
+	if _worker and is_instance_valid(_worker): _worker.free()
 
 
 func _show(mesh: Mesh, material: Material) -> MeshInstance3D:

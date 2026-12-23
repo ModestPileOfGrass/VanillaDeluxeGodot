@@ -1,0 +1,217 @@
+{
+	"title": "Tower wall",
+	"outdoors": false,
+	"after": {
+		"background": [
+			{
+				"factor": 0.25,
+				"rise": 0.25,
+				"items": [
+					{
+						"shape": "block_wall",
+						"look": "back_stones",
+						"x": -20,
+						"y": 480,
+						"w": 256,
+						"h": 256,
+						"seed": 3,
+						"high": [
+							22,
+							34
+						],
+						"wide": [
+							17,
+							58
+						],
+						"split": 0.55,
+						"wear": 1.7,
+						"depth": 5.0,
+						"colours": [
+							"#43396a",
+							"#3b3362",
+							"#4a3f72",
+							"#362f58",
+							"#50466e"
+						],
+						"every": 256,
+						"every_y": 256,
+						"z": -12
+					},
+					{
+						"shape": "window_evening",
+						"x": 64,
+						"y": 197,
+						"every": 128,
+						"every_y": 512,
+						"z": -10
+					},
+					{
+						"shape": "glow",
+						"look": "beam",
+						"x": 72,
+						"y": 160,
+						"w": 22,
+						"h": 110,
+						"slant": 46,
+						"wider": 2.0,
+						"every": 128,
+						"every_y": 512,
+						"z": 0
+					},
+					{
+						"shape": "window_evening",
+						"x": 64,
+						"y": 389,
+						"every": 128,
+						"every_y": 512,
+						"z": -10
+					},
+					{
+						"shape": "glow",
+						"look": "beam",
+						"x": 72,
+						"y": 352,
+						"w": 22,
+						"h": 110,
+						"slant": 46,
+						"wider": 2.0,
+						"every": 128,
+						"every_y": 512,
+						"z": 0
+					}
+				]
+			},
+			{
+				"factor": 0.5,
+				"rise": 0.5,
+				"items": [
+					{
+						"shape": "pillar_tower",
+						"x": 128,
+						"y": 262,
+						"every": 256,
+						"every_y": 128,
+						"z": -10
+					},
+					{
+						"shape": "beam_stone",
+						"x": 0,
+						"y": 246,
+						"every": 128,
+						"every_y": 512,
+						"z": -6
+					},
+					{
+						"shape": "capital",
+						"x": 128,
+						"y": 274,
+						"every": 256,
+						"every_y": 512,
+						"z": -4
+					},
+					{
+						"shape": "capital",
+						"x": 128,
+						"y": 220,
+						"every": 256,
+						"every_y": 512,
+						"z": -4
+					},
+					{
+						"shape": "torch",
+						"x": 128,
+						"y": 76,
+						"every": 256,
+						"every_y": 512,
+						"z": 0
+					},
+					{
+						"shape": "glow",
+						"look": "flame",
+						"x": 128,
+						"y": 56,
+						"w": 13,
+						"h": 21,
+						"every": 256,
+						"every_y": 512,
+						"z": 2
+					},
+					{
+						"shape": "glow",
+						"look": "halo",
+						"x": 128,
+						"y": 11,
+						"w": 110,
+						"h": 110,
+						"every": 256,
+						"every_y": 512,
+						"z": 1
+					},
+					{
+						"shape": "light",
+						"colour": "warm",
+						"x": 128,
+						"y": 66,
+						"power": 5,
+						"range": 85,
+						"every": 256,
+						"every_y": 512,
+						"z": 18
+					},
+					{
+						"shape": "torch",
+						"x": 128,
+						"y": 402,
+						"every": 256,
+						"every_y": 512,
+						"z": 0
+					},
+					{
+						"shape": "glow",
+						"look": "flame",
+						"x": 128,
+						"y": 382,
+						"w": 13,
+						"h": 21,
+						"every": 256,
+						"every_y": 512,
+						"z": 2
+					},
+					{
+						"shape": "glow",
+						"look": "halo",
+						"x": 128,
+						"y": 337,
+						"w": 110,
+						"h": 110,
+						"every": 256,
+						"every_y": 512,
+						"z": 1
+					},
+					{
+						"shape": "light",
+						"colour": "warm",
+						"x": 128,
+						"y": 392,
+						"power": 5,
+						"range": 85,
+						"every": 256,
+						"every_y": 512,
+						"z": 18
+					}
+				]
+			}
+		],
+		"colours": {
+			"column": "#6d6382",
+			"column_trim": "#8a7fa0"
+		},
+		"materials": {
+			"column": {
+				"haze": 0.1,
+				"grain": 0.05,
+				"blotch": 0.12
+			}
+		}
+	}
+}

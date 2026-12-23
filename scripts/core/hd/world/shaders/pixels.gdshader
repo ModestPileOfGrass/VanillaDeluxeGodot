@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 #include "style.gdshaderinc"
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D picture : source_color, filter_nearest, repeat_disable;
+uniform sampler2D swell : filter_linear, repeat_disable, hint_default_black;   // how far the front comes out, 30 = 1 pixel
 uniform float crisp = 0.22;   // half width of an edge, in pixels
 uniform float fill = 0.10;
 uniform float relief = 1.0;
@@ -42,6 +43,12 @@ void fragment() {
 		vec2 d = vec2(cos(t), sin(t)) * (i % 2 == 0 ? 2.6 : 1.3);
 		vec4 q = texelFetch(picture, ivec2(clamp(b + f + d + 0.5, vec2(0.0), size - 1.0)), 0);
 		lean += d * ((1.0 - q.a) * 0.55 + (near - dot(q.rgb, vec3(0.3, 0.6, 0.1))) * q.a * 0.9 * relief);
+	}
+	if (abs(NORMAL.z) > 0.7) {   // the front: round like the body it stands for
+		vec2 s = 1.0 / size;
+		vec2 slope = vec2(texture(swell, UV - vec2(s.x * 1.2, 0.0)).r - texture(swell, UV + vec2(s.x * 1.2, 0.0)).r, texture(swell, UV - vec2(0.0, s.y * 1.2)).r - texture(swell, UV + vec2(0.0, s.y * 1.2)).r) * (255.0 / 30.0 / 2.4);
+		slope = clamp(slope, vec2(-1.6), vec2(1.6));
+		NORMAL = normalize(NORMAL + VIEW_MATRIX[0].xyz * slope.x - VIEW_MATRIX[1].xyz * slope.y);
 	}
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX[0].xyz * lean.x - VIEW_MATRIX[1].xyz * lean.y) * 0.22);
 	ALBEDO = mix(sum / weight, c, 0.75);

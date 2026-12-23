@@ -162,6 +162,12 @@ bool link_process_running(LinkProcess *p, uint32_t *exit_code) {
     return false;
 }
 
+uint32_t link_process_work(LinkProcess *p) {
+    FILETIME a, b, kernel, user;
+    if (!p->handle || !GetProcessTimes(p->handle, &a, &b, &kernel, &user)) return 0;
+    return (uint32_t) ((((uint64_t) kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) + ((uint64_t) user.dwHighDateTime << 32 | user.dwLowDateTime)) / 10000);
+}
+
 void link_process_end(LinkProcess *p, uint32_t wait_ms) {
     if (p->handle) {
         if (WaitForSingleObject(p->handle, wait_ms) == WAIT_TIMEOUT) {

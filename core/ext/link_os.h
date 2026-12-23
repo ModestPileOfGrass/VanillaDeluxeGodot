@@ -40,6 +40,7 @@ struct LinkProcess {
 bool link_process_start(LinkProcess *p, const wchar_t *program, const wchar_t *log_file, void *const *handles, int count,
                         uint32_t number, char *error, size_t error_size);
 bool link_process_running(LinkProcess *p, uint32_t *exit_code);
+uint32_t link_process_work(LinkProcess *p);  // processor time it has had so far, in ms
 void link_process_end(LinkProcess *p, uint32_t wait_ms);  // waits, then ends it by force
 
 // Core side

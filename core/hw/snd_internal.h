@@ -24,6 +24,13 @@ struct SpuRegs {
     uint32_t len;
 };
 
+// The game's own driver reads what the game gave it. The second driver of an online game (core/platform/host_sound.cpp) is a
+// few steps behind the game, so what it plays may have been freed and used for something else: it looks before it reads.
+#ifndef SND_READABLE
+#define SND_READABLE(address, size) true
+#define SND_SECOND 0
+#endif
+
 void spu_reset(void);
 void spu_run(uint32_t cycles);             // lets the hardware run; output goes to the queue that snd_mix empties
 const SpuRegs *spu_regs(int ch);
