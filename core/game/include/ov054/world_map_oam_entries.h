@@ -1,0 +1,52 @@
+#pragma once
+
+#include "main/sub_oam_entries.h"
+
+extern OamSourceEntry gStoredPowerSourceEntries3;
+extern OamSourceEntry gStoredPowerSourceEntries4;
+extern OamSourceEntry gWorldMapOamEntries20;
+extern OamSourceEntry gStoredPowerSourceEntries5;
+extern OamSourceEntry gStoredPowerSourceEntries2;
+extern OamSourceEntry gWorldMapPulseOamEntry;
+extern OamSourceEntry gStuckWatchOamEntry;
+extern OamSourceEntry gScrollIndicatorBit0OamEntry;
+extern OamSourceEntry gStoredPowerSourceEntries1;
+extern OamSourceEntry gCourseBitSetOamEntry;
+extern OamSourceEntry gScrollIndicatorBit1OamEntry;
+extern OamSourceEntry gWorldMapOamEntries0;
+extern OamSourceEntry gCourseBitClearOamEntry;
+extern OamSourceEntry gWorldMapOamEntries3[2];
+extern OamSourceEntry gWorldMapOamEntries8[2];
+extern OamSourceEntry gWorldMapOamEntries10[2];
+extern OamSourceEntry gWorldMapDigit8Entries[2];
+extern OamSourceEntry gWorldMapOamEntries2[2];
+extern OamSourceEntry gWorldMapOamEntries1[2];
+extern OamSourceEntry gWorldMapDigit9Entries[2];
+extern OamSourceEntry gWorldMapSharedOamEntries[2];
+extern OamSourceEntry gWorldMapDigit7Entries[2];
+extern OamSourceEntry gWorldMapDigit6Entries[2];
+extern OamSourceEntry gWorldMapDigit2Entries[2];
+extern OamSourceEntry gWorldMapDigit3Entries[2];
+extern OamSourceEntry gWorldMapDigit1Entries[2];
+extern OamSourceEntry gWorldMapDigit5Entries[2];
+extern OamSourceEntry gWorldMapOamEntries22[2];
+extern OamSourceEntry gWorldMapOamEntries11[2];
+extern OamSourceEntry gWorldMapOamEntries5[2];
+extern OamSourceEntry gWorldMapOamEntries6[2];
+extern OamSourceEntry gWorldMapOamEntries9[2];
+extern OamSourceEntry gWorldMapDigit0Entries[2];
+extern OamSourceEntry gWorldMapOamEntries15[2];
+extern OamSourceEntry gWorldMapOamEntries12[2];
+extern OamSourceEntry gWorldMapOamEntries13[2];
+extern OamSourceEntry gWorldMapOamEntries14[2];
+extern OamSourceEntry gWorldMapOamEntries16[2];
+extern OamSourceEntry gWorldMapOamEntries4[2];
+extern OamSourceEntry gWorldMapOamEntries7[2];
+extern OamSourceEntry gWorldMapDigit4Entries[2];
+extern OamSourceEntry gWorldMapOamEntries21[4];
+extern OamSourceEntry gWorldMapDigitEntryList35[4];
+extern OamSourceEntry gWorldMapValueTwoDigitEntries[6];
+extern OamSourceEntry gWorldMapValueSkipCountEntries[7];
+extern OamSourceEntry gWorldMapDigitEntryList30[7];
+extern OamSourceEntry gWorldMapValueThreeDigitEntries[8];
+extern OamSourceEntry *gWorldMapDigitEntryLists[47];

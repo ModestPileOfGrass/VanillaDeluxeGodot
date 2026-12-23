@@ -1,0 +1,15 @@
+#pragma once
+
+#include "main/sub_oam_entries.h"
+
+extern OamSourceEntry gFileTableSlot6Tables0Entry0;
+extern OamSourceEntry gFileTableSlot6Tables0Entry1;
+extern OamSourceEntry gFileTableSlot6Tables0Entry2;
+extern OamSourceEntry gFileTableSlot6Tables0Entry3;
+extern OamSourceEntry gFileTableSlot6Tables0Entry4;
+extern OamSourceEntry gFileTableSlot6Tables0Entry5;
+extern OamSourceEntry gFileTableSlot6Tables0Entry6;
+extern OamSourceEntry gFileTableSlot6Tables0Entry7;
+extern OamSourceEntry gFileTableSlot6Tables0Entry8;
+extern OamSourceEntry *gFileTableSlot6Tables0[10];
+extern OamSourceEntry gFileTableSlot6Tables0Entry9[8];

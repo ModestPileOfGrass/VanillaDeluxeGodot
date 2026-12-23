@@ -1,0 +1,60 @@
+#pragma once
+
+#include "types.h"
+
+struct OamSourceEntry;
+
+extern OamSourceEntry *gKindEntryList40;
+extern OamSourceEntry *gKindEntryList8;
+extern OamSourceEntry *gKindEntryList26;
+extern OamSourceEntry *gKindEntryList2;
+extern OamSourceEntry *gKindEntryList12;
+extern OamSourceEntry *gKindEntryList20;
+extern OamSourceEntry *gKindEntryList44;
+extern OamSourceEntry *gKindEntryList45;
+extern OamSourceEntry *gKindEntryList24;
+extern OamSourceEntry *gKindEntryList39;
+extern OamSourceEntry *gKindEntryList41;
+extern OamSourceEntry *gKindEntryList42;
+extern OamSourceEntry *gKindEntryList5;
+extern OamSourceEntry *gKindEntryList21;
+extern OamSourceEntry *gKindEntryList6;
+extern OamSourceEntry *gKindEntryList13;
+extern OamSourceEntry *gKindEntryList10;
+extern OamSourceEntry *gKindEntryList27;
+extern OamSourceEntry *gKindEntryList3;
+extern OamSourceEntry *gKindEntryList14;
+extern OamSourceEntry *gKindEntryList7;
+extern OamSourceEntry *gKindEntryList22;
+extern OamSourceEntry *gKindEntryList11;
+extern OamSourceEntry *gKindEntryList15;
+extern OamSourceEntry *gKindEntryList18;
+extern OamSourceEntry *gKindEntryList4;
+extern OamSourceEntry *gKindEntryList23;
+extern OamSourceEntry *gKindEntryList9;
+extern OamSourceEntry *gKindEntryList19;
+extern OamSourceEntry *gKindEntryList43;
+extern OamSourceEntry *gKindEntryList16;
+extern OamSourceEntry *gKindEntryList25;
+extern OamSourceEntry *gKindEntryList17;
+extern OamSourceEntry gKind21Entries[];
+extern OamSourceEntry gPlayerTrailingEntries[];
+extern OamSourceEntry gAfterPlayerEntries[];
+extern OamSourceEntry gKind22Entries[];
+extern OamSourceEntry gKind35Entries[];
+extern OamSourceEntry gKind37Entries[];
+extern OamSourceEntry gKind36Entries[];
+extern OamSourceEntry gKind38Entries[];
+extern OamSourceEntry gPlayerIndex0Entries[];
+extern OamSourceEntry gPlayerCountOneOrLessEntries[];
+extern OamSourceEntry gPlayerCountAboveOneEntries[];
+extern OamSourceEntry gKind26Entries[];
+extern OamSourceEntry gKind32Entries[];
+extern OamSourceEntry gKind33Entries[];
+extern OamSourceEntry gKind34Entries[];
+extern OamSourceEntry *gKindsAfterParticipantEntryLists[];
+extern OamSourceEntry gKind18Entries[];
+extern OamSourceEntry gOtherParticipant3Entries[];
+extern OamSourceEntry gKind23Entries[];
+extern OamSourceEntry gKind39Entries[];
+extern OamSourceEntry gKind27Entries[];

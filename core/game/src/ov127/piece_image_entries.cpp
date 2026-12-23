@@ -1,0 +1,25 @@
+#include "main/sub_oam_entries.h"
+#include "ov127/upper_entry_records.h"
+#include "ov127/piece_image_entries.h"
+
+OamSourceEntry gPieceEntry15[1] = {{0x81f000ec, 0xffff200c}};
+OamSourceEntry gPieceEntry14[1] = {{0x81f000ec, 0xffff2010}};
+OamSourceEntry gPieceEntry19[1] = {{0x41f800f8, 0xffff50de}};
+OamSourceEntry gPieceImage21Entries[1] = {{0x81f000f0, 0xffff505b}};
+OamSourceEntry gPieceEntry17[1] = {{0x81f000f0, 0xffff0090}};
+OamSourceEntry gPieceEntry16[1] = {{0x81f000f0, 0xffff1090}};
+OamSourceEntry gPieceEntry18[1] = {{0x81f000f0, 0xffff2090}};
+OamSourceEntry gPieceEntry10[1] = {{0x81f000ec, 0xffff1010}};
+OamSourceEntry gPieceEntry11[1] = {{0x81f000ec, 0xffff100c}};
+OamSourceEntry gPieceEntry12[1] = {{0x81f000ec, 0xffff0010}};
+OamSourceEntry gPieceEntry13[1] = {{0x81f000ec, 0xffff000c}};
+OamSourceEntry gPieceImage20Entries[4] = {
+    {0x41f000f0, 0x50dc}, {0x500000f0, 0x50dc}, {0x61f00000, 0x50dc}, {0x70000000, 0xffff50dc}};
+OamSourceEntry gPieceImage22Entries[13] = {
+    {0x1ec80ef, 0x50cf},  {0x1fc00ed, 0x509a},  {0x340ee, 0x501d},       {0xe00fb, 0x50ba}, {0x31ee40ed, 0x50fa},
+    {0xd00f5, 0x50db},    {0x11e900fa, 0x50db}, {0x100c8005, 0x5190},    {0x2400d, 0x50fa}, {0x1f90013, 0x509a},
+    {0x21f70010, 0x50da}, {0x1ed8007, 0x5190},  {0x31eb0001, 0xffff50ba}};
+OamSourceEntry gPieceImage23Entries[13] = {
+    {0x1ed00e3, 0x50da},  {0x400e2, 0x503d},    {0xc00e4, 0x50db},       {0xd000b, 0x5170},   {0x1f10011, 0x503d},
+    {0x20110006, 0x50db}, {0x1e500f3, 0x50da},  {0x1500f7, 0x50db},      {0x1e30002, 0x5170}, {0x1f500e1, 0x503d},
+    {0x101400ed, 0x50da}, {0x21fe000f, 0x50da}, {0x31e8000a, 0xffff50da}};

@@ -1,0 +1,3 @@
+#include "types.h"
+
+u16 gConnectionObjPalette[16] = {0x5e14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x387, 0x294a, 0x5ad6, 0x141e, 0x2ff, 0x7fff};

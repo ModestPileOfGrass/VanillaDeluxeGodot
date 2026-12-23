@@ -12,3 +12,6 @@ __pycache__/
 pruebas_melonds/rep_*.png
 pruebas_melonds/*.txt.gz
 legado/datos_mods/
+
+# Native core build output
+core/build/

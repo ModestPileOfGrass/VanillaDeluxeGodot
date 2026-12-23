@@ -1,0 +1,53 @@
+#pragma once
+
+#include "main/sub_oam_entries.h"
+
+extern OamSourceEntry gBoxContentPower1Entry;
+extern OamSourceEntry gBoxContentPower5Entry;
+extern OamSourceEntry gDecimalDigitEntryList47;
+extern OamSourceEntry gBoxContentPower2Entry;
+extern OamSourceEntry gRememberedMarkerEntry;
+extern OamSourceEntry gDecimalDigitEntryList38;
+extern OamSourceEntry gBoxContentPower4Entry;
+extern OamSourceEntry gBoxContentPower3Entry;
+extern OamSourceEntry gCollectibleEntry;
+extern OamSourceEntry gDecimalDigit8Entries[2];
+extern OamSourceEntry gDecimalDigit3Entries[2];
+extern OamSourceEntry gWorldAndNodeKind1Entries[2];
+extern OamSourceEntry gWorldAndNodeKind11Entries[2];
+extern OamSourceEntry gDecimalDigit5Entries[2];
+extern OamSourceEntry gBoxContentPower0Entries[2];
+extern OamSourceEntry gWorldAndNodeKind22Entries[2];
+extern OamSourceEntry gWorldAndNodeKind15Entries[2];
+extern OamSourceEntry gWorldAndNodeKind3Entries[2];
+extern OamSourceEntry gWorldAndNodeKind8Entries[2];
+extern OamSourceEntry gWorldAndNodeKind7Entries[2];
+extern OamSourceEntry gWorldAndNodeKind10Entries[2];
+extern OamSourceEntry gDecimalDigit4Entries[2];
+extern OamSourceEntry gWorldAndNodeKind6Entries[2];
+extern OamSourceEntry gWorldAndNodeKind4Entries[2];
+extern OamSourceEntry gWorldAndNodeKind13Entries[2];
+extern OamSourceEntry gStuckWatchEntries[2];
+extern OamSourceEntry gDecimalDigit1Entries[2];
+extern OamSourceEntry gWorldAndNodeKind2Entries[2];
+extern OamSourceEntry gDecimalDigit7Entries[2];
+extern OamSourceEntry gWorldAndNodeKind9Entries[2];
+extern OamSourceEntry gWorldAndNodeKind14Entries[2];
+extern OamSourceEntry gWorldAndNodeKindSharedEntries[2];
+extern OamSourceEntry gWorldAndNodeKind5Entries[2];
+extern OamSourceEntry gDecimalDigit9Entries[2];
+extern OamSourceEntry gDecimalDigit2Entries[2];
+extern OamSourceEntry gWorldAndNodeKind12Entries[2];
+extern OamSourceEntry gWorldAndNodeKind16Entries[2];
+extern OamSourceEntry gDecimalDigit0Entries[2];
+extern OamSourceEntry gDecimalDigit6Entries[2];
+extern OamSourceEntry gBoxFrameEntriesNoLink[4];
+extern OamSourceEntry gWorldAndNodeKind21Entries[4];
+extern OamSourceEntry gBoxHintEntries[4];
+extern OamSourceEntry gDecimalDigitEntryList26[4];
+extern OamSourceEntry gProgressMarkerEntriesCharacterZero[5];
+extern OamSourceEntry gProgressMarkerEntriesCharacterOne[5];
+extern OamSourceEntry gLivesDigitEntriesCharacterOne[10];
+extern OamSourceEntry gLivesDigitEntriesCharacterZero[10];
+extern OamSourceEntry gScoreDigitEntries[18];
+extern OamSourceEntry *gDecimalDigitEntryLists[48];

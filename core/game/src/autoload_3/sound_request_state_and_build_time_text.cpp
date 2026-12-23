@@ -1,0 +1,22 @@
+#include "autoload_3/sound_request_state_and_build_time_text.h"
+
+u16 gTempoRatio;
+u16 gForcedSeqStartCount;
+u32 gUnreadClearedBySoundReset;
+s32 gEndRequestedSoundId;
+s32 gSoundRequest;
+s32 gLastSoundRequest;
+s32 gSeqResumeTimer;
+s32 gIsSeqResumeAllowed;
+s32 gIsPlayerHeapCreated;
+s32 gRememberedSeqId;
+s32 gIsSlotSeqLoaded;
+s32 gCurrentSeqId;
+s32 gIsSlotSeqLoadPending;
+s32 gCurrentGroupId;
+s32 gSoundRequestBlockFlags;
+s32 gUnreadSound;
+u32 gIsSoundRequestSkippedForSlot[2];
+s32 gSeqVariables[4];
+s32 gSoundBounds[4];
+char gBuildtimeText[32];
