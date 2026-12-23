@@ -3,6 +3,9 @@
 #include "platform.h"
 #include "types.h"
 #include "autoload_2/approach_target_values.h"
+#include "autoload_2/object_lists.h"
+#include "autoload_2/process_create_delete.h"
+#include "main/process_lists.h"
 #include "autoload_3/course_and_remembered_game_state.h"
 #include "autoload_3/root_list_and_random_state.h"
 #include "main/display_and_geometry_init.h"
@@ -23,6 +26,8 @@ static SlotPlayer *player_of(u32 slot) {
 }
 
 extern "C" {
+
+int hw_level_override[4] = {-1, 0, 0, -1};
 
 int state_scene(void) { return gCurrentKind; }
 int state_turn(void) { return gElapsedFrames; }
@@ -163,4 +168,44 @@ static const char *check_heap(const char *name, Heap *heap) {
 extern "C" const char *state_check_heaps(void) {
     const char *error = check_heap("main", gMainHeap);
     return error ? error : check_heap("process", gProcessHeap);
+}
+
+extern "C" int state_objects(StateObject *out, int max) {
+    int n = 0;
+    for (ObjectLink *link = gExecuteList.mUnk_00; link != NULL && n < max; link = link->mNextLink) {
+        const s32 *o = (const s32 *) link->mOwner;
+        Process *p = link->mOwner;
+        StateObject *r = &out[n++];
+        r->id = p->mId;
+        r->kind = p->mKindNumber;
+        r->param = p->mCreationParam;
+        r->category = p->mCategory;
+        r->lifecycle = p->mLifecycleState;
+        r->x = o[0x60 / 4];
+        r->y = o[0x64 / 4];
+        r->z = o[0x68 / 4];
+        r->vx = o[0xd0 / 4];
+        r->vy = o[0xd4 / 4];
+        r->behavior = o[0x340 / 4];
+        r->address = p;
+    }
+    return n;
+}
+
+extern "C" const void *state_player_memory(int slot, unsigned *size) {
+    *size = sizeof(SlotPlayer);
+    return player_of(slot);
+}
+
+extern "C" u8 hw_main_arena[0x24fe20];
+extern "C" uint32_t state_ds_address(uint32_t pc) {
+    const struct {
+        const u8 *base;
+        u32 size, ds;
+    } blocks[] = {{hw_main_arena, sizeof hw_main_arena, 0x021901e0}, {hw_shared, sizeof hw_shared, 0x027ff000},
+                  {hw_io, sizeof hw_io, 0x04000000},   {hw_pal, sizeof hw_pal, 0x05000000},
+                  {hw_vram, sizeof hw_vram, 0x06000000}, {hw_oam, sizeof hw_oam, 0x07000000}};
+    for (u32 i = 0; i < sizeof blocks / sizeof blocks[0]; i++)
+        if (pc - (u32) blocks[i].base < blocks[i].size) return pc - (u32) blocks[i].base + blocks[i].ds;
+    return 0;
 }

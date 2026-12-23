@@ -72,6 +72,7 @@ extern int hw_line;                  // current scanline, 0..262
 uint64_t hw_ticks(void);             // SDK ticks since boot (64 bus cycles each)
 
 // ---------------------------------------------------------------- sys_state.cpp
+extern int hw_level_override[4];     // group (world), level, area, power given to every level start; -1 = the game's own
 const char *state_check_heaps(void);  // NULL = intact
 int state_scene(void);               // the game's number of the running scene (process kind)
 int state_turn(void);                // finished turns of the main loop
@@ -87,6 +88,17 @@ typedef struct StateColumn {
 extern const StateColumn state_columns[];
 extern const int state_column_count;
 int state_read(int *values);         // returns 1 when the player exists
+// The objects that run each turn, in their order.
+typedef struct StateObject {
+    int id, kind;
+    uint32_t param;
+    int category, lifecycle, x, y, z, vx, vy;
+    uint32_t behavior;
+    const void *address;
+} StateObject;
+int state_objects(StateObject *out, int max);
+const void *state_player_memory(int slot, unsigned *size);  // the whole player object
+uint32_t state_ds_address(uint32_t pc);  // PC address of game memory or hardware -> DS address, else 0
 
 // ---------------------------------------------------------------- for the host, optional exports
 const char *hw_state_json(void);

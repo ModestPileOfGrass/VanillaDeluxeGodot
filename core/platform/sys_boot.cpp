@@ -30,7 +30,9 @@ int hw_top_is_main;
 int hw_no_draw;
 int hw_line;
 
-static u32 s3d[192][256];
+extern "C" {
+uint32_t hw_screen3d[192][256];  // the 3D picture of this frame, an output like hw_screen
+}
 static BOOL sBooted;
 static u32 sTickExtra;
 
@@ -177,12 +179,12 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
     BOOL has3d = (reg_GX_DISPCNT & 8) != 0 || (reg_GX_DISPCAPCNT & 0x80000000) != 0;
     if (draw) {
         gfx2d_frame_begin();
-        if (has3d) gfx3d_render(&s3d[0][0], 1);
+        if (has3d) gfx3d_render(&hw_screen3d[0][0], 1);
     }
     for (s32 line = 0; line < 192; line++) {
         begin_line(line);
         if (draw) {
-            gfx2d_line(0, line, has3d ? s3d[line] : NULL, hw_screen[0][line]);
+            gfx2d_line(0, line, has3d ? hw_screen3d[line] : NULL, hw_screen[0][line]);
             gfx2d_line(1, line, NULL, hw_screen[1][line]);
         }
         end_line();

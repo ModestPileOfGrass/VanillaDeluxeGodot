@@ -502,7 +502,9 @@ void SlotPlayer::StartAnm(s32 animationIndex, s32 blendFlag, s32 startFrameKind,
     mAnimationBlendFlag = blendFlag;
     mAnimationSpeed = speed;
     StartAnimationRow *row = &gStartAnimationTable[mAnimationIndex];
-    u16 startFrame;
+    // PORT: AdvanceWallJump passes 0x40000000 as startFrameKind, so no case sets startFrame. The original then uses what
+    // register r6 holds: 0xfb08 in every recorded wall jump, which shows the last frame of the animation at once.
+    u16 startFrame = 0xfb08;
     switch (startFrameKind) {
         case 2:
             startFrame = givenFrame;

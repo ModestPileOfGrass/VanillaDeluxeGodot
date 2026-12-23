@@ -5,7 +5,9 @@
 #include "types.h"
 #include "type_string_match_and_global_object_register.h"
 
-static u8 **sInitial;  // copies of the initial data
+extern "C" {
+u8 **hw_overlay_initial;  // copies of the initial data
+}
 
 extern "C" {
 void *malloc(__SIZE_TYPE__ size);
@@ -58,17 +60,17 @@ void overlay_run_destructors(int id) {
 // ---------------------------------------------------------------- data
 static void restore(int index) {
     const OverlayGroup *g = &hw_groups[index];
-    memcpy(g->data_begin, sInitial[index], g->data_end - g->data_begin);
+    memcpy(g->data_begin, hw_overlay_initial[index], g->data_end - g->data_begin);
     memset(g->bss_begin, 0, g->bss_end - g->bss_begin);
 }
 
 void overlays_boot(void) {
-    if (sInitial == NULL) {
-        sInitial = (u8 **) malloc(hw_group_count * sizeof *sInitial);
+    if (hw_overlay_initial == NULL) {
+        hw_overlay_initial = (u8 **) malloc(hw_group_count * sizeof *hw_overlay_initial);
         for (int i = 0; i < hw_group_count; i++) {
             __SIZE_TYPE__ size = hw_groups[i].data_end - hw_groups[i].data_begin;
-            sInitial[i] = (u8 *) malloc(size);
-            memcpy(sInitial[i], hw_groups[i].data_begin, size);
+            hw_overlay_initial[i] = (u8 *) malloc(size);
+            memcpy(hw_overlay_initial[i], hw_groups[i].data_begin, size);
         }
         return;
     }

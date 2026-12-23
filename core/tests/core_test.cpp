@@ -6,20 +6,28 @@
 //   --input FILE            lines "from to BUTTONS" (turns, both included). BUTTONS: names joined with +, for example
 //                           RIGHT+B, or TOUCH:x,y for the pen. "#" starts a comment.
 //   --shot TURN OUT.bmp     saves both screens after that turn, upper screen first
+//   --dump TURN FOLDER      writes palette, sprites, video memory and registers after that turn (names as in the fixtures)
 //   --shots EVERY PREFIX    saves PREFIX00000.bmp and so on
 //   --trace OUT.csv         one line per turn, same columns as the reference traces
-//   --compare REF.csv       compares every turn with a reference trace; prints the first difference of each column
-//   --symbols FILE          DS addresses of functions (symbols.txt of the decompilation), for state_func columns
+//   --compare REF           compares every turn with a reference trace; prints the first difference of each column.
+//                           REF is a trace.csv, or a folder that also has objects.csv and player.bin
+//   --symbols PATH          DS addresses of functions and variables: symbols.txt of the decompilation, or its folder
+//                           config/usa/arm9 with all of them. Needed to compare pointers
 //   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn ends (hex)
+//   --level WORLD LEVEL AREA [POWER]   every level start loads this one instead (numbers from 0, as in the files)
+//   --start SCENE TURN      turn at which the original reached that scene, when a script differs from the usual ones
 //   --no-align              leave the turn counter alone at scene changes
 //   --save FILE             save memory: read at start if it exists, written at the end
 //   --no-draw               skips drawing, for speed
 //   --wav OUT.wav           records the sound
 //   --boots N               starts the game N times in one process (checks that a restart is clean)
+//   --watch NAME[+OFFSET]   prints the 32-bit value of a game variable every time it changes (needs --symbols)
 //   --verbose               reports scene changes
+//   --brief                 leaves the raw player memory out of the list of differences
 //   --check-heaps           checks the game's heaps after every picture
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +42,11 @@ struct Input {
     int from, to;
     unsigned pad;
     int x, y;
+};
+struct Watch {
+    std::string name;
+    const int *address;
+    int last;
 };
 struct Shot {
     int turn;
@@ -137,12 +150,16 @@ static bool read_symbols(const char *path) {
     return true;
 }
 
+// PC address -> DS address: memory blocks by offset, functions and variables by name. Unknown numbers stay as they are.
 static unsigned ds_address(unsigned pc) {
-    if (!pc) return 0;
-    auto n = sPcNames.find(pc);
-    if (n == sPcNames.end()) return pc;
+    if (pc < 0x10000) return pc;
+    if (unsigned block = state_ds_address(pc)) return block;
+    auto n = sPcNames.upper_bound(pc);
+    if (n == sPcNames.begin()) return pc;
+    --n;
+    if (pc - n->first > 0x4000) return pc;
     auto d = sDsAddress.find(n->second);
-    return d == sDsAddress.end() ? pc : d->second;
+    return d == sDsAddress.end() ? pc : d->second + (pc - n->first);
 }
 
 // ---------------------------------------------------------------- trace and comparison
@@ -181,6 +198,31 @@ static bool read_reference(const char *path, Reference &r) {
     return true;
 }
 
+// objects.csv and player.bin of a reference folder
+struct ReferenceObjects {
+    std::map<int, std::vector<std::vector<std::string>>> rows;
+};
+static bool read_reference_objects(const char *path, ReferenceObjects &r) {
+    FILE *f = fopen(path, "r");
+    if (!f) return false;
+    static char line[1024];
+    bool first = true;
+    while (fgets(line, sizeof line, f)) {
+        if (!first) {
+            auto row = split(line);
+            r.rows[atoi(row[0].c_str())].push_back(row);
+        }
+        first = false;
+    }
+    fclose(f);
+    return true;
+}
+struct ReferencePlayers {
+    enum { HEAD = 16, SIZE = 0xbf0 };
+    std::vector<uint8_t> data;
+    std::map<int, const uint8_t *> rows;
+};
+
 struct Difference {
     int turn;
     std::string got, want;
@@ -191,7 +233,62 @@ struct Difference {
 // waits in some places until an amount of real time has passed. Loading is part of that time there, but takes none here,
 // so the PC needs more turns. The turn counter is therefore set at each first scene change to that of the original (new
 // save file, opening not skipped).
-static const struct {
+static void note(std::map<std::string, Difference> &all, const std::string &what, int turn, const std::string &got,
+                 const std::string &want) {
+    auto &d = all[what];
+    if (!d.count++) d.turn = turn, d.got = got, d.want = want;
+}
+
+static void compare_objects(const std::vector<std::vector<std::string>> &want, int turn, std::map<std::string, Difference> &all) {
+    static StateObject now[2000];
+    int n = state_objects(now, 2000);
+    if (n != (int) want.size()) note(all, "number of objects", turn, std::to_string(n), std::to_string(want.size()));
+    for (int i = 0; i < n && i < (int) want.size(); i++) {
+        const StateObject &o = now[i];
+        const auto &w = want[i];
+        char t[16];
+        auto hex = [&t](unsigned v) { return snprintf(t, sizeof t, "%08x", v), std::string(t); };
+        std::string who = "object kind " + w[2] + " ";
+        if (std::to_string(o.kind) != w[2]) {
+            note(all, "object order", turn, std::to_string(o.kind), w[2]);
+            return;
+        }
+        auto check = [&](const char *name, const std::string &got, const std::string &ref) {
+            if (got != ref) note(all, who + name, turn, got, ref);
+        };
+        check("id", std::to_string(o.id), w[1]);
+        check("param", hex(o.param), w[3]);
+        check("category", std::to_string(o.category), w[4]);
+        check("lifecycle", std::to_string(o.lifecycle), w[5]);
+        check("address", hex(ds_address((unsigned) (UINT_PTR) o.address)), "0" + w[13]);
+        if (o.category < 2) continue;  // other fields lie there
+        check("x", std::to_string(o.x), w[6]);
+        check("y", std::to_string(o.y), w[7]);
+        check("z", std::to_string(o.z), w[8]);
+        check("vx", std::to_string(o.vx), w[9]);
+        check("vy", std::to_string(o.vy), w[10]);
+        check("behavior", std::to_string((int) ds_address(o.behavior)), w[11]);
+    }
+}
+
+static void compare_player(const uint8_t *want, int turn, std::map<std::string, Difference> &all) {
+    unsigned size;
+    const uint8_t *now = (const uint8_t *) state_player_memory(0, &size);
+    if (!now) return;
+    if (size > ReferencePlayers::SIZE) size = ReferencePlayers::SIZE;
+    for (unsigned at = 0; at + 4 <= size; at += 4) {
+        unsigned a = *(const unsigned *) (now + at), b = *(const unsigned *) (want + ReferencePlayers::HEAD + at);
+        if (a == b || ds_address(a) == b) continue;
+        if (at == 0x264) continue;  // the slope tile: the original stores what an unset variable happened to hold
+        char name[32], got[32], ref[16];
+        snprintf(name, sizeof name, "player memory %03x", at);
+        snprintf(got, sizeof got, "%08x", ds_address(a));
+        snprintf(ref, sizeof ref, "%08x", b);
+        note(all, name, turn, got, ref);
+    }
+}
+
+static struct {
     int scene, turn;
 } kSceneStart[] = {{4, 155}, {9, 2204}, {13, 2756}, {3, 2860}};
 
@@ -235,8 +332,12 @@ int main(int argc, char **argv) {
     std::string prefix, tracePath, savePath, wavPath;
     std::vector<Input> inputs;
     std::vector<Shot> shots;
+    std::vector<Watch> watches;
+    std::vector<Shot> dumps;
     Reference reference;
-    bool verbose = false, align = true, checkHeaps = false;
+    ReferenceObjects objects;
+    ReferencePlayers players;
+    bool verbose = false, align = true, checkHeaps = false, brief = false;
     hw_fixed_clock = 1;
     snd_muted = 1;
     for (int i = 2; i < argc; i++) {
@@ -249,27 +350,63 @@ int main(int argc, char **argv) {
         } else if (a == "--shot") {
             int n = atoi(next());
             shots.push_back({n, next()});
+        } else if (a == "--dump") {
+            int n = atoi(next());
+            dumps.push_back({n, next()});
         } else if (a == "--shots") {
             every = atoi(next());
             prefix = next();
         } else if (a == "--compare") {
-            const char *f = next();
-            if (!read_reference(f, reference)) return fprintf(stderr, "cannot read %s\n", f), 1;
+            std::string f = next();
+            bool folder = GetFileAttributesA(f.c_str()) != INVALID_FILE_ATTRIBUTES &&
+                          (GetFileAttributesA(f.c_str()) & FILE_ATTRIBUTE_DIRECTORY);
+            if (!read_reference((folder ? f + "/trace.csv" : f).c_str(), reference))
+                return fprintf(stderr, "cannot read %s\n", f.c_str()), 1;
+            // Loading another level takes the console a different time: the first row tells when it starts.
+            if (!reference.rows.empty() && !reference.rows.count(0)) kSceneStart[3].turn = reference.rows.begin()->first;
+            if (folder) {
+                read_reference_objects((f + "/objects.csv").c_str(), objects);
+                players.data = read_file((f + "/player.bin").c_str());
+                const size_t step = ReferencePlayers::HEAD + ReferencePlayers::SIZE;
+                for (size_t at = 0; at + step <= players.data.size(); at += step)
+                    players.rows[*(const int *) &players.data[at]] = &players.data[at];
+            }
         } else if (a == "--symbols") {
-            const char *f = next();
-            if (!read_symbols(f)) return fprintf(stderr, "cannot read %s\n", f), 1;
+            std::string f = next();
+            WIN32_FIND_DATAA found;
+            HANDLE h = FindFirstFileA((f + "/*").c_str(), &found);
+            if (h == INVALID_HANDLE_VALUE) {
+                if (!read_symbols(f.c_str())) return fprintf(stderr, "cannot read %s\n", f.c_str()), 1;
+                continue;
+            }
+            FindClose(h);
+            for (const char *part : {"", "/itcm", "/dtcm", "/autoload_2", "/autoload_3"}) read_symbols((f + part + "/symbols.txt").c_str());
+            for (int n = 0; n < 131; n++) {
+                char part[40];
+                snprintf(part, sizeof part, "/overlays/ov%03d/symbols.txt", n);
+                read_symbols((f + part).c_str());
+            }
         } else if (a == "--random") {
             randomTurn = atoi(next());
             randomShared = strtoul(next(), nullptr, 16);
             randomParticle = strtoul(next(), nullptr, 16);
+        } else if (a == "--start") {
+            int wanted = atoi(next()), at = atoi(next());
+            for (auto &k : kSceneStart)
+                if (k.scene == wanted) k.turn = at;
+        } else if (a == "--level") {
+            for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
+            if (i + 1 < argc && isdigit((unsigned char) argv[i + 1][0])) hw_level_override[3] = atoi(next());
         } else if (a == "--trace") tracePath = next();
         else if (a == "--save") savePath = next();
-        else if (a == "--wav") wavPath = next();
+        else if (a == "--wav") wavPath = next(), snd_muted = 0;  // written to the file only, nothing is played
+        else if (a == "--watch") watches.push_back({next(), nullptr, 0});
         else if (a == "--no-draw") hw_no_draw = 1;
         else if (a == "--no-align") align = false;
         else if (a == "--boots") boots = atoi(next());
         else if (a == "--verbose") verbose = true;
         else if (a == "--check-heaps") checkHeaps = true;
+        else if (a == "--brief") brief = true;
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
     }
     std::vector<uint8_t> rom = read_file(argv[1]);
@@ -278,7 +415,14 @@ int main(int argc, char **argv) {
         std::vector<uint8_t> save = read_file(savePath.c_str());
         if (!save.empty()) hw_save_set(save.data(), (uint32_t) save.size());
     }
-    if (!sDsAddress.empty()) read_map();
+    if (!sDsAddress.empty() || !watches.empty()) read_map();
+    for (auto &w : watches) {
+        size_t plus = w.name.find('+');
+        for (auto &n : sPcNames)
+            if (n.second == w.name.substr(0, plus))
+                w.address = (const int *) (UINT_PTR) (n.first + (plus == std::string::npos ? 0 : strtoul(&w.name[plus], nullptr, 16)));
+        if (!w.address) return fprintf(stderr, "no variable %s\n", w.name.c_str()), 1;
+    }
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sMain, 0, FALSE, DUPLICATE_SAME_ACCESS);
     CreateThread(nullptr, 0, watchdog, nullptr, 0, nullptr);
 
@@ -354,6 +498,11 @@ int main(int argc, char **argv) {
             bool waiting = false;  // the console was already in the next scene here
             for (int i = 0; i < 4 && align; i++) waiting |= !seen[i] && turn >= kSceneStart[i].turn;
             if (turn == randomTurn && !waiting) state_set_level_random(randomShared, randomParticle), randomTurn = -1;
+            for (auto &w : watches)
+                if (*w.address != w.last) {
+                    fprintf(stderr, "turn %d: %s = %d (0x%x), was 0x%x\n", turn, w.name.c_str(), *w.address, *w.address, w.last);
+                    w.last = *w.address;
+                }
             int values[64];
             int hasPlayer = state_read(values);
             if (trace) {
@@ -362,7 +511,7 @@ int main(int argc, char **argv) {
                     fprintf(trace, ",%s", state_columns[i].player && !hasPlayer ? "" : format_value(state_columns[i].format, values[i]).c_str());
                 fputs("\n", trace);
             }
-            waiting |= lastCompared >= 0 && scene != 3;
+            waiting |= lastCompared >= 0 && scene != 3 && !reference.rows.count(0);  // rows of the level only
             auto row = waiting ? reference.rows.end() : reference.rows.find(turn);
             if (row != reference.rows.end()) {
                 compared++;
@@ -377,8 +526,28 @@ int main(int argc, char **argv) {
                     }
                 }
             }
+            if (!waiting) {
+                auto o = objects.rows.find(turn);
+                if (o != objects.rows.end()) compare_objects(o->second, turn, differences);
+                auto p = players.rows.find(turn);
+                if (p != players.rows.end() && hasPlayer) compare_player(p->second, turn, differences);
+            }
             for (auto &s : shots)
                 if (s.turn == turn && !write_bmp(s.file.c_str())) fprintf(stderr, "cannot write %s\n", s.file.c_str());
+            for (auto &d : dumps)
+                if (d.turn == turn) {
+                    CreateDirectoryA(d.file.c_str(), nullptr);
+                    const struct {
+                        const char *name;
+                        const uint8_t *data;
+                        size_t size;
+                    } parts[] = {{"io.bin", hw_io, 0x2000}, {"pal.bin", hw_pal, 0x800}, {"oam.bin", hw_oam, 0x800},
+                                 {"vram.bin", hw_vram + 0x800000, 0xa4000}, {"map_main_bg.bin", hw_vram, 0x80000},
+                                 {"map_sub_bg.bin", hw_vram + 0x200000, 0x20000}, {"map_main_obj.bin", hw_vram + 0x400000, 0x40000},
+                                 {"map_sub_obj.bin", hw_vram + 0x600000, 0x20000}, {"vramcnt.bin", hw_io + 0x240, 10}};
+                    for (auto &x : parts)
+                        if (FILE *f = fopen((d.file + "/" + x.name).c_str(), "wb")) fwrite(x.data, 1, x.size, f), fclose(f);
+                }
             if (every && turn % every == 0) {
                 char name[32];
                 snprintf(name, sizeof name, "%05d.bmp", turn);
@@ -393,9 +562,10 @@ int main(int argc, char **argv) {
         std::vector<std::pair<int, std::string>> order;
         for (auto &d : differences) order.push_back({d.second.turn, d.first});
         std::sort(order.begin(), order.end());
-        printf("compared %d turns, %zu columns differ\n", compared, order.size());
+        printf("compared %d turns, %zu values differ\n", compared, order.size());
         for (auto &o : order) {
             auto &d = differences[o.second];
+            if (brief && o.second.compare(0, 13, "player memory") == 0) continue;
             printf("  turn %d %s: %s, original %s (%d turns differ)\n", d.turn, o.second.c_str(), d.got.c_str(),
                    d.want.c_str(), d.count);
         }

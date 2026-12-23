@@ -1,4 +1,4 @@
-// The Windows side: stacks for the game's threads, 64-bit division helpers, crash reports.
+// The Windows side: 64-bit division helpers, crash reports. The stacks of the game's threads are in host_fiber.cpp.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>
@@ -7,55 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform.h"
-
-// ---------------------------------------------------------------- stacks
-struct HostFiber {
-    void *handle;
-    void (*entry)(void *);
-    void *arg;
-};
-static void *sHost;            // the host's fiber
-static bool sConverted;        // this file turned the thread into a fiber
-static HostFiber *sCurrent;
-
-static VOID CALLBACK fiber_main(void *p) {
-    HostFiber *f = (HostFiber *) p;
-    f->entry(f->arg);
-    hw_panic("a game thread returned");
-}
-
-extern "C" void host_fibers_begin(void) {
-    if (IsThreadAFiber()) {
-        sHost = GetCurrentFiber();
-    } else {
-        sHost = ConvertThreadToFiberEx(nullptr, FIBER_FLAG_FLOAT_SWITCH);
-        sConverted = true;
-    }
-}
-
-extern "C" HostFiber *host_fiber_create(void (*entry)(void *), void *arg) {
-    HostFiber *f = (HostFiber *) calloc(1, sizeof *f);
-    f->entry = entry;
-    f->arg = arg;
-    // The game's code has no stack probes, so the whole stack is committed at once.
-    f->handle = CreateFiberEx(1 << 20, 1 << 20, FIBER_FLAG_FLOAT_SWITCH, fiber_main, f);
-    if (!f->handle) hw_panic("no memory for a game stack");
-    return f;
-}
-
-extern "C" void host_fiber_delete(HostFiber *f) {
-    if (!f || f == sCurrent) return;
-    DeleteFiber(f->handle);
-    free(f);
-}
-
-extern "C" void host_fiber_switch(HostFiber *f) {
-    if (f == sCurrent) return;
-    sCurrent = f;
-    SwitchToFiber(f ? f->handle : sHost);
-}
-
-extern "C" HostFiber *host_fiber_current(void) { return sCurrent; }
 
 // Keeps other memory out of 0x04000000 to 0x07ffffff, where hw_ptr takes every number for a hardware address.
 extern "C" void host_reserve_hardware_range(void) {
@@ -223,10 +174,4 @@ extern "C" void host_clock(int out[7]) {
     out[4] = t.wHour;
     out[5] = t.wMinute;
     out[6] = t.wSecond;
-}
-
-extern "C" void host_fibers_end(void) {
-    if (sConverted) ConvertFiberToThread();
-    sConverted = false;
-    sHost = nullptr;
 }

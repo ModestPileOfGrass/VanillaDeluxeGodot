@@ -21,6 +21,8 @@ static inline BOOL IsLinkSession(void) {
     return gLinkSessionKind != 0;
 }
 
+extern "C" int hw_level_override[4];
+
 void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupIndex, u8 subgroupIndex, u8 itemIndex,
                                  u8 slotIndex, u8 slotMask, u8 firstSlotCharacter, u8 secondSlotCharacter, u8 slotPower,
                                  u8 subitemIndex, u8 setupBits, u32 unusedValue, u32 unusedParam14,
@@ -29,6 +31,15 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
     u16 flatItemIndex;
     u8 slotCount;
     u32 objectArgument;
+    // PORT: tests can start any level: core/platform/sys_state.cpp
+    if (hw_level_override[0] >= 0) {
+        groupIndex = hw_level_override[0];
+        subgroupIndex = hw_level_override[1];
+        itemIndex = hw_level_override[2];
+        if (hw_level_override[3] >= 0) {
+            slotPower = hw_level_override[3];
+        }
+    }
     gInputBufferMode = 0;
     gCurrentGroup = groupIndex;
     gCurrentSubgroup = subgroupIndex;
