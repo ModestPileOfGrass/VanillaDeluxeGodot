@@ -76,6 +76,12 @@ func set_show(show: Show) -> void:
 			_core.run(2 if _held else 1, show)
 
 
+## Sends the settings that travel with this command again (loudness).
+func resend() -> void:
+	if active:
+		_core.run(2 if _held else 1, _show)
+
+
 ## The game stands still and its time does not count.
 func hold(on: bool) -> void:
 	if active and on != _held:

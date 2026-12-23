@@ -94,6 +94,7 @@ int state_scene(void);               // the game's number of the running scene (
 int state_turn(void);                // finished turns of the main loop
 void state_set_turn(int turn);       // tests: makes up for loading time, which a PC does not need
 void state_set_level_random(uint32_t shared, uint32_t particle);
+void state_request_scene(int kind, uint32_t param);
 extern const int32_t *hw_test_seq;
 void state_set_randoms(const uint32_t *five);  // random .. random_particle of state_columns
 // One value per column of kStateColumns. player = 0 when the player does not exist (its columns are then not filled).
@@ -129,6 +130,11 @@ uint32_t state_ds_address(uint32_t pc);  // PC address of game memory or hardwar
 // Returns 0, 1 = bad argument, 2 = no ROM yet, 0x100 + hw_boot's error.
 // Damaged save memory: the game shows its own message, repairs it and then leaves for the title.
 enum { CORE_START_CONTINUE = 0, CORE_START_NEW = 1 };
+// The two options of the original, Sound Mode and Button Layout. A menu changes them with bits above the 12 buttons in the
+// pad of a step (hw_step), so they go through saved states and recordings like everything a player does: bit 16 = given,
+// 17 and 18 = sound (0 surround, 1 headphones, 2 stereo), 19 = layout (1 = A and B jump, 0 = A and X jump). The game takes
+// them at the end of the step and writes them to its save. hw_state_json tells them as ds_sound and ds_buttons.
+void start_options(uint32_t pad_bits);
 int core_start(int file, int character, int mode);
 int core_start_minigames(void);        // the same for the minigames
 // 1 when a game started this way has left for the title (quit on the map or in the minigames, game over, end of the

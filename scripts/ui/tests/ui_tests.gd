@@ -243,7 +243,39 @@ func _settings() -> void:
 	eq(CoreOptions.fps_mode(), CoreOptions.Fps.UNLIMITED, "unlimited means no cap")
 	UiSettings.put("fps", 5)
 	eq(CoreOptions.fps_cap(), 120, "120 FPS cap")
+	for row: String in ["music", "effects"]:
+		UiSettings.put(row, 3)
+		eq(CoreOptions.music() if row == "music" else CoreOptions.effects(), 3, "%s has its own loudness" % row)
+		UiSettings.put(row, 10)
+	ok(UiSettings.SPLIT_SOUND, "music and effects can be set")
+	_ds_options()
 	UiSettings.values = UiSettings.DEFAULTS.duplicate()
+
+
+## Sound Mode and Button Layout are kept in the block of the DS save where the game keeps them.
+func _ds_options() -> void:
+	var before := {}
+	for m: String in CoreDsOptions.MODES:
+		before[m] = SaveVault.load_save(m)
+		SaveVault.store(m, SaveVault.blank())
+	eq([UiSettings.num("dssound"), UiSettings.num("dsbuttons")], [0, 0], "a new save has Surround and the first layout")
+	UiSettings.put("dssound", 2)
+	UiSettings.put("dsbuttons", 1)
+	for m: String in CoreDsOptions.MODES:
+		var d := SaveVault.block(SaveVault.load_save(m), 17, 20)
+		ok(d.size() == 20 and d.decode_u32(8) == 1 and d.decode_u32(12) == 0, "Headphones and the second layout are in the %s save" % m)
+	eq([UiSettings.num("dssound"), UiSettings.num("dsbuttons")], [2, 1], "they are read back from the save")
+	var b := SaveVault.load_save("vanilla")          # the original's own page has changed it
+	var d := SaveVault.block(b, 17, 20)
+	d.encode_u32(8, 2)
+	SaveVault.put_block(b, 17, d)
+	SaveVault.store("vanilla", b)
+	eq(UiSettings.num("dssound"), 1, "Stereo from the original's page shows in ours")
+	for m: String in before:
+		if before[m].is_empty():
+			DirAccess.remove_absolute(SaveVault.path(m))
+		else:
+			SaveVault.store(m, before[m])
 
 
 func _header(code: String, size: int) -> PackedByteArray:
@@ -945,6 +977,39 @@ func _menu_flow() -> void:
 		key(KEY_ESCAPE)
 		ok(app.top() is PauseScreen, "Back returns to the menu")
 		eq(app.top().focused().id, page[0], "with the focus where it was")
+	# Report a bug: from the menu and with F1, typed like in every text field
+	var got: Array[String] = []
+	app.bug.post = func(body: String) -> bool: got.append(body); return got.size() > 1
+	app.top().focus_id("bug")
+	key(KEY_ENTER)
+	ok(app.top() is ReportScreen, "Report a Bug opens")
+	for letter in "w a!":
+		var typed := InputEventKey.new()
+		typed.pressed = true
+		typed.unicode = letter.unicode_at(0)
+		typed.keycode = letter.to_upper().unicode_at(0) as Key
+		typed.physical_keycode = typed.keycode
+		send(typed)
+		typed = typed.duplicate()
+		typed.pressed = false
+		send(typed)
+	eq((app.top() as ReportScreen).text, "w a!", "letters that also move Mario are text here")
+	key(KEY_BACKSPACE)
+	key(KEY_ENTER)
+	ok(app.top() is PauseScreen, "Enter sends it and goes back")
+	await frames(3)
+	eq(got.size(), 1, "the report was sent at once")
+	eq(app.bug.waiting().size(), 1, "without a connection it is kept")
+	app.bug._wait = 0.0
+	await frames(3)
+	eq([got.size(), app.bug.waiting().size()], [2, 0], "and sent again later, once")
+	var sent: Dictionary = JSON.parse_string(got[1])
+	ok(sent.text == "w a" and "World" in sent.place, "with the words and the place: " + str(sent.place))
+	key(KEY_F1)
+	ok(app.top() is ReportScreen, "F1 opens it at any time")
+	key(KEY_F1)
+	key(KEY_ESCAPE)
+	ok(app.top() is PauseScreen and got.size() == 2, "Esc closes it, nothing is sent")
 	app.top().focus_id("menu")
 	key(KEY_ENTER)
 	ok(app.top() is AskScreen, "leaving asks first")

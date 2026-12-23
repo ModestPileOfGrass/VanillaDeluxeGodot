@@ -72,6 +72,10 @@ static func num(key: String) -> int:
 		"layout": return clampi(CoreOptions.layout(), 0, 2)      # same order as CoreOptions.Layout
 		"scale": return 0 if CoreOptions.sharp() else 1 + int(values.smooth)
 		"master": return roundi(CoreOptions.volume() * 10.0)
+		"music": return CoreOptions.music()
+		"effects": return CoreOptions.effects()
+		"dssound": return CoreDsOptions.sound_row()
+		"dsbuttons": return CoreDsOptions.buttons_row()
 		"late": return 1 if CoreOptions.late_input() else 0
 		"adapter": return 0 if CoreOptions.adapter() else 1
 		"graphics": return CoreOptions.graphics()
@@ -107,6 +111,10 @@ static func put(key: String, v: Variant) -> void:
 			values.smooth = 1 if v == 2 else 0
 			CoreOptions.set_sharp(v == 0)
 		"master": CoreOptions.set_volume(v / 10.0)
+		"music": CoreOptions.set_music(v)
+		"effects": CoreOptions.set_effects(v)
+		"dssound": CoreDsOptions.set_sound_row(v)
+		"dsbuttons": CoreDsOptions.set_buttons_row(v)
 		"late": CoreOptions.set_late_input(v == 1)
 		"adapter": CoreOptions.set_adapter(v == 0)
 		"graphics": CoreOptions.set_graphics(v)
@@ -169,7 +177,7 @@ static func _apply_window() -> void:
 # --- For other parts ----------------------------------------------------------------------------
 
 ## Turn on when the core can set music and effects apart. Until then the two rows are shown as coming later.
-const SPLIT_SOUND := false
+const SPLIT_SOUND := true
 
 
 ## True when the game can draw the Classic picture in other looks: scripts/core/classic is there and CoreOptions has

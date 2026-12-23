@@ -66,6 +66,7 @@ var version: String = ProjectSettings.get_setting("application/config/version", 
 var title: String = ProjectSettings.get_setting("application/config/name", "")
 var slow_frames := 0
 var frames := 0
+var unclean := false          # the session before did not end normally
 var sink := Sink.new()
 
 
@@ -73,7 +74,7 @@ func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_learn_private_words()
 	DirAccess.make_dir_recursive_absolute(FOLDER)
-	var unclean := FileAccess.file_exists(OPEN)
+	unclean = FileAccess.file_exists(OPEN)
 	if FileAccess.file_exists(LOG):
 		DirAccess.rename_absolute(LOG, BEFORE)
 	if unclean:
@@ -138,6 +139,17 @@ func facts() -> PackedStringArray:
 		var f := FileAccess.open(CoreNative.file_path(file), FileAccess.READ)
 		out.append("%s: %s" % [file, "%d bytes" % f.get_length() if f else "MISSING"])
 	return out
+
+
+## Everything a bug report of the player holds besides his own words. No names, no folders.
+func for_report() -> String:
+	var out := "\n".join(facts()) + "\n%d drawn frames, %d slow\n\nlog:\n%s\n\ngame log:\n%s" % [frames, slow_frames, _tail(LOG), _tail(CORE_LOG)]
+	if unclean:
+		out += "\n\nthe session before did not end normally:\n" + _tail(BEFORE)
+	for file in DirAccess.get_files_at(FOLDER):
+		if file.begins_with("crash-") and Time.get_unix_time_from_system() - FileAccess.get_modified_time(FOLDER + file) < 86400.0:
+			out += "\n\n%s:\n%s" % [file, _tail(FOLDER + file)]
+	return _clean(out).left(60000)
 
 
 # ---------------------------------------------------------------- the running game

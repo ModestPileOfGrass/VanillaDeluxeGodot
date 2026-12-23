@@ -87,7 +87,7 @@ void link_stop(void) {
 }
 
 bool link_start(const wchar_t *program, const wchar_t *log, const uint8_t *rom, size_t rom_size, const uint8_t *save,
-                size_t save_size, bool muted) {
+                size_t save_size, uint32_t muted) {
     link_stop();
     error_text[0] = 0;
     if (!rom_size || rom_size > LINK_ROM_MAX) return fail("The ROM file has a wrong size.");

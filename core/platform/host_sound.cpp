@@ -214,6 +214,11 @@ void (*sound_show_ended)(uint32_t, uint32_t, uint32_t, int);
 
 void sound_show_own(int player) { sOwn = player; }
 
+void sound_levels(int music, int effects) {
+    const int part[3] = {256, (effects * 256 + 5) / 10, (music * 256 + 5) / 10};
+    for (int i = 1; i < 3; i++) snd_gain[i] = show::snd_gain[i] = part[i];
+}
+
 void sound_show_start(void) {
     static uint8_t state[SND_STATE_SIZE];
     snd_copy_state(state);

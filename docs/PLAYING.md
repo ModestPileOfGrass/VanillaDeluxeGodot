@@ -31,7 +31,7 @@ Without an RTX card, take the first one. Everything else works the same.
 **Vanilla** is the original game. **Deluxe** is the same game with three more power-ups: the Ice Flower (freezes enemies), the Propeller Mushroom (press jump again in the air) and the Super Acorn (hold jump to glide, press run in the air for one push up). Each has its own files.
 
 ## Two players
-- **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi.
+- **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi. A keyboard alone is not enough for two.
 - **Online:** Select a Game, **Play a Friend**. On the third button choose co-op (and the file you want to go on with) or Mario vs. Luigi. One of you takes **Create a Room**, then **Copy**, and sends the copied text to the other one, for example in a chat. The other one copies it and takes **Join a Room**. Both need the same version of the program. The whole way, step by step: `docs/FIRST_ONLINE_TEST.md`.
 - **Pick up and throw your friend:** stand beside each other, press and hold run. Let go to throw. Hold Down while letting go to put your friend down gently. The one who is held gets free with jump.
 

@@ -48,8 +48,17 @@ static func blank() -> PackedByteArray:
 	return b
 
 
+## Nothing played yet. The block with Sound Mode and Button Layout does not count: it is there as soon as they were chosen.
 static func is_blank(b: PackedByteArray) -> bool:
-	return b.count(0xFF) == b.size() or b.count(0) == b.size()
+	if b.count(0xFF) == b.size() or b.count(0) == b.size():
+		return true
+	if b.size() != SIZE:
+		return false
+	var rest := b.duplicate()
+	for half in [0, HALF]:
+		for i in range(half + 17 * 0x80, half + 18 * 0x80):
+			rest[i] = 0xFF
+	return rest.count(0xFF) == SIZE
 
 
 static func has_undo(mode: String) -> bool:

@@ -770,6 +770,7 @@ static void on_voice_lost(Voice *v, int finished, Track *t) {
     }
 }
 
+static bool sMusic[16];
 static void track_note(Track *t, Player *p, int key, int velocity, int length) {
     Voice *v = t->tie ? t->voices : nullptr;
     if (v) {
@@ -792,6 +793,7 @@ static void track_note(Track *t, Player *p, int key, int velocity, int length) {
             voice_free(v);
             return;
         }
+        spu_set_kind(v->number, sMusic[p - sPlayer] ? 2 : 1);
         v->next = t->voices;
         t->voices = v;
     }
@@ -1084,7 +1086,12 @@ static void players_step(bool step) {
     if (sWork) sWork->playerStatus = status;
 }
 
+// Music is played from sequence files, effects from sequence archives. Both begin with their name; in a sequence file the
+// notes always begin 0x1c bytes behind it.
+static bool is_music(const uint8_t *data) { return SND_READABLE(data - 0x1c, 4) && memcmp(data - 0x1c, "SSEQ", 4) == 0; }
+
 static void seq_prepare(int number, const uint8_t *data, uint32_t offset, const Bank *bank) {
+    sMusic[number] = is_music(data);
     Player *p = &sPlayer[number];
     if (p->active) player_stop(p);
     p->paused = 0;
@@ -1269,13 +1276,16 @@ static void run_command(const Command &c) {
             update_status();
             break;
         case 0x0e:
+            spu_set_kind(a[0] & 15, 0);
             chan_setup_pcm(a[0] & 15, a[1], (a[3] >> 24) & 3, (a[3] >> 26) & 3, a[3] & 0xffff, a[2] & 0x3fffff,
                            (a[2] >> 24) & 127, (a[2] >> 22) & 3, a[0] >> 16, (a[3] >> 16) & 127);
             break;
         case 0x0f:
+            spu_set_kind(a[0] & 15, 0);
             chan_setup(a[0] & 15, 3u << 29 | a[3] << 24, a[1] & 127, (a[1] >> 8) & 3, (a[2] >> 8) & 0xffff, a[2] & 127);
             break;
         case 0x10:
+            spu_set_kind(a[0] & 15, 0);
             chan_setup(a[0] & 15, 3u << 29, a[1] & 127, (a[1] >> 8) & 3, (a[2] >> 8) & 0xffff, a[2] & 127);
             break;
         case 0x11: {
@@ -1421,6 +1431,7 @@ struct DriverState {
     uint8_t chanVolume[16], chanPan[16];
     uint32_t locked, weakLocked, random;
     int32_t surround, masterPan;
+    bool music[16];
     Work *work;
     const Voice *voices;  // where the pointers in here belong to
     const Track *tracks;
@@ -1434,6 +1445,7 @@ void snd_copy_state(void *out) {
     memcpy((void *) s->track, (const void *) sTrack, sizeof sTrack);
     memcpy(s->chanVolume, sChanVolume, 16);
     memcpy(s->chanPan, sChanPan, 16);
+    memcpy(s->music, sMusic, 16);
     s->locked = sLocked, s->weakLocked = sWeakLocked, s->random = sRandom;
     s->surround = sSurroundDecay, s->masterPan = sMasterPan;
     s->work = sWork;
@@ -1448,6 +1460,7 @@ void snd_take_state(const void *in) {
     memcpy((void *) sTrack, (const void *) s->track, sizeof sTrack);
     memcpy(sChanVolume, s->chanVolume, 16);
     memcpy(sChanPan, s->chanPan, 16);
+    memcpy(sMusic, s->music, 16);
     sLocked = s->locked, sWeakLocked = s->weakLocked, sRandom = s->random;
     sSurroundDecay = s->surround, sMasterPan = s->masterPan;
     sWork = s->work;

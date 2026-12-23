@@ -106,7 +106,7 @@ LinkInput input_from(const void *const *args) {
     const gd::View pads(args[0]);
     if (pads.type == GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY)
         for (int i = 0; i < 4 && i < pads.size; i++) {
-            uint32_t b = (uint32_t) ((const int32_t *) pads.data)[i] & 0xfff;
+            uint32_t b = (uint32_t) ((const int32_t *) pads.data)[i] & (i == 0 ? 0xfffff : 0xfff);  // 16..19: start_options
             // Opposite directions cannot be pressed together on a DS.
             if ((b & 0x30) == 0x30) b &= ~0x30u;
             if ((b & 0xc0) == 0xc0) b &= ~0xc0u;
@@ -405,7 +405,13 @@ void core_net_command(void *, const void *const *args, Var &ret) {
 }
 void core_net_status(void *, const void *const *, Var &ret) { ret = Var::text(link_net_status()); }
 
-void core_set_muted(void *, const void *const *args, Var &) { game.wish.muted = gd::to_bool(args[0]); }
+void core_set_muted(void *, const void *const *args, Var &) { game.wish.muted = (game.wish.muted & ~1u) | (gd::to_bool(args[0]) ? 1 : 0); }
+// set_sound_levels(music, effects): 0..10
+void core_set_sound_levels(void *, const void *const *args, Var &) {
+    const int64_t music = gd::to_int(args[0]), effects = gd::to_int(args[1]);
+    const uint32_t m = music < 0 ? 10 : music > 10 ? 0 : (uint32_t) (10 - music), e = effects < 0 ? 10 : effects > 10 ? 0 : (uint32_t) (10 - effects);
+    game.wish.muted = (game.wish.muted & 1) | m << 8 | e << 16;
+}
 
 // Also after a crash: then it is the save data of the last finished step.
 void core_get_save(void *, const void *const *, Var &ret) {
@@ -466,6 +472,7 @@ const gd::MethodDef core_methods[] = {
     {"net_command", core_net_command, 1, {STRING}, INT},
     {"net_status", core_net_status, 0, {}, STRING},     // text, about 10 times per second a new one
     {"set_muted", core_set_muted, 1, {BOOL}, NIL},
+    {"set_sound_levels", core_set_sound_levels, 2, {INT, INT}, NIL},
     {"open_sound", core_open_sound, 0, {}, BOOL},      // after load_rom
     {"close_sound", core_close_sound, 0, {}, NIL},
     {"set_sound_volume", core_sound_volume, 1, {INT}, NIL},  // 0..1000

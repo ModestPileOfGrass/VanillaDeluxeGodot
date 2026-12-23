@@ -176,6 +176,9 @@ func _fill() -> void:
 		S.OPTIONS: _build_options()
 		S.REMAP: controls_page.fill()
 		S.SOUND: _build_sound()
+	if state == S.TITLE or state == S.GAME:
+		_p(Rect2(M, 662, 250, 44) if state == S.TITLE else Rect2(V.x - M - 510, 636, 290, 60), 0, "", func(d: MenuDraw):
+			d.pill(UiText.t("bug.open") + "  F1", Color8(170, 50, 50), Rect2(0, 0, 250, 44) if state == S.TITLE else Rect2(0, 0, 290, 60), 0.4), func(): app.report_bug()).sig = ["bug", state]
 	if state != S.TITLE:
 		var w := 200.0
 		_p(Rect2(V.x - M - w, 636, w, 60), 0, "", func(d: MenuDraw): d.pill(UiText.t("back"), Color8(50, 50, 55), Rect2(0, 0, w, 60)), back).sig = "back"
@@ -681,7 +684,7 @@ func _build_player() -> void:
 		else:
 			_p(Rect2(cx - 130, 520, 260, 56), 3, "", func(d: MenuDraw): d.info(name, Rect2(0, 0, 260, 56), 0.55), Callable(), _hover.bind(i))
 	if sel == 2:
-		_p(Rect2(V.x / 2.0 - 420, 592, 840, 52), 2, "", func(d: MenuDraw): d.info(UiText.t("menu.both.info"), Rect2(0, 0, 840, 52)))
+		_p(Rect2(V.x / 2.0 - 420, 592, 840, 52), 2, "", func(d: MenuDraw): d.info(UiText.t("menu.both.info" if CoreInput.shared().devices.any(func(c: CoreDevice) -> bool: return c.kind != CoreNames.KEYBOARD) else "menu.both.pad"), Rect2(0, 0, 840, 52))).live = true
 	_hints = [["sides", "menu.char"], ["accept", "menu.start"]] if SKINS.size() < 2 else [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
 
 
@@ -763,6 +766,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("master", tens)
 			add_row.call("music", tens, UiSettings.SPLIT_SOUND, Callable(), "" if UiSettings.SPLIT_SOUND else UiText.t("opt.split.later"))
 			add_row.call("effects", tens, UiSettings.SPLIT_SOUND, Callable(), "" if UiSettings.SPLIT_SOUND else UiText.t("opt.split.later"))
+			add_row.call("dssound", t.call(["opt.dssound.0", "opt.dssound.1", "opt.dssound.2"]), CoreDsOptions.can_change())
 			add_row.call("mute", t.call(["opt.mute.play", "opt.mute.quiet"]))
 			if not from_game:
 				add_row.call("soundtest", [UiText.t("opt.open")], true, func(): _go(S.SOUND, 0))
@@ -770,6 +774,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("remap", [UiText.t("opt.open")], true, func(): controls_page.show_tab(0); _go(S.REMAP, 0))
 			if state != S.REMAP:
 				return out          # everything else is on that page
+			add_row.call("dsbuttons", t.call(["opt.dsbuttons.0", "opt.dsbuttons.1"]), CoreDsOptions.can_change())
 			add_row.call("confirm", t.call(["opt.auto", "opt.confirm.bottom", "opt.confirm.right"]))
 			add_row.call("pics", t.call(["opt.auto", "opt.pics.xbox", "opt.pics.nintendo", "opt.pics.playstation", "opt.pics.keys"]))
 			add_row.call("pointer", tens)

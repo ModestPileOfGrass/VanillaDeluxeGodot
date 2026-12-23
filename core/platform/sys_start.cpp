@@ -105,6 +105,24 @@ static u32 check_save(void) {
     return 0;
 }
 
+static u32 sOptions;
+void start_options(uint32_t pad_bits) {
+    if ((pad_bits & 0x10000) != 0) sOptions = pad_bits;
+}
+
+extern "C" void start_options_apply(void) {  // the game's side, main/sound_requests.cpp. The same as its own pages do
+    if (sOptions == 0) return;
+    const u32 sound = sOptions >> 17 & 3, layout = sOptions >> 19 & 1;
+    sOptions = 0;
+    SlotIndexBlock *block = &gSaveCache.mSlotIndexBlock;
+    if (sound > 2 || gLinkSessionKind != 0 || (block->mCaptureOutputLevel == sound && block->mButtonLayout == layout)) return;
+    SetCaptureOutputLevel(sound);
+    gButtonLayouts[0] = layout;
+    block->mButtonLayout = layout;
+    SetActionMasksByButtonLayout(layout, 0);
+    TryWriteMarkedSlotIndexBlock(block);
+}
+
 // Called by the game before it creates a scene. FALSE: it creates none, the screens stay black.
 BOOL start_may_create_scene(void) {
     if (!sActive || gRequestedKind != KIND_TITLE) {

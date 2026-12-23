@@ -26,6 +26,7 @@ uint32_t hw_frame;
 uint32_t hw_screen[2][192][256];
 int hw_top_is_main = 1;
 int snd_muted;
+void sound_levels(int, int) {}
 }
 
 namespace {

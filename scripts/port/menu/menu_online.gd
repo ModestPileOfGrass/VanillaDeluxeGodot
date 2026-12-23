@@ -41,7 +41,7 @@ func open() -> void:
 			list.assign(m.app.make_providers.call())
 		else:
 			net = NetPlay.new(null, RomCheck.keep_path)       # starts the game program by itself with the first room
-			list.assign(net.providers().filter(func(q: NetProvider) -> bool: return q.id() != "local"))
+			list.assign(net.providers().filter(func(q: NetProvider) -> bool: return q.id() != "local" and (q.id() != "yougame" or Config.yougame_id() != "")))   # switched off: not shown
 	page = Page.HOME
 	problem = ""
 	if p == null:
@@ -168,10 +168,15 @@ func fill() -> void:
 		Page.ROOM: _room()
 
 
+## The last button chooses the service. With only one there is nothing to choose.
+func _rows() -> int:
+	return 4 if list.size() > 1 else 3
+
+
 func _home() -> void:
 	m._header = UiText.t("online.title")
 	var why := p.why_not() if p.why_not() != "" else _missing()
-	for i in 4:
+	for i in _rows():
 		var b: Array = BUTTONS[i]
 		var on: bool = i == m.sel
 		var label: String = UiText.t(b[0])
@@ -546,7 +551,7 @@ func nav(a: StringName) -> void:
 	match page:
 		Page.HOME:
 			if step != 0 and not side:
-				m.sel = posmod(m.sel + step, 4)
+				m.sel = posmod(m.sel + step, _rows())
 				problem = ""
 				_check = ""
 				m._moved()

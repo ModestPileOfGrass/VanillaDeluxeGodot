@@ -22,7 +22,7 @@ const FPS_MIN := 60
 const FPS_MAX := 1000
 
 const DEFAULTS := {
-	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "direct_sound": false,
+	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
 }
@@ -125,6 +125,11 @@ static func set_sharp(on: bool) -> void: _write("sharp", on)
 # ---------------------------------------------------------------- sound
 static func volume() -> float: return _read("volume")
 static func set_volume(value: float) -> void: _write("volume", clampf(value, 0.0, 1.0))
+## Music and effects apart, 0..10. 10 is exactly the sound of the game.
+static func music() -> int: return _read("music")
+static func set_music(value: int) -> void: _write("music", clampi(value, 0, 10))
+static func effects() -> int: return _read("effects")
+static func set_effects(value: int) -> void: _write("effects", clampi(value, 0, 10))
 ## true: straight to the sound card, about 25 ms less delay. Off until it has been heard on a real device.
 static func direct_sound() -> bool: return _read("direct_sound")
 static func set_direct_sound(on: bool) -> void: _write("direct_sound", on)

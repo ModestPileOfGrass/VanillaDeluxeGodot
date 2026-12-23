@@ -13,7 +13,7 @@
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 6,         // change it with every change of this file
+    LINK_VERSION = 7,         // change it with every change of this file
     LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
@@ -58,7 +58,7 @@ typedef struct LinkCommand {
     uint32_t type;
     uint32_t want;
     int32_t wide_width;      // DS pixels to prepare, 0 = the original 256
-    uint32_t muted;
+    uint32_t muted;          // bit 0: no sound. Bits 8..15 and 16..23: how much music and effects are turned down, 0..10
     int32_t arg[8];
     LinkInput input;
 } LinkCommand;

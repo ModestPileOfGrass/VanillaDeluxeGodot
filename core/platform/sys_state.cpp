@@ -47,6 +47,9 @@ void state_set_level_random(uint32_t shared, uint32_t particle) {
     gParticleRandomState = particle;
 }
 
+// For tests: goes to another scene like the game does.
+void state_request_scene(int kind, uint32_t param) { RequestObjectAndFadeOut(kind, param); }
+
 // All five states, in the order of the columns below. For tests of scenes whose numbers come from the clock.
 const s32 *hw_test_seq;
 void state_set_randoms(const uint32_t *v) {
@@ -204,6 +207,7 @@ extern "C" const char *hw_state_json(void) {
                      "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,\"character\":%u,",
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
                      gSaveCache.mCourseIndex, GetSlotLivesRemaining(own), GetCoinCount(own), GetScore(own), gTimeRemaining, core_left(), gCharacterIndex);
+    n += snprintf(text + n, sizeof text - n, "\"ds_sound\":%u,\"ds_buttons\":%u,", gSaveCache.mSlotIndexBlock.mCaptureOutputLevel, gSaveCache.mSlotIndexBlock.mButtonLayout);
     if (gCurrentKind == 385 && gMicState.mIsSampling != 0) n += snprintf(text + n, sizeof text - n, "\"blow\":true,");  // a minigame listens to the microphone
     n += write_panel(text + n, sizeof text - n);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win

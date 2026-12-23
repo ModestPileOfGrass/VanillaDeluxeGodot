@@ -112,10 +112,11 @@ static void finish(void) {
 // One step with the buttons of everybody on this PC.
 static void play_all(const AheadInput *in) {
     if (!coop_campaign()) {
-        hw_step(in->pad[0] & 0xfff, in->touch_x, in->touch_y);
+        hw_step(in->pad[0] & 0xfffff, in->touch_x, in->touch_y);
         return;
     }
     CoopPad p[COOP_MAX_PLAYERS];
+    start_options(in->pad[0]);
     p[0] = {(uint16_t) (in->pad[0] & 0xfff), in->touch_x, in->touch_y};
     for (int i = 1; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) (in->pad[i] & 0xfff), in->more[i - 1].x, in->more[i - 1].y};
     coop_step(p);
@@ -150,7 +151,7 @@ static void take_inputs(void) {
                                       in.touch_x < 0 ? -1 : in.touch_x & 255, in.touch_y);
         else {
             const uint32_t who = in.touch_x >= 0 && coop_campaign() ? in.touch_x >> 8 & 3 : 0;
-            for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & 0xfff, p == who && in.touch_x >= 0 ? in.touch_x & 255 : -1, p == who ? in.touch_y : -1, in.time);
+            for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & (p == 0 ? 0xfffff : 0xfff), p == who && in.touch_x >= 0 ? in.touch_x & 255 : -1, p == who ? in.touch_y : -1, in.time);
         }
     }
 }
@@ -159,7 +160,7 @@ static void take_inputs(void) {
 // arg[0]: 0 = back to steps on request, 1 = run, 2 = hold (the time does not count). arg[1]: AheadConfig.show
 extern "C" int host_ahead_command(const LinkCommand *c) {
     wish = *c;
-    snd_muted = c->muted != 0;
+    host_sound(c->muted);
     const int64_t now = link_now();
     if (c->arg[0] == 0) {
         host_ahead_stop();  // closes the saves, too: with open ones hw_step() may not reset the console by itself

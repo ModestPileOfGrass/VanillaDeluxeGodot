@@ -32,13 +32,15 @@ class Gate extends RefCounted:
 
 	func step(pads: PackedInt32Array, _touch: Vector2i) -> void:
 		if blocked:
-			pads.fill(0)
+			for i in pads.size():
+				pads[i] &= 0xf0000            # the DS options of CoreDsOptions are no buttons
 		core.step(pads, touch)
 		used = true
 
 	func send_input(pads: PackedInt32Array, _touch: Vector2i) -> void:
 		if blocked:
-			pads.fill(0)
+			for i in pads.size():
+				pads[i] &= 0xf0000            # the DS options of CoreDsOptions are no buttons
 		core.send_input(pads, touch)
 		used = true
 
@@ -90,6 +92,7 @@ class Gate extends RefCounted:
 	func partner_results() -> PackedInt32Array: return core.partner_results()
 	func net_status() -> String: return core.net_status()
 	func set_muted(on: bool) -> void: core.set_muted(on)
+	func set_sound_levels(music: int, effects: int) -> void: core.set_sound_levels(music, effects)
 
 
 const SCENE := "res://scenes/core/core_player.tscn"

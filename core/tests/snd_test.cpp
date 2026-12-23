@@ -302,10 +302,10 @@ static void make_bank(void) {
     memcpy(gBank + 0x40, inst, 10);
 }
 
-static void play(const Bytes &seq) {
+static void play(const Bytes &seq, int from = 0) {
     begin();
     make_bank();
-    send(0, 0, addr(seq.data()), 0, addr(gBank));
+    send(0, 0, addr(seq.data() + from), 0, addr(gBank));
 }
 
 static void drop_output(void) {
@@ -449,12 +449,41 @@ static void check_capture(void) {
     check_that("recorded sound comes back one buffer later", best < 125 && shift >= WORDS * 2 && shift < WORDS * 2 + 8);
 }
 
+// Loudness of music and effects. The same notes once as an effect and once behind the head of a sequence file (music).
+static void check_levels(void) {
+    enum { STEPS = 40 };
+    static int16_t out[2][5][2 * 8192];
+    int n = 0;
+    Bytes notes = {60, 127, 48, 67, 100, 48, 0xff}, file(0x1c, 0);
+    memcpy(file.data(), "SSEQ", 4);
+    file.insert(file.end(), notes.begin(), notes.end());
+    const int levels[5][2] = {{256, 256}, {0, 256}, {256, 0}, {128, 256}, {256, 128}};  // effects, music
+    for (int music = 0; music < 2; music++)
+        for (int k = 0; k < 5; k++) {
+            snd_gain[1] = levels[k][0], snd_gain[2] = levels[k][1];
+            play(music ? file : notes, music ? 0x1c : 0);
+            for (int i = 0; i < STEPS; i++) snd_tick();
+            n = snd_ready();
+            snd_mix(out[music][k], n);
+        }
+    snd_gain[1] = snd_gain[2] = 256;
+    const size_t size = n * 4;
+    static const int16_t silent[2 * 8192] = {};
+    check_that("an effect and music sound the same at full level", memcmp(out[0][0], out[1][0], size) == 0 && memcmp(out[0][0], silent, size) != 0);
+    check_that("effects off silences the effect only", memcmp(out[0][1], silent, size) == 0 && memcmp(out[1][1], out[1][0], size) == 0);
+    check_that("music off silences the music only", memcmp(out[1][2], silent, size) == 0 && memcmp(out[0][2], out[0][0], size) == 0);
+    bool half = true;
+    for (int i = 0; i < n * 2; i++) half &= abs(out[0][3][i] * 2 - out[0][0][i]) <= 2 && abs(out[1][4][i] * 2 - out[1][0][i]) <= 2;
+    check_that("half the level is half the wave", half);
+}
+
 static int check(void) {
     check_frames();
     check_sequence();
     check_pitch();
     check_alarms();
     check_capture();
+    check_levels();
     if (gFailed) printf("%d failed\n", gFailed);
     else printf("all passed\n");
     return gFailed != 0;

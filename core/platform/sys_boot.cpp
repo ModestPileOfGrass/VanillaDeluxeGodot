@@ -210,6 +210,8 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
     if (!sBooted) return;
     if (sRestart && !state_is_open()) core_restart();
     if (hw_frame == 0) game_run();  // start-up, until the game waits for the first time
+    start_options(pad_bits);
+    pad_bits &= 0xffff;
     hw_frame++;
     begin_line(192);
     services_frame(pad_bits, touch_x, touch_y);

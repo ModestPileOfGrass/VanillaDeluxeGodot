@@ -39,7 +39,7 @@ const TABLES := {"en": {
 	"title.press": "Press any button",
 	# Main menu
 	"menu.game": "Select a Game", "menu.story": "Mario Game", "menu.mvl": "Play a Friend", "menu.mini": "Minigames", "menu.options": "Options",
-	"menu.files": "Select a File", "menu.player": "Choose a Player", "menu.both": "Mario & Luigi", "menu.both.info": "Play together: pick each other up with the run button, let go to throw.", "menu.remap": "Controls", "menu.sound": "Sound Test",
+	"menu.files": "Select a File", "menu.player": "Choose a Player", "menu.both": "Mario & Luigi", "menu.both.pad": "Luigi needs a controller. You can plug it in at any time, also in a level.", "menu.both.info": "Play together: pick each other up with the run button, let go to throw.", "menu.remap": "Controls", "menu.sound": "Sound Test",
 	"menu.story.info": "Play through 8 worlds!", "menu.mvl.info": "Online: co-op through all 8 worlds, or Mario Vs. Luigi.",
 	"menu.mini.info": "Opens the game's own menu.", "menu.options.info": "Video, audio, controls and more.",
 	"menu.file": "File", "menu.start": "Start", "menu.which": "Game", "menu.erase": "Erase", "menu.copy": "Copy",
@@ -103,6 +103,10 @@ const TABLES := {"en": {
 	"opt.master": "Volume", "opt.master.help": "Loudness of the game.",
 	"opt.music": "Music", "opt.music.help": "Loudness of the music.", "opt.effects": "Sound Effects", "opt.effects.help": "Loudness of jumps, coins and voices.",
 	"opt.split.later": "Coming later. Until then, Volume changes both together.",
+	"opt.dssound": "Sound Mode", "opt.dssound.help": "As in the DS game's own options, kept in the save.",
+	"opt.dssound.0": "Surround", "opt.dssound.1": "Stereo", "opt.dssound.2": "Headphones",
+	"opt.dsbuttons": "Button Layout", "opt.dsbuttons.help": "The two layouts of the DS game. The buttons are those of a DS.",
+	"opt.dsbuttons.0": "Jump A/B, Run X/Y", "opt.dsbuttons.1": "Jump A/X, Run B/Y",
 	"opt.mute": "In Background", "opt.mute.help": "The sound while you use another window.",
 	"opt.mute.play": "Keep Playing", "opt.mute.quiet": "Mute",
 	"opt.soundtest": "Sound Test", "opt.soundtest.help": "Listen to the music of the game.",
@@ -188,14 +192,19 @@ const TABLES := {"en": {
 	# Menu over the game
 	"pad.gone": "Controller disconnected: %s",
 	"pause.title": "Menu", "pause.online": "The game goes on for your friend.", "pause.leave.online": "Leave the game? It ends for your friend too.",
-	"pause.resume": "Continue", "pause.graphics": "Graphics", "pause.options": "Options", "pause.controls": "Controls", "pause.menu": "Main Menu", "pause.quit": "Quit Game",
+	"pause.resume": "Continue", "pause.graphics": "Graphics", "pause.options": "Options", "pause.controls": "Controls", "pause.bug": "Report a Bug", "pause.menu": "Main Menu", "pause.quit": "Quit Game",
 	"pause.leave": "Progress since your last save will be lost. Leave the game?",
 	# In the game
 	"hud.score": "Score", "hud.challenge": "Challenge", "node.ghost": "Ghost House", "node.tower": "Tower", "node.castle": "Castle",
 	"hud.item": "Use Item", "hud.worlds": "Worlds", "hud.map": "Choose a world", "hud.point": "Touch", "hud.peek": "Bottom Screen", "hud.menu": "Menu", "hud.swap": "Screen Size",
 	"hud.own_menu": "Choose File %d once more here. Direct start is coming later.",
 	"hud.nostart": "The game could not start.",
-	"crash.head": "The game stopped", "crash.saved": "Your last save is safe.", "crash.again": "Start Again", "crash.menu": "Back to Menu",
+	"bug.title": "Report a Bug", "bug.send": "Send", "bug.cancel": "Cancel", "bug.open": "Report a Bug",
+	"bug.hint": "What went wrong? Just type it here. You can also send it without a text.",
+	"bug.what": "This goes straight to Hero, with this picture, the place in the game and the game's log. No names and no folders.",
+	"bug.thanks": "Thank you! Your report is on its way.",
+	"bug.last": "The game did not close properly last time. Press F1 to tell us.",
+	"crash.head": "The game stopped", "crash.saved": "Your last save is safe. Press F1 to tell us what happened.", "crash.again": "Start Again", "crash.menu": "Back to Menu",
 }}
 
 static var language := "en"

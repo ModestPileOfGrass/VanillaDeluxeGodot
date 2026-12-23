@@ -8,7 +8,7 @@
 // Starts a new core process with this ROM. A running one is ended first, so every game starts from fresh memory.
 // program, log: UTF-16 paths. save may be NULL. Returns false and fills link_error().
 bool link_start(const wchar_t *program, const wchar_t *log, const uint8_t *rom, size_t rom_size, const uint8_t *save,
-                size_t save_size, bool muted);
+                size_t save_size, uint32_t muted);
 void link_stop(void);
 
 bool link_running(void);        // false after an error, too
@@ -20,7 +20,7 @@ const char *link_error(void);   // plain English, "" = none
 struct LinkWish {
     uint32_t want;       // LINK_PICTURES ..
     int32_t wide_width;
-    bool muted;
+    uint32_t muted;  // LinkCommand.muted
 };
 bool link_step(const LinkInput *input, const LinkWish *wish, int count);
 void link_begin(const LinkInput *input, const LinkWish *wish, int count);

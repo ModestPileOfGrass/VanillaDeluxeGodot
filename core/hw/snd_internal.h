@@ -37,6 +37,7 @@ const SpuRegs *spu_regs(int ch);
 bool spu_busy_after(int ch, uint32_t cycles);  // would the busy bit still be set that much later?
 void spu_set_cnt(int ch, uint32_t value);  // busy bit 0 -> 1 starts the channel, 1 -> 0 stops it
 void spu_set_timer(int ch, uint16_t reload);
+void spu_set_kind(int ch, int kind);       // index in snd_gain
 void spu_set_source(int ch, uint32_t address, uint16_t loopStart, uint32_t length);
 void spu_set_output(int left, int right, int ch1NotToMixer, int ch3NotToMixer);
 void spu_set_master_volume(int volume);

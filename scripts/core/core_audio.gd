@@ -33,8 +33,14 @@ var _gaps := 0
 var _silent := 0
 
 
+static func set_levels(core: RefCounted) -> void:
+	if core != null and core.has_method("set_sound_levels"):
+		core.set_sound_levels(CoreOptions.music(), CoreOptions.effects())
+
+
 func begin(core: RefCounted) -> void:
 	core.set_muted(muted)
+	set_levels(core)
 	if muted:
 		return
 	_core = core

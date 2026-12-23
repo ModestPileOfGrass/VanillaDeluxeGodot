@@ -7,11 +7,17 @@
 #include "../../platform/platform.h"
 #include "../link_os.h"
 #include "host.h"
+#include "../../platform/host_sound.h"
 
 static uint32_t steps;
 
+void host_sound(uint32_t muted) {
+    snd_muted = muted & 1;
+    sound_levels(10 - (int) (muted >> 8 & 255), 10 - (int) (muted >> 16 & 255));
+}
+
 int host_boot(const uint8_t *rom, uint32_t rom_size, const LinkCommand *c) {
-    snd_muted = c->muted != 0;
+    host_sound(c->muted);
     if (host_link->save_size && hw_save_set(host_link->save, host_link->save_size) != 0) return 100;
     return hw_boot(rom, rom_size);
 }
@@ -59,7 +65,7 @@ static void publish(LinkFrame *f, const LinkCommand *c) {
 
 int host_step(const LinkCommand *c) {
     int count = c->arg[0] < 1 ? 1 : c->arg[0];
-    snd_muted = c->muted != 0;
+    host_sound(c->muted);
     while (count--) {
         uint32_t slot;
         LinkFrame *f = next_slot(&slot);

@@ -34,6 +34,7 @@ struct Channel {
     int32_t value, loopValue;  // ADPCM decoder, and its state at the loop start
     int32_t index, loopIndex;
     uint16_t noise;
+    uint8_t kind;     // index in snd_gain
 };
 
 struct Capture {
@@ -57,6 +58,7 @@ int snd_output_10bit = 0;
 // game changes it there, and channels 1 and 3 play it 1024 frames later. That is 31 ms of delay. When this is on, the
 // same effect is applied to the mixer here and heard at once. Everything the game sees stays as it is.
 int snd_direct = 1;
+int snd_gain[3] = {256, 256, 256};
 const int *snd_effect_type = nullptr;  // the game's choice: 0 stereo, 1 surround, 2 headphones, 3 mono
 static struct { int32_t old[24][2]; int at; } sEffect;
 static int sAlways;  // see spu_always_effect
@@ -227,6 +229,8 @@ void spu_set_cnt(int ch, uint32_t value) {
 
 void spu_set_timer(int ch, uint16_t reload) { sCh[ch].r.tmr = reload; }
 
+void spu_set_kind(int ch, int kind) { sCh[ch].kind = (uint8_t) kind; }
+
 void spu_set_source(int ch, uint32_t address, uint16_t loopStart, uint32_t length) {
     sCh[ch].r.sad = address;
     sCh[ch].r.pnt = loopStart;
@@ -245,6 +249,8 @@ static Stereo channel_output(const Channel &c) {
     static const uint8_t shift[4] = {0, 1, 2, 4};
     int pan = scale((c.r.cnt >> 16) & 127);
     int64_t v = (int64_t) ((c.out * 16) >> shift[(c.r.cnt >> 8) & 3]) * scale(c.r.cnt & 127);
+    const int gain = snd_gain[c.kind];
+    if (gain != 256) v = v * gain / 256;
     s.l = (int32_t) ((v * (128 - pan)) >> 10);
     s.r = (int32_t) ((v * pan) >> 10);
     return s;

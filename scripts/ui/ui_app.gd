@@ -8,6 +8,7 @@ const TOAST := 2.6                  # seconds
 var stack: Array[UiScreen] = []
 var view := PlayView.new()
 var nav := UiNav.new()
+var bug := BugReport.new()
 var mode_now := ""
 var online_with: NetProvider        # set while an online game runs
 var online_game := ""
@@ -42,6 +43,7 @@ func _ready() -> void:
 	UiSettings.listeners.append(_setting_changed)
 	view.visible = false
 	add_child(view)
+	add_child(bug)
 	_toast_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_toast_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -68,6 +70,9 @@ func _begin() -> void:
 	if CoreNative.test_core() != "":
 		SaveVault.folder = "user://test_saves"       # a test core never touches the player's saves
 	first_screen()
+	var kept := get_node_or_null("/root/VdReport")
+	if kept and kept.unclean:
+		toast(UiText.t("bug.last"))
 
 
 ## The mouse pointer is a hand, as a real system pointer, so it has no delay.
@@ -233,6 +238,29 @@ func open_menu() -> void:
 	push(PauseScreen.new())
 
 
+## The bug report screen, over whatever is shown now. The game stands still meanwhile.
+func report_bug() -> void:
+	if top() is ReportScreen:
+		return
+	var shot := BugReport.picture(get_viewport())
+	if view.game and stack.is_empty():
+		view.game.set_paused(true)
+		view.mouse_down = false
+	UiSound.play("pause")
+	push(ReportScreen.make(shot))
+
+
+## Where the player is, in one line for a bug report.
+func where_now() -> String:
+	var out := "menu" if stack.size() < 2 and view.game == null else ""
+	if view.game:
+		out = "%s, %s, World %d, course %d, area %s, player %s, time %d, step %s" % [mode_now, view.st.scene, view.st.world, view.st.node,
+			str(view.st.keys.get("area", "?")), ["Mario", "Luigi"][clampi(view.st.character, 0, 1)], view.st.time, str(view.st.keys.get("step", "?"))]
+	return "%s | graphics %s, style %s, window %s, online %s, controllers: %s" % [out, ["Classic", "Deluxe"][clampi(UiSettings.num("graphics"), 0, 1)],
+		str(CoreOptions.deluxe_style()), str(get_window().size), online_game if online_with else "no",
+		", ".join(CoreInput.shared().devices.map(func(c: CoreDevice) -> String: return c.name))]
+
+
 func resume() -> void:
 	_drop_all()
 	_back_to_game()
@@ -313,6 +341,11 @@ func _steps(list: Array[StringName], repeat: bool) -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.physical_keycode == KEY_F1:
+		if e.pressed and not e.echo:
+			report_bug()
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.physical_keycode == KEY_F8 and e.pressed and not e.echo:
 		switch_graphics()
 		return

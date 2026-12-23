@@ -67,6 +67,7 @@ func _ready() -> void:
 	var hint: Control = preload("res://scripts/core/blow_hint.gd").new()
 	hint.player = self
 	add_child(hint)
+	CoreDsOptions.player = self
 	pace = LowDelay.new()
 	add_child(pace)
 	CoreOptions.changed().connect(_on_option)
@@ -281,6 +282,8 @@ func _draw_ahead() -> void:
 func step() -> bool:
 	var input := CoreInput.shared()
 	var pads := input.read_pads()
+	pads[0] |= CoreDsOptions.pad_bits()
+	CoreDsOptions.sent()
 	pace.note_input()
 	core.step(pads, view.take_touch())
 	var info: Dictionary = core.get_info()
@@ -465,6 +468,9 @@ func _apply_view_options() -> void:
 func _on_option(key: String) -> void:
 	if key == "run_ahead" and ahead.active:
 		ahead.set_show(CoreOptions.run_ahead())
+	if key == "music" or key == "effects":
+		CoreAudio.set_levels(core)
+		ahead.resend()
 	_apply_options()
 
 

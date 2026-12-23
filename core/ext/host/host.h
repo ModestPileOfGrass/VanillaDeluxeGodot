@@ -6,6 +6,7 @@ extern LinkMemory *host_link;
 
 // ---------------------------------------------------------------- host_step.cpp: one step of the game, and nothing else
 // Called by the loop in core_host.cpp. Returns 0 = ok.
+void host_sound(uint32_t muted);  // LinkCommand.muted
 int host_boot(const uint8_t *rom, uint32_t rom_size, const LinkCommand *c);
 int host_step(const LinkCommand *c);
 

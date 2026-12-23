@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+void sound_levels(int music, int effects);  // 0..10 each, for both drivers. 10 = as the game has it
 void sound_show_start(void);             // takes over what sounds now. Call when the game stands at a certain step
 void sound_show_stop(void);
 void sound_show_own(int player);         // 0, 1: who is at this PC

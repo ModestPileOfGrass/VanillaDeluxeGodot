@@ -16,6 +16,9 @@
 //   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn ends (hex)
 //   --randoms TRACE.csv     follows a trace of the original through all scenes: each scene change gets its turn number
 //                           there, and all random states are set to its values after every turn (in levels: after the first)
+//   --scene TURN KIND PARAM asks for another scene before that turn (numbers as in the original, hex)
+//   --levels MUSIC EFFECTS  loudness of both, 0..10
+//   --options TURN SOUND LAYOUT   Sound Mode and Button Layout as our menu changes them, see platform.h
 //   --shift TURN N          the turn after TURN is called TURN + 1 + N: the original spent N turns on loading there
 //   --random-before PICTURE SHARED   sets the shared random state before that picture (hex), for the numbers a level uses while
 //                           it loads
@@ -30,6 +33,7 @@
 //                           0xXXRRGGBB, upper screen first. Prints the pixels that differ; OUT = folder for the differing ones
 //   --wide W EVERY [OUT]    also makes the wide Classic picture and compares its middle with the DS picture
 //   --put TURN X Y          puts the player at a place of the level (pixels, y down) before that turn
+//   --puts FILE             the same for many turns: lines "turn x y". The player also stays safe from harm all the time
 //   --memory TURN FILE      writes all game memory after that turn, for compare_memory.py
 //   --no-draw               skips drawing, for speed
 //   --wav OUT.wav           records the sound
@@ -51,6 +55,7 @@
 #include <unordered_map>
 #include <vector>
 #include "platform.h"
+#include "host_sound.h"
 #include "wide.h"
 
 extern "C" uint8_t hw_main_arena[0x24fe20];
@@ -472,7 +477,12 @@ int main(int argc, char **argv) {
     int map[3] = {-1, 0, 0};
     Reference reference, randoms;
     bool firstOfScene = true;
+    int from = 0, offset = 0;  // offset: turns before the last restart of the program, where the game counts from 0 again
     std::map<int, int> shifts;
+    bool safe = false;
+    int sceneAt = -1, sceneKind = 0, optionsAt = -1;
+    unsigned options = 0;
+    unsigned sceneParam = 0;
     ReferenceObjects objects;
     ReferencePlayers players;
     bool verbose = false, align = true, checkHeaps = false, brief = false;
@@ -529,6 +539,23 @@ int main(int argc, char **argv) {
                 for (size_t at = 0; at + step <= players.data.size(); at += step)
                     players.rows[*(const int *) &players.data[at]] = &players.data[at];
             }
+        } else if (a == "--puts") {
+            safe = true;
+            if (FILE *f = fopen(next(), "r")) {
+                Input in = {};
+                while (fscanf(f, "%d %d %d", &in.from, &in.x, &in.y) == 3) puts.push_back(in);
+                fclose(f);
+            }
+        } else if (a == "--scene") {
+            sceneAt = atoi(next()), sceneKind = strtol(next(), nullptr, 16);
+            sceneParam = strtoul(next(), nullptr, 16);
+        } else if (a == "--levels") {
+            int music = atoi(next());
+            sound_levels(music, atoi(next()));
+        } else if (a == "--options") {
+            optionsAt = atoi(next());
+            options = 0x10000 | atoi(next()) << 17;
+            options |= atoi(next()) << 19;
         } else if (a == "--shift") {
             int at = atoi(next());
             shifts[at] = atoi(next());
@@ -616,7 +643,7 @@ int main(int argc, char **argv) {
         QueryPerformanceFrequency(&freq);
         QueryPerformanceCounter(&t0);
         for (;;) {
-            int turn = state_turn();
+            int turn = state_turn() + offset;
             if (turn >= turns) break;
             sHeartbeat++;
             unsigned pad = 0;
@@ -630,7 +657,15 @@ int main(int argc, char **argv) {
             for (auto &in : puts) {
                 unsigned size;
                 int *player = in.from == turn ? (int *) state_player_memory(0, &size) : nullptr;
-                if (player) player[0x60 / 4] = in.x * 4096, player[0x64 / 4] = -in.y * 4096;
+                if (player && (!safe || (state_scene() == 3))) {
+                    player[0x60 / 4] = in.x * 4096, player[0x64 / 4] = -in.y * 4096;
+                    if (safe) player[0xd0 / 4] = player[0xd4 / 4] = 0;
+                }
+            }
+            if (safe && state_scene() == 3) {
+                unsigned size;
+                if (uint8_t *player = (uint8_t *) state_player_memory(0, &size))
+                    if (*(int16_t *) (player + 0x79c) < 60) *(int16_t *) (player + 0x79c) = 60;
             }
             if (beforePicture && hw_frame + 1 == beforePicture) state_set_level_random(beforeState, 0);
             auto beat = randoms.rows.find(turn);
@@ -644,6 +679,8 @@ int main(int argc, char **argv) {
                 auto r = sPictures.lower_bound(turn - 4);
                 hw_no_draw = r == sPictures.end() || r->first > turn + 3;
             }
+            if (turn == sceneAt) state_request_scene(sceneKind, sceneParam);
+            if (turn == optionsAt) pad |= options;
             hw_step(pad, x, y);
             if (auto s = shifts.find(turn); s != shifts.end()) {
                 state_set_turn(state_turn() + s->second);
@@ -663,12 +700,13 @@ int main(int argc, char **argv) {
                 fwrite(buffer, 4, n, wav);
                 wavFrames += n;
             }
+            // Minigames restart the console's program, and the game's own count begins again
+            if (from && state_turn() + offset + 5 < turn) offset = from;
             if (state_scene() != scene) {
                 scene = state_scene();
                 int old = turn;
                 if (!randoms.rows.empty()) {  // the next time the original comes to this scene
                     align = false;
-                    static int from;
                     int before = -1;
                     auto r = randoms.rows.upper_bound(from);
                     if (r != randoms.rows.begin()) before = atoi(std::prev(r)->second[3].c_str());
@@ -703,10 +741,11 @@ int main(int argc, char **argv) {
                     }
                 }
                 // The game's own counter follows, so that everything that blinks with it has the phase of the original.
-                if (turn != old) state_set_turn(turn + 1);
+                if (turn != old && offset) offset += turn - old;
+                else if (turn != old) state_set_turn(turn + 1);
                 if (verbose) fprintf(stderr, "[core %u] turn %d: scene %d, now called turn %d\n", hw_frame, old, scene, turn);
             }
-            if (state_turn() == before) continue;  // this picture had no turn
+            if (state_turn() + offset == before) continue;  // this picture had no turn
             bool waiting = false;  // the console was already in the next scene here
             for (int i = 0; i < 4 && align; i++) waiting |= !seen[i] && turn >= kSceneStart[i].turn;
             if (turn == randomTurn && !waiting) state_set_level_random(randomShared, randomParticle), randomTurn = -1;

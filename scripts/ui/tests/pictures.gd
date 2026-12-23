@@ -150,6 +150,13 @@ func _all(size: Vector2i) -> void:
 		_fresh(size, "level", true)
 		app.open_menu()
 		await _shot("pause")
+	if _want("bug"):
+		_fresh(size, "level", true)
+		await _shot("bug_before")
+		app.report_bug()
+		await _shot("bug")
+		(app.top() as ReportScreen)._type("Mario got stuck in the pipe at the end of World 2-3, right after I threw the shell.")
+		await _shot("bug_text")
 
 
 ## The controls page with made-up devices and made-up presses.

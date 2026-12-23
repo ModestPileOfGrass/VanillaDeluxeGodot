@@ -97,7 +97,9 @@ void SetCurrentSoundArchiveToZero(void) {
     SetCurrentSoundArchive(0);
 }
 
+extern "C" void start_options_apply(void);  // core/platform/sys_start.cpp
 void UpdateSoundRequest(void) {
+    start_options_apply();  // PORT: Sound Mode and Button Layout from our menu
     if (gSoundRequestBlockFlags & 1) {
         return;
     }

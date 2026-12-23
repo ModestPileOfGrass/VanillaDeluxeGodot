@@ -8,6 +8,7 @@ func build() -> void:
 	wall = false
 	for e in [["resume", Color8(70, 180, 40), func(): app.resume()], ["graphics", Color8(220, 120, 40), _graphics],
 			["options", Color8(110, 90, 210), func(): app.push(MainMenu.options())], ["controls", Color8(40, 160, 90), func(): app.push(MainMenu.controls())],
+			["bug", Color8(210, 60, 60), func(): app.report_bug()],
 			["menu", Color8(40, 150, 160), func(): app.push(AskScreen.ask(UiText.t("pause.leave.online" if app.online_with else "pause.leave"), app.leave_game))],
 			["quit", Color8(90, 90, 100), func(): app.push(AskScreen.ask(UiText.t("pause.leave.online" if app.online_with else "pause.leave"), app.quit))]]:
 		add(UiItem.make(e[0], UiText.t("pause." + e[0]), e[1], e[2]))
@@ -26,7 +27,7 @@ func _graphics() -> void:
 
 func place() -> void:
 	for n in items.size():
-		items[n].rect = Rect2(V.x / 2.0 - 220.0, V.y / 2.0 - 186.0 + n * 70.0, 440, 58)
+		items[n].rect = Rect2(V.x / 2.0 - 220.0, V.y / 2.0 - 196.0 + n * 62.0, 440, 52)
 
 
 func paint(d: MenuDraw) -> void:

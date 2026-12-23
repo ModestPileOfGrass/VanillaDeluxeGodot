@@ -47,7 +47,7 @@ extern "C" int host_no_coop(const CoopSession *) { return 1; }
 #pragma comment(linker, "/alternatename:_coop_start=_host_no_coop")
 extern "C" void host_no_deluxe(int) {}
 #pragma comment(linker, "/alternatename:_deluxe_reset=_host_no_deluxe")
-extern "C" void host_play_one(const uint32_t *pad, int touch_x, int touch_y) { hw_step(pad[0] & 0xfff, touch_x, touch_y); }
+extern "C" void host_play_one(const uint32_t *pad, int touch_x, int touch_y) { hw_step(pad[0] & 0xfffff, touch_x, touch_y); }
 #pragma comment(linker, "/alternatename:_host_play=_host_play_one")
 #pragma comment(linker, "/alternatename:_net_host_close=_host_no_stop")
 #pragma comment(linker, "/alternatename:_net_host_open=_host_no_stop")
