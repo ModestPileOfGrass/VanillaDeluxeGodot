@@ -23,6 +23,8 @@ var cell := Vector2i(0, 1)
 var problem := ""             # what went wrong last, in the provider's words
 var _since := 0.0             # when the room was opened or the join began
 var _joining := false
+var _check := ""              # sentence of Test My Connection, "" = not asked
+var _said := ""               # what the page shows of _check and _progress()
 var _answered := ""           # last value of _answer(), to draw the page again when it changes
 var _names := {}              # who was here, to say who left
 
@@ -46,7 +48,7 @@ func open() -> void:
 
 ## A service without codes works with invitations as text: copy and paste.
 func by_text() -> bool:
-	return p.id() == "direct" and Config.meeting_server() == ""
+	return p.id() == "direct" and Config.meeting_server() == "" and Config.mailbox() == ""
 
 
 func _use(i: int) -> void:
@@ -62,6 +64,13 @@ func _use(i: int) -> void:
 
 
 func poll() -> void:
+	if m.state == m.S.ONLINE and page == Page.HOME and p:
+		if _check != "":
+			var t: Dictionary = p.connection_test()
+			_check = t.text if t.get("done", false) else UiText.t("online.testing")
+		if _check + _progress() != _said:
+			_said = _check + _progress()
+			m._build()
 	if m.state == m.S.ONLINE and p and _answer() != _answered:
 		_answered = _answer()
 		m._build()
@@ -171,14 +180,37 @@ func _home() -> void:
 	if problem != "":
 		words = problem
 	elif working():
-		words = UiText.t("online.answer.help" if _answer() == "copy" else "online.working")
+		words = UiText.t("online.answer.help") if _answer() == "copy" else _progress() if _progress() != "" else UiText.t("online.working")
+	elif _check != "":
+		words = _check
 	elif why != "" and (m.sel != 2 or p.why_not() == ""):
 		words = why
 	var bad: bool = problem != "" or words == why
 	m._p(Rect2(x, BAND + 282, 640, 68), 2, "", func(d: MenuDraw):
 		d.plate(Rect2(0, 0, 640, 68))
 		_lines(d, words, Vector2(320, 34), 600, MenuDraw.GOLD if bad else MenuDraw.WHITE2)).sig = [words, bad]
-	m._hints = [["updown", "select"], ["accept", "ok"]] + ([["sides", "change"]] if m.sel > 1 else ([["alt2", "online.answer"]] if _answer() == "copy" else []))
+	m._hints = [["updown", "select"], ["accept", "ok"]] + ([["sides", "change"]] if m.sel > 1 else ([["alt2", "online.answer"]] if _answer() == "copy" else [])) + ([["alt", "online.test"]] if _can_test() else [])
+
+
+## Where joining stands, in the provider's words
+func _progress() -> String:
+	return p.progress() if p.has_method("progress") else ""
+
+
+func _can_test() -> bool:
+	return p.has_method("test_connection") and p.why_not() == "" and p.state == NetProvider.State.OFF
+
+
+func test_connection() -> void:
+	if not _can_test():
+		return
+	problem = ""
+	UiSound.play("decide")
+	_check = UiText.t("online.testing")
+	if not p.test_connection():
+		_check = ""
+		problem = p.why_not() if p.why_not() != "" else p.link.error()
+	m._build()
 
 
 func i_join() -> bool:
@@ -500,11 +532,15 @@ func nav(a: StringName) -> void:
 			if step != 0 and not side:
 				m.sel = posmod(m.sel + step, 4)
 				problem = ""
+				_check = ""
 				m._moved()
 			elif side and m.sel > 1:
 				_change(m.sel, step)
 			elif a == &"accept":
+				_check = ""
 				_press(m.sel)
+			elif a == &"alt":
+				test_connection()
 			elif a == &"alt2":
 				answer()
 		Page.CODE:

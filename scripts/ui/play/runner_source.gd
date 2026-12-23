@@ -81,6 +81,9 @@ class Gate extends RefCounted:
 	func save_import(data: PackedByteArray) -> PackedByteArray: return core.save_import(data)
 	func take_audio(frames: int) -> PackedVector2Array: return core.take_audio(frames)
 	func net_command(line: String) -> int: return core.net_command(line)
+	func partner(frame_usec: int) -> PackedFloat64Array: return core.partner(frame_usec)
+	func partner_lists(at: int) -> Dictionary: return core.partner_lists(at)
+	func partner_results() -> PackedInt32Array: return core.partner_results()
 	func net_status() -> String: return core.net_status()
 	func set_muted(on: bool) -> void: core.set_muted(on)
 

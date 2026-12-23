@@ -1218,6 +1218,7 @@ extern "C" void gfx3d_set_list_options(const gfx3d_list_options *options) {
 
 extern "C" const gfx3d_list *gfx3d_draw_list(void) {
     if (!g_shown || !g_track.wanted) return nullptr;
+    UseTwin use(true);  // everything the wide picture shows, if there is such a list
     Locked lock;
     return build_draw_list();
 }

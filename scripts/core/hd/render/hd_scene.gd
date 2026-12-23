@@ -36,6 +36,7 @@ var _tasks := {}                # area -> number of the thread task that builds 
 var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
 var _warm := 0                  # frames drawn behind the DS picture
+var _others := {}               # feed.others one step ago
 var _samples: Node3D
 var _scenery_warm_up: HdWarmUp
 
@@ -150,7 +151,7 @@ func show_moment(t: float, window: Vector2) -> void:
 	if actors:
 		actors.show_moment(feed, t)
 	stage.line_up(camera.position)
-	stage.show_moment(t)
+	stage.show_moment(t, feed)
 	if world:
 		world.look_at_view(camera.position, lerpf(feed.last_time, feed.time, t))
 		if world.background:
@@ -161,12 +162,14 @@ func show_moment(t: float, window: Vector2) -> void:
 func _place_shadows() -> void:
 	var now := PackedVector4Array()
 	var last := PackedVector4Array()
+	var owners := PackedInt64Array()
 	if feed.has_level_lists:
 		for i in feed.object_count():
 			var flags := feed.object(i, HdFeed.Obj.FLAGS)
 			if flags & HdFeed.ObjFlag.VISIBLE == 0 or flags & (HdFeed.ObjFlag.REACTIVE | HdFeed.ObjFlag.PLAYER) == 0:
 				continue
 			var half := clampf(feed.object(i, HdFeed.Obj.HALF_W), 5.0, 40.0)
+			owners.append(feed.object(i, HdFeed.Obj.ID))
 			for t in 2:
 				var p := feed.object_place(i, float(t))
 				if t == 1:
@@ -180,6 +183,15 @@ func _place_shadows() -> void:
 			now.append(Vector4(p.x, p.y, 7.0, 1.0))
 			last.append(now[0] if feed.cut else _player)
 			_player = now[0]
+			owners.append(feed.own)
+		for id: int in feed.others:   # online: the partner and whatever else is a 3D model
+			if feed.has_model(id):
+				var here: Vector3 = feed.others[id]
+				var before: Vector3 = _others.get(id, here)
+				now.append(Vector4(here.x, here.y, 7.0, 1.0))
+				last.append(Vector4(before.x, before.y, 7.0, 1.0) if before.distance_to(here) < HdFeed.JUMP else now[now.size() - 1])
+				owners.append(id)
+		_others = feed.others.duplicate()
 		var boxes := sprites.boxes(false)
 		var before := sprites.boxes(true)
 		for i in mini(boxes.size(), before.size()):
@@ -189,7 +201,7 @@ func _place_shadows() -> void:
 			var more: Array = actors.shadow_spots()
 			now.append_array(more[0])
 			last.append_array(more[1])
-	stage.set_shadows(now, last, ground_below)
+	stage.set_shadows(now, last, ground_below, owners)
 
 
 ## Height (y up) of the ground below this place, NAN when there is none near.

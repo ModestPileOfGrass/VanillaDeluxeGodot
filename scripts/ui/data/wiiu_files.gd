@@ -193,7 +193,7 @@ static func _count(good: Dictionary, at: String) -> Dictionary:
 static func words(r: Dictionary) -> String:
 	match r.key:
 		"": return "Your files are ready: all %d characters and objects were found. The next level uses them." % r.all
-		"some": return "Your files are ready, but only %d of %d characters and objects were found. Missing: %s. These keep the DS look." % [r.ready, r.all, ", ".join(r.missing)]
+		"some": return "Your files are ready, but only %d of %d characters and objects were found. Missing: %s. These keep the DS look." % [r.ready, r.all, _some(r.missing)]
 		"none": return "New Super Mario Bros. U was not found here. Choose the zip, or the folder that has \"content\", \"code\" and \"meta\" in it."
 		"locked": return "This is an encrypted copy of the game (for example .wux, .wud or .app files). It cannot be used. The game needs the unpacked files, with a folder called \"content\"."
 		"switch": return "These files are from the Switch version. Only the Wii U version can be used."
@@ -201,6 +201,11 @@ static func words(r: Dictionary) -> String:
 		"space": return "The files could not be saved. Please check that there is about 100 MB of free disk space."
 		"cancelled": return "Stopped. Nothing was changed."
 	return ""
+
+
+static func _some(names: PackedStringArray) -> String:
+	if names.size() <= 6: return ", ".join(names)
+	return "%s and %d more" % [", ".join(names.slice(0, 5)), names.size() - 5]
 
 
 ## Character or object -> the archives it needs, all of them.
@@ -216,8 +221,7 @@ static func _table() -> Dictionary:
 
 ## Quick: does this zip or folder look like the game?
 static func is_ours(path: String) -> bool:
-	if path.get_extension().to_lower() == "zip" and FileAccess.file_exists(path): return _in_zip(path).key == ""
-	return DirAccess.dir_exists_absolute(path) and find(path) != ""
+	return _source(path.replace("\\", "/").trim_suffix("/")).key == ""
 
 
 ## The folder that holds content/: the chosen one, one above it, or one somewhere inside it. "" when there is none.

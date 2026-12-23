@@ -122,10 +122,11 @@ bool Address::find(const char *host, uint16_t port, bool v6, Address *out) {
     return found;
 }
 
-bool Udp::open(uint16_t port) {
+bool Udp::open(uint16_t port, bool only_v4) {
     close();
     if (!start()) return false;
     for (const bool v6 : {true, false}) {
+        if (v6 && only_v4) continue;
         const auto s = ::socket(v6 ? AF_INET6 : AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if ((intptr_t) s == -1) continue;
         int off = 0, size = 1 << 20;
@@ -179,8 +180,9 @@ void Udp::close() {
     socket_ = -1;
 }
 
-bool Udp::send(const Address &to, const void *data, int size) {
-    if (!to.ok() || socket_ == -1) return false;
+bool Udp::send(const Address &to, const void *data, int size) { return to.ok() && send_any(to, data, size); }
+bool Udp::send_any(const Address &to, const void *data, int size) {
+    if (socket_ == -1) return false;
     sockaddr_storage a = {};
     socklen n;
     if (v6_) {

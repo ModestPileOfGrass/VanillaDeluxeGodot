@@ -54,7 +54,8 @@ func status() -> Dictionary:
 		return {}
 	if _asked != Engine.get_process_frames():
 		_asked = Engine.get_process_frames()
-		var parsed: Variant = JSON.parse_string(core.net_status())
+		var text: String = core.net_status()
+		var parsed: Variant = JSON.parse_string(text) if text != "" else null
 		_status = parsed if parsed is Dictionary else {}
 	return _status
 

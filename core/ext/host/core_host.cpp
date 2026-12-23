@@ -6,6 +6,8 @@
 #include "../../platform/platform.h"
 #include "../link_os.h"
 #include "host.h"
+#include "../../net/net_api.h"
+#include "../../net/net_host.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -36,7 +38,12 @@ extern "C" {
 bool host_no_ahead(void) { return false; }
 int host_no_command(const LinkCommand *) { return -1; }
 void host_no_stop(void) {}
+int host_no_net(const char *) { return 2; }
 }
+#pragma comment(linker, "/alternatename:_net_host_command=_host_no_net")
+#pragma comment(linker, "/alternatename:_net_host_close=_host_no_stop")
+#pragma comment(linker, "/alternatename:_net_host_open=_host_no_stop")
+#pragma comment(linker, "/alternatename:_net_playing=_host_no_ahead")
 #pragma comment(linker, "/alternatename:_host_ahead_running=_host_no_ahead")
 #pragma comment(linker, "/alternatename:_host_ahead_command=_host_no_command")
 #pragma comment(linker, "/alternatename:_host_ahead_run=_host_no_ahead")
@@ -53,6 +60,14 @@ static int run(const LinkCommand *c) {
         case LINK_STEP: return host_step(c);
         case LINK_QUERY: return host_query(c);
         case LINK_RUN: return host_ahead_command(c);
+        case LINK_NET: {
+            net_host_open(host_link->net_status, &host_link->net_number, request_event);
+            host_link->net_line[sizeof host_link->net_line - 1] = 0;
+            const bool played = net_playing() != 0;
+            const int result = net_host_command(host_link->net_line);
+            if (played && !net_playing()) host_ahead_stop();   // the online game is over, nothing runs until the next LINK_RUN
+            return result;
+        }
         case LINK_START: {
             host_ahead_stop();  // its saves belong to the game that ends here. The display sends LINK_RUN again
             const int result = core_start(c->arg[0], c->arg[1], c->arg[2]);
@@ -96,6 +111,7 @@ int main(int argc, char **argv) {
         link_signal(&host_link->answer, ++done, &host_link->display_sleeps, answer_event);
         if (c.type == LINK_QUIT) break;
     }
+    net_host_close();
     host_ahead_stop();
     hw_shutdown();
     return 0;

@@ -197,8 +197,11 @@ static void end_line(void) {
     if ((reg_GX_DISPSTAT & 0x10) != 0) hw_irq(IRQ_HBLANK);
 }
 
+extern "C" void wide_frame_done(int pictures);  // sys_wide.cpp
+
 // A picture starts at the vertical blank: the game sees the new input, does its work and sleeps again. Then the lines
 // of the blank and the 192 visible lines follow, with the game's line interrupts in between.
+extern "C" int wide_wanted;  // wide.h
 extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
     if (!sBooted) return;
     if (sRestart && !state_is_open()) core_restart();
@@ -219,9 +222,10 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
         end_line();
     }
     BOOL draw = !hw_no_draw;
+    BOOL lists = wide_wanted >= 256;  // the lists of wide.h need the registers of every line, also without a picture
     BOOL has3d = (reg_GX_DISPCNT & 8) != 0 || (reg_GX_DISPCAPCNT & 0x80000000) != 0;
+    if (draw || lists) gfx2d_frame_begin();
     if (draw) {
-        gfx2d_frame_begin();
         if (has3d) gfx3d_render(&hw_screen3d[0][0], 1);
     }
     for (s32 line = 0; line < 192; line++) {
@@ -229,10 +233,13 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
         if (draw) {
             gfx2d_line(0, line, has3d ? hw_screen3d[line] : NULL, hw_screen[0][line]);
             gfx2d_line(1, line, NULL, hw_screen[1][line]);
+        } else if (lists) {
+            for (s32 engine = 0; engine < 2; engine++) gfx2d_line(engine, line, NULL, NULL);
         }
         end_line();
     }
-    if (draw) gfx2d_frame_end();
+    if (draw || lists) gfx2d_frame_end();
+    wide_frame_done(draw);
 }
 
 extern "C" int game_is_booted(void) { return sBooted; }

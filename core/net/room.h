@@ -28,6 +28,15 @@ public:
     // With a meeting server: a short code. server: found by the caller.
     bool host_code(const Address &server, char code[16]);
     bool join_code(const Address &server, const char *code);
+    // With a mailbox (tools/mailbox, a small web service): the scripts carry the cards. host_mail makes a short code;
+    // invitations use the mailbox by themselves when there is one.
+    bool host_mail(char code[16]);
+    bool join_mail(const char *code);
+    std::string mail_tag() const;                // name of the box, tells nothing about the players. "" = no room
+    std::string mail_card();                     // the own card, sealed. New when an address was found
+    void mail_place(int place);                  // given by the mailbox to the one who joined with a code
+    bool mail_take(int place, const char *card);
+
     // Without any server: an invitation with the own addresses. place: which player it is for (1..3).
     void host_direct();
     std::string invitation(int place) const;     // give it to the friend. Changes while addresses are still being found
@@ -54,7 +63,8 @@ public:
 private:
     void begin(const uint8_t key[32], int place);
     void make_card();
-    void read_card(int place, const std::vector<uint8_t> &sealed);
+    bool read_card(int place, const std::vector<uint8_t> &sealed);
+    std::vector<uint8_t> sealed_card() const;
     Hub &hub_;
     bool open_ = false, started_ = false, with_server_ = false;
     int place_ = -1, players_ = 0, seat_[MAX_PLAYERS] = {0, 1, 2, 3};
@@ -62,6 +72,11 @@ private:
     RoomMember member_[MAX_PLAYERS];
     Micros said_ = 0, card_at_ = 0, opened_ = 0;
     size_t card_known_ = 99;
+    char box_[5] = {};                           // mailbox: the first letters of the code, "" = an invitation
+    std::string mail_card_;
+    std::vector<Address> mail_of_;
+    mutable std::vector<Address> home_;          // of this PC, asked every 5 seconds: Windows takes some time for it
+    mutable Micros home_at_ = 0;
 };
 
 // The hub with seats instead of places, for the session

@@ -20,13 +20,12 @@ const Bfres := preload("bfres.gd")
 const Model := preload("model.gd")
 const Data := preload("model_data.gd")
 const Clip := preload("clip.gd")
+const Tiles := preload("tiles.gd")
 const Round := preload("round_shape.gd")
 const DsModel := preload("ds_model.gd")
 const Retarget := preload("retarget.gd")
 const Character := preload("character.gd")
 
-
-const INDEX_VERSION := 2
 
 ## Gives the bytes of a file of the DS game: func(path: String) -> PackedByteArray, path as "/enemy/wanwan.nsbmd".
 var ds_file := Callable()
@@ -36,7 +35,8 @@ var round_shapes := true
 var log_lines := PackedStringArray()
 
 var _roots := {}
-var _index := {}                          # source -> {archive: {file inside: {"models": [...], "clips": [...]}}}
+var _index := {}                          # source + archive -> {file inside: [model names]}, only of archives that were asked for
+var _found := {}
 var _models := {}                         # key -> Model
 var _tasks := {}                          # key -> task number
 var _ready := {}                          # key -> Data that waits for its engine resources
@@ -50,16 +50,14 @@ var _ds_places := {}
 func _init() -> void:
 	for s in ["wiiu", "wii"]:
 		var r := _find_root(s)
-		if r != "":
-			_roots[s] = r
-			_index[s] = _load_index(s, r)
+		if r != "": _roots[s] = r
 
 
 # ---------------------------------------------------------------- where the files are
 
 static func folder_of(source: String, root: String) -> String:
 	if source == "wii": return root.path_join("Object")
-	for p in ["content/Common/actor", "Common/actor", "content/Common/Actor"]:
+	for p in ["content/Common/actor", "Common/actor"]:
 		if DirAccess.dir_exists_absolute(root.path_join(p)): return root.path_join(p)
 	return ""
 
@@ -79,31 +77,31 @@ static func _find_root(source: String) -> String:
 func available(source: String) -> bool: return source == "ds" or _roots.has(source)
 
 
-# What is in every archive. Reading them all takes a while, so the list is kept.
-func _load_index(source: String, root: String) -> Dictionary:
-	var folder := folder_of(source, root)
-	var list := DirAccess.get_files_at(folder)
-	var stamp := "%d %s %d" % [INDEX_VERSION, folder, list.size()]
-	var path := "user://hd/index_%s.json" % source
-	if FileAccess.file_exists(path):
-		var had = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if had is Dictionary and had.get("stamp") == stamp: return had.archives
+# Model names in one archive ("" = there is no such file). Kept, because find() is asked often.
+func _models_in(source: String, archive: String) -> Dictionary:
+	var id := source + "/" + archive
+	_lock.lock()
+	var had = _index.get(id)
+	_lock.unlock()
+	if had != null: return had
 	var out := {}
-	var names := []
-	for f in list:
-		if f.get_extension().to_lower() in ["arc", "lz", "szs", "sarc", "bfres", "brres", "carc"]: names.append(f)
-	var got := []
-	got.resize(names.size())
-	var one := func(i: int) -> void: got[i] = _look_into(folder.path_join(names[i]))
-	if names.size():
-		var t := WorkerThreadPool.add_group_task(one, names.size(), 4)
-		WorkerThreadPool.wait_for_group_task_completion(t)
-	for i in names.size():
-		if not got[i].is_empty(): out[names[i]] = got[i]
-	DirAccess.make_dir_recursive_absolute("user://hd")
-	var w := FileAccess.open(path, FileAccess.WRITE)
-	if w: w.store_string(JSON.stringify({"stamp": stamp, "archives": out}))
+	var path := _path(source, archive)
+	if path != "":
+		var files := _contents(path)
+		for f in files:
+			var r := _reader(files[f])
+			if r: out[f] = r.model_names()
+	_lock.lock()
+	_index[id] = out
+	_lock.unlock()
 	return out
+
+
+func _path(source: String, archive: String) -> String:
+	for e in ["szs", "arc", "arc.LZ", "sarc", "bfres", "brres"]:
+		var p := folder_of(source, _roots[source]).path_join(archive + "." + e)
+		if FileAccess.file_exists(p): return p
+	return ""
 
 
 static func _contents(path: String) -> Dictionary:
@@ -120,15 +118,6 @@ static func _reader(d: PackedByteArray) -> RefCounted:
 	return Brres.open(d) if tag == "bres" else Bfres.open(d) if tag == "FRES" else null
 
 
-static func _look_into(path: String) -> Dictionary:
-	var out := {}
-	var files := _contents(path)
-	for f in files:
-		var r := _reader(files[f])
-		if r: out[f] = {"models": r.model_names(), "clips": r.clips().keys()}
-	return out
-
-
 # ---------------------------------------------------------------- which model
 
 ## Entry of the table for a DS model name or a class number.
@@ -142,29 +131,26 @@ static func entry(key) -> Dictionary:
 			e.merge(Table.SPRITES[e.like])
 		return e
 	if key is String and key.begins_with("item:"): return Table.ITEMS.get(int(key.substr(5)), {})
-	return Table.MODELS.get(key, {})
+	return Table.EXTRA[key] if Table.EXTRA.has(key) else Table.MODELS.get(key, {})
 
 
-## Where the best model for this key is: {source, archive, file, model}, empty = only the DS model.
+## Where the best model for this key is: {source, archive, file, model}, empty = only the DS model. Looks into the archives
+## the entry names ("pack") and into those called like the model.
 func find(key) -> Dictionary:
+	if _found.has(key): return _found[key]
 	var e := entry(key)
+	var hit := {}
 	for s in sources:
-		if not _index.has(s): continue
+		if not hit.is_empty() or not _roots.has(s): continue
+		var packs: Array = e.get("pack", []) + e.get("find", [])
 		for n: String in e.get("find", []):
-			var low := n.to_lower()
-			var hit := {}
-			for a: String in _index[s]:
-				for f in _index[s][a]:
-					for m: String in _index[s][a][f].models:
-						if m.to_lower() != low: continue
-						hit = {"source": s, "archive": a, "file": f, "model": m}
-						if a.get_slice(".", 0).to_lower() == low: return hit
-			if not hit.is_empty(): return hit
-			for a: String in _index[s]:           # an archive of that name with other model names inside
-				if a.get_slice(".", 0).to_lower() != low: continue
-				for f in _index[s][a]:
-					if not _index[s][a][f].models.is_empty(): return {"source": s, "archive": a, "file": f, "model": _index[s][a][f].models[0]}
-	return {}
+			for a: String in packs:
+				var inside := _models_in(s, a)
+				for f in inside:
+					for m: String in inside[f]:
+						if hit.is_empty() and m.to_lower() == n.to_lower(): hit = {"source": s, "archive": a, "file": f, "model": m}
+	_found[key] = hit
+	return hit
 
 
 # ---------------------------------------------------------------- reading
@@ -222,7 +208,7 @@ func _read(key) -> void:
 	var data: Data = null
 	var clips := []
 	if not at.is_empty():
-		var files := _contents(folder_of(at.source, _roots[at.source]).path_join(at.archive))
+		var files := _contents(_path(at.source, at.archive))
 		var all := []
 		for f in files:
 			var r := _reader(files[f])
@@ -230,11 +216,23 @@ func _read(key) -> void:
 		for x in all:
 			for y in all:
 				if x != y: x[1].others.append(y[1])
+			if entry(key).has("tiles") and at.source == "wiiu":
+				var t = Tiles.open(folder_of(at.source, _roots[at.source]))
+				if t: x[1].others.append(t)
+		for more: String in entry(key).get("more", []):          # animations kept in another archive
+			var p := _path(at.source, more)
+			if p == "": continue
+			var extra := _contents(p)
+			for f in extra:
+				var r := _reader(extra[f])
+				if r: clips.append(r)
 		for x in all:
 			if x[0] == at.file:
 				data = x[1].model(at.model)
 				clips.push_front(x[1])
 			else: clips.append(x[1])
+		if data != null and entry(key).has("tiles"):
+			for m in data.materials: m.cutout = true; m.soft = false; m.cull = 0
 		if data != null and round_shapes: Round.run(data)
 		if data == null: _note("could not read %s in %s" % [at.model, at.archive])
 	if data == null and "ds" in sources:

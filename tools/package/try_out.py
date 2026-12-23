@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Tries a finished package the way a stranger would: other folder, empty user folder, no developer tools.
 
-Usage: try_out.py ZIP_OR_FOLDER --rom FILE --work FOLDER [--runner COMMAND] [--only NAMES]
+Usage: try_out.py ZIP_OR_FOLDER --rom FILE --work FOLDER (--runner COMMAND | --headless) [--only NAMES]
   --work FOLDER      scratch folder. The game is unpacked to a path with spaces and other letters inside it
   --runner COMMAND   put before the game for runs with a picture, for example a program that uses a hidden desktop.
-                     Without it the game's window opens on your screen for about a minute
+  --headless         no pictures: tests that need one do not count then
 Tests: first (choose the ROM, enter 1-1, move, close), again (starts without asking, the save is there), save (a used save
 stays the same), sound, keys (F11, F8), minigame, deluxe (a coin and a block change), bare (no graphics
 libraries), beside (a ROM beside the program),
@@ -133,9 +133,9 @@ class Try:
         env = self.environment(robot)
         if "sound" in robot:
             del env["VD_MUTE"]      # the silent driver of the engine is still in place
-        if not picture:
+        if not picture or self.o.headless:
             cmd.append("--headless")
-        elif self.o.runner:
+        else:
             cmd = [*self.o.runner.split(), "--timeout", str(timeout), "--", *cmd]
         p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=0x08004000, cwd=self.home)
         text = []
@@ -346,7 +346,10 @@ def main():
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--runner", default="")
     p.add_argument("--only")
+    p.add_argument("--headless", action="store_true")
     o = p.parse_args()
+    if not o.runner and not o.headless:
+        p.error("Give --runner COMMAND for tests with a picture, or --headless for tests without one. The game's window is never opened on your screen.")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if o.package.suffix == ".zip":
         print(f"zip: {o.package.stat().st_size / 1e6:.1f} MB")

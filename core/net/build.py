@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 NET = Path(__file__).resolve().parent
-COMMON = ["timeline.cpp", "session.cpp", "secure.cpp", "udp.cpp", "hub.cpp", "room.cpp", "third_party/monocypher/monocypher.c"]
+COMMON = ["timeline.cpp", "session.cpp", "secure.cpp", "udp.cpp", "hub.cpp", "room.cpp", "upnp.cpp", "check.cpp", "third_party/monocypher/monocypher.c"]
 TARGETS = {"net_test": COMMON + ["tests/net_test.cpp"], "net_relay": ["udp.cpp", "secure.cpp", "relay/relay.cpp", "third_party/monocypher/monocypher.c"]}
 
 

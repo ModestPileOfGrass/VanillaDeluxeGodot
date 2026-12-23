@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
                     continue;
                 }
                 look.push_back((double) (link_now() - now) * 1e6 / (double) rate);
-                if (m.press_time) age.push_back((double) (now - m.press_time) * 1000 / (double) rate);
+                if (m.press_time > start) age.push_back((double) (now - m.press_time) * 1000 / (double) rate);
                 const AheadPicture &p = m.frame->ahead;
                 if (now >= p.to || now < p.from) early++;  // the picture of this moment was not there
                 if (last_step && p.step > last_step + 1) skipped += p.step - last_step - 1;

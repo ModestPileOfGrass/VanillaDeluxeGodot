@@ -2,7 +2,7 @@
 //
 //   net_core_test ROM --place P --players N --port PORT --peer PORT ... [options]
 //   --seconds S        play so long (default 60)
-//   --bad D,J,L[,B]    one way delay ms, average jitter ms, loss 0..1, bursts 0..1, for what this program sends
+//   --bad D,J,L[,B,C,O] one way delay ms, average jitter ms, loss 0..1, bursts, doubled, overtaken 0..1, for what this program sends
 //   --breaks EVERY,MS  nothing gets through for MS, about every EVERY seconds
 //   --keys FILE        buttons until the level starts, lines "from to BUTTONS" in turns (as core_test)
 //   --versus           Mario vs. Luigi for two: everybody has a character. --keys once per player, lines as in coop_test
@@ -271,7 +271,7 @@ int main(int argc, char **argv) {
         else if (a == "--port") port = atoi(next());
         else if (a == "--peer") peers.push_back(atoi(next()));
         else if (a == "--seconds") seconds = atof(next());
-        else if (a == "--bad") sscanf(next(), "%lf,%lf,%lf,%lf", &bad.delay_ms, &bad.jitter_ms, &bad.loss, &bad.burst);
+        else if (a == "--bad") sscanf(next(), "%lf,%lf,%lf,%lf,%lf,%lf", &bad.delay_ms, &bad.jitter_ms, &bad.loss, &bad.burst, &bad.copies, &bad.late);
         else if (a == "--breaks") sscanf(next(), "%lf,%lf", &bad.break_every_s, &bad.break_ms);
         else if (a == "--keys") read_keys(next());
         else if (a == "--level") for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
@@ -379,6 +379,11 @@ int main(int argc, char **argv) {
             std::vector<uint8_t> b(state_export(nullptr, 0));
             const size_t n = state_export(b.data(), b.size());
             if (FILE *f = fopen(state_file.c_str(), "wb")) fwrite(b.data(), 1, n, f), fclose(f);
+            // Which address a page has and what is there, for net_state_diff.py
+            if (FILE *f = fopen((state_file + ".pages").c_str(), "w")) {
+                for (int i = 0; uint32_t at = state_page_address(i); i++) fprintf(f, "%x\n", at);
+                fclose(f);
+            }
         }
     }
     // Stay reachable until the other one has everything, too

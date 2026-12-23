@@ -21,7 +21,20 @@ typedef struct gfx3d_view {
     int extra;    // extra DS pixels on the left and on the right, 0..GFX3D_MAX_EXTRA
     float blend;  // 1 = newest frame (no blending), 0 = the frame before it, between = positions in between
     int stride;   // pixels from one output line to the next, 0 = width
+    // Scenery apart from objects (used by wide.cpp). still_x, still_y: how far things that stand still in the level moved
+    // on the screen since the last frame, in DS pixels. blend leaves this motion out, so they are drawn in one place at
+    // every blend value. shift_x, shift_y: moves the finished picture, in output pixels.
+    float still_x, still_y;
+    int shift_x, shift_y;
+    int twin;     // 1: draw the twin list when the frame has one
 } gfx3d_view;
+#define GFX3D_HAS_STILL 1
+
+// Twin list: the same frame drawn a second time with more objects (core/platform/sys_wide.cpp). Between begin and end all
+// commands go to a copy of the list that is being built, without the DS limits. end puts the whole geometry unit back to
+// where it was at begin. The twin is shown together with the list it was copied from.
+void gfx3d_twin_begin(void);
+void gfx3d_twin_end(void);
 
 enum { GFX3D_MAX_EXTRA = 128 };
 

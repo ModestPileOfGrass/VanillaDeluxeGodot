@@ -95,3 +95,60 @@ bool link_moment(int64_t time, LinkMoment *out) {
     if (f->ahead.input_time > last_press) out->press_time = last_press = f->ahead.input_time;
     return true;
 }
+
+// ---------------------------------------------------------------- online: the view of a partner
+static PartnerView *partner;
+static uint32_t past_taken;
+static LinkMemory *partner_memory;
+
+// Copies one entry of the ring. False when the core is writing it right now.
+static bool take_past(const LinkMemory *m, uint32_t slot, LinkPast *out, size_t bytes) {
+    const LinkPast &p = m->past[slot];
+    const uint32_t n = p.number;
+    MemoryBarrier();
+    if (!n) return false;
+    memcpy((void *) out, (const void *) &p, bytes);
+    MemoryBarrier();
+    return p.number == n;
+}
+
+int link_partner(double ms, const ViewActor **out) {
+    static ViewActor list[ACTOR_MAX + 32];
+    static LinkPast past;
+    LinkMemory *m = link_memory();
+    const LinkFrame *f = link_frame();
+    *out = list;
+    if (!m || !f || !f->own_player || !f->ahead.version) {
+        if (partner && partner_memory) partner_clear(partner), partner_memory = nullptr;
+        return 0;
+    }
+    if (!partner && !(partner = partner_new())) return 0;
+    if (partner_memory != m) partner_clear(partner), partner_memory = m, past_taken = 0;
+    // New runs in the order in which they ran: a correction comes after what it corrects
+    for (int i = 0; i < (int) LINK_PAST; i++) {
+        uint32_t best = LINK_PAST, number = 0;
+        for (uint32_t s = 0; s < LINK_PAST; s++) {
+            const uint32_t n = m->past[s].number;
+            if (n && (int32_t) (n - past_taken) > 0 && (int32_t) (n - f->past_number) <= 0 && (best == LINK_PAST || (int32_t) (n - number) < 0)) best = s, number = n;
+        }
+        if (best == LINK_PAST) break;
+        if (!take_past(m, best, &past, offsetof(LinkPast, arrays))) break;   // is being written: next frame
+        past_taken = past.number;
+        partner_put(partner, &past.actors);
+    }
+    // The picture of step k goes from the state after k - 2 to the state after k - 1
+    return partner_draw(partner, (double) (f->ahead.step - 2) + view.share, f->final_step, (int) f->own_player - 1, ms, list);
+}
+
+void link_partner_results(ActorResult out[2]) {
+    memset(out, 0, 2 * sizeof *out);
+    if (partner) partner_results(partner, out);
+}
+void link_partner_rules(const PartnerRules *rules) {
+    if (!partner) partner = partner_new();
+    if (partner) partner_set_rules(partner, rules);
+}
+bool link_partner_models(uint32_t step, LinkPast *out) {
+    const LinkMemory *m = link_memory();
+    return m && take_past(m, (step + 1) % LINK_PAST, out, sizeof *out) && out->actors.step == step + 1 && out->arrays;
+}

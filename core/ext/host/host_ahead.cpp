@@ -10,7 +10,9 @@
 #include "../link_os.h"
 #include "gfx2d.h"
 #include "gfx3d.h"
+#include "wide.h"
 #include "host.h"
+#include "../../net/net_api.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -49,9 +51,14 @@ static void before(uint32_t step, int shown) {
     run_began = link_now();
     hw_no_draw = !(shown && (wish.want & LINK_PICTURES));
     host_lists_want(&wish);
+    // Lists compare a picture with the one before it, and that needs the step before. Earlier ones need nothing.
+    wide_shown = shown;
+    wide_skip_pass = ahead_to_go() > 2;
 }
 
+extern "C" void host_partner_after(uint32_t step, uint32_t want);  // host_partner.cpp
 static void after(uint32_t step, int shown) {
+    host_partner_after(step, wish.want);
     if (!shown) return;
     shown_step = step;
     uint32_t slot;
@@ -68,6 +75,20 @@ static void after(uint32_t step, int shown) {
     host_link->writing = slot;   // finish() gives it its times and its number
 }
 
+// Online: whose buttons come from here, which object they move, and how far everybody's real buttons are known.
+static void online(LinkFrame *f) {
+    f->own_player = f->own_id = 0;
+    if (!net_playing()) return;
+    const int own = net_own_place();
+    f->own_player = (uint32_t) own + 1;
+    for (int p = 0; p < 4; p++) f->confirmed[p] = net_confirmed(p);
+    unsigned size;
+    const void *character = state_scene() == 3 ? state_player_memory(own, &size) : nullptr;
+    static StateObject list[512];
+    for (int i = 0, n = character ? state_objects(list, 512) : 0; i < n; i++)
+        if (list[i].address == character) f->own_id = (uint32_t) list[i].id;
+}
+
 static void finish(void) {
     LinkFrame *f = &host_link->frame[host_link->writing];
     const AheadPicture *p = ahead_picture(shown_step);
@@ -76,7 +97,10 @@ static void finish(void) {
     f->time_input = p->input_time;
     f->input_number = input_taken;
     f->final_step = ahead_final_step();
-    f->save_writes = ahead_save_data(f->save);
+    online(f);
+    f->past_number = host_link->past_written;
+    // Online everybody plays on an empty save memory. It must never get into the player's own file.
+    f->save_writes = net_playing() ? 0 : ahead_save_data(f->save);
     MemoryBarrier();
     InterlockedExchange((volatile LONG *) &f->number, (LONG) ++published);
     host_link->newest = host_link->writing;
@@ -99,7 +123,9 @@ static void take_inputs(void) {
     if (written - input_taken > LINK_INPUTS / 2) input_taken = written - LINK_INPUTS / 2;
     for (; input_taken != written; input_taken++) {
         const LinkInput in = host_link->input[input_taken % LINK_INPUTS];
-        for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & 0xfff, p ? -1 : in.touch_x, p ? -1 : in.touch_y, in.time);
+        if (net_playing()) net_input((in.pad[0] | in.pad[1] | in.pad[2] | in.pad[3]) & 0xfff,  // one player per PC, with any controller
+                                      in.touch_x, in.touch_y);
+        else for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & 0xfff, p ? -1 : in.touch_x, p ? -1 : in.touch_y, in.time);
     }
 }
 
@@ -110,8 +136,7 @@ extern "C" int host_ahead_command(const LinkCommand *c) {
     snd_muted = c->muted != 0;
     const int64_t now = link_now();
     if (c->arg[0] == 0) {
-        if (running) ahead_stop();
-        running = false;
+        host_ahead_stop();  // closes the saves, too: with open ones hw_step() may not reset the console by itself
         return 0;
     }
     if (!running) {
@@ -123,12 +148,18 @@ extern "C" int host_ahead_command(const LinkCommand *c) {
         a.before = before;
         a.after = after;
         input_taken = host_link->input_written ? host_link->input_written - 1 : 0;  // what is held now
-        if (ahead_start(&a, now) != 0) return -1;
+        // An online game starts the scheduler itself as soon as everybody is ready, see core/net/net_ahead.cpp.
+        if (net_playing()) net_show(before, after);
+        else if (ahead_start(&a, now) != 0) return -1;
         published = host_link->frame[host_link->newest].number;
         // Quick to wake up: a press should not wait for a time slice of something else. It works less than 2 of 16 ms.
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
         if (!timer) timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
         running = true;
+    }
+    if (net_playing()) {     // stays as it is: a common game cannot stand still for one player, and show is the same for all
+        held = false;
+        return 0;
     }
     ahead_set_show(c->arg[1]);
     held = c->arg[0] == 2;
@@ -140,7 +171,7 @@ extern "C" int host_ahead_command(const LinkCommand *c) {
 extern "C" bool host_ahead_run(uint32_t request, void *event, void *display) {
     while (host_link->request != request) {
         take_inputs();
-        const int did = ahead_work(link_now());
+        const int did = net_playing() ? net_work() : ahead_work(link_now());
         if (did & AHEAD_NEW_PICTURE) finish();
         if (did & AHEAD_NEW_SOUND) push_sound();
         if (did) continue;
@@ -158,7 +189,10 @@ extern "C" bool host_ahead_run(uint32_t request, void *event, void *display) {
             host_link->core_sleeps = 0;
             continue;
         }
-        const int64_t rate = link_clock_rate(), left = ahead_next_time() - link_now();
+        const int64_t rate = link_clock_rate();
+        int64_t left = ahead_next_time() - link_now();
+        // Online the network thread sets the event for every step and every packet that changes something.
+        if (net_playing() && left < rate / 1000) left = rate / 1000;
         HANDLE list[3] = {event, display, timer};
         DWORD ms = left <= 0 ? 0 : (DWORD) (left * 1000 / rate) + 1, count = 2;
         if (timer && left > 0) {
@@ -176,5 +210,6 @@ extern "C" bool host_ahead_run(uint32_t request, void *event, void *display) {
 extern "C" void host_ahead_stop(void) {
     if (running) ahead_stop();
     state_close();
+    wide_shown = 1, wide_skip_pass = 0;
     running = false;
 }

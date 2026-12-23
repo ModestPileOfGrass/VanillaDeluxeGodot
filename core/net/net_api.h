@@ -12,12 +12,19 @@
 //   open [PORT]            close
 //   name TEXT              build TEXT (shown when versions differ)     rom HEX (SHA-1 of the game file)
 //   stun HOST:PORT         a server that tells how this PC looks from outside. May be given more than once
+//   upnp 0|1               asks the router to let this port through
+//   test                   "Test my connection", the answer is in status().check
 //   relay-only 0|1         play only through the relay, never show the own address to the others
 //   delay N                0..3 steps, host only. -1 = automatic (0)
 //   leave
+//   display 0|1            0 before the game begins: this PC still prepares its graphics, everybody waits. 1 = go
+//   simulate MS JITTER LOSS   tests: a bad connection for everything this PC sends (one way)
+//   pretend HEX               tests: another number of the game program
 // Without a service (direct):
 //   meet HOST:PORT         the meeting server for codes (core/net/relay)
 //   host-code   join-code CODE        a room with a short code, needs a meeting server
+//   host-mail   join-mail CODE        a room with a short code, needs a mailbox (tools/mailbox). The scripts carry the cards:
+//   mail-place N    mail-card PLACE CARD      status().mail has the box and the own card
 //   host-direct   join-direct TEXT   answer TEXT      invitations as text, need no server at all
 //   ready 0|1    settings TEXT (host)    start (host)
 // With a service that has rooms of its own (YouGame ...):
@@ -33,6 +40,14 @@ extern "C" {
 
 int net_command(const char *line);              // 0 = ok, 1 = not possible now, 2 = unknown. The reason is in the status
 const char *net_status_json(void);              // valid until the next call
+// For a display in another process: the network thread writes the status about 10 times per second into status[number % 2]
+// and raises the number after it. event: set when the game thread has something to do (instead of net_wait).
+void net_publish(char (*status)[16384], volatile uint32_t *number, void *event);
+// Called around every step, see AheadConfig.before and after. Before the first net_work().
+void net_show(void (*before)(uint32_t step, int shown), void (*after)(uint32_t step, int shown));
+// Newest step of ahead.h (hw_frame) for which this player's real buttons are known. Everything after it is a guess.
+uint32_t net_confirmed(int player);
+int net_own_place(void);                        // of the running game
 
 // Brings the game to its start: called on the game thread, the same on every PC. settings: text of the host. 0 = ok.
 extern int (*net_prepare)(const char *settings);

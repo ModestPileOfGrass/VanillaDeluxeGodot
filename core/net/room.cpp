@@ -1,5 +1,6 @@
 // See room.h
 #include "room.h"
+#include <stdio.h>
 #include <algorithm>
 extern "C" {
 #include "third_party/monocypher/monocypher.h"
@@ -83,8 +84,11 @@ uint16_t short_sum(const uint8_t *d, int n) {
 std::vector<Address> Room::own() const {
     if (hub_.relay_only()) return {};           // the others must not see them
     std::vector<Address> a = hub_.seen();       // how it looks from outside comes first
-    for (auto &o : Udp::own(hub_.port()))
-        if (std::find(a.begin(), a.end(), o) == a.end()) a.push_back(o);
+    const Micros now = now_us();
+    if (!home_at_ || now - home_at_ > 5000000) home_ = Udp::own(hub_.port()), home_at_ = now;
+    int six = 0;                                // Windows has several IPv6 addresses for one line: two are enough
+    for (auto &o : home_)
+        if (std::find(a.begin(), a.end(), o) == a.end() && (o.v4() || o.home() || ++six <= 2)) a.push_back(o);
     return a;
 }
 
@@ -94,6 +98,8 @@ void Room::begin(const uint8_t key[32], int place) {
     open_ = true;
     started_ = false;
     error.clear();
+    box_[0] = 0;
+    mail_card_.clear();
     for (auto &m : member_) m = RoomMember();
     hub_.members.clear();
     hub_.place_given = -1;
@@ -134,29 +140,88 @@ bool Room::join_code(const Address &server, const char *code) {
 
 // The card tells the others how to reach this PC. Sealed: the server cannot read it.
 void Room::make_card() {
+    const std::vector<uint8_t> c = sealed_card();
+    hub_.card(c.data(), (int) c.size());
+}
+std::vector<uint8_t> Room::sealed_card() const {
     uint8_t plain[400], sealed[460];
     Writer w(plain, sizeof plain);
     write_text(w, name, 32);
     write_addresses(w, own());
     random_bytes(sealed, 24);
     crypto_aead_lock(sealed + 40, sealed + 24, key_, sealed, nullptr, 0, plain, (size_t) w.at);
-    hub_.card(sealed, 40 + w.at);
+    return std::vector<uint8_t>(sealed, sealed + 40 + w.at);
 }
-void Room::read_card(int place, const std::vector<uint8_t> &c) {
+bool Room::read_card(int place, const std::vector<uint8_t> &c) {
     uint8_t plain[700];
-    if (c.size() < 41 || c.size() > 700) return;
+    if (c.size() < 41 || c.size() > 700) return false;
     if (crypto_aead_unlock(plain, c.data() + 24, key_, c.data(), nullptr, 0, c.data() + 40, c.size() - 40)) {
         if (place == 0) error = "The code is not right. The first part fits a room, the rest does not.";
-        return;
+        return false;
     }
     Reader r(plain, (int) c.size() - 40);
     const std::string who = read_text(r, 32);
     const auto list = read_addresses(r);
-    if (r.bad) return;
+    if (r.bad) return false;
     if (member_[place].name.empty()) member_[place].name = who;
     hub_.add_player(place);
     for (auto &a : list) hub_.add_address(place, a);
     member_[place].addresses = list;
+    return true;
+}
+
+// ---------------------------------------------------------------- with a mailbox
+bool Room::host_mail(char code[16]) {
+    char place[5];
+    uint8_t key[32];
+    make_code(code);
+    if (!read_code(code, place, key)) return false;
+    begin(key, 0);
+    with_server_ = false;
+    memcpy(box_, place, 5);
+    for (int p = 1; p < MAX_PLAYERS; p++) hub_.add_player(p);
+    return true;
+}
+bool Room::join_mail(const char *code) {
+    char place[5];
+    uint8_t key[32];
+    if (!read_code(code, place, key)) {
+        error = "This is not a complete code. It has 12 letters and digits.";
+        return false;
+    }
+    begin(key, -1);
+    with_server_ = false;
+    memcpy(box_, place, 5);
+    return true;
+}
+std::string Room::mail_tag() const {
+    if (!open_ || with_server_) return "";
+    static const uint8_t none[32] = {};
+    uint8_t h[32];
+    if (box_[0]) hash_key(h, none, "mailbox code", box_, 4);       // the first four letters of the code
+    else hash_key(h, key_, "mailbox invitation", "", 0);
+    char t[33];
+    for (int i = 0; i < 16; i++) snprintf(t + i * 2, 3, "%02x", h[i]);
+    return t;
+}
+std::string Room::mail_card() {
+    const auto now = own();
+    if (mail_card_.empty() || now != mail_of_) {
+        mail_of_ = now;
+        std::vector<uint8_t> c = sealed_card();
+        mail_card_ = to_text(c.data(), (int) c.size());
+    }
+    return mail_card_;
+}
+void Room::mail_place(int place) {
+    if (place_ >= 0 || place < 1 || place >= MAX_PLAYERS) return;
+    place_ = place;
+    hub_.room(key_, place);
+}
+bool Room::mail_take(int place, const char *card) {
+    if (!open_ || place < 0 || place >= MAX_PLAYERS || place == place_ || strlen(card) > 1000) return false;
+    const std::vector<uint8_t> c = from_text(card);
+    return !c.empty() && read_card(place, c);
 }
 
 // ---------------------------------------------------------------- without a server

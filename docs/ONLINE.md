@@ -1,6 +1,6 @@
 # Online play
 
-Two to four PCs run the same game and send each other only the buttons. State: works between programs on one PC, also over a simulated bad connection. **Not yet tried between two homes, and not yet connected to the menu.**
+Two to four PCs run the same game and send each other only the buttons. State: works between programs on one PC, also over a simulated bad connection. Mario vs. Luigi can be started from the menu: Play a Friend. **Not yet tried between two homes.**
 
 ## The method
 Rollback, peer to peer, over a small encrypted UDP protocol of our own.
@@ -54,9 +54,16 @@ Harder cases, all with equal games at the end:
 | One PC stands still for 6 s (small test game) | goes on, clocks level again within 3 s |
 
 ## What players will still notice at 160 ms
-- The partner's jump starts about a tenth of a second late and first appears about 20 pixels up. `smooth.h` spreads that over a few frames. The display does not use it yet.
-- When both reach for the same thing (a star, a stomp), a guess can show it wrong for a moment, a few times per minute. Holding back such events until they are certain is not built.
+- The partner's jump starts about a tenth of a second late. The display lets it start on the ground and catch up (`partner_view.h`).
+- When both reach for the same thing (a star, a stomp), a guess can show it wrong for a moment, a few times per minute. `core/platform/partner_view.h` holds such results back until they are certain.
 - A sound that belongs to a wrong guess can stop early, and one that starts late lacks its beginning.
+
+## Playing (Mario vs. Luigi)
+1. Host: Play a Friend, Mario Vs. Luigi, Create a Room, then Copy. Send the text to your friend.
+2. Friend: Join a Room, paste the text. If nothing happens within about 5 seconds, copy the answer and send it back; the host pastes it in the room.
+3. Both press Ready, the host presses Start. The match begins when the graphics of both PCs are prepared.
+
+The menu over the game does not stop a match. Online games start with an empty save memory and never touch the player's save file.
 
 ## Getting connected
 All addresses of a player are tried at the same time: home network, IPv6, and the address the router shows outside. Both sides knock, which opens most home routers. The fastest way is used, the others stay ready in case it breaks. Published measurements of this technique find a direct way in about 70 % of cases, so a relay is needed for the rest.
@@ -64,10 +71,15 @@ All addresses of a player are tried at the same time: home network, IPv6, and th
 | Way | Needs |
 |---|---|
 | Invitation as text, and an answer back if the first does not connect | nothing |
-| Code of 12 letters | the meeting server `core/net/relay`, on any small server with a public UDP port. It also relays |
+| Code of 12 letters | the mailbox `tools/mailbox`, a small web service. It cannot read the players' addresses. Not online yet |
+| The same, with a relay | the meeting server `core/net/relay`, on any small server with a public UDP port. It also relays |
 | YouGame | see [YOUGAME.md](YOUGAME.md) |
 
-Everything is set in `scripts/net/online.cfg`. No server is set today.
+The game asks the own router to let it through (UPnP) and takes that back afterwards. It asks one public STUN server (Google's) how the PC looks from outside, only when somebody opens a room or tests the connection. Everything is set in `scripts/net/online.cfg`.
+
+**What fails without a relay:** two routers that both open another door for every friend, without IPv6 and without UPnP on either side. For that pair there is no direct way.
+
+First test between two homes: [FIRST_ONLINE_TEST.md](FIRST_ONLINE_TEST.md).
 
 ## Security and privacy
 - All packets are encrypted and authenticated with a fresh key per connection (X25519, XChaCha20-Poly1305). Changed, invented and repeated packets are refused. The key comes from the code; the meeting server sees only its first four letters.
@@ -82,10 +94,13 @@ Everything is set in `scripts/net/online.cfg`. No server is set today.
 | `hub`, `udp`, `secure` | ways to the others, sockets, encryption |
 | `room` | rooms without a service |
 | `net_api` | commands as text for the core process |
+| `net_host` | the same inside the game's process: `LINK_NET` in `core/ext/link.h`, status in `net_status` |
 | `relay/relay.cpp` | the meeting server |
 
-Tests without the game: `python core/net/build.py`, then `core/build/net/net_test`. With the game: `core/net/tests/net_pair.py`, then `net_report.py`. Providers: `scripts/net/tests/net_tests.gd`.
+Tests without the game: `python core/net/build.py`, then `core/build/net/net_test`. With the game: `core/net/tests/net_pair.py`, then `net_report.py`. `net_state_diff.py` names every variable that differs between two final states. Providers: `scripts/net/tests/net_tests.gd`. The whole program from the menu to the result: `scripts/net/tests/net_program.tscn`, started twice.
+
+The mailbox (`tools/mailbox`) gives short codes and carries the encrypted cards of the players, see its README.
 
 A new service is one script that extends `scripts/net/net_provider.gd`.
 
-Not built: replays and spectators (the complete buttons of a game are already kept in `Session::log`), joining a running game, opening ports with UPnP.
+Not built: replays and spectators (the complete buttons of a game are already kept in `Session::log`), joining a running game.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Runs our whole test set with two engine versions and prints what differs.
 
-Usage: compare_engines.py --with FILE --rom ROM --work FOLDER [--runner COMMAND] [--only PART]
+Usage: compare_engines.py --with FILE --rom ROM --work FOLDER --runner COMMAND [--only PART]
   --with FILE     the other engine, written by:  fetch.py --pin VERSION > FILE
   --rom ROM       your own ROM
   --work FOLDER   scratch folder for downloads, builds and pictures (about 1.5 GB)
-  --runner CMD    see try_out.py. Without it the game's window opens on your screen for a few minutes
+  --runner CMD    see try_out.py
   --only PART     one of: import, core, menus, play
 
 For both engines: import and export (warnings and errors), the tests of scripts/core and of the menus, and the exported
@@ -179,10 +179,11 @@ def main():
     p.add_argument("--with", dest="other", type=Path, required=True)
     p.add_argument("--rom", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
-    p.add_argument("--runner", default="")
+    p.add_argument("--runner", required=True)
     p.add_argument("--only", choices=("import", "core", "menus", "play"))
     p.add_argument("--jobs", type=int, default=2)
     o = p.parse_args()
+    o.headless = False
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     o.rom, o.work = o.rom.resolve(), o.work.resolve()
     package.check_tools()

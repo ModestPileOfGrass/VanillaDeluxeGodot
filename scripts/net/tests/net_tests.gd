@@ -74,7 +74,9 @@ func _wait(players: Array, server: StandIn, until: Callable, frames := 600) -> b
 
 func _test_off() -> void:
 	print("switched off without a game id, and nothing is asked")
-	Config.use(ConfigFile.new())
+	var none := ConfigFile.new()
+	none.set_value("direct", "upnp", false)
+	Config.use(none)
 	var server := StandIn.new()
 	var p := _player(server, "Anna", 1)
 	check(p.why_not() != "", "says why it cannot be used")

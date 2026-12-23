@@ -12,6 +12,7 @@ const LEVEL := 3                # scene number of a running level
 const PLAY_Z := 256.0           # the game's own z of the player. Its camera stands at 1024
 const EYE_Z := 1024.0
 const RAISE := 0.6              # the DS rounds the corners of its 3D models up to whole lines: measured over recorded runs
+const NEAR_SPRITE := 8.0        # GUESS: a picture without a number belongs to an object this close to it
 const JUMP := 64.0              # a camera that moves farther than this in one step has jumped
 
 enum Flag { LEVEL = 1, WIDEN = 2, CUT = 4, PLAIN = 8, FROZEN = 16, WRAP = 32, EXACT = 64 }
@@ -32,6 +33,7 @@ var last_camera := Vector2.ZERO
 var zoom := 1.0
 var last_zoom := 1.0
 var room := Vector2(1e6, 1e6)   # DS pixels that may be shown left and right of the DS picture
+var last_room := Vector2(1e6, 1e6)
 var cut := true                 # another place than one step ago
 var has_level_lists := false
 var geometry_is_new := false
@@ -64,6 +66,7 @@ func update(core: RefCounted) -> void:
 		zoom = c[4]
 		last_zoom = c[5]
 		room = Vector2(c[10], c[11])
+		last_room = Vector2(c[14], c[15]) if c.size() > 15 else room
 		cut = info[1] & Flag.CUT != 0
 		objects = lists.get("w_object", PackedInt32Array())
 	elif state.size() > State.Y:
@@ -79,6 +82,7 @@ func update(core: RefCounted) -> void:
 		_next_camera = Vector2(state[State.LEFT], state[State.TOP]) / 4096.0
 		zoom = maxf(state[State.ZOOM] / 4096.0, 0.1)
 		room = Vector2(maxf(camera.x, 0.0), 1e6)
+		last_room = room
 		if area_name != was:
 			camera = _next_camera
 		cut = area_name != was or camera.distance_to(before) > JUMP
@@ -149,6 +153,65 @@ func object_place(row: int, t: float) -> Vector3:
 static func depth(game_z: float) -> float:
 	var d := game_z - PLAY_Z
 	return 5.0 + (-1.0 if d < 0.0 else 1.0) * 7.0 * (1.0 - exp(-absf(d) / 110.0))
+
+
+# ---------------------------------------------------------------- corrections
+## Run-ahead and online play guess, and guesses get corrected. Then a thing is not drawn where the newest step has it, but
+## a little beside it, and the difference runs out within some frames. Set before every show_moment(), all by object id:
+##   moves   Vector3 to add to everything of this object (DS pixels, y up), also to its shadow
+##   held    Vector3 place: the object is missing in the newest step, but it may still come back. Draw it there, standing still
+var moves := {}
+var held := {}
+var own := 0                    # object id of the player's own character, 0 = not known
+var others := {}                # online: object id -> place in the newest step, everything but the own character
+var _spots := []                # per object with a move, for things without a number: [place now, move]
+
+
+## steer and partner: CoreRunAhead. partner says it for every object but the player's own one.
+func set_corrections(steer: Dictionary, partner: Dictionary) -> void:
+	moves.clear()
+	held.clear()
+	_spots.clear()
+	others.clear()
+	own = 0
+	for id: int in steer:
+		if not partner.has(id) or partner[id].own:
+			moves[id] = Vector3(steer[id].x, steer[id].y, 0.0)
+	for id: int in partner:
+		var p: Object = partner[id]
+		if p.own:
+			own = id
+			continue
+		if p.held:
+			held[id] = Vector3(p.place.x, p.place.y, 0.0)
+			continue
+		others[id] = Vector3(p.place.x - p.move.x, p.place.y - p.move.y, 0.0)
+		if p.move.length_squared() > 0.0001:
+			moves[id] = Vector3(p.move.x, p.move.y, 0.0)
+			_spots.append([Vector2(p.place.x - p.move.x, p.place.y - p.move.y), moves[id]])
+
+
+## object: number in the list, 0 = not known. Then the nearest object with a move whose place lies in or at `box` (y up).
+func move_of(id: int, box := Rect2()) -> Vector3:
+	if id != 0:
+		return moves.get(id, Vector3.ZERO)
+	var best := Vector3.ZERO
+	var near := 1e9
+	for s: Array in _spots:
+		var d: float = s[0].distance_squared_to(box.get_center())
+		if d < near and box.grow(NEAR_SPRITE).has_point(s[0]):
+			near = d
+			best = s[1]
+	return best
+
+
+## Does the game draw this object with a 3D model? Also when another module shows a better one.
+func has_model(id: int) -> bool:
+	var m: PackedInt32Array = lists.get("d3_model", PackedInt32Array())
+	for i in range(2, m.size(), 12):
+		if m[i] == id:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- 3D pieces

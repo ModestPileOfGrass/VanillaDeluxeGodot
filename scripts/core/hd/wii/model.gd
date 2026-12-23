@@ -333,6 +333,8 @@ func variant(surface: int, swaps: Dictionary) -> ShaderMaterial:
 		var m: ShaderMaterial = materials[surface].duplicate()
 		for map in swaps:
 			var t := texture(swaps[map][0], swaps[map][1])
-			if t != null: m.set_shader_parameter("t%d" % map, t)
+			if t == null: continue
+			if map is int: m.set_shader_parameter("t%d" % map, t)
+			elif map == "_a0": m.set_shader_parameter("t_color", t)
 		_variants[key] = m
 	return _variants[key]

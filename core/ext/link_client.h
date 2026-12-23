@@ -29,6 +29,9 @@ bool link_finish(void);
 // The newest finished step, NULL before the first. Stays valid until the next call. While the game runs on its own clock:
 // the one that link_moment() (link_show.h) chose.
 const LinkFrame *link_frame(void);
+// Online play, see core/net/net_api.h. A command waits for its answer (0 = ok), the status is only read.
+bool link_net(const char *line, int *result);
+const char *link_net_status(void);
 bool link_command(uint32_t type, const int32_t *arg, int args, const LinkWish *wish);  // waits for the answer
 void link_pin(const LinkFrame *frame);  // what link_frame() returns, NULL = the newest
 void *link_request_event(void);

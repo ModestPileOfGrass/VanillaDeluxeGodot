@@ -1,3 +1,4 @@
+class_name NetConfig
 extends RefCounted
 ## Reads scripts/net/online.cfg. A file user://online.cfg wins, for tests on one PC.
 
@@ -19,6 +20,14 @@ static func use(values: ConfigFile) -> void:
 
 static func meeting_server() -> String:
 	return str(_get_value("direct", "meeting_server", "")).strip_edges()
+
+
+static func mailbox() -> String:
+	return str(_get_value("direct", "mailbox", "")).strip_edges()
+
+
+static func upnp() -> bool:
+	return bool(_get_value("direct", "upnp", true))
 
 
 static func stun() -> Array:

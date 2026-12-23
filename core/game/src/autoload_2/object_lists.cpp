@@ -308,6 +308,8 @@ Process *FindNextObjectOfCategory(s32 category, Process *previous) {
     return link != NULL ? link->mOwner : NULL;
 }
 
+extern "C" void wide_draw_pass(void);  // PORT: core/platform/sys_wide.cpp
+
 void UpdateObjectLists(void) {
     gLoopProcNumber = 4;
     gDeleteList.RunHandlerOnAllObjects();
@@ -316,6 +318,7 @@ void UpdateObjectLists(void) {
     gLoopProcNumber = 3;
     gExecuteList.RunHandlerOnAllObjects();
     gLoopProcNumber = 5;
+    wide_draw_pass();  // PORT: wide picture
     gDrawList.RunHandlerOnAllObjects();
     gLoopProcNumber = 1;
     gConnectTree.RunHandlerOnAllObjects();

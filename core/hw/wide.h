@@ -57,6 +57,8 @@ typedef struct WideCamera {
     wide_fx left, right, top, bottom;
     // The same as free room beside the original picture, DS pixels (0 or more). wide_origin() uses it.
     int16_t room_left, room_right;
+    // The same with fraction, and one frame earlier. Blend these like x and y, else the view shakes at the end of a zone.
+    wide_fx free_left, free_right, prev_free_left, prev_free_right;
     int16_t shake_x, shake_y;        // DS pixels, already inside x and y
 } WideCamera;
 
@@ -117,10 +119,6 @@ typedef struct WideObject {
     wide_fx anim_frame;       // 4096 = one animation frame
     int16_t first_sprite, sprite_count;        // its entries in WideFrame.sprite, sprite_count 0 = none
 } WideObject;
-
-// While the game draws, the object that is drawing (0 = none). The 3D unit can note them with every batch.
-extern uint32_t wide_drawing_id;
-extern uint16_t wide_drawing_kind;
 
 // ---------------------------------------------------------------- sprites
 enum {
@@ -262,6 +260,8 @@ extern int wide_wanted;
 // 1: the picture of the next step will not be shown, so nothing is prepared for it (steps that only run ahead).
 // hw_step(k) prepares what hw_step(k + 1) shows. Without it a shown picture is only 256 wide and has no objects.
 extern int wide_skip_pass;
+// 0: this step is not shown, it only comes before one that is. Its lists have no pixels and no picture numbers (faster).
+extern int wide_shown;
 // Tests: wide_check = 1 compares every tile column beside the DS picture with the level (cells, wrong ones, columns that
 // had to be filled). wide_clocks: processor clocks for saving, drawing, putting back, and the number of passes.
 extern int wide_check, wide_check_cells, wide_check_bad, wide_check_filled;

@@ -1,4 +1,5 @@
 #include "link_client.h"
+#include <atomic>
 #include <stdio.h>
 #include <string.h>
 #include "link_os.h"
@@ -175,6 +176,34 @@ bool link_command(uint32_t type, const int32_t *arg, int args, const LinkWish *w
     for (int i = 0; i < args && i < 8; i++) c.arg[i] = arg[i];
     send(&c);
     return receive(5000) && mem->result == 0;
+}
+
+bool link_net(const char *line, int *result) {
+    if (!alive || open_command || strlen(line) >= sizeof mem->net_line) return false;
+    memcpy(mem->net_line, line, strlen(line) + 1);
+    LinkCommand c = mem->command;   // keeps what the display wants to see
+    c.type = LINK_NET;
+    send(&c);
+    if (!receive(5000)) return false;
+    *result = mem->result;
+    return true;
+}
+
+const char *link_net_status(void) {
+    static char text[sizeof mem->net_status[0]];
+    static LinkMemory *of;
+    if (of != mem) of = mem, text[0] = 0;
+    if (!mem) return "";
+    for (int tries = 0; tries < 4; tries++) {
+        const uint32_t n = mem->net_number;
+        std::atomic_thread_fence(std::memory_order_seq_cst);
+        if (!n) return "";
+        memcpy(text, mem->net_status[n % 2], sizeof text);
+        std::atomic_thread_fence(std::memory_order_seq_cst);
+        if (mem->net_number - n < 2) break;
+    }
+    text[sizeof text - 1] = 0;
+    return text;
 }
 
 bool link_query(uint32_t what, const int32_t *arg, int args) {

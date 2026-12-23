@@ -452,6 +452,7 @@ struct Scene {
     Buf<s32> order;
     Buf<u32> keys;
     int scale, extra, w, h, stride;
+    double still_x, still_y, shift_x, shift_y;  // see gfx3d_view; shift in DS pixels
     bool exact, aa, edge_mark, fog, tex_on, highlight, blend_on;
     int alpha_ref;
     int reach;           // edge marking looks this many lines up and down
@@ -671,7 +672,13 @@ void load_precise(FVtx &r, const List &now, const List &last, const Vtx &v, int 
     const Group &gr = now.g[v.group];
     if (gr.prev < 0) return;
     const Vtx &o = last.v[last.g[gr.prev].first + (index - gr.first)];
-    for (int j = 0; j < 4; j++) r.pos[j] = o.pos[j] + (r.pos[j] - o.pos[j]) * t;
+    double was[4];
+    for (int j = 0; j < 4; j++) was[j] = o.pos[j];
+    was[0] += sc.still_x / 128 * was[3];
+    was[1] -= sc.still_y / 96 * was[3];
+    // The matrices round: a difference below 1/16 pixel is no motion
+    if (fabs(was[0] - r.pos[0]) * 2048 > fabs(was[3]) || fabs(was[1] - r.pos[1]) * 1536 > fabs(was[3]) || was[3] != r.pos[3])
+        for (int j = 0; j < 4; j++) r.pos[j] = was[j] + (r.pos[j] - was[j]) * t;
     for (int j = 0; j < 3; j++) r.a[j] = o.col[j] + (r.a[j] - o.col[j]) * t;
     if (gr.same_tex)
         for (int j = 0; j < 2; j++) {
@@ -692,6 +699,11 @@ bool setup_precise(const List &l, const List &last, const Poly &p, double blend)
     }
     Port port = port_of(p.vp);
     const bool full = port.x == 0 && port.w == 256;
+    if (sc.shift_x || sc.shift_y)
+        for (int i = 0; i < p.n; i++) {
+            c[i].pos[0] += sc.shift_x * 2 / port.w * c[i].pos[3];
+            c[i].pos[1] -= sc.shift_y * 2 / port.h * c[i].pos[3];
+        }
     const int n = clip_precise(c, p.n, p.attr & 0x1000, full ? 1 + sc.extra / 128.0 : 1);
     if (!n) return false;
     int size = 0;
@@ -1430,6 +1442,8 @@ void render(u32 *out, const gfx3d_view &view) {
     simd_width();
     sc.scale = view.scale;
     sc.extra = view.extra;
+    sc.still_x = view.still_x, sc.still_y = view.still_y;
+    sc.shift_x = (double) view.shift_x / view.scale, sc.shift_y = (double) view.shift_y / view.scale;
     sc.w = (256 + 2 * view.extra) * view.scale;
     sc.h = 192 * view.scale;
     sc.stride = view.stride;
@@ -1438,7 +1452,7 @@ void render(u32 *out, const gfx3d_view &view) {
         for (int y = 0; y < sc.h; y++) memset(out + (size_t) y * (size_t) sc.stride, 0, (size_t) sc.w * 4);
         return;
     }
-    sc.exact = view.scale == 1 && !view.extra && view.blend >= 1;
+    sc.exact = view.scale == 1 && !view.extra && view.blend >= 1 && !view.shift_x && !view.shift_y;
     sc.tex_on = r.cnt & 1;
     sc.highlight = r.cnt & 2;
     sc.alpha_ref = r.cnt & 4 ? r.alpha_ref : 0;

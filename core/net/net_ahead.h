@@ -28,6 +28,7 @@ public:
     // Game thread, in a loop. Returns AHEAD_DID_* bits, 0 = nothing to do now.
     int work(Micros now);
     void stop();
+    void show(void (*before)(uint32_t, int), void (*after)(uint32_t, int)) { hooks_.before = before, hooks_.after = after; }
     bool started() const { return started_; }
     uint32_t first() const { return first_; }        // number of the scheduler's step that is step 0 of the session
     bool early_back = true;                          // false: early inputs of others wait for the next step (tests)

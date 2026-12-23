@@ -97,6 +97,8 @@ public:
     void input(const Input &now, Micros time);     // a reading of the own controller, as often as possible
     void pump(Micros now);                         // receives, moves the clock, sends what is due
     Status status();
+    // true: this PC is not ready yet, for example its display still prepares the graphics. Nobody starts before it is.
+    void hold_start(bool on) { std::lock_guard<std::mutex> hold(lock_); hold_start_ = on; }
     void leave(const char *reason, Micros now);    // says goodbye. The connection ends
     std::vector<std::string> take_log();           // what happened, for a log file
 
@@ -113,7 +115,9 @@ public:
 
     // ---- game thread, instead of work(), when a scheduler outside runs the game (Config::outside)
     void take(Outside *out);
+    bool wants_work();                                      // take() has something new
     bool real_input(int player, Step s, Input *out);        // false = not known (yet)
+    Step known(int player);                                 // newest step with real buttons of this player
     void ran(Step newest);
     void final(Step s, uint32_t sum);                       // in order: this step can never change again
     void different(Step at, const char *text, int size);    // describes the game after the first different step
@@ -127,7 +131,7 @@ private:
     struct Peer {
         bool here = false;               // its introduction arrived
         bool ready = false;
-        bool gone = false;
+        bool gone = false, said_bye = false;
         std::string name;
         uint32_t digest = 0, first_sum = 0;
         // time
@@ -192,7 +196,7 @@ private:
     State state_ = State::Meeting;
     std::string message_;
     std::vector<std::string> log_;
-    bool prepare_now_ = false;
+    bool prepare_now_ = false, prepared_ = false, ready_sent_ = false, hold_start_ = false;
     int delay_ = 0, back_ = 7;
     double clock_ = -1e9, rate_ = 1;     // in steps; step k is due when the clock reaches k
     Micros clock_at_ = 0;

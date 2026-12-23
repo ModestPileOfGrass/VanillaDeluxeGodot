@@ -897,6 +897,28 @@ extern "C" void gfx2d_line(int e, int y, const uint32_t *line3d, uint32_t *out) 
     const u8 switches = g.layers[0] & g.layers[1];
     g.layers[0] = g.layers[1], g.layers[1] = (u8) (dispcnt >> 8);
 
+    if (!out) {  // only the notes for gfx2d_layers
+        const u8 show = dispcnt >> 8 & 0xf & switches;
+        for (int n = 0; n < 4; n++) {
+            if (!(show >> n & 1)) continue;
+            Bg b;
+            const u16 cnt = rd16(io + 8 + n * 2);
+            const bool blocks = cnt & 0x40;
+            setup_bg(e, n, dispcnt, cnt, &b);
+            if (b.kind == GFX2D_BG_OFF) continue;
+            if (b.kind == GFX2D_BG_3D) rec.bg_x[0] = (rd16(io + 0x10) & 511) << 8, rec.bg_y[0] = y << 8;
+            else if (b.kind == GFX2D_BG_TEXT) {
+                rec.bg_x[n] = (rd16(io + 0x10 + n * 4) & 511) << 8;
+                rec.bg_y[n] = ((rd16(io + 0x12 + n * 4) + y - (blocks ? g.bg_mosaic_y : 0)) & 511) << 8;
+            } else {
+                const s32 *ref = blocks ? g.ref_block[n - 2] : g.ref[n - 2];
+                rec.bg_x[n] = ref[0], rec.bg_y[n] = ref[1];
+                g.ref_step[n - 2] = true;
+            }
+        }
+        return;
+    }
+
     const int display = dispcnt >> 16 & (e ? 1 : 3);
     const u32 capcnt = rd32(hw_io + 0x64);
     if (e == 0 && y == 0) g.capture = capcnt >> 31;

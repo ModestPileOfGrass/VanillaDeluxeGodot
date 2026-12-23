@@ -30,11 +30,20 @@ struct HubPeer {
     std::vector<Address> tries;
     std::vector<Way> ways;
     int best = -1;
-    Micros first = 0, last_hello = 0;
+    Micros first = 0, last_hello = 0, last_near = 0;
+    bool told = false;                // the first connection was noted
+};
+
+// Tests: a made-up internet instead of the socket
+struct Wire {
+    virtual ~Wire() {}
+    virtual void send(const Address &to, const uint8_t *data, int size) = 0;
+    virtual int receive(Address *from, uint8_t *out, int room) = 0;    // 0 = nothing there
 };
 
 class Hub : public Transport {
 public:
+    Wire *wire = nullptr;
     bool open(uint16_t port) { return udp_.open(port); }
     void close() { udp_.close(); }
     uint16_t port() const { return udp_.port(); }
@@ -47,6 +56,12 @@ public:
     // Asks a public STUN server how this PC looks from outside. The answer shows up in seen().
     void ask_outside(const Address &server);
     const std::vector<Address> &seen() const { return seen_; }
+    void add_outside(const Address &a);                      // known from somewhere else, for example the router (upnp.h)
+    // What the STUN servers said, for the connection test. seen.port 0 = no answer (yet)
+    struct Outside { Address server, seen; uint8_t id[12]; Micros asked = 0; int times = 0; };
+    const std::vector<Outside> &outside() const { return stun_; }
+    // What happened while connecting, in words that may be shown to anybody: no address of a player is in it.
+    std::vector<std::string> notes;
     // A meeting server: exchanges cards and passes packets on when there is no direct way.
     void relay(const Address &server, const uint8_t tag[8], bool create);
     void relay_only(bool on) { relay_only_ = on; }           // never shows the own address to other players
@@ -88,9 +103,10 @@ private:
     int own_ = 0;
     HubPeer peer_[MAX_PLAYERS];
     std::deque<In> in_;
-    std::vector<Address> seen_, stun_, bad_to_;
-    uint8_t stun_id_[12] = {};
-    Micros stun_sent_ = 0;
+    void note(const char *format, ...);
+    void out(const Address &to, const uint8_t *data, int size) { if (wire) wire->send(to, data, size); else udp_.send(to, data, size); }
+    std::vector<Address> seen_, bad_to_;
+    std::vector<Outside> stun_;
     Address relay_;
     bool has_relay_ = false, relay_create_ = false, relay_only_ = false, joined_ = false;
     uint8_t tag_[8] = {}, member_[8] = {}, cookie_[8] = {};

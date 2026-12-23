@@ -6,7 +6,10 @@
 #include "model_material_set.h"
 #include "model_set_and_texture_getters.h"
 #include "render_object_resources_5.h"
+#include "autoload_2/object_lists.h"
+#include "autoload_2/process_create_delete.h"
 #include "autoload_3/model_render_state.h"
+#include "main/remembered_game_state.h"
 #include "linked_list_ops.h"
 #include "main/file_slot.h"
 #include "main/frame_counter.h"
@@ -139,6 +142,10 @@ void read_nodes(const NNSG3dResMdl *mdl, gfx3d_source_info *out) {
 void draw_now(gfx3d_source *out) {
     out->view = (const int32_t *) &NNS_G3dGlb.mCameraMtx;
     if (&wide_drawing_id != NULL) out->object = wide_drawing_id;
+    else if (gLoopProcNumber == 5 && gCurrentObject != NULL && gCurrentObject->mOwner != NULL) {  // 5 = the game's list of draw calls is running
+        out->object = gCurrentObject->mOwner->mId;
+        out->object_kind = gCurrentObject->mOwner->mKindNumber;
+    }
     if (&wide_drawing_kind != NULL) out->object_kind = wide_drawing_kind;
     const NNSG3dRS *rs = NNS_G3dRS;
     if (rs == NULL || rs->mRenderObj == NULL || rs->mC == NULL) {

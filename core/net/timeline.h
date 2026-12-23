@@ -54,6 +54,7 @@ public:
         sum_[s & (RING - 1)] = sum;
         solid_ = s;
     }
+    bool redo_wanted() const { return redo_ >= 0; }
     Step take_redo() { const Step r = redo_; redo_ = -1; return r; }
 
     void begin(int players, int local);

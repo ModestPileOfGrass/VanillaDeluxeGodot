@@ -278,9 +278,17 @@ def write_ninja(opt, ubsan, stubs):
     own += [f"obj/{src.stem}.obj" for src in sound] + ["obj/mark_own_END.obj"]
     compile_one("pcc", BUILD / "groups.cpp", "obj/groups.obj", "groups.cpp", lang="-std=c++17")
     own.append("obj/groups.obj")
-    rest = sorted((CORE / "platform").glob("host_*.cpp")) + [p for p in (CORE / "platform/state.cpp", CORE / "platform/ahead.cpp", CORE / "platform/ahead_view.cpp") if p.exists()]
+    rest = sorted((CORE / "platform").glob("host_*.cpp")) + [p for p in (CORE / "platform/state.cpp", CORE / "platform/ahead.cpp", CORE / "platform/ahead_view.cpp",
+                                                                            CORE / "platform/partner_view.cpp") if p.exists()]
     rest += parts([("gfx2d", ["gfx2d"]), ("gfx3d", ["gfx3d"])])
     rest += [p for p in (HW_FOLDER[0] / "wide.cpp",) if p.exists()]
+    # Online play. Not part of the saved state: its memory must not go back with the game.
+    net = [CORE / "net" / f"{n}.cpp" for n in ("timeline", "session", "secure", "udp", "hub", "room", "upnp", "check", "net_ahead", "net_api", "net_host")]
+    net = net if all(p.exists() for p in net) else []
+    rest += net
+    if net:
+        compile_one("pcc", CORE / "net/third_party/monocypher/monocypher.c", "obj/monocypher.obj", "monocypher.c", lang="-x c -w")
+        own += ["obj/monocypher.obj"]
     own += [f"obj/{name}.obj" for name in sorted(NOT_STATE)]
     own += [f"obj/{src.stem}.obj" for src in rest]
     for src in sound + rest:
@@ -292,9 +300,9 @@ def write_ninja(opt, ubsan, stubs):
     everything = " ".join(game_objs + own)
     L += [f"build core.lib: lib {everything}",
           f"build core_test.exe | core_test.exe.map core_test.exe.pdb: link {everything} obj/core_test.obj",
-          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib",
+          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
           f"build coop_test.exe | coop_test.exe.map coop_test.exe.pdb: link {everything} obj/coop_test.obj",
-          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib",
+          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
           "build game: phony " + " ".join(game_objs), "default core_test.exe"]
     (BUILD / "build.ninja").write_text("\n".join(L) + "\n")
 

@@ -127,6 +127,7 @@ void ahead_keep_from(uint32_t step);
 
 uint32_t ahead_due_step(int64_t now);    // newest step whose time has come
 uint32_t ahead_final_step(void);
+int ahead_to_go(void);                   // inside before() and after(): steps from this one to the next one that is shown
 uint32_t ahead_live_step(void);          // where the game's memory is now (hw_frame)
 int64_t ahead_step_time(uint32_t step);  // when it is due
 

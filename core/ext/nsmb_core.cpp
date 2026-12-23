@@ -169,6 +169,45 @@ void core_control_stats(void *, const void *const *, Var &ret) {
     ret = out.var();
 }
 
+// Online: where to draw everything in this frame, after moment(). usec: since the last drawn frame. 10 numbers per thing:
+// id, flags (1 own character, 2 not certain that it is gone: draw it standing still, 4 new), step (draw the pose of this moment),
+// x, y, z (DS pixels, y up), and x, y, z of what to add to its place in the present picture, kind. Empty = a game for one.
+void core_partner(void *, const void *const *args, Var &ret) {
+    gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
+    const ViewActor *v = nullptr;
+    const int n = game.run != LINK_RUN_OFF ? link_partner((double) gd::to_int(args[0]) / 1000, &v) : 0;
+    if (n) {
+        out.resize(n * 10);
+        double *d = (double *) out.data();
+        for (int i = 0; i < n; i++, v++, d += 10) {
+            const double row[10] = {(double) v->id, (double) v->flags, v->step, v->x / 4096, v->y / 4096, v->z / 4096,
+                                    (v->x - v->here[0]) / 4096, (v->y - v->here[1]) / 4096, (v->z - v->here[2]) / 4096, (double) v->to->kind};
+            memcpy(d, row, sizeof row);
+        }
+    }
+    ret = out.var();
+}
+
+Var array_of(const LinkArray &a, const uint8_t *blob);
+// The partner's models as they stood after a step, with the names and columns of get_lists(). Empty = not kept.
+void core_partner_lists(void *, const void *const *args, Var &ret) {
+    static LinkPast past;
+    gd::Dict d;
+    if (link_partner_models((uint32_t) gd::to_int(args[0]), &past))
+        for (uint32_t i = 0; i < past.arrays && i < LINK_PAST_ARRAYS; i++) d.set(past.array[i].name, array_of(past.array[i], past.blob));
+    ret = d.var();
+}
+
+// Counters that may be shown now: 6 numbers per player: lives, coins, score, stars, power, 1 = hurt.
+void core_partner_results(void *, const void *const *, Var &ret) {
+    gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+    ActorResult r[2];
+    link_partner_results(r);
+    out.resize(12);
+    memcpy(out.data(), r, sizeof r);
+    ret = out.var();
+}
+
 // The buttons now, once per drawn frame. Only changes are sent. With set_controls: those of the devices that the controller
 // thread does not read.
 void core_send_input(void *, const void *const *args, Var &) {
@@ -321,6 +360,17 @@ void core_take_audio(void *, const void *const *args, Var &ret) {
     ret = out.var();
 }
 
+// ---------------------------------------------------------------- online play, core/net/net_api.h
+// 0 = done, 1 = not possible now (the reason is in the status), 2 = unknown, -1 = no game program is running
+void core_net_command(void *, const void *const *args, Var &ret) {
+    char *line = gd::to_utf8(args[0]);
+    int result = -1;
+    if (!line || !link_net(line, &result)) result = -1;
+    gd::release(line);
+    ret = Var::integer(result);
+}
+void core_net_status(void *, const void *const *, Var &ret) { ret = Var::text(link_net_status()); }
+
 void core_set_muted(void *, const void *const *args, Var &) { game.wish.muted = gd::to_bool(args[0]); }
 
 // Also after a crash: then it is the save data of the last finished step.
@@ -369,6 +419,9 @@ const gd::MethodDef core_methods[] = {
     {"save_import", core_save_import, 1, {BYTES}, BYTES},
     {"run", core_run, 2, {INT, INT}, BOOL},
     {"send_input", core_send_input, 2, {INTS, VEC2I}, NIL},
+    {"partner", core_partner, 1, {INT}, DOUBLES},
+    {"partner_lists", core_partner_lists, 1, {INT}, DICT},
+    {"partner_results", core_partner_results, 0, {}, INTS},
     {"set_controls", core_set_controls, 2, {INTS, BOOL}, NIL},
     {"control_stats", core_control_stats, 0, {}, INTS},
     {"moment", core_moment, 1, {INT}, DOUBLES},
@@ -376,6 +429,8 @@ const gd::MethodDef core_methods[] = {
     {"get_info", core_get_info, 0, {}, DICT},
     {"get_screen", core_get_screen, 1, {INT}, BYTES},
     {"take_audio", core_take_audio, 1, {INT}, VEC2S},  // 32728.5 per second on a DS
+    {"net_command", core_net_command, 1, {STRING}, INT},
+    {"net_status", core_net_status, 0, {}, STRING},     // text, about 10 times per second a new one
     {"set_muted", core_set_muted, 1, {BOOL}, NIL},
     {"get_save", core_get_save, 0, {}, BYTES},
     {"set_save", core_set_save, 1, {BYTES}, BOOL},  // used at the next load_rom

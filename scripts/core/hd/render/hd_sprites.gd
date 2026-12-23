@@ -17,6 +17,7 @@ var used := {}                  # object class -> how often
 var _pictures := {}             # key -> ShaderMaterial
 var _pool: Array[MeshInstance3D] = []
 var _places := PackedVector3Array()   # now and last, two per sprite in use
+var _owners := PackedInt32Array()     # object id per sprite in use, 0 = not known
 var _quad := QuadMesh.new()
 
 
@@ -24,6 +25,7 @@ func update(feed: HdFeed) -> void:
 	var s: PackedInt32Array = feed.lists.get("w_sprite", PackedInt32Array())
 	var key: PackedInt64Array = feed.lists.get("w_sprite_key", PackedInt64Array())
 	_places.clear()
+	_owners.clear()
 	var n := 0
 	for i in key.size():
 		var o := i * Col.SIZE
@@ -60,6 +62,7 @@ func update(feed: HdFeed) -> void:
 		var z := FRONT - float(i) * LAYER
 		_places.append(Vector3(now.x, -now.y, z))
 		_places.append(Vector3(last.x, -last.y, z))
+		_owners.append(s[o + Col.OBJECT])
 		var kind := s[o + Col.KIND]
 		used[kind] = used.get(kind, 0) + 1
 		n += 1
@@ -85,9 +88,14 @@ func boxes(last: bool) -> Array[Rect2]:
 	return out
 
 
-func show_moment(_feed: HdFeed, t: float) -> void:
+func show_moment(feed: HdFeed, t: float) -> void:
 	for i in _places.size() / 2:
-		_pool[i].position = _places[i * 2 + 1].lerp(_places[i * 2], t)
+		var p := _places[i * 2 + 1].lerp(_places[i * 2], t)
+		if not feed.moves.is_empty():
+			var now := _places[i * 2]
+			var half := Vector2(absf(_pool[i].basis.x.x) + absf(_pool[i].basis.y.x), absf(_pool[i].basis.x.y) + absf(_pool[i].basis.y.y)) * 0.5
+			p += feed.move_of(_owners[i], Rect2(Vector2(now.x, now.y) - half, half * 2.0))
+		_pool[i].position = p
 
 
 func _take_picture(key: int, w: int, h: int, at: int, all: PackedByteArray) -> void:

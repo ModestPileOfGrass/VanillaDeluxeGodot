@@ -9,10 +9,11 @@
 #pragma once
 #include <stdint.h>
 #include "../platform/ahead.h"
+#include "../platform/partner_view.h"
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 3,         // change it with every change of this file
+    LINK_VERSION = 6,         // change it with every change of this file
     LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
@@ -38,6 +39,7 @@ enum : uint32_t {
     LINK_QUERY,     // arg[0] = LINK_ASK_*, the answer is in `reply`
     LINK_QUIT,
     LINK_RUN,       // the game runs on its own clock, see link_show.h. arg[0]: 0 = off, 1 = run, 2 = hold. arg[1]: AheadConfig.show
+    LINK_NET,       // online play: the text in net_line, see core/net/net_api.h
     LINK_START,     // arg: save file 0..2, character 0..1, 0 = continue 1 = new: starts on the world map (core_start)
 };
 enum : uint32_t {
@@ -87,12 +89,28 @@ typedef struct LinkFrame {
     uint32_t blob_used;
     uint32_t blob_full;             // 1: something did not fit and is missing
     uint32_t final_step;            // LINK_RUN: steps after this one are previews and may still change
-    uint32_t reserved;
+    uint32_t own_player;            // online: 1 + the player whose buttons come from this PC. 0 = a game for one
+    uint32_t own_id;                // online: Process id of that player's character, 0 = not there
+    uint32_t past_number;           // online: entries of `past` up to this number belong to this picture. Newer ones may be one
+                                    // half of a correction that is still running
+    uint32_t confirmed[4];          // online: newest step for which this player's real buttons are known (final_step = all)
     alignas(8) AheadPicture ahead;  // LINK_RUN: which step it is, when it belongs on the screen, what moved
     LinkArray array[LINK_ARRAYS];
     uint32_t picture[2][192][256];  // 0 = top, 1 = bottom screen, 0xffBBGGRR
     uint8_t blob[LINK_BLOB];
 } LinkFrame;
+
+// ---------------------------------------------------------------- online: every run of the last steps (host/host_partner.cpp)
+enum : uint32_t { LINK_PAST = 48, LINK_PAST_ARRAYS = 8, LINK_PAST_BLOB = 48u << 10 };
+typedef struct LinkPast {
+    volatile uint32_t number;       // of this run, goes up over all steps. 0 while it is being written
+    uint32_t partner;               // object number of the partner's character, 0 = not there
+    ActorStep actors;
+    uint32_t arrays, used;
+    LinkArray array[LINK_PAST_ARRAYS];  // d3_model, d3_model_f, d3_anim, d3_anim_f, d3_bone_f, d3_names: the partner's models only.
+                                        // They show the state after step - 1, as every picture does
+    alignas(16) uint8_t blob[LINK_PAST_BLOB];
+} LinkPast;
 
 // ---------------------------------------------------------------- everything
 enum : uint32_t { LINK_STARTING, LINK_READY, LINK_RUNNING, LINK_FAILED };
@@ -131,6 +149,15 @@ typedef struct LinkMemory {
     alignas(64) LinkArray reply;               // answer of LINK_QUERY, offset counts in reply_blob
     int32_t reply_w, reply_h;
     alignas(16) uint8_t reply_blob[1u << 20];
+
+    // Online play. net_line: written by the display before LINK_NET. net_status: written by the core about 10 times per
+    // second, slot net_number % 2, ends with 0; whoever reads it looks at net_number again afterwards.
+    alignas(64) char net_line[4096];
+    alignas(64) volatile uint32_t net_number;
+    char net_status[2][16384];
+
+    alignas(64) volatile uint32_t past_written;
+    alignas(64) LinkPast past[LINK_PAST];      // step % LINK_PAST
 
     alignas(4096) LinkFrame frame[LINK_SLOTS];
 } LinkMemory;

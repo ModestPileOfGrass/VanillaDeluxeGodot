@@ -85,12 +85,16 @@ func bake(m: RefCounted) -> PackedFloat32Array:
 		tracks.append(t)
 	var qt := []
 	for i in nb: qt.append(quats.get(m.bone_name[i]))
+	var euler := PackedByteArray()          # a clip may turn by angles although the skeleton itself uses quaternions
+	for i in nb: euler.append(1 if tracks[i] != null and qt[i] == null and (tracks[i][3] != null or tracks[i][4] != null or tracks[i][5] != null) else 0)
 	var out := PackedFloat32Array()
 	out.resize(rows * nb * 12)
 	var s: PackedVector3Array = m.bone_scale.duplicate()
 	var r: PackedVector3Array = m.bone_rot.duplicate()
 	var p: PackedVector3Array = m.bone_pos.duplicate()
 	var q: Array = m.bone_quat.duplicate()
+	for i in nb:
+		if euler[i]: q[i] = null
 	var o := 0
 	for f in rows:
 		for i in nb:

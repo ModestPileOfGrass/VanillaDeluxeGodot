@@ -101,7 +101,7 @@ def build_game(lib):
         names = [n for n in names if Path(n).stem not in ("gfx2d", "gfx3d", "wide")]
     listing = BUILD / "link" / "nsmb_core.rsp"
     listing.write_text("\n".join(f'"{folder / n}"' for n in names))
-    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", *fresh], ("dbghelp", "oldnames"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
+    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", *fresh], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
           "-Wl,/base:0x10000000", "-Wl,/dynamicbase:no", "-Wl,/largeaddressaware:no", "-Wl,/safeseh:no", "-Wl,/opt:noref",
           "-Wl,/opt:noicf"])
 
@@ -114,7 +114,7 @@ def main():
     BUILD.mkdir(exist_ok=True)
     pads = [CORE / "input" / f for f in ("gc_protocol.cpp", "gc_adapter.cpp", "usb_win.cpp", "fast_input.cpp")]
     usb = ("setupapi", "hid", "winusb", "ole32", "advapi32", "user32")
-    link = [EXT / f for f in ("link_client.cpp", "link_show.cpp", "link_win.cpp")] + [CORE / "platform" / "ahead_view.cpp"]
+    link = [EXT / f for f in ("link_client.cpp", "link_show.cpp", "link_win.cpp")] + [CORE / "platform" / f for f in ("ahead_view.cpp", "partner_view.cpp")]
     build(BUILD / "nsmb_core.windows.x86_64.dll", DISPLAY, [EXT / "nsmb_core.cpp", EXT / "gd.cpp",
           CORE / "platform" / "host_save.cpp", *link, *pads], usb)
     build(BUILD / "fake_core.exe", GAME, [EXT / "fake_core.cpp", *HOST], extra=QUIET)

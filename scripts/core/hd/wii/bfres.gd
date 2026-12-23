@@ -1,8 +1,7 @@
 extends RefCounted
 ## Reads a Wii U model file (BFRES, version 3): models (FMDL), pictures (FTEX), bone animations (FSKA), picture swaps
 ## (FTXP), shown or hidden parts (FVIS). Written from public descriptions of the format.
-## Not yet tried on files of a game: only on files made by tools/wii/make_bfres.py. Places marked GUESS need a look when
-## real files are there.
+## Checked with files of version 3.0.0.1 (New Super Mario Bros. U). Newer ones (3.4 on) follow the descriptions only.
 
 const Gx2 := preload("gx2_texture.gd")
 const Model := preload("model_data.gd")
@@ -296,9 +295,17 @@ func _material(n: String, o: int) -> Dictionary:
 		# clamp x in bits 0..2, y in 3..5: 0 repeat, 1 mirror, 2 stop at the edge
 		texs.append({"name": tn, "palette": "", "role": _role(sn, tn), "wrap": [[1, 2, 0][mini(reg & 7, 2)], [1, 2, 0][mini(reg >> 3 & 7, 2)]]})
 	var out := {"name": n, "kind": "gx2", "textures": texs, "soft": false, "cutout": false, "cull": 2, "alpha_ref": 0.5}
+	# movement of the colour picture: "texmtx0" = way of counting, scale x y, turn, place x y
+	var ps := _to(o + 0x34); var pd := _to(o + 0x3c)
+	if version < 0x03040000 and ps and pd:
+		for i in _u16(o + 0x12):
+			var e := ps + 12 * i
+			if b[e] != 0x1f or _name(e + 8) != "texmtx0": continue
+			var x := pd + _u16(e + 2)
+			out.move = [Vector2(_f(x + 4), _f(x + 8)), rad_to_deg(_f(x + 12)), Vector2(_f(x + 16), _f(x + 20)), _u32(x)]
 	var rs := _to(o + 0x20)
 	if rs:
-		var mode := _u32(rs) & 3          # GUESS: 1 solid, 2 with holes, 3 translucent
+		var mode := _u32(rs) & 3          # 1 solid, 2 with holes, 3 translucent
 		out.soft = mode == 3
 		out.cutout = mode == 2
 		var poly := _u32(rs + 4)
@@ -337,7 +344,7 @@ func _bones_clip(c: Clip, o: int) -> void:
 	c.loop = flags & 4 != 0
 	var euler := flags & 0x1000 != 0
 	var bones := _u16(o + 0x14) if new else _u16(o + 0x12)
-	var at := _to(o + 0x20) if new else _to(o + 0x1c)
+	var at := _to(o + 0x20)
 	for i in bones:
 		var p := at + 0x18 * i
 		var f := _u32(p)
@@ -405,7 +412,14 @@ func _curve(o: int, count: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(count)
 	if keys == 0: return out
-	if kind in [2, 5, 7]:                 # one value per frame
+	if kind == 4 or kind == 5:            # whole numbers, for picture swaps: 32, 16 or 8 bits, no scale
+		var k := 0
+		for i in count:
+			while k < keys - 1 and frame.call(k + 1) <= i + 0.001: k += 1
+			var n := clampi(i, 0, keys - 1) if kind == 5 else k
+			out[i] = _s32(ko + 4 * n) if flags >> 2 & 3 == 0 else float(value.call(n))
+		return out
+	if kind in [2, 7]:                 # one value per frame
 		var start := int(_f(o + 8))
 		for i in count: out[i] = value.call(clampi(i - start, 0, keys - 1)) * scale + add
 		return out
@@ -423,32 +437,33 @@ func _curve(o: int, count: int) -> PackedFloat32Array:
 	return out
 
 
-# GUESS: layout of files from version 3.4 on; older ones are passed over.
 func _swap_clip(c: Clip, o: int) -> void:
-	if version < 0x03040000: return
-	c.frames = maxi(c.frames, _s32(o + 0x10))
+	if version >= 0x03040000: return      # another layout, no such file seen yet
+	c.frames = maxi(c.frames, _u16(o + 0xe))
 	c.loop = c.loop or _u16(o + 0xc) & 4 != 0
-	var names := _dict(o + 0x30).keys()
+	var refs := _to(o + 0x30); var count := _u16(o + 0x10)
 	var at := _to(o + 0x2c)
-	for i in _u16(o + 0x16):
+	for i in _u16(o + 0x12):
 		var p := at + 0x1c * i
 		var infos := _to(p + 0x10); var curves := _to(p + 0x14); var base := _to(p + 0x18)
 		var out := {}
 		for k in _u16(p):
 			var e := infos + 8 * k
-			var which := b.decode_s8(e + 4)
+			var which := b.decode_s8(e)
 			var list := []
-			if which < 0: list.append([0.0, names[_u16(base + 2 * k)] if _u16(base + 2 * k) < names.size() else "", ""])
+			if which < 0 or which >= _u16(p + 2):
+				var x := _u16(base + 2 * k) if base else 0
+				if x < count: list.append([0.0, _name(refs + 8 * x), ""])
 			else:
-				var v := _curve(curves + 0x24 * which, c.frames + 1)
+				var v := _curve(curves + 0x20 * which, c.frames + 1)
 				var last := -1
 				for f in v.size():
 					var x := roundi(v[f])
-					if x != last and x >= 0 and x < names.size(): list.append([float(f), names[x], ""])
+					if x != last and x >= 0 and x < count: list.append([float(f), _name(refs + 8 * x), ""])
 					last = x
-			out[_name(e)] = list
+			if not list.is_empty(): out[_name(e + 4)] = list    # by the name of the sampler, "_a0" is the colour
 		c.textures[_name(p + 0xc)] = out
 
 
 func _shown_clip(_c: Clip, _o: int) -> void:
-	pass                                  # GUESS: not read yet, bones keep the visibility of the model
+	pass                                  # not read: the files seen so far have none

@@ -60,6 +60,7 @@ func _ready() -> void:
 	CorePlayer.save_file = folder + "/save.bin"
 	test_clock()
 	test_blocks_under_run_ahead()
+	test_corrections()
 	test_view()
 	test_options()
 	test_profile()
@@ -168,6 +169,77 @@ func test_blocks_under_run_ahead() -> void:
 	scene.world.free()
 	scene.world = null
 	scene.free()
+
+
+func _placed(place: Vector3, move: Vector3, own := false, held := false) -> CoreRunAhead.Placed:
+	var p := CoreRunAhead.Placed.new()
+	p.place = place
+	p.move = move
+	p.own = own
+	p.held = held
+	return p
+
+
+## One small triangle of an object, in the form of the lists of the core.
+func _piece_lists(ids: Array) -> Dictionary:
+	var batch := PackedInt32Array()
+	for id: int in ids:
+		var row := PackedInt32Array()
+		row.resize(HdFeed.Batch.SIZE)
+		row[HdFeed.Batch.VERTICES] = 3
+		row[HdFeed.Batch.INDICES] = 3
+		row[HdFeed.Batch.TEXTURE] = -1
+		row[HdFeed.Batch.OBJECT] = id
+		batch.append_array(row)
+	var place := PackedByteArray()
+	place.resize(48)
+	var look := PackedByteArray()
+	look.resize(72)
+	var floats := PackedFloat32Array()
+	floats.resize(ids.size() * 8)
+	return {"d3_batch": batch, "d3_batch_f": floats, "d3_place": place, "d3_look": look, "d3_index": PackedByteArray([0, 0, 1, 0, 2, 0]),
+		"d3_tex_i": PackedInt32Array(), "d3_tex": PackedInt64Array(), "d3_pixels": PackedByteArray()}
+
+
+func _moved(pieces: HdPieces, id: int) -> Vector4:
+	return pieces.objects[id].node.get_instance_shader_parameter("now_place")
+
+
+## Corrections of run-ahead and online play: who is moved, by how much, and what stays while it is not certain.
+func test_corrections() -> void:
+	const OWN := 5
+	const FRIEND := 9
+	const ENEMY := 12
+	var feed := HdFeed.new()
+	feed.set_corrections({OWN: Vector3(2, 0, 0), FRIEND: Vector3(50, 0, 0)}, {OWN: _placed(Vector3(100, -80, 0), Vector3(7, 7, 0), true),
+		FRIEND: _placed(Vector3(190, -90, 0), Vector3(-30, 4, 9)), ENEMY: _placed(Vector3(300, -50, 0), Vector3(-6, 0, 0))})
+	check(feed.own == OWN, "the own character is known")
+	check(feed.moves[OWN] == Vector3(2, 0, 0), "the own character follows steer only")
+	check(feed.moves[FRIEND] == Vector3(-30, 4, 0), "the partner follows the view, not steer")
+	check(feed.others[FRIEND] == Vector3(220, -94, 0), "where the newest step has the partner")
+	check(feed.move_of(0, Rect2(298, -60, 16, 16)) == Vector3(-6, 0, 0), "a picture without a number belongs to the enemy there")
+	check(feed.move_of(0, Rect2(400, -60, 16, 16)) == Vector3.ZERO, "and none to something else")
+	check(feed.move_of(77, Rect2(298, -60, 16, 16)) == Vector3.ZERO, "a known number is not guessed")
+	var pieces := HdPieces.new()
+	feed.lists = _piece_lists([OWN, 0, FRIEND, FRIEND, ENEMY])
+	pieces.update(feed)
+	check(pieces.objects.size() == 3 and pieces.pieces == 5, "a mesh of its own for every object")
+	pieces.show_moment(feed, 0.5)
+	var base := feed.piece_offset(false)
+	check(is_equal_approx(_moved(pieces, FRIEND).x, base.x - 30.0) and is_equal_approx(_moved(pieces, FRIEND).w, 0.5), "the partner's model is moved")
+	check(is_equal_approx(_moved(pieces, OWN).x, base.x + 2.0), "the own model is steered")
+	check(is_equal_approx((pieces.get_instance_shader_parameter("now_place") as Vector4).x, base.x), "everything else stays")
+	# The partner is missing in the newest guess, but that is not certain.
+	feed.lists = _piece_lists([OWN, ENEMY])
+	feed.set_corrections({}, {OWN: _placed(Vector3(100, -80, 0), Vector3.ZERO, true), FRIEND: _placed(Vector3(200, -94, 0), Vector3.ZERO, false, true)})
+	pieces.update(feed)
+	check(pieces.objects.has(FRIEND) and pieces.objects[FRIEND].node.visible, "a held partner stays")
+	pieces.show_moment(feed, 0.25)
+	check(is_equal_approx(_moved(pieces, FRIEND).x, base.x - 20.0) and _moved(pieces, FRIEND).w == 1.0, "and stands still at its place")
+	feed.set_corrections({}, {})
+	pieces.update(feed)
+	check(not pieces.objects.has(FRIEND) and pieces.objects.size() == 2, "gone for sure: not drawn any more")
+	pieces.free()
 
 
 # ---------------------------------------------------------------- timing

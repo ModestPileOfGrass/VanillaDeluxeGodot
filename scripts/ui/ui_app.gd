@@ -280,7 +280,7 @@ func _process(delta: float) -> void:
 			if stack.is_empty():
 				view.game.set_paused(false)
 		view.step(delta, stack.is_empty() and not _wait_release)
-		var match_now: Dictionary = online_with.link.status().get("game", {}) if online_with else {}
+		var match_now: Dictionary = online_with.link.status().get("game", {}) if online_with and online_with.link else {}
 		if match_now.get("state", "") == "ended":  # the friend left or the connection is lost: say why, never just stop
 			var why: String = match_now.message
 			leave_game()

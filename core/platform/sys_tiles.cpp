@@ -1,5 +1,6 @@
-// The level's tiles around the view, as the game has them now, for scenery that is not made of tiles (host_lists.cpp,
-// scripts/core/hd/render). It only reads the tile pages, so it can be asked at any time, also between previews of run-ahead.
+// The level's tiles around the view, for scenery that is not made of tiles (host_lists.cpp, scripts/core/hd/render).
+// level_tiles: those of the picture that is shown, noted by sys_wide.cpp when it was prepared. So a hit block changes in the
+// same picture in which it jumps, and a preview that is taken back takes its tiles along. Without wide lists: as they are now.
 #include "ov010/slot_player.h"
 #include "platform.h"
 #include "types.h"
@@ -16,7 +17,8 @@ enum { LEVEL = 3, MORE = 256 };   // pixels more than the DS picture on each sid
 
 // out: x and y of the first cell, columns, rows, then one tile number per cell, row by row (0 = nothing there or outside).
 // Returns how many numbers there are, 0 without a level or when they do not fit.
-extern "C" int level_tiles(int32_t *out, int room) {
+extern "C" int wide_level_tiles(int32_t *out, int room);  // sys_wide.cpp, -1 = no lists
+extern "C" int level_tiles_now(int32_t *out, int room) {
     if (gCurrentKind != LEVEL || gTileMapView == NULL || gTilePages[0] == NULL || GetObjectBySlot(gCurrentSlot) == NULL) return 0;
     const s32 slot = gCurrentSlot;
     const s32 left = ((gViewLeft[slot] >> 12) - MORE) >> 4, top = ((gViewTop[slot] >> 12) >> 4) - 1;
@@ -34,4 +36,9 @@ extern "C" int level_tiles(int32_t *out, int room) {
             *o++ = value;
         }
     return 4 + cols * rows;
+}
+
+extern "C" int level_tiles(int32_t *out, int room) {
+    const int n = wide_level_tiles(out, room);
+    return n >= 0 ? n : level_tiles_now(out, room);
 }

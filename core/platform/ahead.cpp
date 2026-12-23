@@ -159,6 +159,8 @@ const Pose *find_pose(const Record &r, uint32_t id, int hint) {
     return nullptr;
 }
 
+int sToGo;
+
 void run_step(uint32_t step, bool shown) {
     LARGE_INTEGER t0, t1;
     if (sConfig.show > 0 || sConfig.back > 0) state_save();
@@ -465,6 +467,7 @@ int ahead_work(int64_t now) {
     const bool may_run = !waits && (!sConfig.remote || (int32_t) (limit - sLive) > 0);
     if ((int32_t) (wanted - sLive) > 0 && may_run) {
         if ((int32_t) (due - sLive) > 1) sStats.late++;
+        sToGo = (int) (wanted - (sLive + 1));
         run_step(sLive + 1, sLive + 1 == wanted);
         did |= AHEAD_DID_RUN;
         if (sLive == wanted) {
@@ -478,6 +481,7 @@ int ahead_work(int64_t now) {
             }
         }
     } else if (sConfig.show > 0 && sLive == wanted && may_run) {
+        sToGo = 0;
         run_step(sLive + 1, true);
         did |= AHEAD_DID_RUN | AHEAD_NEW_PICTURE;
     } else {
@@ -499,6 +503,7 @@ uint32_t ahead_due_step(int64_t now) {
 }
 uint32_t ahead_final_step(void) { return sFinal; }
 uint32_t ahead_live_step(void) { return sLive; }
+int ahead_to_go(void) { return sToGo; }
 int64_t ahead_step_time(uint32_t step) {
     Locked lock;
     return due_time(step);

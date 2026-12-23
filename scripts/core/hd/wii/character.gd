@@ -60,7 +60,7 @@ func values(n: String, at: float) -> void:
 			picture(m, map, now[1], now[2])
 
 
-func picture(material: String, map: int, texture: String, palette := "") -> void:
+func picture(material: String, map, texture: String, palette := "") -> void:
 	for i in model.data.surfaces.size():
 		if model.data.materials[model.data.surfaces[i].material].name != material: continue
 		var s: Dictionary = _swaps.get_or_add(i, {})

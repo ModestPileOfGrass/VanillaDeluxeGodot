@@ -21,11 +21,12 @@ struct Address {
 class Udp {
 public:
     ~Udp() { close(); }
-    bool open(uint16_t port);          // 0 = any
+    bool open(uint16_t port, bool only_v4 = false);          // 0 = any
     void close();
     bool is_open() const { return socket_ != -1; }
     uint16_t port() const { return port_; }
     bool send(const Address &to, const void *data, int size);
+    bool send_any(const Address &to, const void *data, int size);  // also to a group of the home network (upnp.cpp)
     int receive(Address *from, void *out, int room);   // 0 = nothing there
     bool wait(int ms);                 // until something can be received
     static std::vector<Address> own(uint16_t port);    // addresses of this PC in its own network

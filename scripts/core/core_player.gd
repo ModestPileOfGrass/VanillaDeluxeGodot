@@ -237,6 +237,8 @@ func _draw_ahead() -> void:
 		if not core.get_info().running:
 			_crash(core.get_info().error)
 		return
+	if deluxe:
+		deluxe.feed.set_corrections(ahead.steer, ahead.partner)
 	if ahead.fresh:
 		if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 			deluxe.step(core)

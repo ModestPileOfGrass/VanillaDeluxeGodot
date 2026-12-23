@@ -157,6 +157,59 @@ arrive is a guess: with 7 steps 2.3 % of the places were off the line, up to 35 
 Random bytes below all stack pointers before every step (`--poison`) change nothing. After every load all 12 MB were equal (4436 checks
 in one recording, with 880 more loads in between).
 
+## How a partner far away is drawn
+`core/platform/partner_view.h`, display only. The game guesses a partner's buttons until they arrive, so the newest steps can still
+change. Drawing the newest guess shows every correction: at 160 ms ping a jump is seen 80 ms late and pops up by 20 pixels or more.
+
+1. **By distance.** Above 128 DS pixels from the own character a thing is drawn from confirmed steps only (about 110 ms in the past at
+   160 ms ping): nothing is ever corrected there. Below 56 pixels it is drawn in the present, like the own character: what you see
+   is what you hit. In between the delay changes slowly, a thing runs at most 25 % faster or slower for that.
+2. **Catching up.** When a correction changes something that is drawn, the thing goes back to where its new way begins and catches up
+   in about 120 ms: a late jump starts on the ground, with the right pose. Sideways the motion goes on without a break.
+3. **Holding back.** A thing that the guess took away or made, close to a partner, stays (or stays away) until that step is confirmed.
+   Counters and damage too, when a partner is near enough to have a part in it.
+4. The own character always shows the present. A bump by the partner glides instead of jumping.
+
+Measured with `core/tests/partner_test.cpp`: recorded two-player matches replayed through the scheduler, the partner's buttons late
+by half the ping plus 5 ms jitter, 144 pictures per second, against what really happened. "Wild" = the online test's match (60 s, players mostly
+apart). "Hunt" = two players who chase each other (90 s, 37 % of the time within 64 pixels, seen by player 2).
+
+| | Ping | Moves faster than real, per minute | Biggest, pixels per picture | Wrong results per minute | Partner's picture behind | Gap at a hit wrong by |
+|---|---|---|---|---|---|---|
+| Wild, newest guess | 80 | 46 | 15.6 | 0 | 0 ms | 1.7 px |
+| Wild, partner view | 80 | **3** | **2.2** | 0 | 72 ms | 1.6 px |
+| Wild, newest guess | 160 | 73 | 28.3 | 2 | 0 ms | 1.7 px |
+| Wild, partner view | 160 | **2** | **3.6** | **0** | 111 ms | 1.5 px |
+| Wild, newest guess | 220 | 85 | 44.2 | 4 | 0 ms | 9.7 px |
+| Wild, partner view | 220 | **1** | **3.2** | **0** | 141 ms | 5.9 px |
+| Hunt, newest guess | 80 | 45 | 17.0 | 0 | 0 ms | median 0.4, 95 % 2.0 px |
+| Hunt, partner view | 80 | 52 | **2.1** | 0 | 37 ms | median 0.4, 95 % 2.8 px |
+| Hunt, newest guess | 160 | 92 | 32.3 | 0.7 | 0 ms | median 0.4, 95 % 2.0 px |
+| Hunt, partner view | 160 | **31** | **2.0** | **0** | 59 ms | median 0.3, 95 % 3.8 px |
+| Hunt, newest guess | 220 | 121 | 45.0 | 2 | 0 ms | median 0.3, 95 % 2.0 px |
+| Hunt, partner view | 220 | **45** | **2.4** | **0.7** | 78 ms | median 0.4, 95 % 13.2 px |
+
+"Moves faster than real" counts pictures with more than 1 pixel beyond the real speed. With the partner view these are catch-ups of 2 to 4 pixels,
+with the newest guess pops of 15 to 45.
+
+Two real programs against each other (core process, network code, shared memory, `core/ext/tests/test_online.cpp`), simulated line with 75 ms one way,
+5 ms jitter, 2 % loss, 60 s of the wild match: the biggest move beyond the real speed was 22 and 31 pixels with the newest guess, 4 and 5 with the
+partner view (players 1 and 2). The PC was fully busy: the game itself stood still about 70 times per minute there, that is to be repeated on a quiet one.
+
+How it reaches the screen: the core writes every run of every step into `LinkMemory.past` (`core/ext/host/host_partner.cpp`), `link_partner()`
+works out the places for each drawn frame, `CoreRunAhead.partner` gives them to the scene: `move` per object id, `step` for the pose.
+
+What did not help, or has a price:
+- Fading the offset in 35 ms (the old way): the biggest move falls to 4 to 8 pixels, but fast moves happen 2 to 4 times as often.
+- Drawing the partner in the past everywhere: no correction at all, but the gap at a hit is wrong by 13 pixels in the middle and up to
+  31, he would be stomped where he is not. Rejected.
+- In a close fight at 220 ms one hit in twenty shows a gap that is up to 13 pixels wrong while a catch-up runs. The newest guess is better there.
+- A longer catch-up (200 ms) is smoother still, but makes such hits worse. 120 ms is the compromise.
+- Holding back alone makes no difference where the partner is drawn in the past anyway. It does when he is close: 5 wrong results per minute became 0.
+- The view never puts the partner into solid ground more often than the game itself does (176 against 180 pictures, all platforms one can jump through).
+
+Not done yet: sounds that depend on a partner. They still come from the guess when their step is due. They need a second mix in the sound driver.
+
 ## For online play
 The same scheduler takes a partner's buttons at any moment (`ahead_partner`), also in the middle of a step's time, goes back up to 24
 steps and runs again. `ahead_next_stamp()` gives every local change once, with the step it counts for and the time it was read; it is

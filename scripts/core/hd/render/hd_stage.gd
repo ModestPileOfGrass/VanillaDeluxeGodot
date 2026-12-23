@@ -14,6 +14,8 @@ const SHADOW_SHADER := preload("shaders/hd_contact.gdshader")
 
 var _shadows: Array[MeshInstance3D] = []
 var _spots := []                # per shadow: [now, last] as Vector4(x, ground y, half width, strength)
+var _given := []                # per shadow: [now, last] as given, [object id, box]
+var _ground := Callable()
 var _quad := QuadMesh.new()
 var _material := ShaderMaterial.new()
 
@@ -31,9 +33,13 @@ func line_up(camera: Vector3) -> void:
 
 
 ## spots: one Vector4 per character, now: x, y of the feet (y up), half width, 1 = visible. last: the same one step ago.
-func set_shadows(now: PackedVector4Array, last: PackedVector4Array, ground: Callable) -> void:
+## owners: object id for each, 0 = not known (or nothing at all).
+func set_shadows(now: PackedVector4Array, last: PackedVector4Array, ground: Callable, owners := PackedInt64Array()) -> void:
 	_spots.clear()
+	_given.clear()
+	_ground = ground
 	for i in now.size():
+		_given.append([now[i], last[i], owners[i] if i < owners.size() else 0])
 		_spots.append([_spot(now[i], ground), _spot(last[i], ground)])
 	while _shadows.size() < now.size():
 		var m := MeshInstance3D.new()
@@ -46,11 +52,18 @@ func set_shadows(now: PackedVector4Array, last: PackedVector4Array, ground: Call
 		_shadows[i].visible = i < now.size() and (_spots[i][0].w > 0.0 or _spots[i][1].w > 0.0)
 
 
-func show_moment(t: float) -> void:
+func show_moment(t: float, feed: HdFeed = null) -> void:
 	for i in _spots.size():
 		var s: Vector4 = _spots[i][1].lerp(_spots[i][0], t)
 		if _spots[i][0].w <= 0.0 or _spots[i][1].w <= 0.0:
 			s = _spots[i][0]
+		if feed and not feed.moves.is_empty():   # drawn somewhere else than the newest step has it: other ground
+			var g: Vector4 = _given[i][0]
+			var move := feed.move_of(_given[i][2], Rect2(g.x - g.z, g.y - 2.0, g.z * 2.0, 16.0))
+			if move != Vector3.ZERO:
+				var p: Vector4 = _given[i][1].lerp(g, t)
+				s = _spot(Vector4(p.x + move.x, p.y + move.y, p.z, p.w), _ground)
+				_shadows[i].visible = s.w > 0.0
 		# Flat and wide: the ground is seen from the side. In front of all grass, behind the characters.
 		_shadows[i].position = Vector3(s.x, s.y - 1.2, -1.0)
 		_shadows[i].scale = Vector3(s.z * 1.5, 3.4, 1.0)

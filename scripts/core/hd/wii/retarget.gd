@@ -58,6 +58,7 @@ static func world_at(m: Data, c: Clip, f: float) -> Array:
 			for k in 9:
 				if cur[k] != null: v[k / 3][k % 3] = Clip.sample(cur[k], f)
 			s[i] = v[0]; r[i] = v[1]; p[i] = v[2]
+			if cur[3] != null or cur[4] != null or cur[5] != null: q[i] = null
 		var qs = c.quats.get(m.bone_name[i])
 		if qs != null:
 			var g := mini(int(f) * 4, qs.size() - 4)

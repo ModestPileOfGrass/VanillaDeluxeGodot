@@ -5,9 +5,12 @@ extends NetProvider
 
 const Config := preload("res://scripts/net/net_config.gd")
 
+var mail := NetMail.new()
 var _host := false
 var _by_code := false
 var _begun := false
+var _since := 0                 # when joining began, milliseconds
+var log_file := NetLog.new()
 
 
 func id() -> String:
@@ -34,6 +37,8 @@ func _open() -> bool:
 	link.command("name " + NetLink.clean(player_name))
 	for server in Config.stun():
 		link.command("stun " + server)
+	if Config.upnp():
+		link.command("upnp 1")
 	var meet := Config.meeting_server()
 	_by_code = meet != "" and link.command("meet " + meet)
 	state = State.WORKING
@@ -47,8 +52,11 @@ func create_room(values := {}, _public := false) -> void:
 	_host = true
 	settings = values
 	link.command("settings " + JSON.stringify(values))
-	if not link.command("host-code" if _by_code else "host-direct"):
+	var boxed := Config.mailbox() != ""
+	if not link.command("host-mail" if boxed else "host-code" if _by_code else "host-direct"):
 		_fail(link.error())
+	elif boxed:
+		mail.start(link, Config.mailbox(), true)
 	poll()
 
 
@@ -59,10 +67,14 @@ func join(text: String) -> void:
 		return
 	_host = false
 	var by_text := text.begins_with("VD1")
-	if not by_text and not _by_code:
-		_fail("Codes need a meeting server, and none is set. Ask your friend for an invitation text.")
-	elif not link.command(("join-direct " if by_text else "join-code ") + text):
+	var boxed := Config.mailbox() != ""
+	if not by_text and not boxed and not _by_code:
+		_fail("Codes do not work in this version yet. Ask your friend for the invitation text.")
+	elif not link.command(("join-direct " if by_text else "join-mail " if boxed else "join-code ") + text):
 		_fail(link.error())
+	elif boxed:
+		mail.start(link, Config.mailbox(), false, int(link.status().get("room", {}).get("place", -1)))
+	_since = Time.get_ticks_msec()
 	poll()
 
 
@@ -83,6 +95,7 @@ func answer() -> String:
 
 
 func leave() -> void:
+	mail.stop()
 	if state != State.OFF:
 		link.command("leave")
 	state = State.OFF
@@ -107,8 +120,17 @@ func start() -> void:
 func poll() -> void:
 	if state == State.OFF or not link:
 		return
+	if state != State.PLAYING:
+		mail.poll()
+	log_file.take(link.status())
 	var s := link.status()
 	var room: Dictionary = s.get("room", {})
+	if mail.error != "" and mail.error != error and (mail.url == "" or not mail.reached or state == State.WORKING):
+		var final := mail.url == ""
+		if final:
+			leave()
+		_fail(mail.error, not final)
+		return
 	if s.get("error", "") != "" and s.error != error:
 		_fail(s.error, room.get("place", -1) >= 0)
 		return
@@ -134,3 +156,34 @@ func poll() -> void:
 	if state == State.PLAYING and not _begun:
 		_begun = true
 		started.emit()
+
+
+## One sentence about where joining stands, for the waiting page. "" = nothing to say.
+func progress() -> String:
+	if state != State.WORKING or _host:
+		return ""
+	var seconds := (Time.get_ticks_msec() - _since) / 1000.0
+	if seconds < 6.0:
+		return "Connecting..."
+	if seconds < 20.0:
+		return "Still trying, on every way there is. Keep the game open on both PCs."
+	if mail.reached:
+		return "Your friend's game knows that you are knocking. Still trying."
+	if seconds < 60.0:
+		return "Send your friend the answer: it opens the way from the other side."
+	return "No connection yet. Both of you: choose Test My Connection. If one says Difficult, switch on UPnP in that router, or let the other one be the host."
+
+
+## "Test My Connection": needs no friend. The answer comes with connection_test() after some seconds.
+func test_connection() -> bool:
+	if why_not() != "" or not link.command("open"):
+		return false
+	for server in Config.stun():
+		link.command("stun " + server)
+	return link.command("test")
+
+
+## {done, verdict ("good", "likely", "hard", "blocked"), text}. {} = no test was made
+func connection_test() -> Dictionary:
+	log_file.take(link.status())
+	return link.status().get("check", {})

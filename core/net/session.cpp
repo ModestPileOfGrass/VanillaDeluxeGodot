@@ -441,6 +441,7 @@ void Session::take_message(int q, const Message &m, Micros now) {
         case MSG_BYE: {
             std::string why((const char *) m.body.data(), std::min(m.body.size(), (size_t) 200));
             log("%s left: %s", p.name.c_str(), why.c_str());
+            p.said_bye = true;
             p.heard = now - (Micros) config_.lost_after * 1000 - 1;  // gone now, not after the wait
             if (state_ != State::Playing) end(p.name + " left. " + why);
             break;
@@ -513,7 +514,20 @@ void Session::watch(Micros now) {
         state_ = State::Preparing;
         prepare_now_ = true;
     }
-    if (state_ == State::Preparing && config_.local == 0 && !prepare_now_) {
+    if (prepared_ && !ready_sent_ && !hold_start_) {
+        uint8_t b[8];
+        Writer w(b, sizeof b);
+        w.u32(my_digest_);
+        w.u32(my_first_sum_);
+        tell_all(MSG_READY, b, w.at);
+        ready_sent_ = true;
+    }
+    // Before the game somebody who does not answer any more ends it for all
+    if (state_ != State::Playing)
+        for (int q = 0; q < config_.players; q++)
+            if (q != config_.local && peer_[q].heard && now - peer_[q].heard > (Micros) config_.lost_after * 1000)
+                return end(peer_[q].name + " does not answer any more.");
+    if (state_ == State::Preparing && config_.local == 0 && ready_sent_) {
         for (int q = 1; q < config_.players; q++) {
             const Peer &p = peer_[q];
             if (!p.ready) return;
@@ -534,7 +548,8 @@ void Session::watch(Micros now) {
     for (int q = 0; q < config_.players; q++) {
         Peer &p = peer_[q];
         if (q == config_.local || p.gone || now - p.heard < (Micros) config_.lost_after * 1000) continue;
-        if (!config_.go_on_alone) return end(p.name + " is gone.");
+        if (!config_.go_on_alone)
+            return end(p.said_bye ? p.name + " left the game." : "The connection to " + p.name + " is lost. Nothing came for " + std::to_string(config_.lost_after / 1000) + " seconds.");
         if (!host()) {
             // The first of the others decides. If it was the host itself that got lost, all others see that, too.
             bool other = false;
@@ -706,11 +721,7 @@ bool Session::prepare_game(std::unique_lock<std::mutex> &hold) {
     prepare_now_ = false;
     if (!ok) end("The game could not be started with the host's settings.");
     my_first_sum_ = sum;
-    uint8_t b[8];
-    Writer w(b, sizeof b);
-    w.u32(my_digest_);
-    w.u32(sum);
-    if (ok) tell_all(MSG_READY, b, w.at);
+    prepared_ = ok;
     return true;
 }
 
@@ -741,6 +752,10 @@ void Session::take(Outside *out) {
     out->rebuild = rebuild_;
     rebuild_ = false;
 }
+bool Session::wants_work() {
+    std::lock_guard<std::mutex> hold(lock_);
+    return prepare_now_ || rebuild_ || !lines_.events.empty() || lines_.redo_wanted();
+}
 bool Session::real_input(int player, Step s, Input *out) {
     std::lock_guard<std::mutex> hold(lock_);
     if (player >= config_.players || s < 0) return false;
@@ -748,6 +763,10 @@ bool Session::real_input(int player, Step s, Input *out) {
     if (s > lines_.known(player)) return false;
     *out = lines_.log(player)[(size_t) s];
     return true;
+}
+Step Session::known(int player) {
+    std::lock_guard<std::mutex> hold(lock_);
+    return lines_.left(player) ? lines_.solid() : lines_.known(player);
 }
 void Session::ran(Step newest) {
     std::lock_guard<std::mutex> hold(lock_);

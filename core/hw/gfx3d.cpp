@@ -102,11 +102,13 @@ struct List {
     u32 linked;              // number of the list that the prev fields belong to, 0 = none
     u32 number;              // of this list, never used twice
     int pins;                // saved states that need it
+    List *twin;              // see gfx3d_twin_begin
     bool empty() const { return !(v.n | p.n | g.n | t.cam.n | t.mtl.n | t.model.n); }
     void clear(u32 mode) {
         static u32 numbers;
         number = ++numbers;
         linked = 0;
+        twin = nullptr;
         v.n = p.n = g.n = hw_polys = hw_verts = 0;
         // GUESS: the sort bit counts for the list after the swap, as GBATEK says. melonDS uses it for the list before it.
         // Only the first frame after a scene change could show a difference: the game keeps the bits during a scene.
@@ -153,11 +155,31 @@ Regs g_regs;
 int g_extra;
 int g_blended_groups;
 
+List *g_twin, *g_twin_from;  // finished twin of g_build; the list that waits while its twin is built
+
+// Twins are drawn instead of the lists they belong to while this exists
+struct UseTwin {
+    List *shown, *last;
+    explicit UseTwin(bool on) : shown(g_shown), last(g_last) {
+        if (!on || !g_shown || !g_shown->twin) return;
+        g_shown = shown->twin;
+        if (last == shown) g_last = g_shown;
+        else if (last && last->twin) g_last = last->twin;
+    }
+    ~UseTwin() { g_shown = shown, g_last = last; }
+};
+
+bool list_in_use(const List *l) {
+    bool used = l->pins || l == g_build || l == g_shown || l == g_last || l == g_twin || l == g_twin_from;
+    for (int i = 0; i < g_waiting; i++) used |= l == g_wait[i];
+    return used;
+}
+
 List *free_list() {
     for (int k = 0; k < g_list_count; k++) {
         List *l = g_list[k];
-        bool used = l->pins || l == g_build || l == g_shown || l == g_last;
-        for (int i = 0; i < g_waiting; i++) used |= l == g_wait[i];
+        bool used = list_in_use(l);
+        for (int i = 0; i < g_list_count && !used; i++) used = g_list[i]->twin == l && list_in_use(g_list[i]);
         if (!used) return l;
     }
     if (g_list_count == MAX_LISTS) abort();
@@ -570,7 +592,7 @@ void add_polygon(const s32 *vi, int n) {
     }
     if (left) {
         int add = left == n ? left - shared : left;
-        if (l.hw_polys >= MAX_POLYS || l.hw_verts + add > MAX_VERTS) {
+        if (!g_twin_from && (l.hw_polys >= MAX_POLYS || l.hw_verts + add > MAX_VERTS)) {
             l.overflow = true;
             if (!l.t.on) return;
             flags |= PF_EXTRA;
@@ -764,8 +786,11 @@ void write_results() {
 
 // ---------------------------------------------------------------- commands
 void swap_buffers(u32 p) {
+    if (g_twin_from) return;  // a twin ends with gfx3d_twin_end
     Locked lock;
     if (g_waiting == MAX_WAITING) g_waiting--;  // the DS would stop here until the next vertical blank
+    g_build->twin = g_twin;
+    g_twin = nullptr;
     g_wait[g_waiting++] = g_build;
     g_build = nullptr;
     g_build = free_list();
@@ -981,6 +1006,8 @@ void copy_regs() {
 // Screen distance above which a thing is taken as a jump (DS pixels per frame)
 const float JUMP = 32, JUMP_OTHER_TEX = 16;
 
+float g_still_x, g_still_y;  // see gfx3d_view
+
 bool screen_pos(const double *p, float *x, float *y) {
     if (p[3] <= 0) return false;
     *x = (float) (p[0] / p[3] * 128);
@@ -1008,7 +1035,7 @@ void find_screen_pos(List &l) {
 float move_cost(const Group &a, const Group &b) {
     if (a.w <= 0 || b.w <= 0 || a.w > b.w * 2 || b.w > a.w * 2) return 1e9f;
     float d = 0;
-    for (int k = 0; k < 4; k++) d += fabsf(a.sx[k] - b.sx[k]) + fabsf(a.sy[k] - b.sy[k]);
+    for (int k = 0; k < 4; k++) d += fabsf(a.sx[k] + g_still_x - b.sx[k]) + fabsf(a.sy[k] - g_still_y - b.sy[k]);
     return d * 0.25f + 0.5f * fabsf((float) (a.attr >> 16 & 31) - (float) (b.attr >> 16 & 31));
 }
 
@@ -1021,7 +1048,7 @@ bool shape_ok(const List &last, const List &now, const Group &a, const Group &b,
         float ax, ay, bx, by;
         bool pa = screen_pos(dp, &ax, &ay), qa = screen_pos(dq, &bx, &by);
         if (pa != qa) return false;
-        if (pa && (fabsf(ax - bx) > limit * 2 || fabsf(ay - by) > limit * 2)) return false;
+        if (pa && (fabsf(ax + g_still_x - bx) > limit * 2 || fabsf(ay - g_still_y - by) > limit * 2)) return false;
     }
     return true;
 }
@@ -1313,6 +1340,39 @@ extern "C" void gfx3d_vblank(void) {
     if (!g_waiting) write_counts();
 }
 
+static Geo g_twin_state;
+static TrackState g_twin_track;
+
+extern "C" void gfx3d_twin_begin(void) {
+    if (!g_build) gfx3d_reset();
+    if (g_twin_from) return;
+    Locked lock;
+    g_twin = nullptr;
+    g_twin_state = g;
+    g_twin_track = g_track;
+    List *t = free_list();
+    t->clear(0);
+    const u32 number = t->number;
+    copy_list(*t, *g_build);
+    t->number = number, t->linked = 0, t->twin = nullptr, t->pins = 0;
+    g_twin_from = g_build;
+    g_build = t;
+}
+
+extern "C" void gfx3d_twin_end(void) {
+    if (!g_twin_from) return;
+    {
+        Locked lock;
+        g_twin = g_build;
+        g_build = g_twin_from;
+        g_twin_from = nullptr;
+        g = g_twin_state;
+        g_track = g_twin_track;
+        g.results_dirty = true;
+    }
+    write_results();
+}
+
 extern "C" int gfx3d_is_new_frame(void) { return g_new_frame; }
 
 extern "C" int gfx3d_set_extra(int extra) { return g_extra = imax(0, imin(extra, GFX3D_MAX_EXTRA)); }
@@ -1326,12 +1386,15 @@ extern "C" void gfx3d_render_view(uint32_t *out, const gfx3d_view *view) {
     if (!(v.blend >= 0)) v.blend = 0;
     if (v.blend > 1 || !g_new_frame) v.blend = 1;
     if (!v.stride) v.stride = (256 + 2 * v.extra) * v.scale;
+    g_still_x = v.still_x, g_still_y = v.still_y;
+    UseTwin use(v.twin != 0);
     if (v.blend < 1 && g_shown->linked != g_last->number) link_frames(*g_last, *g_shown);
     render(out, v);
 }
 
 extern "C" void gfx3d_render(uint32_t *out, int scale) {
-    gfx3d_view v = {scale, g_extra, 1, 0};
+    gfx3d_view v = {};
+    v.scale = scale, v.extra = g_extra, v.blend = 1;
     gfx3d_render_view(out, &v);
 }
 

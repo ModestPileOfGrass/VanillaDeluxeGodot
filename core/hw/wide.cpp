@@ -25,7 +25,7 @@ typedef int32_t s32;
 typedef int64_t s64;
 typedef uint64_t u64;
 
-int wide_wanted = 0, wide_skip_pass = 0;
+int wide_wanted = 0, wide_skip_pass = 0, wide_shown = 1;
 int wide_check, wide_check_cells, wide_check_bad, wide_check_filled;
 uint64_t wide_clocks[4];
 
@@ -121,8 +121,8 @@ u64 stir(u64 h, const u8 *p, size_t size) {
 // ---------------------------------------------------------------- capture
 void read_layers(Frame &f, const Frame *last, const WideSide *side) {
     WideFrame &p = f.pub;
-    u64 palettes = stir(1, hw_pal, 0x200);
-    palettes = stir(palettes, hw_vram + 0x880000, 0x18000);
+    u64 palettes = 1;
+    if (wide_shown) palettes = stir(stir(palettes, hw_pal, 0x200), hw_vram + 0x880000, 0x18000);
     for (int n = 0; n < 4; n++) {
         const Gfx2dBg &b = f.l.bg[n];
         WideLayer &o = p.layer[n];
@@ -160,6 +160,9 @@ void read_layers(Frame &f, const Frame *last, const WideSide *side) {
         }
         o.x = k.line[0][0], o.y = k.line[1][0], o.prev_x = k.line[2][0], o.prev_y = k.line[3][0];
 
+        k.w = b.w, k.h = b.h, k.y0 = 0, k.whole = true;
+        if (!wide_shown) continue;
+
         const u32 d = f.l.dispcnt;
         const u32 map = (d >> 27 & 7) << 16, chr = (d >> 24 & 7) << 16;
         u64 v = palettes ^ b.cnt;
@@ -173,7 +176,6 @@ void read_layers(Frame &f, const Frame *last, const WideSide *side) {
         o.version = (u32) (v ^ v >> 32);
         if (b.kind == GFX2D_BG_3D) continue;
 
-        k.w = b.w, k.h = b.h, k.y0 = 0, k.whole = true;
         if (b.scroll_only) {
             int lo = 0x7fffffff, hi = -0x7fffffff;
             for (int y = 0; y < LINES; y++) {
@@ -195,7 +197,9 @@ void read_camera(Frame &f, const Frame *last, const WideSide *side) {
     f.still_x = f.still_y = 0;
     if (!side) return;
     c = side->camera;
-    if (!(p.flags & WIDE_WIDEN)) c.room_left = c.room_right = 0;
+    if (!(p.flags & WIDE_WIDEN)) c.room_left = c.room_right = 0, c.free_left = c.free_right = 0;
+    else if (!c.free_left && !c.free_right) c.free_left = c.room_left * ONE, c.free_right = c.room_right * ONE;
+    c.prev_free_left = c.free_left, c.prev_free_right = c.free_right;
     if (c.zoom <= 0) c.zoom = ONE;
     c.prev_x = c.x, c.prev_y = c.y, c.prev_zoom = c.zoom;
     if (!last || p.flags & WIDE_CUT || !(p.flags & WIDE_LEVEL) || !(last->pub.flags & WIDE_LEVEL)) return;
@@ -209,6 +213,7 @@ void read_camera(Frame &f, const Frame *last, const WideSide *side) {
         return;
     }
     c.prev_x = c.x - dx, c.prev_y = c.y - dy, c.prev_zoom = q.zoom;
+    c.prev_free_left = q.free_left, c.prev_free_right = q.free_right;
     if (dx || dy || c.prev_zoom != c.zoom) f.moves = true;
     // The hardware works with whole pixels
     f.still_x = (c.prev_x >> 12) - (c.x >> 12), f.still_y = (c.prev_y >> 12) - (c.y >> 12);
@@ -235,14 +240,14 @@ void read_sprites(Frame &f, const Frame *last, const WideSide *side) {
         WideSprite &s = p.sprite[i];
         memset(&s, 0, sizeof s);
         f.spr_first[i] = at;
-        gfx2d_obj_pixels(&f.l, i, f.spr_px.p + at, o.w);
+        if (wide_shown) gfx2d_obj_pixels(&f.l, i, f.spr_px.p + at, o.w);
         at += o.w * o.h;
         const bool screen = !level || (side && side->spr_screen[o.slot]);
         s.flags = (screen ? WIDE_SPR_SCREEN : 0) | (o.affine ? WIDE_SPR_AFFINE : 0) | (o.hflip ? WIDE_SPR_HFLIP : 0) | (o.vflip ? WIDE_SPR_VFLIP : 0) |
                   (o.mode == GFX2D_OBJ_BLEND || o.mode == GFX2D_OBJ_BITMAP ? WIDE_SPR_BLEND : 0) | (o.mode == GFX2D_OBJ_WINDOW ? WIDE_SPR_WINDOW : 0);
         s.w = o.w, s.h = o.h, s.box_w = o.box_w, s.box_h = o.box_h, s.priority = o.priority, s.palette = o.palette, s.alpha = o.alpha, s.slot = o.slot;
         s.tile = o.attr[2] & 1023;
-        s.picture = gfx2d_obj_key(&f.l, i);
+        s.picture = wide_shown ? gfx2d_obj_key(&f.l, i) : 0;
         s.pa = s.prev_pa = o.pa, s.pb = s.prev_pb = o.pb, s.pc = s.prev_pc = o.pc, s.pd = s.prev_pd = o.pd;
         if (side) s.id = side->spr_id[o.slot], s.object = side->spr_object[o.slot], s.kind = side->spr_kind[o.slot], s.part = side->spr_part[o.slot];
         s.x = gfx2d_wrap_x(o.x9, o.box_w, WIDE_MAX_EXTRA) * ONE, s.y = o.y * ONE;
@@ -512,16 +517,16 @@ struct Place {
     int clip_l, clip_r;  // DS pixels that show something
 };
 
-Place place_view(int width, int room_l, int room_r) {
+Place place_view(int width, double room_l, double room_r) {
     Place p;
     const int total = width - 256;
     p.centre = total / 2;
     if (room_l + room_r < total) {
-        const int pad = (total - room_l - room_r) / 2;
+        const int pad = (int) ((total - room_l - room_r) / 2);
         p.origin = pad + room_l;
-        p.clip_l = pad, p.clip_r = pad + room_l + 256 + room_r;
+        p.clip_l = pad, p.clip_r = (int) (pad + room_l + 256 + room_r);
     } else {
-        p.origin = clamp(p.centre, total - room_r, room_l);
+        p.origin = fmin(fmax(p.centre, total - room_r), room_l);
         p.clip_l = 0, p.clip_r = width;
     }
     return p;
@@ -529,14 +534,8 @@ Place place_view(int width, int room_l, int room_r) {
 
 Place place_now(const Frame &f, int width, double t, bool smooth) {
     const WideCamera &c = f.pub.camera;
-    Place b = place_view(width, c.room_left, c.room_right);
-    const Frame *last = g_have_last && !(f.pub.flags & WIDE_CUT) ? g_last : nullptr;
-    if (last && (last->pub.camera.room_left != c.room_left || last->pub.camera.room_right != c.room_right)) {
-        Place a = place_view(width, last->pub.camera.room_left, last->pub.camera.room_right);
-        b.origin = mix(a.origin, b.origin, t);
-        if (!smooth) b.origin = iround(b.origin);
-    }
-    return b;
+    if (!smooth) return place_view(width, c.room_left, c.room_right);
+    return place_view(width, mix(c.prev_free_left, c.free_left, t) / ONE, mix(c.prev_free_right, c.free_right, t) / ONE);
 }
 
 struct Row {

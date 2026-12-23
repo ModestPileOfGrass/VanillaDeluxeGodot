@@ -1,8 +1,28 @@
 // See hub.h
 #include "hub.h"
+#include <stdarg.h>
+#include <stdio.h>
 #include <algorithm>
 
 namespace net {
+
+namespace {
+// How a way is called in the log: what it is, not where it leads
+const char *kind_of(const Address &a) { return a.home() ? "home network" : a.v4() ? "internet, IPv4" : "internet, IPv6"; }
+}
+
+void Hub::note(const char *format, ...) {
+    char t[240];
+    va_list v;
+    va_start(v, format);
+    vsnprintf(t, sizeof t, format, v);
+    va_end(v);
+    if (notes.size() < 400) notes.push_back(t);
+}
+
+void Hub::add_outside(const Address &a) {
+    if (a.ok() && !a.home() && seen_.size() < 6 && std::find(seen_.begin(), seen_.end(), a) == seen_.end()) seen_.push_back(a);
+}
 
 void Hub::room(const uint8_t key[32], int own_place) {
     memcpy(key_, key, 32);
@@ -23,7 +43,10 @@ void Hub::add_address(int place, const Address &a) {
     add_player(place);
     if (place < 0 || place >= MAX_PLAYERS || !peer_[place].on || !a.ok()) return;
     auto &t = peer_[place].tries;
-    if (t.size() < 12 && std::find(t.begin(), t.end(), a) == t.end()) t.push_back(a);
+    if (t.size() < 12 && std::find(t.begin(), t.end(), a) == t.end()) {
+        t.push_back(a);
+        note("player %d: address %d (%s)", place + 1, (int) t.size(), kind_of(a));
+    }
 }
 void Hub::relay(const Address &server, const uint8_t tag[8], bool create) {
     relay_ = server;
@@ -36,15 +59,19 @@ void Hub::relay(const Address &server, const uint8_t tag[8], bool create) {
     relay_sent_ = 0;
 }
 void Hub::ask_outside(const Address &server) {
-    if (stun_.size() < 6) stun_.push_back(server);
-    if (!stun_id_[0]) random_bytes(stun_id_, 12), stun_id_[0] |= 1;
+    for (auto &o : stun_) if (o.server == server) return;
+    if (stun_.size() >= 6) return;
+    Outside o;
+    o.server = server;
+    random_bytes(o.id, 12);
+    stun_.push_back(o);
 }
 
 // ---------------------------------------------------------------- sending
 void Hub::raw(const Address &to, const uint8_t *data, int size, Micros now) {
     const BadNetSettings &b = bad.set;
     if (b.delay_ms <= 0 && b.jitter_ms <= 0 && b.loss <= 0 && b.burst <= 0 && b.break_every_s <= 0 && b.copies <= 0) {
-        udp_.send(to, data, size);
+        out(to, data, size);
         return;
     }
     size_t i = 0;
@@ -116,6 +143,8 @@ void Hub::choose(HubPeer &p, Micros now) {
         if ((int) i == p.best) cost = cost * 0.85 - 3000;       // stay unless another one is clearly better
         if (cost < best_cost) best_cost = cost, best = (int) i;
     }
+    if (p.best >= 0 && best >= 0 && best != p.best && p.told)
+        note("another way: %s", p.ways[(size_t) best].relay ? "relay" : kind_of(p.ways[(size_t) best].to));
     p.best = best;
 }
 
@@ -185,7 +214,9 @@ void Hub::arrived(const Address &from, const uint8_t *d, int size, Micros now, i
     // STUN answer (RFC 8489)
     if (d[0] == 1 && d[1] == 1 && size >= 20 && !stun_.empty()) {
         static const uint8_t cookie[4] = {0x21, 0x12, 0xa4, 0x42};
-        if (memcmp(d + 4, cookie, 4) || memcmp(d + 8, stun_id_, 12)) return;
+        Outside *of = nullptr;
+        for (auto &o : stun_) if (!memcmp(d + 8, o.id, 12) && o.server == from) of = &o;
+        if (memcmp(d + 4, cookie, 4) || !of) return;
         const int end = std::min(size, 20 + (d[2] << 8 | d[3]));
         for (int at = 20; at + 4 <= end;) {
             const int type = d[at] << 8 | d[at + 1], n = d[at + 2] << 8 | d[at + 3];
@@ -197,8 +228,10 @@ void Hub::arrived(const Address &from, const uint8_t *d, int size, Micros now, i
                 if (v[1] == 1) {
                     a.ip[10] = a.ip[11] = 0xff;
                     for (int i = 0; i < 4; i++) a.ip[12 + i] = v[4 + i] ^ cookie[i];
-                } else for (int i = 0; i < 16; i++) a.ip[i] = v[4 + i] ^ (i < 4 ? cookie[i] : stun_id_[i - 4]);
-                if (a.ok() && seen_.size() < 6 && std::find(seen_.begin(), seen_.end(), a) == seen_.end()) seen_.push_back(a);
+                } else for (int i = 0; i < 16; i++) a.ip[i] = v[4 + i] ^ (i < 4 ? cookie[i] : of->id[i - 4]);
+                if (!of->seen.port) note("server %d says how this PC looks from outside (%s)", (int) (of - stun_.data()) + 1, a.v4() ? "IPv4" : "IPv6");
+                of->seen = a;
+                add_outside(a);
             }
             at += 4 + (n + 3) / 4 * 4;
         }
@@ -259,20 +292,22 @@ int Hub::take(int kind, int *peer, uint8_t *out, int room, Micros *arrived) {
 
 void Hub::tick(Micros now) {
     BadNet::Packet late;
-    while (bad.take(now, &late)) udp_.send(bad_to_[(size_t) late.to], late.data.data(), (int) late.data.size());
+    while (bad.take(now, &late)) out(bad_to_[(size_t) late.to], late.data.data(), (int) late.data.size());
     uint8_t data[2048];
     Address from;
     for (int i = 0; i < 500; i++) {
-        const int n = udp_.receive(&from, data, sizeof data);
+        const int n = (wire ? wire->receive(&from, data, sizeof data) : udp_.receive(&from, data, sizeof data));
         if (!n) break;
         arrived(from, data, n, now, -1);
     }
-    // How do we look from outside?
-    if (!stun_.empty() && seen_.empty() && now - stun_sent_ > 400000) {
-        stun_sent_ = now;
+    // How do we look from outside? Asked again every 20 seconds, which also keeps the router's opening alive.
+    for (auto &o : stun_) {
+        if (o.asked && now - o.asked < (o.seen.port ? 20000000 : o.times < 8 ? 400000 : 5000000)) continue;
+        o.asked = now;
+        if (++o.times == 8 && !o.seen.port) note("server %d does not answer", (int) (&o - stun_.data()) + 1);
         uint8_t q[20] = {0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42};
-        memcpy(q + 8, stun_id_, 12);
-        for (auto &s : stun_) udp_.send(s, q, 20);
+        memcpy(q + 8, o.id, 12);
+        out(o.server, q, 20);
     }
     // The meeting server hears from us often until it answers, then every 5 seconds.
     if (has_relay_ && now - relay_sent_ > (joined_ ? 5000000 : 300000)) {
@@ -309,7 +344,28 @@ void Hub::tick(Micros now) {
                 to_way(k, w, h, HELLO_SIZE, now);
             }
         }
+        // Some routers give every friend another port, often the next one: knock on the neighbours, too.
+        if (!ready && !relay_only_ && now - p.first > 3000000 && now - p.last_near > 300000) {
+            p.last_near = now;
+            uint8_t h[HELLO_SIZE];
+            p.secure.hello(h);
+            for (auto &a : p.tries)
+                for (const int by : {1, 2, 3, -1}) {
+                    Address n = a;
+                    n.port = (uint16_t) (a.port + by);
+                    if (!a.home() && a.v4() && n.ok()) raw(n, h, HELLO_SIZE, now);
+                }
+        }
         if (!ready) continue;
+        if (!p.told && p.best >= 0) {
+            p.told = true;
+            const auto &w = p.ways[(size_t) p.best];
+            size_t which = 0;
+            while (which < p.tries.size() && !(p.tries[which] == w.to)) which++;
+            if (w.relay) note("player %d: connected through the relay after %.1f s", k + 1, (now - p.first) / 1e6);
+            else note("player %d: connected after %.1f s, %s, %s", k + 1, (now - p.first) / 1e6, kind_of(w.to),
+                      which < p.tries.size() ? "one of the known addresses" : "an address that was not in the list");
+        }
         // Late ways: addresses that did not answer in the first moment get more chances while the game already runs.
         if (now - p.last_hello > (now - p.first < 20000000 ? 250000 : 3000000)) {
             p.last_hello = now;

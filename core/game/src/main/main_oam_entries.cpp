@@ -24,6 +24,12 @@
 #include "main/second_startup_screen.h"
 #include "fixed12.h"
 
+// PORT: wide picture (core/platform/sys_wide.cpp). Both are 0 except while it is drawn.
+extern "C" s32 wide_cull_left, wide_cull_right;
+extern "C" void wide_level_sprites(int begin);
+#define WIDE_LEFT (((s64) wide_cull_left * gInverseZoomX) >> 24)
+#define WIDE_RIGHT (((s64) wide_cull_right * gInverseZoomX) >> 24)
+
 u8 gMatrixFlipBits[4] = {0, 1, 2, 3};
 
 void ResetOamBuffers(void) {
@@ -172,6 +178,7 @@ BOOL AddMainOamEntriesWithScale(OamSourceEntry *entries, s32 anchorColumn, s32 a
     MtxFx22 matrix;
     s32 absElementX;
     u16 flipBits;
+    wide_level_sprites(0);  // PORT
     MTX_Identity22_(&matrix);
     if (scale != NULL) {
         matrix.mElements[0] = FX_Div(matrix.mElements[0], scale->mX);
@@ -217,6 +224,7 @@ void AddMainOamEntriesScrolled(OamSourceEntry *entries, s32 anchorColumn, s32 an
     u16 flipBits;
     s32 currentSlot = gCurrentSlot;
 
+    wide_level_sprites(1);  // PORT
     if ((u8) (gTransitionModelSlotBits & (1 << currentSlot))) {
         if ((flags & 0x30) < 0x10) {
             flags &= ~0x30;
@@ -312,7 +320,7 @@ BOOL AddMainOamEntriesUnscaled(OamSourceEntry *entries, s32 anchorColumn, s32 an
             } else {
                 x = anchorColumn + entryX;
             }
-            if (x >= -gEntrySizes[sizeIndex].mWidth && x < 256) {
+            if (x >= -gEntrySizes[sizeIndex].mWidth - WIDE_LEFT && x < 256 + WIDE_RIGHT) {  // PORT
                 if (flipY != 0) {
                     y = anchorRow - entries->mYSigned - gEntrySizes[sizeIndex].mHeight;
                 } else {
@@ -412,7 +420,7 @@ BOOL AddMainOamEntriesWithMatrix(OamSourceEntry *entries, s32 anchorColumn, s32 
                 s32 halfWidth = entryWidth / 2;
                 x = anchorColumn + (s32) ((((s64) inverseScale.mX * (entryX + halfWidth)) + 0x800) >> 12) - halfWidth;
             }
-            if (x >= -entryWidth && x < 256) {
+            if (x >= -entryWidth - WIDE_LEFT && x < 256 + WIDE_RIGHT) {  // PORT
                 if (flags & 2) {
                     s32 halfHeight = entryHeight / 2;
                     y = anchorRow - (s32) ((((s64) inverseScale.mY * (entries->mYSigned + halfHeight)) + 0x800) >> 12) -
@@ -552,7 +560,7 @@ BOOL AddMainOamEntriesRotatedScaled(OamSourceEntry *sourceEntry, s32 offsetX, s3
             x += offsetX;
             y -= height;
             y += offsetY;
-            if (x >= -width * 2 && x < 256 && y >= -height * 2 && y < 192) {
+            if (x >= -width * 2 - WIDE_LEFT && x < 256 + WIDE_RIGHT && y >= -height * 2 && y < 192) {
                 outputEntry.mUnk_00 = (sourceEntry->mUnk_00 & 0xc000fc00) | 0x300;
                 outputEntry.mTileBits = sourceEntry->mTileBits & ~TILE_BITS_PALETTE_MASK;
                 outputEntry.mX = x;

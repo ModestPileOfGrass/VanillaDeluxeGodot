@@ -17,13 +17,48 @@ var _pictures := {}             # texture key -> ImageTexture
 var _materials := {}
 
 
+## Every object of the game has a mesh of its own, so a correction can move it (HdFeed.moves). This node has the rest.
+class Thing:
+	var node: MeshInstance3D
+	var seen := false           # in the newest step
+	var place := Vector3.ZERO   # of the object when it was last seen
+	var known := false          # is that place known?
+	var now := Vector3.ZERO     # offsets of that step, for a thing that is held
+	var last := Vector3.ZERO
+
+var objects := {}               # object id -> Thing
+var _free: Array[MeshInstance3D] = []
+
+
 func _init() -> void:
-	mesh = ArrayMesh.new()
-	custom_aabb = AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))   # never culled as a whole
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # they have a soft one on the ground, see HdStage
+	_prepare(self)
 	_format = Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV \
 		| Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_FORMAT_INDEX \
 		| RenderingServer.ARRAY_FLAG_FORMAT_CURRENT_VERSION
+
+
+static func _prepare(node: MeshInstance3D) -> void:
+	node.mesh = ArrayMesh.new()
+	node.custom_aabb = AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))   # never culled as a whole
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # they have a soft one on the ground, see HdStage
+
+
+func _thing(id: int) -> Thing:
+	var t: Thing = objects.get(id)
+	if t == null:
+		t = Thing.new()
+		if _free.is_empty():
+			t.node = MeshInstance3D.new()
+			_prepare(t.node)
+			add_child(t.node)
+		else:
+			t.node = _free.pop_back()
+			t.node.visible = true
+		objects[id] = t
+	if not t.seen:
+		t.seen = true
+		RenderingServer.mesh_clear(t.node.mesh.get_rid())
+	return t
 
 
 func update(feed: HdFeed) -> void:
@@ -31,8 +66,9 @@ func update(feed: HdFeed) -> void:
 	if not l.has("d3_batch"):
 		return
 	_take_pictures(l)
-	var rid := mesh.get_rid()
-	RenderingServer.mesh_clear(rid)
+	RenderingServer.mesh_clear(mesh.get_rid())
+	for t: Thing in objects.values():
+		t.seen = false
 	pieces = 0
 	var b: PackedInt32Array = l.d3_batch
 	var f: PackedFloat32Array = l.d3_batch_f
@@ -48,13 +84,25 @@ func update(feed: HdFeed) -> void:
 		var look := b[o + HdFeed.Batch.LOOK]
 		var index := b[o + HdFeed.Batch.INDEX]
 		var indices := b[o + HdFeed.Batch.INDICES]
-		RenderingServer.mesh_add_surface(rid, {
+		var id := b[o + HdFeed.Batch.OBJECT]
+		RenderingServer.mesh_add_surface((_thing(id).node.mesh if id != 0 else mesh).get_rid(), {
 			"primitive": Mesh.PRIMITIVE_TRIANGLES, "format": _format, "vertex_count": vertices, "index_count": indices,
 			"vertex_data": l.d3_place.slice(place, place + vertices * 16),
 			"attribute_data": l.d3_look.slice(look, look + vertices * 24),
 			"index_data": l.d3_index.slice(index, index + indices * 2),
 			"aabb": custom_aabb, "material": _material(l, b, o).get_rid()})
 		pieces += 1
+	for id: int in objects.keys():
+		var t: Thing = objects[id]
+		if t.seen:
+			t.now = feed.piece_offset(false)
+			t.last = feed.piece_offset(true)
+			t.known = feed.others.has(id)
+			t.place = feed.others.get(id, Vector3.ZERO)
+		elif not (t.known and feed.held.has(id)):   # gone for sure
+			t.node.visible = false
+			_free.append(t.node)
+			objects.erase(id)
 
 
 ## Every drawn frame. t: moment between the last step (0) and this one (1).
@@ -63,6 +111,17 @@ func show_moment(feed: HdFeed, t: float) -> void:
 	var last := feed.piece_offset(true)
 	set_instance_shader_parameter("now_place", Vector4(now.x, now.y, now.z, t))
 	set_instance_shader_parameter("last_place", Vector4(last.x, last.y, last.z, 0.0))
+	for id: int in objects:
+		var thing: Thing = objects[id]
+		var move: Vector3 = feed.moves.get(id, Vector3.ZERO)
+		var a := thing.now
+		var b := thing.last
+		var moment := t
+		if not thing.seen:   # held: its last picture stands still at the place the view gives
+			move = feed.held.get(id, thing.place) - thing.place
+			moment = 1.0
+		thing.node.set_instance_shader_parameter("now_place", Vector4(a.x + move.x, a.y + move.y, a.z, moment))
+		thing.node.set_instance_shader_parameter("last_place", Vector4(b.x + move.x, b.y + move.y, b.z, 0.0))
 
 
 ## A square of one tile that lies on the tile grid: the game draws ? blocks, bricks and coins like this.
@@ -109,5 +168,8 @@ func _material(l: Dictionary, b: PackedInt32Array, o: int) -> ShaderMaterial:
 
 func forget() -> void:
 	mesh.clear_surfaces()
+	for t: Thing in objects.values():
+		t.node.queue_free()
+	objects.clear()
 	_pictures.clear()
 	_materials.clear()

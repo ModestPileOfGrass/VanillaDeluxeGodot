@@ -17,6 +17,7 @@
 #include "itcm/irq_wake.h"
 #include "fixed_vector_math_3.h"
 #include "main/slot_players.h"
+extern "C" s32 wide_cull_left, wide_cull_right;  // PORT: 0 except while the wide picture is drawn
 #include "main/second_startup_screen.h"
 
 PlaneVector ComputeRotatedPair(s32 vectorX, s32 vectorY, s16 angle) {
@@ -153,8 +154,8 @@ BOOL IsBoundsOutsideViewPlain(const Vector *position, const BoundsRect *boundsRe
     s32 px = position->x + boundsRect->mOffsetX;
     s32 py = position->y + boundsRect->mOffsetY;
     Vector halfSize(boundsRect->mHalfWidth, boundsRect->mHalfHeight, 0);
-    Vector viewOffset(px - halfSize.x - gViewLeft[slotIndex], -(py + halfSize.y + gViewTop[slotIndex]), 0);
-    if ((viewOffset.x + halfSize.x * 2) > (u32) (gViewWidth[slotIndex] + halfSize.x * 2)) {
+    Vector viewOffset(px - halfSize.x - (gViewLeft[slotIndex] - wide_cull_left), -(py + halfSize.y + gViewTop[slotIndex]), 0);
+    if ((viewOffset.x + halfSize.x * 2) > (u32) (gViewWidth[slotIndex] + wide_cull_left + wide_cull_right + halfSize.x * 2)) {  // PORT
         return TRUE;
     }
     return (viewOffset.y + halfSize.y * 2) > (u32) (gViewHeight[slotIndex] + halfSize.y * 2);
@@ -165,8 +166,8 @@ BOOL IsBoundsOutsideViewWrapped(const Vector *position, const BoundsRect *bounds
     u32 x;
     Vector z(0, 0, 0);
     Vector halfSize(boundsRect->mHalfWidth, boundsRect->mHalfHeight, 0);
-    s32 viewLeft = gViewLeft[slotIndex];
-    s32 paddedViewWidth = gViewWidth[slotIndex] + halfSize.x * 2;
+    s32 viewLeft = gViewLeft[slotIndex] - wide_cull_left;  // PORT
+    s32 paddedViewWidth = gViewWidth[slotIndex] + wide_cull_left + wide_cull_right + halfSize.x * 2;  // PORT
     x = position->x + boundsRect->mOffsetX - halfSize.x;
     x &= gWrapMask;
     x -= gWrapMask + 1;

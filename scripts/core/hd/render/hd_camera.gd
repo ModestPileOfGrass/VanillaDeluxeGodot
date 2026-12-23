@@ -37,6 +37,6 @@ func follow(feed: HdFeed, t: float, window: Vector2) -> void:
 	var zoom := lerpf(feed.last_zoom, feed.zoom, t)
 	var corner := feed.last_camera.lerp(feed.camera, t)
 	var width := minf(DS.y * window.x / maxf(window.y, 1.0), MAX_WIDTH)
-	var middle := Vector2(wide_left(width, feed.room) + width * 0.5, DS.y * 0.5) * zoom
+	var middle := Vector2(wide_left(width, feed.last_room.lerp(feed.room, t)) + width * 0.5, DS.y * 0.5) * zoom
 	position = Vector3(corner.x + middle.x, -(corner.y + middle.y), distance_for(DS.y * zoom))
 	near = position.z - NEAR_ROOM   # the shadow maps begin here, so nothing of them is wasted on empty air
