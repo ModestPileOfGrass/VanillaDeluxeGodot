@@ -101,7 +101,7 @@ All addresses of a player are tried at the same time: home network, IPv6, and th
 | The same, with a relay | the meeting server `core/net/relay`, on any small server with a public UDP port. It also relays |
 | YouGame | see [YOUGAME.md](YOUGAME.md) |
 
-The game asks the own router to let it through (UPnP) and takes that back afterwards. It asks one public STUN server (Google's) how the PC looks from outside, only when somebody opens a room or tests the connection. Everything is set in `scripts/net/online.cfg`.
+The game asks the own router to let it through (UPnP) and takes that back afterwards. It asks two public STUN servers (Google's and Cloudflare's) how the PC looks from outside, only when somebody opens a room or tests the connection. Everything is set in `scripts/net/online.cfg`.
 
 **What fails without a relay:** two routers that both open another door for every friend, without IPv6 and without UPnP on either side. For that pair there is no direct way.
 

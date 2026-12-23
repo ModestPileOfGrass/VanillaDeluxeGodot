@@ -25,6 +25,10 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float) -> void:
 	sky(s)
 	for l in look.get_at("background", []): _fill(l, width)
 	more(width)
+	for key in _kept.keys():   # the copies stand in the scene, the patterns nowhere
+		if _kept[key] is Node:
+			_kept[key].free()
+			_kept.erase(key)
 
 
 func sky(_parent: Node3D) -> void: pass

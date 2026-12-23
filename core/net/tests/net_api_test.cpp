@@ -24,7 +24,7 @@ static int prepare(const char *settings) {
     CoopSession s = {COOP_VERSUS, 2, sHost ? 0 : 1, COOP_START_VERSUS, 1, 0, {}};
     return coop_start(&s);
 }
-static void run(const uint32_t pad[4], int, int) {
+static void run(const uint32_t pad[4], const int *, const int *) {
     CoopPad p[COOP_MAX_PLAYERS];
     for (int i = 0; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) pad[i], -1, -1};
     coop_step(p);

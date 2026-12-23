@@ -9,11 +9,9 @@
 #include "net_host.h"
 #include "host_save.h"
 
-static void run(const uint32_t pad[4], int touch_x, int touch_y) {
+static void run(const uint32_t pad[4], const int touch_x[4], const int touch_y[4]) {
     CoopPad p[COOP_MAX_PLAYERS];
-    for (int i = 0; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) pad[i], -1, -1};
-    p[0].touch_x = (int16_t) touch_x;
-    p[0].touch_y = (int16_t) touch_y;
+    for (int i = 0; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) pad[i], (int16_t) touch_x[i], (int16_t) touch_y[i]};
     coop_step(p);
 }
 

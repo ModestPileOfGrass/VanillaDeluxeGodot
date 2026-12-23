@@ -94,6 +94,8 @@ int state_scene(void);               // the game's number of the running scene (
 int state_turn(void);                // finished turns of the main loop
 void state_set_turn(int turn);       // tests: makes up for loading time, which a PC does not need
 void state_set_level_random(uint32_t shared, uint32_t particle);
+extern const int32_t *hw_test_seq;
+void state_set_randoms(const uint32_t *five);  // random .. random_particle of state_columns
 // One value per column of kStateColumns. player = 0 when the player does not exist (its columns are then not filled).
 typedef enum { STATE_DEC, STATE_HEX, STATE_HEX8, STATE_FUNC } StateFormat;
 typedef struct StateColumn {

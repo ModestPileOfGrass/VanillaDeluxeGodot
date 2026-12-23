@@ -35,10 +35,14 @@ static var _shaders := {}         # code -> Shader
 
 
 ## source: something with clips() and clip(name, parts), such as a brres.gd. Later ones do not replace names of earlier ones.
+## The files can keep the pictures of a clip in one archive (the eyes blink) and its movement in another one.
+var _moves := {}
+
 func add_clips(source: RefCounted) -> void:
 	var all: Dictionary = source.clips()
 	for n in all:
 		if not parts.has(n): parts[n] = [source, all[n]]
+		elif all[n] is Dictionary and all[n].has("FSKA") and not parts[n][1].has("FSKA"): _moves[n] = [source, all[n]]
 
 
 ## A clip that was made elsewhere, for example carried over from the DS model.
@@ -58,6 +62,10 @@ func clip(n: String) -> Clip:
 	if not _clips.has(n):
 		if not parts.has(n): return null
 		_clips[n] = parts[n][0].clip(n, parts[n][1])
+		if _moves.has(n):
+			var m: Clip = _moves[n][0].clip(n, _moves[n][1])
+			_clips[n].bones = m.bones; _clips[n].quats = m.quats
+			_clips[n].frames = m.frames; _clips[n].loop = m.loop
 	return _clips[n]
 
 

@@ -39,6 +39,11 @@ func state() -> Dictionary: return {}
 func draws_itself() -> bool: return false
 ## Asks for the two DS pictures also while the game draws itself, for example to show the bottom screen.
 func need_pictures(_on: bool) -> void: pass
+## Co-op online: whose PC this is, 0 = player 1
+func own_place() -> int:
+	return int(online.link.status().get("room", {}).get("place", 0)) if online and online.link else 0
+## Two play on this PC.
+func two_here() -> bool: return online == null and CoreInput.shared().party > 1
 ## The other player of an online game, for the small display: {name, ping (milliseconds), loss (0..1), relay, message}. {} = offline.
 func connection() -> Dictionary:
 	if online == null or online.link == null:

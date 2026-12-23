@@ -29,7 +29,7 @@ BOOL ForwardToProjectilePoolNop(void);
 
 BOOL NopAlwaysTrueBeforeLoadShape(void);
 
-extern s8 gProjectileCounts[3];
+extern s8 gProjectileCounts[4];
 extern Collider gProjectileCollider;
 
 class Projectile;

@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	now += delta
 	if visible and how != "none" and st:
 		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
-			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
+			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.second, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
 			queue_redraw()
@@ -67,7 +67,7 @@ var _drawn := []
 
 ## True while something in the HUD moves by itself.
 func _moves() -> bool:
-	return picking >= 0 or not st.alive or (st.reserve_ready and st.reserve > 0) or (st.time < 100 and st.scene == "level") \
+	return picking >= 0 or not st.alive or (st.reserve_ready and st.reserve > 0) or st.second.get("ready", false) or (st.time < 100 and st.scene == "level") \
 		or now - maxf(maxf(maxf(star_at[0], star_at[1]), maxf(star_at[2], item_at)), maxf(maxf(life_at, coin_at), pick_at)) < 2.0
 
 
@@ -130,7 +130,10 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 	var top := EDGE + (taken / d.k if not counters and how == "over" else 0.0)
 	var y := top + 16.0
 	d.icon(_face(), Vector2(EDGE + 22, y - _pop(life_at) * 7.0), 38)
-	d.text("x%02d" % st.lives, Vector2(EDGE + 52, y), 0.5, MenuDraw.WHITE2, 0, 1)
+	var both := 0.0 if st.second.is_empty() else 36.0        # one supply of lives for the two
+	if both > 0.0:
+		d.icon(FACES[st.second.character], Vector2(EDGE + 22 + both, y - _pop(life_at) * 7.0), 38)
+	d.text("x%02d" % st.lives, Vector2(EDGE + 52 + both, y), 0.5, MenuDraw.WHITE2, 0, 1)
 	if counters:
 		y += 46.0
 		d.icon("im_coin_01", Vector2(EDGE + 22, y - _pop(coin_at) * 7.0), 36)
@@ -162,7 +165,11 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 		d.text(level_name(), Vector2(EDGE, v.y - EDGE - 14), 0.36, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	if st.challenge:
 		d.info(UiText.t("hud.challenge"), Rect2(EDGE, v.y - EDGE - 118, 150, 38), 0.3, MenuDraw.GOLD)
-	_item(d, Vector2(right - 46, v.y - EDGE - 48 - (40.0 if st.reserve_ready else 0.0)))
+	var low := v.y - EDGE - 48 - (40.0 if st.reserve_ready or st.second.get("ready", false) else 0.0)
+	_item(d, Vector2(right - 46, low))
+	if not st.second.is_empty():               # two on this PC: each has an item, with his face beside it
+		_second(d, Vector2(right - 158 if how == "over" else right - 46, low if how == "over" else low - 136.0))
+		d.icon(_face(), Vector2(right - 84, low - 40), 32)
 
 
 ## Mario vs. Luigi: who has how many Big Stars, a row of places for each.
@@ -176,8 +183,11 @@ func _battle(d: MenuDraw, y: float) -> void:
 			d.icon("im_star_02", Vector2(EDGE + 64 + i * (38 if goal <= 5 else 28), here), 34 if goal <= 5 else 26, Color.WHITE if got else Color(0.1, 0.12, 0.25, 0.55))
 
 
+const FACES := ["im_marioIcon_01", "im_luijiIcon_01"]
+
+
 func _face() -> String:
-	return ["im_marioIcon_01", "im_luijiIcon_01"][st.character]
+	return FACES[st.character]
 
 
 func level_name() -> String:
@@ -210,20 +220,39 @@ const BOXES := [[[0.0, Color8(28, 52, 124)], [1.0, Color8(56, 108, 190)]], [[0.0
 	[[0.0, Color8(30, 120, 50)], [1.0, Color8(110, 200, 90)]], [[0.0, Color8(96, 56, 24)], [1.0, Color8(190, 130, 70)]]]
 
 
-func _item(d: MenuDraw, m: Vector2) -> void:
-	if not st.knows("reserve") and st.reserve == 0:
-		return
-	var f := (now - item_at) / FRAME
-	var full := st.reserve > 0 or f < 40.0
+func _frame(d: MenuDraw, m: Vector2, full: bool, kind: int) -> Rect2:
 	var r := Rect2(m - Vector2(46, 46), Vector2(92, 92))
 	d.alpha = 1.0 if full else 0.55
 	d.soft(Rect2(r.position + Vector2(0, 4), r.size), 46, 14, Color(0, 0, 0, 0.45))
 	d.fill(r, 46, [[0.0, Color.WHITE], [1.0, Color8(196, 212, 238)]])
 	d.line(r, 46, 1.5, Color8(60, 74, 120), Color8(28, 36, 74))
-	d.fill(r.grow(-6), 40, BOXES[st.reserve_kind])
+	d.fill(r.grow(-6), 40, BOXES[kind])
 	d.line(r.grow(-6), 40, 2, Color(0, 0.03, 0.15, 0.55), Color(1, 1, 1, 0.25))
 	d.fill(Rect2(m.x - 28, m.y - 37, 56, 26), 13, [[0.0, Color(1, 1, 1, 0.32)], [1.0, Color(1, 1, 1, 0.02)]])
 	d.alpha = 1.0
+	return r
+
+
+## The item of player 2, when two play on this PC.
+func _second(d: MenuDraw, m: Vector2) -> void:
+	var q := st.second
+	var r := _frame(d, m, q.reserve > 0, q.kind)
+	if q.reserve > 0:
+		d.icon(ITEMS[q.reserve], m, 58.0 * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
+	d.icon(FACES[q.character], m + Vector2(-38, -40), 32)
+	areas["item2"] = d.px(r)
+	if q.ready:
+		var word := UiPads.item_word(1)
+		if word != "":
+			d.text(word, m + Vector2(0, 66), 0.32, MenuDraw.WHITE2, 1, 1)
+
+
+func _item(d: MenuDraw, m: Vector2) -> void:
+	if not st.knows("reserve") and st.reserve == 0:
+		return
+	var f := (now - item_at) / FRAME
+	var full := st.reserve > 0 or f < 40.0
+	var r := _frame(d, m, full, st.reserve_kind)
 	var h := 58.0
 	if item_gone > 0 and f < 31.0:
 		var up := maxf(0.0, f - 10.0)

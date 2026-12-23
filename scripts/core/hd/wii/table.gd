@@ -331,9 +331,10 @@ const FORMS := {
 
 ## Things without a 3D model in the DS game. Without files of the player that have them, the DS picture stays.
 ## "picture": material -> its colour picture, for variants of one model.
+## "ds": the DS game has this shape under another name, "ds_red": its green parts become red.
 const EXTRA := {
-	"x:koopa_red": {"what": "red Koopa Troopa", "pack": ["nokonokoA"], "find": ["nokonokoA"], "clips": {"walk": ["walkA"], "fly": ["flyA"]}, "picture": {"mat_nokonokoA": "nokonoko.2"}, "seen": 1},
-	"x:koopa_fly": {"what": "green Koopa with wings", "pack": ["nokonokoA"], "find": ["nokonokoA"], "clips": {"walk": ["walkA"], "fly": ["flyA"]}, "picture": {"mat_nokonokoA": "nokonoko.1"}, "seen": 1},
+	"x:koopa_red": {"what": "red Koopa Troopa", "pack": ["nokonokoA"], "find": ["nokonokoA"], "clips": {"walk": ["walkA"], "fly": ["flyA", "walk"]}, "ds": "nokonoko", "ds_red": 1, "picture": {"mat_nokonokoA": "nokonoko.2"}, "seen": 1},
+	"x:koopa_fly": {"what": "green Koopa with wings", "pack": ["nokonokoA"], "find": ["nokonokoA"], "clips": {"walk": ["walkA"], "fly": ["flyA", "walk"]}, "ds": "nokonoko", "picture": {"mat_nokonokoA": "nokonoko.1"}, "seen": 1},
 	"x:wing": {"what": "wings", "find": ["wing"], "seen": 1},
 	"x:mushroom": {"what": "Super Mushroom", "find": ["I_kinoko"], "picture": {"mat_kinoko": "I_kinoko.0"}, "seen": 1},
 	"x:mushroom_1up": {"what": "1-Up Mushroom", "find": ["I_kinoko"], "picture": {"mat_kinoko": "I_kinoko.1"}, "seen": 1},

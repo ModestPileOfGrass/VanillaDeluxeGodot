@@ -69,7 +69,7 @@ static inline BOOL IsInvincibleTimerRunning(SlotPlayer *slotPlayer) {
     return gInvincibleTimers[slotPlayer->mOwnerSlot] != 0;
 }
 
-s8 gProjectileCounts[3];
+s8 gProjectileCounts[4];  // PORT: 3 in the original, kind 3 counts in the unused byte behind it
 ProjectilePool *gProjectilePool;
 TileContact gProjectileContacts[16];
 LineAttachment gProjectilePlacements[16];

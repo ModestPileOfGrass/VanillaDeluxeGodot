@@ -20,7 +20,7 @@ using namespace net;
 
 extern "C" {
 int (*net_prepare)(const char *settings);
-void (*net_run)(const uint32_t pad[4], int touch_x, int touch_y);
+void (*net_run)(const uint32_t pad[4], const int touch_x[4], const int touch_y[4]);
 }
 
 namespace {
@@ -63,10 +63,10 @@ bool prepare(void *, const Setup &s) {
 }
 void run(const Input in[MAX_PLAYERS]) {
     uint32_t pad[4];
-    for (int p = 0; p < 4; p++) pad[p] = in[p].pad;
-    const int x = in[0].touch ? in[0].x : -1, y = in[0].touch ? in[0].y : -1;
+    int x[4], y[4];
+    for (int p = 0; p < 4; p++) pad[p] = in[p].pad, x[p] = in[p].touch ? in[p].x : -1, y[p] = in[p].touch ? in[p].y : -1;
     if (net_run) net_run(pad, x, y);
-    else hw_step(pad[0], x, y);
+    else hw_step(pad[0], x[0], y[0]);
 }
 
 void begin(int players) {

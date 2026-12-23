@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -664,6 +664,58 @@ func extra(button: int, hold := 2) -> void:
 	await frames(hold)
 	fake.down.clear()
 	await frames(2)
+
+
+## Two on this PC: two item boxes, each with the button of its own controller. A controller that is pulled out stops the game.
+func _two_players() -> void:
+	_fake_input()
+	fake.names = ["Xbox Controller", "PS5 Controller"]
+	await _make(Vector2i(1920, 1080), "level")
+	CoreInput.shared().party = 2
+	game.d.players = [{"slot": 0, "x": 0, "y": 0, "power": 0, "reserve": 1, "character": 0, "ready": true}, {"slot": 1, "x": 0, "y": 0, "power": 0, "reserve": 2, "character": 1, "ready": true}]
+	await frames(3)
+	eq([app.view.st.character, app.view.st.reserve, app.view.st.second.get("character"), app.view.st.second.get("reserve")], [0, 1, 1, 2], "the HUD knows the item of each player")
+	var h := app.view.hud
+	h.draw_with(MenuDraw.recorder(1.0))
+	ok(h.areas.has("item") and h.areas.has("item2") and not h.areas["item"].intersects(h.areas["item2"]), "two boxes side by side")
+	game.touches.clear()
+	fake.down["1 b8"] = true
+	await frames(2)
+	fake.down.clear()
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT + Vector2i(256, 0)] as Array[Vector2i], "the button of the second controller uses the item of player 2")
+	game.touches.clear()
+	fake.down["0 b8"] = true
+	await frames(2)
+	fake.down.clear()
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT] as Array[Vector2i], "and the first one that of player 1")
+	game.touches.clear()
+	click((h.areas["item2"] as Rect2).get_center())
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT + Vector2i(256, 0)] as Array[Vector2i], "a click on the second box, too")
+	# Online: the guest sees himself, and only one box
+	CoreInput.shared().party = 1
+	app.view.st.pair = false
+	app.view.st.me = 1
+	game.d.players[1].reserve = 2
+	app.view.st.update(game.state())
+	eq([app.view.st.character, app.view.st.reserve, app.view.st.second.is_empty()], [1, 2, true], "the guest's HUD shows Luigi and his item")
+	await frames(2)
+	ok(app.stack.is_empty(), "the game runs")
+	fake.names = ["Xbox Controller"]
+	await frames(3)
+	ok(app.top() is PauseScreen, "a used controller that is pulled out opens the menu")
+	app.resume()
+	await frames(2)
+	fake.names = ["Xbox Controller", "PS5 Controller"]
+	await frames(3)
+	ok(app.stack.is_empty(), "plugging it in again changes nothing")
+	fake.names = ["Xbox Controller"]
+	await frames(3)
+	ok(app.stack.is_empty(), "one that nobody used may go")
+	fake.names = []
+	app.leave_game()
 
 
 func _play_flow() -> void:

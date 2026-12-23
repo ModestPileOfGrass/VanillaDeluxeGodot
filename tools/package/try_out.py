@@ -161,6 +161,10 @@ class Try:
             end_process(pid)
         reader.join(2)
         self.text = "".join(text)
+        told = re.findall(r"^\[hidden\].* exit (\d+)", self.text, re.M)     # the runner's own code is only the last byte
+        code = (int(told[-1]) if told else p.returncode or 0) & 0xffffffff
+        if code >= 0x80000000:      # Windows ended it. The game's own log may still say that all went well
+            self.bad(f"the program crashed at its end, code {code:08X}")
         log = self.out / "robot.log"
         self.log = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         return self.log, most
@@ -226,8 +230,9 @@ class Try:
         self.want(found and "FAILED" not in log, "the music of 1-1 is played: " + (found or ["nothing"])[0])
 
     def keys(self):
-        log, _ = self.run("level keys close")
+        log, _ = self.run("online level keys close")
         self.want("FAILED" not in log and "closing" in log, "F11 and F8 work: " + " / ".join(re.findall(r"(?:F11|F8): .*", log)))
+        self.want(re.search(r"online: [2-9] servers", log), "the settings for playing between two homes are in the package")
         self.want("ERROR" not in (self.user / "reports" / "log.txt").read_text(encoding="utf-8"), "no error in the log")
 
     def minigame(self):
@@ -250,6 +255,8 @@ class Try:
         log, _ = self.run("level move close", more=("--rendering-driver", "opengl3"))
         report = (self.user / "reports" / "log.txt").read_text(encoding="utf-8")
         print("   " + log.strip().replace("\n", "\n   ") + "\n   log: " + (re.findall(r"graphics: .*", report) or ["no graphics line"])[0])
+        for line in [x for x in report.splitlines() if "ERROR" in x or "stopped" in x or "answer" in x][:8]:
+            print("   log: " + line.strip())
         self.want("FAILED" not in log and "closing" in log, "plays with the OpenGL renderer")
         self.want("ERROR" not in report, "no error in the log")
 

@@ -223,7 +223,7 @@ def write_ninja(opt, ubsan, stubs):
          "rule asm", f'  command = "$clang" --target={GAME_TARGET} $defs -c "$in" -o $out', "  description = AS $short",
          "rule lib", '  command = "$lld" /lib /nologo /ignore:4221 /out:$out @$out.rsp', "  rspfile = $out.rsp",
          "  rspfile_content = $in_newline", "  description = LIB $out",
-         "rule link", '  command = "$lld" /nologo /out:$out /pdb:$out.pdb /map:$out.map /debug /machine:x86 /safeseh:no '
+         "rule link", '  command = "$lld" /nologo /out:$out /pdb:$out.pdb /map:$out.map /debug /machine:x86 /safeseh:no /nodefaultlib:libclang_rt.ubsan_standalone.a /nodefaultlib:libclang_rt.ubsan_standalone_cxx.a '
          '/opt:noref /opt:noicf /subsystem:console /errorlimit:0 /threads:1 /base:0x10000000 /dynamicbase:no /largeaddressaware:no $libs @$out.rsp', "  rspfile = $out.rsp",
          "  rspfile_content = $in_newline", "  description = LINK $out", ""]
 

@@ -26,7 +26,7 @@ enum : uint32_t {
 typedef struct LinkInput {
     int64_t time;       // when the devices were read (link_now)
     uint32_t pad[4];    // DS buttons of the 4 players, PADB_*
-    int32_t touch_x, touch_y;  // touch_x < 0: no touch
+    int32_t touch_x, touch_y;  // touch_x < 0: no touch. Two players on one PC: + 256 when it is player 2's
     uint32_t number;    // counts up
     uint32_t reserved;
 } LinkInput;

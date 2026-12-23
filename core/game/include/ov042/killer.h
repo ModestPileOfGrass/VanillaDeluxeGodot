@@ -99,7 +99,7 @@ extern const s32 gSmallRearOffsetXByFacing[2];
 
 extern const s32 gBigRearOffsetXByFacing[2];
 
-extern const u8 gTiltSpeedKindPattern[12];
+extern const u8 gTiltSpeedKindPattern[16];
 
 extern const s16 gPitchByFixedHeading[10];
 

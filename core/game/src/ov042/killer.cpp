@@ -58,7 +58,8 @@ const s32 gSmallRearOffsetXByFacing[2] = {-0x8000, 0x8000};
 const s32 gBigRearOffsetXByFacing[2] = {-0x21000, 0x21000};
 const s32 gVelocityXByFacing[2] = {0x1000, -0x1000};
 const s32 gShotTargetVelocityXByFacing[2] = {0x1000, -0x1000};
-const u8 gTiltSpeedKindPattern[12] = {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1};
+// PORT: 12 numbers in the original, but the index runs to 15. The last four are the bytes of gPitchByFixedHeading behind it.
+const u8 gTiltSpeedKindPattern[16] = {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0};
 const s16 gPitchByFixedHeading[10] = {1, 0, -0x8000, 0, 0x4000, -0x4000, 0x2000, 0x6000, -0x6000, -0x2000};
 const ColliderParams gSmallShotColliderParams = {0, 0,    0x8000, 0x7000, 8,
                                                  0, 0x93, 0xfffc, 0,      ResolveEnemyOrPlayerContact};

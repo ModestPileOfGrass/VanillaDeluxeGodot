@@ -444,6 +444,13 @@ func do_deluxe(_a := "") -> bool:
 
 
 ## The game's sound reaches the output. Run it with the engine's silent driver.
+## The settings for playing between two homes are in the package. Asks nobody on the internet.
+func do_online(_a := "") -> bool:
+	var servers := (load("res://scripts/net/net_config.gd") as Script).call("stun") as Array
+	note("online: %d servers, router %s" % [servers.size(), (load("res://scripts/net/net_config.gd") as Script).call("upnp")])
+	return servers.size() >= 2
+
+
 func do_sound(_a := "") -> bool:
 	var loudest := -200.0
 	for i in 300:

@@ -17,6 +17,7 @@
 #include "ov000/camera_process.h"
 #include "ov000/course_scene.h"
 #include "ov000/tile_contact_find.h"
+#include "ov000/tile_map_view_ov000.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_zoom.h"
 
@@ -53,6 +54,8 @@ int coop_touch(u32 player, void *record) {
     if (player >= (u32) coop_players) return 0;
     SharedRecord *r = (SharedRecord *) record;
     const CoopPad *p = &coop_pads[player];
+    if (player == 0 && gCurrentKind != 3 && coop_rules.map_player_one == 0)  // the map and its menus: as with the buttons
+        for (s32 i = 1; i < coop_players && p->touch_x < 0; i++) p = &coop_pads[i];
     r->mTouchDown = p->touch_x >= 0;
     r->mTouchX = p->touch_x >= 0 ? p->touch_x : 0;
     r->mTouchY = p->touch_x >= 0 ? p->touch_y : 0;
@@ -114,6 +117,16 @@ static s32 nearest(const Vector *pos) {
 void coop_focus(void *process) {
     Process *p = (Process *) process;
     if (gCurrentKind != 3) return;
+    if (p->mKindNumber >= PROCESS_KIND_WATER_SURFACE && p->mKindNumber <= PROCESS_KIND_POISON_SURFACE) {
+        gCurrentSlot = 0;  // water, lava and poison note their height for one player: it is the same one for all
+        return;
+    }
+    if (p->mKindNumber == PLAYER)
+        for (s32 i = 1; i < 2; i++) {
+            gSurfaceInitValueBySlot[i] = gSurfaceInitValueBySlot[0];
+            gSurfaceHeights[i] = gSurfaceHeights[0];
+            gPrevSurfaceHeights[i] = gPrevSurfaceHeights[0];
+        }
     if (gLoopProcNumber == 5 || p->mCategory != 2 || p->mKindNumber == PLAYER || p->mKindNumber == PROCESS_KIND_ROUND_BANNER)
         gCurrentSlot = coop_own;
     else if (coop_rules.camera == COOP_CAMERA_SHARED && (p->mKindNumber == SCROLL_EDGE_MARKER || p->mKindNumber == SCROLL_ZONE_MARKER))

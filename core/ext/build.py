@@ -21,7 +21,7 @@ from pathlib import Path
 EXT = Path(__file__).resolve().parent
 CORE = EXT.parent
 BUILD = CORE / "build"
-PRIORITY = 0x4000 | 0x08000000 if os.name == "nt" else 0  # below normal, no console window
+PRIORITY = 0x08000000 if os.name == "nt" else 0  # no console window
 
 # Static C runtime, so players need no runtime installer.
 FLAGS = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-fno-exceptions", "-fno-rtti", "-fms-runtime-lib=static",

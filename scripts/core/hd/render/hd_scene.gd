@@ -18,6 +18,7 @@ extends Node3D
 ##   Both: 1 unit = 1 DS pixel, y up, play plane z = 0, no lights or environments of their own.
 ##   Characters: render_mode ambient_light_disabled plus render/shaders/hd_character_light.gdshaderinc, cast_shadow off (HdStage gives them one soft shadow), any light layer but the third.
 
+static var builds_ahead := false # the other rooms of a level get ready while one plays. Off until its cost per picture is measured on a quiet PC
 const ACTORS := "res://scripts/core/hd/wii/actors.gd"
 
 static var early: HdScene       # warms up behind the menu, see begin_early
@@ -40,6 +41,7 @@ var quality := HdLight.Quality.HIGH
 var _rom: NdsRom
 var _area := ""
 var _worlds := {}               # area -> HdWorld, null = there is none
+var _hurry := {}                # area -> true: somebody waits for it
 var _tasks := {}                # area -> number of the thread task that builds it
 var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
@@ -340,19 +342,26 @@ func _open_area() -> void:
 		_build(_area)
 
 
-func _build(area: String) -> void:
-	if _rom == null or _tasks.has(area):
-		return   # _built looks at the style again when this one is ready
+func _build(area: String, patient := false) -> void:
+	if _rom == null:
+		return
+	if _tasks.has(area):
+		_hurry[area] = true   # _built looks at the style again when this one is ready
+		return
+	_hurry[area] = not patient
+	var hurry := _hurry
 	RomStore.level_table("unt", 0)   # reads its table now, so the thread only looks things up
 	var style := style_name
 	var ring := feed.ring
 	_tasks[area] = WorkerThreadPool.add_task(func() -> void:
+		if patient: HdMesh.set_patient([hurry, area])
 		var course := HdCourse.open(area, _rom.get_file, RomStore.level_table)
 		var w: HdWorld = null
 		if course:
 			if ring > 0: course.make_ring(ring)
 			w = StyleWorld.make(style.get_slice(",", 0).strip_edges())   # some looks have a builder of their own
 			w.open(course, style)
+		if patient: HdMesh.set_patient()
 		_built.call_deferred(area, w, style))
 
 
@@ -415,12 +424,12 @@ static func _same_level(a: String, b: String) -> bool:
 
 ## The other places of this level (behind pipes and doors), one after the other, so that nobody has to wait for them.
 func _build_ahead() -> void:
-	if _rom == null or _area == "" or not _tasks.is_empty() or not _worlds.has(_area):
+	if not builds_ahead or _rom == null or _area == "" or not _tasks.is_empty() or not _worlds.has(_area):
 		return
 	for i in range(1, 6):
 		var next := "%s_%d" % [_area.get_slice("_", 0), i]
 		if not _worlds.has(next) and _rom.has_file("/course/%s.bin" % next):
-			_build(next)
+			_build(next, true)
 			return
 
 

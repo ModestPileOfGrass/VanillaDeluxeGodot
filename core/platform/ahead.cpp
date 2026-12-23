@@ -110,24 +110,32 @@ void set_entry(uint32_t player, uint32_t step, uint32_t pad, uint32_t held, int 
     sChanged = true;
 }
 
+const AheadInput NOTHING = {{0, 0, 0, 0}, -1, -1, {{-1, -1}, {-1, -1}, {-1, -1}}};
+
+void put_touch(AheadInput &in, uint32_t p, int x, int y) {
+    if (x < 0) x = y = -1;
+    if (p == 0) in.touch_x = (int16_t) x, in.touch_y = (int16_t) y;
+    else in.more[p - 1].x = (int16_t) x, in.more[p - 1].y = (int16_t) y;
+}
+
 AheadInput buttons_for(uint32_t step) {
-    AheadInput in = {{0, 0, 0, 0}, -1, -1};
+    AheadInput in = NOTHING;
     for (uint32_t p = 0; p < AHEAD_PLAYERS; p++) {
         if (!((sConfig.local | sConfig.remote) >> p & 1)) continue;
         const Entry &e = entry_of(p, step);
         if (e.step == step) {
             in.pad[p] = e.pad;
-            if (p == 0) in.touch_x = e.touch_x, in.touch_y = e.touch_y;
+            put_touch(in, p, e.touch_x, e.touch_y);
             continue;
         }
         // Not known (yet): what was held last
         in.pad[p] = sBase.pad[p];
-        if (p == 0) in.touch_x = sBase.touch_x, in.touch_y = sBase.touch_y;
+        p == 0 ? put_touch(in, p, sBase.touch_x, sBase.touch_y) : put_touch(in, p, sBase.more[p - 1].x, sBase.more[p - 1].y);
         for (uint32_t k = step - 1; k > sBaseStep; k--) {
             const Entry &o = entry_of(p, k);
             if (o.step != k) continue;
             in.pad[p] = o.held;
-            if (p == 0) in.touch_x = o.pen ? o.touch_x : -1, in.touch_y = o.pen ? o.touch_y : -1;
+            put_touch(in, p, o.pen ? o.touch_x : -1, o.touch_y);
             break;
         }
     }
@@ -145,7 +153,7 @@ void move_base(uint32_t step) {
             const Entry &o = entry_of(p, k);
             if (o.step != k) continue;
             held.pad[p] = o.held;
-            if (p == 0) held.touch_x = o.pen ? o.touch_x : -1, held.touch_y = o.pen ? o.touch_y : -1;
+            put_touch(held, p, o.pen ? o.touch_x : -1, o.touch_y);
             break;
         }
     sBase = held;
@@ -248,10 +256,9 @@ void reset_all(int64_t now) {
     for (uint32_t p = 0; p < AHEAD_PLAYERS; p++) {
         sDone[p] = hw_frame;
         sBase.pad[p] = sConfig.local >> p & 1 ? sLocal[p].held : 0;
+        put_touch(sBase, p, sConfig.local >> p & 1 ? sLocal[p].touch_x : -1, sLocal[p].touch_y);
         sLocal[p].step = 0;  // the next stamp starts from what is held
     }
-    sBase.touch_x = (int16_t) sLocal[0].touch_x;
-    sBase.touch_y = (int16_t) sLocal[0].touch_y;
     sChanged = false;
 }
 
@@ -270,7 +277,7 @@ int ahead_start(const AheadConfig *config, int64_t now) {
     if (!state_is_open() && state_open(STATE_MAX_SAVES) != 0) return 2;
     sPerStep = (double) sConfig.rate / sConfig.steps_per_second;
     for (Local &l : sLocal) l = {0, 0, 0, 0, 0, -1, -1, -1, -1};
-    sBase = {{0, 0, 0, 0}, -1, -1};
+    sBase = NOTHING;
     memset(&sStats, 0, sizeof sStats);
     sSoundIn = sSoundOut = 0;
     memcpy(sSave, hw_save, SAVE_SIZE);

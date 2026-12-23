@@ -1,3 +1,4 @@
+extern "C" const int *hw_test_seq;
 #include "main/sound_requests.h"
 #include "autoload_3/sound_request_state_and_build_time_text.h"
 #include "autoload_3/course_tables_rect_entries.h"
@@ -144,6 +145,7 @@ void UpdateSoundRequest(void) {
     }
     UpdateSoundPlayers();
     CopySeqVariables(gSeqVariables);
+    if (hw_test_seq) for (int i = 0; i < 4; i++) gSeqVariables[i] = hw_test_seq[i];
     RefreshSoundBounds();
 }
 

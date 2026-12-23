@@ -200,7 +200,33 @@ func is_empty() -> bool:
 	return idx.is_empty()
 
 
+## Threads that build something nobody waits for yet. Every new mesh costs the next picture some time, however it was made, so they
+## make a pause after each one, until the player wants to go there.
+static var patient := {}   # thread id -> [who is waited for: area -> true, area]
+
+static var _lock := Mutex.new()
+
+static func set_patient(who = null) -> void:   # for the thread that calls it, null = no longer
+	_lock.lock()
+	if who == null: patient.erase(OS.get_thread_caller_id())
+	else: patient[OS.get_thread_caller_id()] = who
+	_lock.unlock()
+
+
+static func take_turns() -> void:
+	_lock.lock()
+	var p = patient.get(OS.get_thread_caller_id())
+	_lock.unlock()
+	if p != null and not p[0].get(p[1], false): OS.delay_msec(14)
+
+
 func build(mesh: ArrayMesh = null, material: Material = null) -> ArrayMesh:
+	var made := _build(mesh, material)
+	take_turns()
+	return made
+
+
+func _build(mesh: ArrayMesh, material: Material) -> ArrayMesh:
 	if mesh == null: mesh = ArrayMesh.new()
 	if idx.is_empty(): return mesh
 	var a := []

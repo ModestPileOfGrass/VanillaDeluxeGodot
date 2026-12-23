@@ -23,7 +23,7 @@ Select a Game, Mario Vs. Luigi, press the button for **Test My Connection**. Who
 Notice: Does your own character feel like offline? How do the partner's jumps look? Does anything vanish, jump or sound wrong? When does "Waiting for ..." appear?
 
 ## 4. Send
-Both: `online_log.txt` from `%APPDATA%\Godot\app_userdata\Vanilla Deluxe Godot Port`, the ping that was shown, and what you noticed. The file has no internet address of anybody, no code and no key.
+Both: `online_log.txt` from `%APPDATA%\VanillaDeluxe`, the ping that was shown, and what you noticed. The file has no internet address of anybody, no code and no key.
 
 ## If it does not work
 | You see | Do |

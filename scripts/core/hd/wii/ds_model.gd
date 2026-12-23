@@ -128,6 +128,17 @@ func image(n: String, _pal := "") -> Image:
 	return _images[int(n)] if n.is_valid_int() and int(n) < _images.size() else null
 
 
+## The DS has the red Koopa only as a flat picture: shell and shoes of the green model in red. The eyes at the sides stay.
+func turn_red() -> void:
+	for k in _images.size():
+		var img: Image = _images[k].duplicate()
+		var w := img.get_width()
+		for y in img.get_height(): for x in range(w * 3 / 16, w * 13 / 16):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.0 and c.h > 0.28 and c.h < 0.47 and c.s > 0.4: img.set_pixel(x, y, Color.from_hsv(0.01, minf(c.s, 0.92), minf(c.v * 1.15, 1.0), c.a))
+		_images[k] = img
+
+
 func clips() -> Dictionary:
 	var out := {}
 	for i in _anims.size():

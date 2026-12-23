@@ -110,18 +110,24 @@ static void finish(void) {
 }
 
 // One step with the buttons of everybody on this PC.
-extern "C" void host_play(const uint32_t *pad, int touch_x, int touch_y) {
+static void play_all(const AheadInput *in) {
     if (!coop_campaign()) {
-        hw_step(pad[0] & 0xfff, touch_x, touch_y);
+        hw_step(in->pad[0] & 0xfff, in->touch_x, in->touch_y);
         return;
     }
     CoopPad p[COOP_MAX_PLAYERS];
-    for (int i = 0; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) (pad[i] & 0xfff), -1, -1};
-    p[0].touch_x = (int16_t) touch_x;
-    p[0].touch_y = (int16_t) touch_y;
+    p[0] = {(uint16_t) (in->pad[0] & 0xfff), in->touch_x, in->touch_y};
+    for (int i = 1; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) (in->pad[i] & 0xfff), in->more[i - 1].x, in->more[i - 1].y};
     coop_step(p);
 }
-static void run_together(uint32_t, const AheadInput *in) { host_play(in->pad, in->touch_x, in->touch_y); }
+static void run_together(uint32_t, const AheadInput *in) { play_all(in); }
+extern "C" void host_play(const uint32_t *pad, int touch_x, int touch_y) {
+    AheadInput in = {{pad[0], pad[1], pad[2], pad[3]}, -1, -1, {{-1, -1}, {-1, -1}, {-1, -1}}};
+    const int who = touch_x < 0 ? 0 : touch_x >> 8 & 3;  // see LinkInput
+    if (who == 0 || !coop_campaign()) in.touch_x = (int16_t) (touch_x < 0 ? -1 : touch_x & 255), in.touch_y = (int16_t) touch_y;
+    else in.more[who - 1] = {(int16_t) (touch_x & 255), (int16_t) touch_y};
+    play_all(&in);
+}
 
 static void push_sound(void) {
     static int16_t part[1024][2];
@@ -141,8 +147,11 @@ static void take_inputs(void) {
     for (; input_taken != written; input_taken++) {
         const LinkInput in = host_link->input[input_taken % LINK_INPUTS];
         if (net_playing()) net_input((in.pad[0] | in.pad[1] | in.pad[2] | in.pad[3]) & 0xfff,  // one player per PC, with any controller
-                                      in.touch_x, in.touch_y);
-        else for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & 0xfff, p ? -1 : in.touch_x, p ? -1 : in.touch_y, in.time);
+                                      in.touch_x < 0 ? -1 : in.touch_x & 255, in.touch_y);
+        else {
+            const uint32_t who = in.touch_x >= 0 && coop_campaign() ? in.touch_x >> 8 & 3 : 0;
+            for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & 0xfff, p == who && in.touch_x >= 0 ? in.touch_x & 255 : -1, p == who ? in.touch_y : -1, in.time);
+        }
     }
 }
 

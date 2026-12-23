@@ -209,6 +209,8 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	hud.friend = game.connection()
 	var old := st.reserve
+	st.me = game.own_place()
+	st.pair = game.two_here()
 	var ev := st.update(game.state())
 	hud.happened(ev, old)
 	if ev.has("scene"):
@@ -281,7 +283,8 @@ func push_pointer(v: Vector2, delta: float) -> void:
 
 
 ## The one Touch button: uses the item in a level, opens the world list on the map, presses the pointer elsewhere.
-func touch_button(down: bool) -> void:
+## who: the player whose controller it was, when two play on this PC.
+func touch_button(down: bool, who := 0) -> void:
 	if not down:
 		pointer_down = false
 		return
@@ -289,7 +292,7 @@ func touch_button(down: bool) -> void:
 		pointer_down = true
 		pointer_seen = now
 	elif st.scene == "level":
-		tap(HudView.ITEM_SPOT)
+		tap(HudView.ITEM_SPOT + Vector2i(256 * who, 0))      # link.h: + 256 is player 2's touch
 	elif st.scene == "map":
 		pick(hud.picking < 0)
 
@@ -346,8 +349,8 @@ func click(px: Vector2, down: bool) -> void:
 		mouse_down = true
 		return
 	var a := hud.area_at(px)
-	if a == "item":
-		tap(HudView.ITEM_SPOT)
+	if a == "item" or a == "item2":
+		tap(HudView.ITEM_SPOT + Vector2i(256 if a == "item2" else 0, 0))
 	elif a == "worlds":
 		pick(hud.picking < 0)
 	elif a.begins_with("world"):

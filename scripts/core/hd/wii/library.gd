@@ -274,7 +274,7 @@ func _ds_model(key) -> RefCounted:
 	var had = _ds.get(key)
 	_lock.unlock()
 	if had: return had
-	var place: Array = preload("ds_places.gd").MODELS.get(key.get_slice("#", 0), [])
+	var place: Array = preload("ds_places.gd").MODELS.get(str(entry(key).get("ds", key)).get_slice("#", 0), [])
 	if place.is_empty(): return null
 	var nitro = load("res://scripts/port/nitro_model.gd").new()
 	nitro.name_override = {"@texmtx": 1, "@alpha": 1}
@@ -287,6 +287,7 @@ func _ds_model(key) -> RefCounted:
 		var a = load("res://scripts/port/nitro_anim.gd").new()
 		if a.parse(_ds_bytes(f)): anims.append(a)
 	var d = DsModel.make(key, nitro, anims)
+	if entry(key).has("ds_red"): d.turn_red()
 	d.paths = place[2]
 	_lock.lock()
 	_ds[key] = d

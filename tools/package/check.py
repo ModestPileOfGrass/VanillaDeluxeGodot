@@ -21,6 +21,8 @@ EXPECTED = {"Vanilla Deluxe.exe", "nsmb_core.exe", "nsmb_core.windows.x86_64.dll
 # Files by NVIDIA that a package with DLSS holds: exactly these, signed by them, and nobody else's build of the same name
 NVIDIA = {"nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e",
           "nvngx_dlssnr.dll": "2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f"}
+# Without this file the game cannot find out how it looks from the internet, and two homes do not find each other
+ONLINE = "scripts/net/online.cfg"
 LICENSES = re.compile(r"Licenses/[\w ]+\.txt$")
 
 # Only these libraries may be needed. All of them are part of Windows 10 and 11, none is the Visual C++ runtime.
@@ -346,6 +348,9 @@ def folder(path, template, staged=None, rom=None, forbid=(), project=None, compa
             if same < 0.97 * (len(official) // 4096):
                 problems.append(f"{name} is not the official engine ({same} of {len(official) // 4096} blocks are the same)")
             notes.append(f"{name}: official engine, {len(pack)} project files, {sum(map(len, pack.values())) >> 10} KB")
+            if staged is None or ONLINE in staged:
+                if not re.search(rb'^stun=\["[^"]+:\d+"', pack.get(ONLINE, b""), re.M):
+                    problems.append(f"the pack has no {ONLINE} with a server for connections between two homes")
             for inner, content in pack.items():
                 if not PACKED.search(inner):
                     problems.append(f"the pack holds {inner}, a kind of file that is not allowed")
@@ -353,7 +358,7 @@ def folder(path, template, staged=None, rom=None, forbid=(), project=None, compa
                     problems.append(f"the pack holds {inner}, which is test data or source")
                 pieces[f"{name}: {inner}"] = content
             if staged is not None:
-                bases = {re.sub(r"\.(gd|tscn|json|gdextension|gdshader|gdshaderinc|ttf|glsl)$", "", s) for s in staged}
+                bases = {re.sub(r"\.(gd|tscn|json|gdextension|gdshader|gdshaderinc|ttf|glsl|cfg)$", "", s) for s in staged}
                 for inner in pack:
                     plain = re.sub(r"\.(remap|import|uid)$", "", inner)
                     if not inner.startswith(".godot/") and inner != "project.binary" and re.sub(r"\.\w+$", "", plain) not in bases:

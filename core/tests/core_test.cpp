@@ -14,6 +14,9 @@
 //   --symbols PATH          DS addresses of functions and variables: symbols.txt of the decompilation, or its folder
 //                           config/usa/arm9 with all of them. Needed to compare pointers
 //   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn ends (hex)
+//   --randoms TRACE.csv     follows a trace of the original through all scenes: each scene change gets its turn number
+//                           there, and all random states are set to its values after every turn (in levels: after the first)
+//   --shift TURN N          the turn after TURN is called TURN + 1 + N: the original spent N turns on loading there
 //   --random-before PICTURE SHARED   sets the shared random state before that picture (hex), for the numbers a level uses while
 //                           it loads
 //   --level WORLD LEVEL AREA [POWER [ENTRANCE]]   every level start loads this one instead (numbers from 0, as in the
@@ -23,6 +26,9 @@
 //   --save FILE             save memory: read at start if it exists, written at the end
 //   --map FILE CHARACTER MODE   starts on the world map with core_start(): file 0..2, character 0..1, mode 0 = continue,
 //                           1 = new. The turn counter then begins with the map (scene 9)
+//   --pictures FILE [OUT]   compares both screens with pictures of the original: records of int turn, then 256 x 384 pixels
+//                           0xXXRRGGBB, upper screen first. Prints the pixels that differ; OUT = folder for the differing ones
+//   --wide W EVERY [OUT]    also makes the wide Classic picture and compares its middle with the DS picture
 //   --put TURN X Y          puts the player at a place of the level (pixels, y down) before that turn
 //   --memory TURN FILE      writes all game memory after that turn, for compare_memory.py
 //   --no-draw               skips drawing, for speed
@@ -32,6 +38,7 @@
 //   --verbose               reports scene changes
 //   --brief                 leaves the raw player memory out of the list of differences
 //   --check-heaps           checks the game's heaps after every picture
+#define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <ctype.h>
@@ -44,6 +51,7 @@
 #include <unordered_map>
 #include <vector>
 #include "platform.h"
+#include "wide.h"
 
 extern "C" uint8_t hw_main_arena[0x24fe20];
 extern "C" uint8_t hw_begin_data_own[], hw_end_data_own[], hw_begin_bss_own[], hw_end_bss_own[];
@@ -123,6 +131,87 @@ static bool write_bmp(const char *path) {
     }
     fclose(f);
     return true;
+}
+
+// Pictures of the original for --pictures. The DS has 6 bits per colour, so only those are compared.
+static std::map<int, std::vector<uint32_t>> sPictures;
+static std::string sPictureOut;
+static bool read_pictures(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    int turn;
+    while (fread(&turn, 4, 1, f) == 1) {
+        std::vector<uint32_t> p(256 * 384);
+        if (fread(p.data(), 4, p.size(), f) != p.size()) break;
+        sPictures[turn] = std::move(p);
+    }
+    fclose(f);
+    return true;
+}
+// The console shows a picture some vertical blanks after the turn that made it, how many depends on the scene. So each one
+// is compared with ours of the turns around it; the closest counts and its distance is printed.
+static void compare_picture(int turn) {
+    enum { KEEP = 8, AFTER = 2 };
+    static struct {
+        int turn;
+        uint32_t p[384][256];
+    } own[KEEP];
+    static int at;
+    auto &now = own[at++ % KEEP];
+    now.turn = turn;
+    for (int y = 0; y < 384; y++) memcpy(now.p[y], hw_screen[(y < 192) == (hw_top_is_main != 0) ? 0 : 1][y % 192], sizeof now.p[y]);
+    auto r = sPictures.find(turn - AFTER);
+    if (r == sPictures.end()) return;
+    int best = -1, least = 1 << 30, count[2] = {}, x0 = 256, x1 = -1, y0 = 384, y1 = -1, most = 0;
+    for (int pass = 0, k = 0; pass < 2; k++) {
+        if (k == KEEP) pass++, k = best;
+        if (k < 0) break;
+        if (k >= at) continue;
+        int n = 0;
+        for (int y = 0; y < 384; y++)
+            for (int x = 0; x < 256; x++) {
+                uint32_t a = own[k].p[y][x], b = r->second[y * 256 + x];
+                if (((a >> 16 & 255) | (a & 0xff00) | (a & 255) << 16) >> 2 << 2 == b) continue;
+                int d = std::max({abs((int) (a >> 2 & 63) - (int) (b >> 18 & 63)), abs((int) (a >> 10 & 63) - (int) (b >> 10 & 63)),
+                                  abs((int) (a >> 18 & 63) - (int) (b >> 2 & 63))});
+                if (!d) continue;
+                n++;
+                if (!pass) continue;
+                count[y / 192]++;
+                most = std::max(most, d);
+                x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+            }
+        if (pass) break;
+        if (n < least || (n == least && own[k].turn > own[best].turn)) least = n, best = k;
+    }
+    if (best < 0) return;
+    printf("picture %d: %d %d pixels differ, scene %d, ours of turn %+d", turn - AFTER, count[0], count[1], state_scene(), own[best].turn - turn + AFTER);
+    if (x1 >= 0) printf(", x %d..%d y %d..%d, by up to %d", x0, x1, y0, y1, most);
+    printf("\n");
+    fflush(stdout);
+    if (x1 < 0 || sPictureOut.empty()) return;
+    std::string name = sPictureOut + "/" + std::to_string(turn - AFTER);
+    if (FILE *f = fopen((name + ".own").c_str(), "wb")) fwrite(own[best].p, 1, sizeof own[best].p, f), fclose(f);
+    if (FILE *f = fopen((name + ".ref").c_str(), "wb")) fwrite(r->second.data(), 4, r->second.size(), f), fclose(f);
+}
+
+// The wide picture made from the lists: where the DS picture is in the middle, those pixels must be the same.
+static int sWideEvery;
+static std::string sWideOut;
+static void compare_wide(int turn) {
+    if (!wide_frame() || !(wide_frame()->flags & WIDE_LEVEL)) return;
+    static std::vector<uint32_t> p;
+    const WideView v = {wide_wanted, 1, 1, 0, WIDE_SIDES_MIRROR, WIDE_HUD_KEEP, 0};
+    p.assign(wide_wanted * 192 + 16, 0);
+    wide_compose(p.data(), &v);
+    const float at = wide_origin(&v, nullptr, nullptr);
+    const int origin = (int) at, early = (int) std::count_if(wide_frame()->object, wide_frame()->object + wide_frame()->object_count, [](const WideObject &o) { return o.id >= 0x40000000; });
+    int n = 0;
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++) n += ((p[y * wide_wanted + x + origin] ^ hw_screen[0][y][x]) & 0xfcfcfc) != 0;
+    printf("wide %d: %d pixels differ, DS picture at %d of %d, early %d\n", turn, n, origin, wide_wanted, early);
+    if (sWideOut.empty() || (!n && !early)) return;
+    if (FILE *f = fopen((sWideOut + "/" + std::to_string(turn) + ".wide").c_str(), "wb")) fwrite(p.data(), 4, wide_wanted * 192, f), fwrite(hw_screen[0], 4, 256 * 192, f), fclose(f);
 }
 
 // ---------------------------------------------------------------- function names and their DS addresses
@@ -381,7 +470,9 @@ int main(int argc, char **argv) {
     std::vector<Input> puts;
     unsigned beforePicture = 0, beforeState = 0;
     int map[3] = {-1, 0, 0};
-    Reference reference;
+    Reference reference, randoms;
+    bool firstOfScene = true;
+    std::map<int, int> shifts;
     ReferenceObjects objects;
     ReferencePlayers players;
     bool verbose = false, align = true, checkHeaps = false, brief = false;
@@ -406,6 +497,13 @@ int main(int argc, char **argv) {
         } else if (a == "--random-before") {
             beforePicture = atoi(next());
             beforeState = strtoul(next(), nullptr, 16);
+        } else if (a == "--pictures") {
+            const char *f = next();
+            if (!read_pictures(f)) return fprintf(stderr, "cannot read %s\n", f), 1;
+            if (i + 1 < argc && argv[i + 1][0] != '-') sPictureOut = next();
+        } else if (a == "--wide") {
+            wide_wanted = atoi(next()), sWideEvery = atoi(next());
+            if (i + 1 < argc && argv[i + 1][0] != '-') sWideOut = next();
         } else if (a == "--put") {
             Input in = {atoi(next()), 0, 0, 0, 0};
             in.x = atoi(next());
@@ -431,6 +529,12 @@ int main(int argc, char **argv) {
                 for (size_t at = 0; at + step <= players.data.size(); at += step)
                     players.rows[*(const int *) &players.data[at]] = &players.data[at];
             }
+        } else if (a == "--shift") {
+            int at = atoi(next());
+            shifts[at] = atoi(next());
+        } else if (a == "--randoms") {
+            const char *f = next();
+            if (!read_reference(f, randoms)) return fprintf(stderr, "cannot read %s\n", f), 1;
         } else if (a == "--symbols") {
             std::string f = next();
             WIN32_FIND_DATAA found;
@@ -529,7 +633,22 @@ int main(int argc, char **argv) {
                 if (player) player[0x60 / 4] = in.x * 4096, player[0x64 / 4] = -in.y * 4096;
             }
             if (beforePicture && hw_frame + 1 == beforePicture) state_set_level_random(beforeState, 0);
+            auto beat = randoms.rows.find(turn);
+            hw_test_seq = nullptr;
+            if (beat != randoms.rows.end() && beat->second.size() >= 52) {  // seq0 .. seq3 at the end of the line
+                static int32_t v[4];
+                for (int c = 0; c < 4; c++) v[c] = atoi(beat->second[beat->second.size() - 4 + c].c_str());
+                hw_test_seq = v;
+            }
+            if (!sPictures.empty()) {  // only the pictures near one of the original have to be drawn
+                auto r = sPictures.lower_bound(turn - 4);
+                hw_no_draw = r == sPictures.end() || r->first > turn + 3;
+            }
             hw_step(pad, x, y);
+            if (auto s = shifts.find(turn); s != shifts.end()) {
+                state_set_turn(state_turn() + s->second);
+                shifts.erase(s);
+            }
             if (core_left()) {
                 fprintf(stderr, "turn %d: the game has left for the title\n", turn);
                 break;
@@ -547,6 +666,23 @@ int main(int argc, char **argv) {
             if (state_scene() != scene) {
                 scene = state_scene();
                 int old = turn;
+                if (!randoms.rows.empty()) {  // the next time the original comes to this scene
+                    align = false;
+                    static int from;
+                    int before = -1;
+                    auto r = randoms.rows.upper_bound(from);
+                    if (r != randoms.rows.begin()) before = atoi(std::prev(r)->second[3].c_str());
+                    for (; r != randoms.rows.end(); ++r) {
+                        int kind = atoi(r->second[3].c_str());
+                        if (kind == scene && kind != before) {
+                            from = turn = r->first;
+                            break;
+                        }
+                        before = kind;
+                    }
+                    if (r == randoms.rows.end()) printf("turn %d: scene %d, not in the original from here on\n", turn, scene);
+                    firstOfScene = true;
+                }
                 for (int i = 0; i < 4 && align; i++)
                     if (kSceneStart[i].scene == scene && !seen[i]) {
                         seen[i] = true;
@@ -574,6 +710,18 @@ int main(int argc, char **argv) {
             bool waiting = false;  // the console was already in the next scene here
             for (int i = 0; i < 4 && align; i++) waiting |= !seen[i] && turn >= kSceneStart[i].turn;
             if (turn == randomTurn && !waiting) state_set_level_random(randomShared, randomParticle), randomTurn = -1;
+            auto numbers = randoms.rows.find(turn);
+            if (numbers != randoms.rows.end() && atoi(numbers->second[3].c_str()) == scene && (scene != 3 || firstOfScene)) {
+                firstOfScene = false;
+                uint32_t v[5];
+                for (int c = 0; c < 5; c++) v[c] = strtoul(numbers->second[6 + c].c_str(), nullptr, c == 1 ? 10 : 16);
+                if (scene == 3) {
+                    int now[64];
+                    state_read(now);
+                    printf("turn %d: random numbers after loading %08x, original %08x\n", turn, now[5], v[2]);
+                }
+                state_set_randoms(v);
+            }
             for (auto &w : watches)
                 if (*w.address != w.last) {
                     fprintf(stderr, "turn %d: %s = %d (0x%x), was 0x%x\n", turn, w.name.c_str(), *w.address, *w.address, w.last);
@@ -610,6 +758,8 @@ int main(int argc, char **argv) {
             }
             for (auto &s : shots)
                 if (s.turn == turn && !write_bmp(s.file.c_str())) fprintf(stderr, "cannot write %s\n", s.file.c_str());
+            if (!sPictures.empty()) compare_picture(turn);
+            if (sWideEvery && turn % sWideEvery == 0) compare_wide(turn);
             for (auto &m : memories)
                 if (m.turn == turn) write_memory(m.file.c_str());
             for (auto &d : dumps)

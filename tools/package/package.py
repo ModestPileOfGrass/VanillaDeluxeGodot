@@ -50,7 +50,7 @@ ROOT = HERE.parent.parent
 CORE = ROOT / "core"
 WORK = CORE / "build" / "package"
 STAGE = WORK / "stage"
-QUIET = 0x4000 | 0x08000000 if os.name == "nt" else 0  # below normal priority, no console window
+QUIET = 0x08000000 if os.name == "nt" else 0  # no console window
 
 GAME_EXE = "Vanilla Deluxe.exe"
 NATIVE = ("nsmb_core.exe", "nsmb_core.windows.x86_64.dll")

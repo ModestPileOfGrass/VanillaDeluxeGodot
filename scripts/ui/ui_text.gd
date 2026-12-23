@@ -186,6 +186,7 @@ const TABLES := {"en": {
 	"save.write": "The file could not be written.",
 	"save.restart": "The running game will start again.",
 	# Menu over the game
+	"pad.gone": "Controller disconnected: %s",
 	"pause.title": "Menu", "pause.online": "The game goes on for your friend.", "pause.leave.online": "Leave the game? It ends for your friend too.",
 	"pause.resume": "Continue", "pause.graphics": "Graphics", "pause.options": "Options", "pause.controls": "Controls", "pause.menu": "Main Menu", "pause.quit": "Quit Game",
 	"pause.leave": "Progress since your last save will be lost. Leave the game?",

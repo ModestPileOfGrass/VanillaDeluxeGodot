@@ -19,6 +19,9 @@ var star_total := -1           # extra: Star Coins in hand, -1 unknown
 var progress := 0.0
 var checkpoint := -1.0         # extra: 0..1, below 0 for none
 var character := 0             # extra: 0 Mario, 1 Luigi
+var me := 0                    # co-op online: whose PC this is, 0 = player 1. Set from outside
+var pair := false              # two play on this PC. Set from outside
+var second := {}               # then player 2: {character, reserve, kind, ready}. Empty = he is not in the level
 var reserve := 0               # 0 none, 1 mushroom, 2 fire flower, 3 shell, 4 mini, 5 mega
 var battle: Array = []         # Mario vs. Luigi: own Big Stars, those of the other one, how many win
 var reserve_kind := 0          # Deluxe mode, which flower: 0 fire, 1 ice, 2 propeller, 3 acorn
@@ -62,17 +65,26 @@ func update(d: Dictionary) -> Array[String]:
 		for i in 3:
 			star_coins[i] = i < stars.size() and bool(stars[i])
 	var players = d.get("players")
+	battle = d.battle if d.get("battle") is Array and d.battle.size() == 3 else []
+	second = {}
+	var own := {}
 	if players is Array and players.size() > 0 and players[0] is Dictionary:
-		var p: Dictionary = players[0]
+		# Mario vs. Luigi: the own player comes first. Campaign: player 1 comes first
+		var p: Dictionary = players[me if battle.is_empty() and me < players.size() else 0]
+		own = p
+		if pair and battle.is_empty() and players.size() > 1:
+			var q: Dictionary = players[1 - me]
+			second = {"character": clampi(_int(q, "character", 1), 0, 1), "reserve": clampi(_int(q, "reserve", 0), 0, 5), "kind": clampi(_int(q, "box_kind", 0), 0, 3), "ready": bool(q.get("ready", false))}
 		reserve = clampi(_int(p, "reserve", reserve), 0, 5)
 		reserve_kind = clampi(_int(p, "box_kind", 0), 0, 3) if reserve == 2 else 0
 		alive = bool(p.get("alive", alive))
 		character = clampi(_int(p, "character", character), 0, 1)
+	elif d.has("character"):   # on the map nobody stands in a level
+		character = clampi(_int(d, "character", 0), 0, 1) ^ me
 	star_total = _int(d, "star_total", star_total)
-	battle = d.battle if d.get("battle") is Array and d.battle.size() == 3 else []
 	checkpoint = _num(d, "checkpoint", -1.0)
 	paused = bool(d.get("paused", false))
-	reserve_ready = bool(d.get("reserve_ready", scene == "level" and reserve > 0 and alive and not paused))
+	reserve_ready = bool(own.ready) if own.has("ready") else bool(d.get("reserve_ready", scene == "level" and reserve > 0 and alive and not paused))
 	wallpaper = clampi(_int(d, "wallpaper", wallpaper), 0, 4)
 	challenge = bool(d.get("challenge", false))
 	bonus = bool(d.get("bonus", node in [0, 17, 18, 19, 23]))

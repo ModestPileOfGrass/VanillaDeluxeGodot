@@ -116,7 +116,7 @@ LinkInput input_from(const void *const *args) {
     if (gd::type_of(args[1]) == GDEXTENSION_VARIANT_TYPE_VECTOR2I) {
         int32_t t[2];
         gd::to_vector2i(args[1], t);
-        if (t[0] >= 0 && t[0] < SCREEN_W && t[1] >= 0 && t[1] < SCREEN_H) in.touch_x = t[0], in.touch_y = t[1];
+        if (t[0] >= 0 && t[0] < 4 * SCREEN_W && t[1] >= 0 && t[1] < SCREEN_H) in.touch_x = t[0], in.touch_y = t[1];
     }
     return in;
 }

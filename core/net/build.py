@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 NET = Path(__file__).resolve().parent
@@ -28,9 +29,10 @@ def main():
     flags = ["-O2", "-g", "-Wall", "-Wextra", "-fno-exceptions", "-fno-rtti"]
     if windows:
         flags += ["--target=x86_64-pc-windows-msvc", "-D_CRT_SECURE_NO_WARNINGS", "-D_HAS_EXCEPTIONS=0"]
-    done = {}
+    done, jobs, link = {}, [], []
     for name in args or TARGETS:
         objects = []
+        link.append((name, objects))
         for src in TARGETS[name]:
             obj = out / (src.replace("/", "_") + ".o")
             objects.append(str(obj))
@@ -42,8 +44,12 @@ def main():
                 continue
             lang = ["-x", "c", "-w"] if src.endswith(".c") else ["-std=c++17"]
             f = [x for x in flags if not (src.endswith(".c") and x in ("-fno-rtti", "-Wall", "-Wextra"))]
-            if subprocess.run([clang, *f, *lang, "-c", str(NET / src), "-o", str(obj)]).returncode:
+            jobs.append((src, [clang, *f, *lang, "-c", str(NET / src), "-o", str(obj)]))
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as pool:
+        for (src, _), code in zip(jobs, pool.map(lambda j: subprocess.run(j[1]).returncode, jobs)):
+            if code:
                 sys.exit("failed: " + src)
+    for name, objects in link:
         libs = ["-lws2_32", "-lbcrypt", "-liphlpapi"] if windows else ["-lpthread"]
         exe = out / (name + (".exe" if windows else ""))
         if subprocess.run([clang, *[x for x in flags if x.startswith("--target")], "-g", *objects, "-o", str(exe), *libs]).returncode:

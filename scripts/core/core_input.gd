@@ -243,7 +243,7 @@ func rumble(d: CoreDevice, strength: float, seconds: float) -> void:
 ## For the game: every controller of one player (1 to 4).
 func rumble_player(player: int, strength: float, seconds: float) -> void:
 	for d in devices:
-		if maxi(d.player, 1) == player:
+		if seat(d) == player - 1:
 			rumble(d, strength, seconds)
 
 

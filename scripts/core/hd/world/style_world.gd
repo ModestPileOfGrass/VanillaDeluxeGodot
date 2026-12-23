@@ -226,6 +226,7 @@ static func many(mesh: Mesh, material: Material, places: Array, tones: Array, sh
 		buffer[k + 3] = c.a
 		k += 4
 	if k: mm.buffer = buffer
+	HdMesh.take_turns()
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = material

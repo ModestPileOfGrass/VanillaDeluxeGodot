@@ -9,7 +9,7 @@ struct SubScreenPanel;
 
 typedef void (SubScreen::*SubScreenFn)(s32);
 
-extern const s32 gRememberedMarkerLinearCoefficients[3];
+extern const s32 gRememberedMarkerLinearCoefficients[4];
 extern const u16 gSubBg1CycleTiles[4];
 extern const u8 gSubBg1PaletteOffsets[28];
 extern const u32 gSubScreenPanelBg3FileIds[5];

@@ -14,6 +14,7 @@ const Character := preload("character.gd")
 const Reader := preload("sprite_reader.gd")
 const Players := preload("players.gd")
 const Frozen := preload("frozen.gd")
+const FeatherWings := preload("feather_wings.gd")
 
 ## Items: number of the DS picture -> [model, height in pixels]. Number 3 (lightning) and 4 (shell of the versus game) keep it.
 const ITEMS := {0: ["x:mushroom", 16.0], 1: ["x:star", 16.0], 2: ["x:flower", 16.0], 20: ["x:mushroom_mini", 9.0]}
@@ -21,7 +22,8 @@ const ITEMS := {0: ["x:mushroom", 16.0], 1: ["x:star", 16.0], 2: ["x:flower", 16
 const EXTRAS := {1: ["x:flower_ice", 16.0], 2: ["x:propeller", 17.0], 3: ["x:acorn", 16.0]}
 const GOOMBA_WINGS := Vector3(0, 3, -1)
 const WING_PLACE := Vector3(0, 9.0, -2.5)
-const FIRST := ["kuribo_model", "nokonoko", "shell_green_b", "noko_shell_red"]
+const OWN_WINGS := {"koopa": Vector3(0, 11.0, -5.5), "goomba": Vector3(0, 10.0, -3.0)}   # of feather_wings.gd on the DS models
+const FIRST := ["kuribo_model", "nokonoko", "shell_green_b", "noko_shell_red", "x:koopa_red", "x:koopa_fly"]
 const PLAYERS := ["small_model", "small_head_cap", "mario_model", "mario_head_cap", "s_luigi_model", "s_luigi_head_c", "luigi_model", "luigi_head_cap"]
 const TURN_STEPS := 7.0          # a figure turns around in this many steps, the DS picture in one
 
@@ -54,7 +56,7 @@ func open(rom: PackedByteArray) -> void:
 		players.face_keys = _face_keys
 		add_child(players)
 		add_child(frozen)
-		if library.available("wiiu") or library.available("wii"): _first = PLAYERS + FIRST + ["x:koopa_red", "x:koopa_fly", "x:wing", "x:mushroom", "x:mushroom_1up", "x:mushroom_mini", "x:flower", "x:star", "x:coin", "x:piece", "coin", "blie_coin"] + Library.Table.SAME_BONES.keys() + Library.Table.BY_CLIPS.keys()
+		if library.available("wiiu") or library.available("wii"): _first = PLAYERS + FIRST + ["x:wing", "x:mushroom", "x:mushroom_1up", "x:mushroom_mini", "x:flower", "x:star", "x:coin", "x:piece", "coin", "blie_coin"] + Library.Table.SAME_BONES.keys() + Library.Table.BY_CLIPS.keys()
 		_reader.open(r.get_file, Library.Packs.unpack)
 
 
@@ -180,9 +182,6 @@ func _pictures(feed, done: Dictionary) -> void:
 			if r.seen and r.character != null and Vector2(r.place.x, r.place.y).distance_to(p) < 48.0:
 				var part: int = _reader.what(keys[e[0]])[1]
 				if r.name == "goomba" and part <= -27:           # wings of the flying one: the DS ones stay if there are no better
-					if r.character.model.data.source != "wiiu" or library._models.get("x:wing") == null:
-						done.erase(s[e[1] + 1])          # else all pictures of this object are left out
-						continue
 					r.flown = _step; r.flap = (-27 - part) / 8.0
 				hidden_sprites[e[0]] = true
 				if r.wings and r.name == "koopa": r.flap = clampf((-30 - _reader.what(keys[e[0]])[1]) / 8.0, 0.0, 0.875)      # wings up or down, for the next step
@@ -247,11 +246,11 @@ func _pose(r: Dictionary) -> bool:
 			elif n == 13: r.squash = Vector3(1.05, 0.86, 1.05); r.faces = false
 			elif n == 11: r.faces = false
 		"koopa":
-			if n >= 16 and n <= 19:
+			if n >= 16 and n <= 19 or n >= 23 and n <= 28:
 				figure = "noko_shell_red" if r.shade == "red" else "shell_green_b"; tall = 15.0
 				r.faces = false
+				if n >= 23: r.turn = 0.16 if n % 2 else -0.16          # wants to get up: it rocks
 				r.spin = r.spin_last + (0.52 * _gone if absf(r.place.x - r.last_place.x) > 1.0 else 0.0)
-			elif n >= 23 and n <= 28: return false      # getting up: only the DS has these pictures
 			else:
 				r.wings = n in [29, 37, 38]          # the head of the flying one; its body with the wings comes as extra parts 29 to 36. 37, 38: it turns
 				figure = "x:koopa_red" if r.shade == "red" else "x:koopa_fly" if r.wings else "nokonoko"; tall = 30.0
@@ -286,7 +285,7 @@ func _pose(r: Dictionary) -> bool:
 		r.character = _take(figure)
 		if r.character == null: return false
 		r.size = tall / maxf(Library._tall(r.character.model.data), 1.0)
-		if figure == "nokonoko" and r.character.model.data.source == "ds": r.size = 1.12      # its rest pose is far taller than it walks
+		if figure in ["nokonoko", "x:koopa_red", "x:koopa_fly"] and r.character.model.data.source == "ds": r.size = 1.12      # its rest pose is far taller than it walks
 	if r.character == null: return false
 	if r.get("dressed", "") != figure:
 		r.dressed = figure
@@ -309,12 +308,16 @@ func _pose(r: Dictionary) -> bool:
 func _wings(r: Dictionary, on: bool) -> void:
 	var c: Character = r.character
 	var had = c.get_meta("wings") if c.has_meta("wings") else null
-	if on and had == null and c.model.data.source == "wiiu":
-		had = library.character("x:wing")
-		if had == null: return
-		had.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if on and had == null:
+		if c.model.data.source == "wiiu":
+			had = library.character("x:wing")
+			if had == null: return
+			had.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			had.position = WING_PLACE if r.name == "koopa" else GOOMBA_WINGS
+		else:
+			had = FeatherWings.new()
+			had.position = OWN_WINGS.get(r.name, Vector3(0, 10, -3))
 		c.add_child(had)
-		had.position = WING_PLACE if r.name == "koopa" else GOOMBA_WINGS
 		c.set_meta("wings", had)
 	if had: had.visible = on; had.pose("wing_kuri" if r.name == "goomba" else "wing_pata", r.get("flap", 0.0) * 23.0)
 

@@ -24,6 +24,7 @@ var _wait_release := false          # buttons that closed a menu must be let go 
 var _dialog: FileDialog
 var _extra := 0                     # extra buttons held in the last frame
 var _prompt_kind := ""
+var _pads := {}                     # controllers that were used since they were plugged in: id -> name
 
 
 func _ready() -> void:
@@ -37,7 +38,7 @@ func _ready() -> void:
 	if w.files_dropped.is_connected(RomStore._on_files_dropped):
 		w.files_dropped.disconnect(RomStore._on_files_dropped)
 	w.files_dropped.connect(_dropped)
-	CoreInput.shared()
+	CoreInput.shared().devices_changed.connect(_devices_changed)
 	UiSettings.listeners.append(_setting_changed)
 	view.visible = false
 	add_child(view)
@@ -52,6 +53,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if CoreInput.shared().devices_changed.is_connected(_devices_changed):
+		CoreInput.shared().devices_changed.disconnect(_devices_changed)
 	UiWork.finish_all()
 	UiSettings.listeners.erase(_setting_changed)
 
@@ -339,13 +342,16 @@ func _input(e: InputEvent) -> void:
 ## Controllers and bindings of scripts/core: GameCube adapters in menus, and the three extra buttons in the game.
 func _read_pads() -> void:
 	CoreInput.shared().poll()
+	for d in CoreInput.shared().devices:
+		if d.kind != CoreNames.KEYBOARD and not _pads.has(d.id) and d.read_actions() != 0:
+			_pads[d.id] = d.name
 	_steps(nav.feed_bits(UiPads.menu_bits()), false)
 	var kind := UiNav.picture_kind()
 	if kind != _prompt_kind:
 		_prompt_kind = kind
 		UiPrompt.override = UiPads.words(kind)
 	if view.game == null or stack.size() > 0:
-		_extra = 7         # what is held while a menu closes does nothing yet
+		_extra = 15        # what is held while a menu closes does nothing yet
 		return
 	var now := UiPads.held(view.sub_visible(), view.st.a_touches())
 	if _wait_release:
@@ -365,8 +371,28 @@ func _read_pads() -> void:
 			view.touch_button(true)
 	elif up & UiPads.TOUCH:
 		view.touch_button(false)
+	if down & UiPads.TOUCH_2:
+		if view.hud.picking >= 0:
+			view.pick(false)
+		else:
+			view.touch_button(true, 1)
+	elif up & UiPads.TOUCH_2:
+		view.touch_button(false)
 	if down & UiPads.PEEK and view.hud.picking < 0:
 		_peek()
+
+
+## A controller that somebody plays with is gone: the game stops until it is back or another one is used.
+func _devices_changed() -> void:
+	for id: String in _pads.keys():
+		if CoreInput.shared().find(id):
+			continue
+		var name: String = _pads[id]
+		_pads.erase(id)
+		nav.clear()            # what it held is not held any more
+		if view.game:
+			open_menu()
+		toast(UiText.t("pad.gone") % name)
 
 
 ## Shows the original bottom screen on request. In minigames, where it is always there, the button changes its size.

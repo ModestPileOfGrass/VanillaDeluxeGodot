@@ -5,6 +5,7 @@ class_name UiPads
 const TOUCH := 1
 const PEEK := 2
 const MENU := 4
+const TOUCH_2 := 8       # the item button of player 2, when two play on this PC
 const SHORT := {"b7": "LS", "b8": "RS", "a2-": "C left", "a2+": "C right", "a3-": "C up", "a3+": "C down"}
 const KINDS := {"keys": [CoreNames.KEYBOARD], "xbox": [CoreNames.XBOX, CoreNames.GENERIC], "playstation": [CoreNames.PLAYSTATION],
 	"nintendo": [CoreNames.SWITCH, CoreNames.ADAPTER, CoreNames.GC_PAD]}
@@ -36,13 +37,24 @@ static func held(pointer: bool, a_touches: bool) -> int:
 	var out := 0
 	for d in CoreInput.shared().devices:
 		if _on(d, "use_item", pointer) or (a_touches and d.kind != CoreNames.KEYBOARD and d.action_pressed("a")):
-			out |= TOUCH
+			out |= TOUCH if CoreInput.shared().seat(d) == 0 else TOUCH_2
 		if _on(d, "swap_screens", pointer):
 			out |= PEEK
 		# Select does nothing in the original game, so it opens the menu while no other button is set for it.
 		if _on(d, "menu", false) or (_free(d, "menu") and _on(d, "select", false)):
 			out |= MENU
 	return out
+
+
+## Name of the button that uses the item of a player, 0 or 1, on his own controller. Two on this PC.
+static func item_word(player: int) -> String:
+	for d in CoreInput.shared().devices:
+		if CoreInput.shared().seat(d) == player:
+			for slot in [1, 0]:
+				var code := d.profile.binding("use_item", slot)
+				if code != "":
+					return SHORT[code] if SHORT.has(code) and d.kind != CoreNames.PLAYSTATION else CoreNames.code_name(d.kind, code)
+	return ""
 
 
 static func _free(d: CoreDevice, action: String) -> bool:

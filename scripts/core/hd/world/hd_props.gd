@@ -1019,7 +1019,7 @@ func _track(group: Dictionary, box: Rect2i) -> void:
 	var dark := {}
 	for y in h: for x in w:
 		var c := img.get_pixel(x, y)
-		if c.a > 0.5 and _bright(c) < 0.3: dark[Vector2i(x, y)] = true
+		if c.a > 0.5 and not (c.r > 0.35 and c.r > c.g * 1.6): dark[Vector2i(x, y)] = true   # black lines, white ones in dark places
 	var ends := _areas(img, func(c: Color) -> bool: return c.a > 0.5 and c.r > 0.35 and c.r > c.g * 1.6, func(_p: Color, _q: Color) -> bool: return true)
 	for e in ends:   # the outline of a dot is dark, too
 		var r: Rect2i = (e[0] as Rect2i).grow(2)

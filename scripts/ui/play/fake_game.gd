@@ -70,7 +70,7 @@ func advance(delta: float, touch: Vector2i, input: bool) -> void:
 
 func _touched(p: Vector2i) -> void:
 	if d.scene == "level" and p.x >= 184 and p.y >= 120:
-		d.players[0].reserve = 0
+		d.players[p.x >> 8].reserve = 0
 	elif d.scene == "map":
 		for i in 8:
 			if Rect2i(HudView.WORLD_SPOTS[i] - Vector2i(16, 16), Vector2i(33, 33)).has_point(p):

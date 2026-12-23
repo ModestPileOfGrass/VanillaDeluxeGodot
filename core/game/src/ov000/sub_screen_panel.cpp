@@ -173,7 +173,8 @@ const s32 gPickLimitsFewerCoinsGoalCount3[12] = {0x1, 0x3, 0x8, 0xa, 0xd, 0x10, 
                                                             0x0, 0x0, 0x2, 0x4, 0x8, 0x10};
 u8 gStarCoinPulseFlags;
 s32 gLastNonNegativeSlotProgress[2];
-const s32 gRememberedMarkerLinearCoefficients[3] = {0x0, 0x83, 0x42};  // PORT: C++ linkage, as in the header
+// PORT: three numbers in the original. The marker's last step reads the one behind them, the first of gSubScreenPanelBg3FileIds.
+const s32 gRememberedMarkerLinearCoefficients[4] = {0x0, 0x83, 0x42, 0x755};  // PORT: C++ linkage, as in the header
 const s32 gPickLimitsEqualCoins[6] = {0x2, 0x9, 0xc, 0xd, 0x10, 0x10};  // PORT: C++ linkage, as in the header
 const u8 gSubBg1PaletteOffsets[28] = {0x0,  0x4,  0x6,  0x8,  0xa,  0xc,  0xe,  0x10, 0x12, 0x14,  // PORT: C++ linkage, as in the header
                                                  0x16, 0x18, 0x1a, 0x1c, 0x1e, 0x1c, 0x1a, 0x18, 0x16, 0x14,

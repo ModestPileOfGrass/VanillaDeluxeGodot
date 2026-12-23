@@ -88,7 +88,8 @@ func list(path: String) -> Array:
 
 
 func num(path: String, otherwise := 0.0) -> float:
-	return float(get_at(path, otherwise))
+	var x = get_at(path, otherwise)
+	return float(x) if x is float or x is int or x is bool else otherwise   # some styles keep a list under the same name
 
 
 func colour(path: String, otherwise := Color.MAGENTA) -> Color:

@@ -52,7 +52,7 @@ int net_own_place(void);                        // of the running game
 // Brings the game to its start: called on the game thread, the same on every PC. settings: text of the host. 0 = ok.
 extern int (*net_prepare)(const char *settings);
 // Runs one step with everybody's buttons. NULL = hw_step with player 1's.
-extern void (*net_run)(const uint32_t pad[4], int touch_x, int touch_y);
+extern void (*net_run)(const uint32_t pad[4], const int touch_x[4], const int touch_y[4]);  // x < 0: no touch
 
 int net_playing(void);                          // 1 = an online game is being started or is running
 int net_work(void);                             // game thread, in a loop: AHEAD_DID_* bits, 0 = nothing to do now

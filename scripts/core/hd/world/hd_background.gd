@@ -71,6 +71,10 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float, high := 19
 			sheet.position.z = m.z
 			_mist.append([sheet, (96.0 - float(m.y)) * deep])
 			add_child(sheet)
+	for key in _kept.keys():   # the copies stand in the scene, the patterns nowhere
+		if _kept[key] is Node:
+			_kept[key].free()
+			_kept.erase(key)
 
 
 ## The game counts the background's movement from the left and lower border of the camera zone the player is in.
@@ -131,6 +135,12 @@ var _kept := {}
 
 func _make(item: Dictionary, l: Dictionary) -> Node3D:
 	var m := MeshInstance3D.new()
+	var made := _shape(item, l, m)
+	if made != m: m.free()   # bushes, trees and lamps are other nodes
+	return made
+
+
+func _shape(item: Dictionary, l: Dictionary, m: MeshInstance3D) -> Node3D:
 	match item.shape:
 		"dome":  # x = middle, y = top, w, h
 			var key := "dome%s_%s" % [item.w, item.h]

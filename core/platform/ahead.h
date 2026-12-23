@@ -43,7 +43,8 @@ enum {
 // Buttons of one step. Players that nobody has are 0.
 typedef struct AheadInput {
     uint32_t pad[AHEAD_PLAYERS];   // PADB_*
-    int16_t touch_x, touch_y;      // touch_x < 0: no touch
+    int16_t touch_x, touch_y;      // player 1. touch_x < 0: no touch
+    struct { int16_t x, y; } more[AHEAD_PLAYERS - 1];  // the same for players 2 to 4
 } AheadInput;
 
 // How far an object's place in the first version of a step was from its place in this version. See AheadPicture.

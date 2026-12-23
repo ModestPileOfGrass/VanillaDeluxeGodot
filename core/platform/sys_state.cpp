@@ -46,6 +46,16 @@ void state_set_level_random(uint32_t shared, uint32_t particle) {
     gParticleRandomState = particle;
 }
 
+// All five states, in the order of the columns below. For tests of scenes whose numbers come from the clock.
+const s32 *hw_test_seq;
+void state_set_randoms(const uint32_t *v) {
+    gCountedRandomState.mStateWord = v[0];
+    gCountedRandomAdvanceCount = v[1];
+    gByteExchangeRandomState.mStateWord = v[2];
+    gTickSeededRandomState.mStateWord = v[3];
+    gParticleRandomState = v[4];
+}
+
 // Same columns as the reference traces of the original game, without the vertical blank count.
 const StateColumn state_columns[] = {
     {"elapsed_frames", STATE_DEC, 0}, {"scene_kind", STATE_DEC, 0},     {"course_frames", STATE_DEC, 0},
@@ -149,6 +159,15 @@ static const char *sub_name(void) {
     return gCurrentKind >= 0x140 && gCurrentKind < 0x160 ? "touch" : "none";
 }
 
+// The player whose view this is. Two in the campaign share one view, and the display knows whose PC it is.
+static u32 own_slot(void) { return gLinkSessionKind != 0 ? gCurrentSlot & 1 : 0; }
+
+// A touch would use the stored item now. IsBoxActive uses nothing of its object, so any address will do.
+static BOOL box_ready(u32 slot) {
+    SlotPlayer *p = player_of(slot);
+    return p != NULL && ((SubScreenPanel *) hw_main_arena)->IsBoxActive(slot) != 0 && p->SlotPlayerState::AreActionsOpenForKind() != 0;
+}  // the exact function: between two areas the object of a player can be gone already, and with it the way to a virtual one
+
 // Values for that screen. The conditions are those of the game's own drawing (ov000/sub_screen_panel.cpp).
 static s32 write_panel(char *out, u32 size) {
     BOOL level = gCurrentKind == 3;
@@ -165,9 +184,7 @@ static s32 write_panel(char *out, u32 size) {
                       YES((gSaveCache.mWorldFlags.mWords[i] & WORLD_FLAG_MAP_ENTERED) != 0));
     s32 progress = level && gSlotProgress[0] >= 0 ? gSlotProgress[0] * 10000 / 4096 : -10000;
     s32 flag = IsRememberedCourseCurrent() ? (s32) gRememberedProgress * 10000 / 4096 : -10000;
-    // IsBoxActive uses nothing of its object, so any address will do.
-    SlotPlayer *p = player_of(0);
-    BOOL ready = p != NULL && ((SubScreenPanel *) hw_main_arena)->IsBoxActive(0) != 0 && p->AreActionsOpenForKind() != 0;
+    BOOL ready = box_ready(own_slot());
     n += snprintf(out + n, size - n,
                   "],\"progress\":%s%d.%04d,\"checkpoint\":%s%d.%04d,\"reserve_ready\":%s,\"wallpaper\":%u,"
                   "\"challenge\":%s,\"paused\":%s,",
@@ -180,12 +197,12 @@ static s32 write_panel(char *out, u32 size) {
 
 extern "C" const char *hw_state_json(void) {
     static char text[3072];
-    const s32 own = gLinkSessionKind != 0 ? gCurrentSlot & 1 : 0;  // the player whose view this is
+    const s32 own = own_slot();
     s32 n = snprintf(text, sizeof text,
                      "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
-                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,",
+                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,\"character\":%u,",
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
-                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(own), GetCoinCount(own), GetScore(own), gTimeRemaining, core_left());
+                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(own), GetCoinCount(own), GetScore(own), gTimeRemaining, core_left(), gCharacterIndex);
     n += write_panel(text + n, sizeof text - n);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
         n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());
@@ -194,9 +211,9 @@ extern "C" const char *hw_state_json(void) {
         const u32 i = k ^ own;
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;
-        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d}",
+        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d,\"ready\":%s}",
                       text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
-                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex, deluxe_box(i));
+                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex ^ i, deluxe_box(i), box_ready(i) ? "true" : "false");
     }
     snprintf(text + n, sizeof text - n, "]}");
     return text;

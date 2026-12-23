@@ -95,6 +95,8 @@ BOOL IsBoundsOutsideViewPaddedWrapped(Vector *position, const BoundsRect *bounds
 }
 
 u16 GetBg3EntryScreenIndex(s32 tableIndex) {
+    // PORT: 255 (no rectangle) reads the upper half of a pointer in gTilePages in the original, never 0x27
+    if ((u32) tableIndex >= 16) return 0xffff;
     return gBg3EntryScreenIndices[tableIndex];
 }
 
