@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/input_repeat.h"
 #include "main/file_slot.h"
 #include "autoload_3/end_fade_hook.h"
@@ -18,7 +19,7 @@ void UpdateInputAndRepeatBits(void) {
         }
         return;
     }
-    gOwnParticipantInputIndex = gOwnParticipantIndex;
+    gOwnParticipantInputIndex = coop_campaign() ? coop_menu_player : gOwnParticipantIndex;  // PORT: coop
     for (i = 0; i < 4; i++) {
         UpdateDownPressedReleasedBits(i, GetParticipantDownBits(i));
     }

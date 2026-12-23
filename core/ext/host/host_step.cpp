@@ -68,7 +68,7 @@ int host_step(const LinkCommand *c) {
         // Pictures cost half of the time. In Deluxe nobody looks at them.
         hw_no_draw = !(c->want & LINK_PICTURES);
         host_lists_want(c);
-        hw_step(c->input.pad[0] & 0xfff, c->input.touch_x, c->input.touch_y);
+        host_play(c->input.pad, c->input.touch_x, c->input.touch_y);
         publish_sound();
         publish(f, c);
         f->time_end = link_now();

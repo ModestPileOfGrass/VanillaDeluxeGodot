@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov000/selection_rows.h"
 #include "ov000/sub_screen.h"
 #include "parent_start_and_heap_forwarding.h"
@@ -1459,6 +1460,7 @@ s32 TileMapViewProcess::AdvanceOnExecute() {
             ActivateRegionPartAtPlayer(&viewCenter, i);
             UpdateActiveRegionPart(&viewCenter, i);
         }
+        coop_views_shared();  // PORT: coop
     }
     if ((u8) (gExecuteBlockedMask & 4) == 0 && (gCourseEndFlags & COURSE_END_SLOT_BITS) == 0) {
         AdvanceGlobalTimer();

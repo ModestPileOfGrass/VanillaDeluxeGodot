@@ -30,6 +30,19 @@ typedef enum {
     COOP_START_MAP = 2,     // the world map of the save slot
 } CoopStart;
 
+enum { COOP_CAMERA_SHARED = 0, COOP_CAMERA_OWN = 1 };
+enum { COOP_CONTACT_FULL = 0, COOP_CONTACT_HEAD = 1, COOP_CONTACT_NONE = 2 };
+
+// How the campaign is played together. Everything is part of the game's rules: the same on all cores.
+typedef struct CoopRules {
+    int32_t camera;         // COOP_CAMERA_SHARED: one picture for all. OWN: every core follows its player
+    int32_t separate_lives; // 0 = one supply of lives and coins for all
+    int32_t contact;        // 0 = bounce on the head and push, 1 = only the bounce, 2 = through each other. Never hurts
+    int32_t map_player_one; // 1 = only player 1 moves on the map and in menus, 0 = everyone
+    int32_t no_carry;       // 1 = players cannot pick each other up
+    int32_t no_zoom;        // 1 = the shared camera never zooms out
+} CoopRules;
+
 typedef struct CoopPad {
     uint16_t buttons;          // PADB_* of hw.h
     int16_t touch_x, touch_y;  // pixels on the lower screen, x = -1: not touching
@@ -42,6 +55,7 @@ typedef struct CoopSession {
     int32_t start;     // CoopStart
     uint32_t seed;     // for the random numbers that depend on the clock in the original. Same on all cores
     int32_t save_slot; // campaign: file 0..2
+    CoopRules rules;   // campaign. All 0 = the defaults
     uint16_t names[COOP_MAX_PLAYERS][12];  // UTF-16, at most 10 letters, 0 at the end. Empty: "Player 1" ...
 } CoopSession;
 
@@ -66,6 +80,36 @@ int coop_link_bars(void);
 int coop_link_is_child(void);     // connected and not the first player: the screens of the second console
 uint32_t coop_seed(void);
 void coop_link_opponent(void);    // the name on the result screen
+
+
+// Campaign, coop_campaign.cpp and coop_player.cpp. All do nothing unless coop_mode is COOP_CAMPAIGN.
+extern CoopRules coop_rules;
+extern int coop_menu_player;      // whose buttons the pause menu follows
+int coop_campaign(void);          // 1 while several play the campaign
+uint32_t coop_buttons(uint32_t player);
+int coop_touch(uint32_t player, void *record);  // fills the touch part of a SharedRecord
+void coop_level_start(uint8_t *mask, uint8_t *first_character, uint8_t *second_character);
+void coop_focus(void *process);   // before a thing of the level works: "the player" is the nearest one for it
+void coop_unfocus(void);
+int coop_rules_slots(void);       // number of players for rules that differ in Mario vs. Luigi: 1 in the campaign
+int coop_limit_slots(int slot);   // bits of the players whose camera gets a limit that is set for this one
+int coop_purse(int slot);         // whose lives, coins and score
+int coop_others_play(int slot);   // 1 = another player is still in the level
+void coop_view_center(int slot);
+void coop_views_shared(void);
+int coop_player_plays(void *player);    // alive and in control of the level's rules, not floating back
+int coop_player_returns(void *player);  // floating back
+int coop_player_carried(void *player);  // held up by another player
+void coop_after_player(void *player);
+int coop_falls_free(void *player);
+void coop_travel(void *player);   // through a pipe or door to another place of the same level
+int coop_contact(void *first, void *second);
+uint32_t coop_bot(int player);     // buttons of a simple test player, coop_bot.cpp
+uint32_t coop_bot_grab(int player, uint32_t seed);  // one who picks up and throws the other all the time
+typedef struct CoopGrabCount { int32_t picked, released, walls, x, y, frame; } CoopGrabCount;
+uint32_t coop_bot_memory(void *memory);   // needs so many bytes, set to 0, before the first bot. Starts with nothing of the game
+const CoopGrabCount *coop_bot_count(void);
+void coop_bot_check(void);
 
 #ifdef __cplusplus
 }

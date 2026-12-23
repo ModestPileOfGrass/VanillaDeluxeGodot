@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov011/slot_player_state.h"
 #include "main/save_blocks.h"
 #include "fixed12.h"
@@ -745,8 +746,10 @@ void SlotPlayerState::ApplyMaterialTextureIdsIfFlagSet() {
 }
 
 void SlotPlayerState::BlockActions() {
-    gCourseGateFlags |= 0x10;
-    gTimeRemainingGateFlags |= 0x40;
+    if (!coop_others_play(mOwnerSlot)) {  // PORT: coop, the time runs for the others
+        gCourseGateFlags |= 0x10;
+        gTimeRemainingGateFlags |= 0x40;
+    }
     mActionsBlocked = 1;
     mCollider.mDisabledBits |= COLLIDER_DISABLED_ACTIONS_BLOCKED;
 }
@@ -793,7 +796,7 @@ void SlotPlayerState::StopSequence(s32 sequenceId) {
 }
 
 void SlotPlayerState::StopSequenceForCurrentSlot(s32 sequenceId) {
-    if (mOwnerSlot != gCurrentSlot) {
+    if (mOwnerSlot != gCurrentSlot || coop_others_play(mOwnerSlot)) {  // PORT: coop
         return;
     }
     StopSequence(sequenceId);
@@ -923,6 +926,7 @@ BOOL SlotPlayerState::RemoveLifeOnce() {
         u32 livesRemaining = RemoveLifeFromSlot(slot);
         mLifeRemoved = 1;
         AddLifeRemovalIfTimeRemaining(slot);
+        if (coop_others_play(slot)) return livesRemaining != 0;  // PORT: coop, the level goes on
         if (gIsObjectRequestLocked == 0) {
             gScreenTransitionHolder.mScreenTransition.mShapeIndex[mOwnerSlot] = 2;
         }

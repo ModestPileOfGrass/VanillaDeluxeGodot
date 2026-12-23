@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/coin.h"
 #include "fixed12.h"
 #include "ov010/rotating_platform.h"
@@ -180,7 +181,7 @@ s32 Coin::ReactToHazard() {
         slot = GetCurrentSlotObject()->mOwnerSlot;
     }
     TryAddCoin(slot);
-    if (GetSlotCount() == 1) {
+    if (coop_rules_slots() == 1) {
         AddScore(slot, 100);
     } else {
         s32 coinIndex = GetCoinCount(slot) - 1;
@@ -285,7 +286,7 @@ BOOL Coin::AdvanceStationary() {
         if (mFallSlowed != 0) {
             AdvancePulseScale();
         }
-        if (GetSlotCount() != 2) {
+        if (coop_rules_slots() != 2) {
             s32 slot = gCurrentSlot;
             if (gSurfaceInitValueBySlot[slot] == 2) {
                 if (gSurfaceHeights[slot] >= mPos.y) {
@@ -608,7 +609,7 @@ BOOL Coin::AdvanceCollectedThenAddCoin() {
             mEndDelayTimer -= 1;
         } else {
             TryAddCoin(mSlotIndex);
-            if (GetSlotCount() == 1) {
+            if (coop_rules_slots() == 1) {
                 this->AddScoreAtOffsetUnlessTwoSlots(0, 0, 0, mSlotIndex);
             } else {
                 s32 coinIndex = GetCoinCount(mSlotIndex) - 1;

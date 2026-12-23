@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov042/killer_creator.h"
 #include "main/sound_requests.h"
 #include "ov011/slot_player_state.h"
@@ -218,7 +219,7 @@ BOOL KillerCannon::TryCreateWhenTimerEnds() {
     if (isDue != 0) {
         u32 maxCount;
         if (mKind != KILLER_CANNON_KIND_MAGNUM) {
-            if (GetSlotCount() == 2) {
+            if (coop_rules_slots() == 2) {
                 maxCount = 4;
             } else {
                 maxCount = 10;

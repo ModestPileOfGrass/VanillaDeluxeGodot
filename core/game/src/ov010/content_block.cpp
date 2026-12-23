@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/content_object.h"
 #include "fixed12.h"
 #include "ov010/content_block.h"
@@ -186,7 +187,7 @@ BOOL ContentBlock::CreateContentAndJumpOrKnockSlots() {
 BOOL ContentBlock::TryCreateContentObject() {
     u32 contentParams = mCreationParam & 0xf0ffff7f;
     Vector position(mPos);
-    if (GetSlotCount() == 2 && mContentStruck != 0) {
+    if (coop_rules_slots() == 2 && mContentStruck != 0) {
         u32 contentKind = contentParams & 0x1f;
         if (contentKind == CONTENT_PROJECTILE || contentKind == CONTENT_BLUE_SHELL || contentKind == CONTENT_MUSHROOM) {
             if (contentKind == CONTENT_MUSHROOM) {

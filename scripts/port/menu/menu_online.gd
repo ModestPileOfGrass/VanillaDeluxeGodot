@@ -18,6 +18,7 @@ var list: Array[NetProvider] = []
 var p: NetProvider
 var page := Page.HOME
 var game := 0
+var file := 0                 # co-op: the file of the host that is played, 0 to 2
 var typed := ""
 var cell := Vector2i(0, 1)
 var problem := ""             # what went wrong last, in the provider's words
@@ -85,9 +86,17 @@ func close() -> void:
 		net.close()
 
 
-## Games the core can play online now. The others are shown and say so.
+## Games the core can play online now. The others would be shown and say so.
 func _missing() -> String:
-	return "" if GAMES[game] == "versus" else UiText.t("opt.missing")
+	return ""
+
+
+## The host's settings for the room. Co-op goes on in his own file: it travels to the friend with them.
+func _settings() -> Dictionary:
+	var s := {"mode": GAMES[game]}
+	if game == 1:
+		s.file = SaveVault.file_text("vanilla", file)
+	return s
 
 
 # --- What the provider says ---------------------------------------------------------------------
@@ -134,7 +143,8 @@ func _failed(message: String) -> void:
 
 
 func _started() -> void:
-	m.app.start_online(p, GAMES[game])
+	var mode: String = p.settings.get("mode", GAMES[game])
+	m.app.start_online(p, mode, file if mode == "coop" and p.is_host() else -1)
 
 
 func working() -> bool:
@@ -163,7 +173,7 @@ func _home() -> void:
 		var on: bool = i == m.sel
 		var label: String = UiText.t(b[0])
 		if i == 2:
-			label = UiText.t("online." + GAMES[game])
+			label = UiText.t("online." + GAMES[game]) + ("" if game == 0 else ", " + UiText.t("menu.file") + " %d" % (file + 1))
 		elif i == 3:
 			label = p.title()
 		var usable := i > 1 or (why == "" and not working())
@@ -398,7 +408,7 @@ func _press(i: int) -> void:
 	m._press_at = m.now
 	if i == 0:
 		_joining = false
-		p.create_room({"mode": GAMES[game]})
+		p.create_room(_settings())
 		m._build()
 	elif by_text():
 		paste(DisplayServer.clipboard_get())
@@ -418,7 +428,9 @@ func _change(i: int, step: int) -> void:
 		return
 	problem = ""
 	if i == 2:
-		game = posmod(game + step, GAMES.size())
+		var pick := posmod((0 if game == 0 else 1 + file) + step, 4)   # Mario vs. Luigi, then co-op with file 1, 2, 3
+		game = mini(pick, 1)
+		file = maxi(pick - 1, 0)
 	else:
 		_use(posmod(list.find(p) + step, list.size()))
 	m._moved()

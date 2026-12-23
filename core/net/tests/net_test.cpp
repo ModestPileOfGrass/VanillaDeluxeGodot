@@ -389,6 +389,20 @@ static void test_gone() {
     CHECK(m.session[0]->status().differences == 0);
     m.logs();
 }
+// Whoever leaves says so. The other one must hear it at once, also with loss and when one copy comes long after the others.
+static void test_bye() {
+    for (int seed = 1; seed <= 20; seed++) {
+        Config c;
+        c.go_on_alone = false;  // as in the real game for two
+        Match m(2, bad(80, 10, 0.05, (uint64_t) seed), c);
+        m.run(8);
+        m.session[1]->leave("The player left the game.", m.clock(1));
+        m.frozen[1] = true;
+        m.run(1);
+        const Status s = m.session[0]->status();
+        CHECK(s.state == State::Ended && s.message.find("left the game") != std::string::npos);
+    }
+}
 static void test_slow_display() {
     Match m(2, bad(40, 5, 0.02));
     m.session[1]->hold_start(true);
@@ -852,7 +866,7 @@ int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     const struct { const char *name; void (*run)(); } tests[] = {
         {"latch", test_latch}, {"clean", test_clean}, {"ping160", test_160}, {"many", test_many}, {"worst", test_worst}, {"four", test_four},
-        {"hitch", test_hitch}, {"repair", test_repair}, {"gone", test_gone}, {"slow_display", test_slow_display}, {"versions", test_versions}, {"garbage", test_garbage},
+        {"hitch", test_hitch}, {"repair", test_repair}, {"gone", test_gone}, {"bye", test_bye}, {"slow_display", test_slow_display}, {"versions", test_versions}, {"garbage", test_garbage},
         {"secure", test_secure}, {"smooth", test_smooth}, {"codes", test_codes}, {"direct", test_direct}, {"mail", test_mail}, {"routers", test_routers}, {"home", test_home}, {"relay", test_relay}};
     for (auto &t : tests) {
         if (argc > 4 && strcmp(t.name, "home")) continue;

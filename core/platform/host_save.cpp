@@ -99,3 +99,40 @@ extern "C" int save_import(const uint8_t *data, uint32_t size, uint8_t out[SAVE_
     memcpy(out, data, SAVE_BYTES);
     return 0;
 }
+
+// ---------------------------------------------------------------- one file as text
+static const char kDigits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+extern "C" int save_put_file(uint8_t save[SAVE_BYTES], int file, const char *text) {
+    if (!save || !text || file < 0 || file > 2) return 1;
+    uint8_t d[FILE_SIZE];
+    int n = 0, zero = 0;
+    uint32_t bits = 0, have = 0;
+    for (; *text; text++) {
+        const char *at = strchr(kDigits, *text);
+        if (!at) return 1;
+        bits = bits << 6 | (uint32_t) (at - kDigits), have += 6;
+        if (have < 8) continue;
+        have -= 8;
+        const uint8_t b = (uint8_t) (bits >> have);
+        if (zero) {
+            if (b == 0 || b > FILE_SIZE - n) return 1;
+            memset(d + n, 0, b);
+            n += b, zero = 0;
+        } else if (b == 0) {
+            zero = 1;
+        } else {
+            if (n >= FILE_SIZE) return 1;
+            d[n++] = b;
+        }
+    }
+    if (n != FILE_SIZE || zero || (u32_at(d + 4) & 1) == 0) return 1;
+    const uint16_t sum = sum_of(d, FILE_SIZE);
+    for (uint32_t half = 0; half <= HALF; half += HALF) {
+        uint8_t *p = save + half + (file * 5 + 2) * 0x80;
+        p[0] = (uint8_t) sum, p[1] = (uint8_t) (sum >> 8);
+        memcpy(p + 2, kName, 8);
+        memcpy(p + HEAD, d, FILE_SIZE);
+    }
+    return 0;
+}

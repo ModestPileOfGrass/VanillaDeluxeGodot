@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/remembered_game_state.h"
 #include "main/slot_input.h"
 #include "autoload_3/sound_request_state_and_build_time_text.h"
@@ -43,6 +44,7 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
             subitemIndex = hw_level_override[4];
         }
     }
+    if (linkSessionKind == 0) coop_level_start(&slotMask, &firstSlotCharacter, &secondSlotCharacter);  // PORT: coop
     gInputBufferMode = 0;
     gCurrentGroup = groupIndex;
     gCurrentSubgroup = subgroupIndex;
@@ -60,7 +62,7 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
     SetSlotCharacter(0, firstSlotCharacter);
     SetSlotCharacter(1, secondSlotCharacter);
     SetSlotPower(0, slotPower);
-    SetSlotPower(1, slotPower);
+    if (!coop_campaign()) SetSlotPower(1, slotPower);  // PORT: coop, the second player keeps his own
     *((u32 *) (&argumentFields)) = 0;
     argumentFields.mFlatItemIndex = flatItemIndex;
     argumentFields.mEntryId = subitemIndex;
@@ -81,6 +83,10 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
         gCourseSetupFlags &= ~0x10;
     } else {
         gCourseSetupFlags |= 0x10;
+    }
+    if (coop_campaign()) {  // PORT: coop, the level goes on while one player changes or enters a pipe
+        gCourseSetupFlags &= ~0x10;
+        slotIndex = coop_own;
     }
     gCurrentSlot = slotIndex;
     gObjectRequestBits = 1;

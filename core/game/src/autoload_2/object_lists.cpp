@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "autoload_2/process_create_delete.h"
 #include "main/course_table.h"
 #include "main/second_startup_screen.h"
@@ -368,9 +369,11 @@ BOOL ObjectPassList::RunHandlerOnAllObjects() {
         ObjectLink *nextLink;
         gCurrentObject = link;
         nextLink = link->mNextLink;
+        if (coop_mode == COOP_CAMPAIGN) coop_focus(link->mOwner);  // PORT: coop
         (link->mOwner->*mHandlerFunc)();
         link = nextLink;
     }
+    if (coop_mode == COOP_CAMPAIGN) coop_unfocus();  // PORT: coop
     gCurrentObject = link;
     return TRUE;
 }

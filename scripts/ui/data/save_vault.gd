@@ -181,6 +181,39 @@ static func copy_file(mode: String, from: int, to: int) -> bool:
 	return not data.is_empty() and _change_file(mode, to, data)
 
 
+## One file as short text for the friend who plays it with us: runs of zeros packed, then base64 with - and _. The game program
+## reads it (save_put_file in core/platform/host_save.cpp). "" for an unused file: both begin a new game.
+static func file_text(mode: String, number: int) -> String:
+	var d := block(load_save(mode), FILES[number][0], FILES[number][1])
+	if d.size() != 584 or d.decode_u32(4) & 1 == 0:
+		return ""
+	var packed := PackedByteArray()
+	var i := 0
+	while i < d.size():
+		packed.append(d[i])
+		i += 1
+		if packed[-1] != 0:
+			continue
+		var run := 1
+		while i < d.size() and run < 255 and d[i] == 0:
+			i += 1
+			run += 1
+		packed.append(run)
+	return Marshalls.raw_to_base64(packed).replace("+", "-").replace("/", "_").trim_suffix("=").trim_suffix("=")
+
+
+## The common game has saved: its first file becomes ours. An unused one is never taken.
+static func take_file(mode: String, number: int, chip: PackedByteArray) -> bool:
+	var d := block(chip, FILES[0][0], FILES[0][1])
+	if d.size() != 584 or d.decode_u32(4) & 1 == 0:
+		return false
+	var b := load_save(mode)
+	if b.size() != SIZE:
+		b = blank()
+	put_block(b, FILES[number][0], d)
+	return store(mode, b)
+
+
 ## The three files for the menus: {used, world, lives, coins, score, stars (in hand), found (of 240), done, wall}
 static func summary(b: PackedByteArray) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

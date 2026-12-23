@@ -797,6 +797,7 @@ void DrawLinkLevelTiles(u32 tileIndex, u32 paletteIndex, u8 isSubDisplay) {
 }
 
 u32 GetParticipantDownBits(u32 participantIndex) {
+    if (coop_campaign()) return coop_buttons(participantIndex);  // PORT: coop
     SharedRecord *record = FindParticipantRecordOrOwn(participantIndex);
 
     if (record != NULL) {
@@ -808,6 +809,8 @@ u32 GetParticipantDownBits(u32 participantIndex) {
 TouchData GetParticipantTouch(u32 participantIndex) {
     TouchData touchData;
     SharedRecord *record = FindParticipantRecordOrOwn(participantIndex);
+    SharedRecord coopRecord;  // PORT: coop
+    if (coop_campaign()) record = coop_touch(participantIndex, &coopRecord) ? &coopRecord : NULL;
     if (record != NULL) {
         touchData.mDown = record->mTouchDown;
         touchData.mX = record->mTouchX;

@@ -55,6 +55,7 @@ var _no_input := false
 var _rom := PackedByteArray()
 var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
 var _saved_hash := 0
+var online_save := Callable()     # co-op online as the host: gets the 8 KB of the common game when it has saved
 var _followed := -1.0             # monitor rate last given to the clock
 
 
@@ -109,10 +110,11 @@ func start(rom: PackedByteArray) -> bool:
 	return true
 
 
-## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi.
+## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi, 2 both together.
 func start_file(file: int, character := 0, new_game := false) -> bool:
 	if core == null or not core.start_file(file, character, new_game):
 		return false
+	CoreInput.shared().party = 2 if character == 2 else 1
 	_left = false
 	clock.reset()
 	ahead.begin(core, CoreOptions.run_ahead())   # a new game ends the old clock
@@ -127,6 +129,7 @@ func start_online(from: RefCounted) -> bool:
 		return _fail(tr("The online game could not be started."))
 	core = from
 	online = true
+	CoreInput.shared().party = 1
 	_saved_hash = 0
 	_close_deluxe()
 	_choose_picture()
@@ -417,10 +420,14 @@ func _on_devices() -> void:
 
 
 func _write_save() -> void:
-	if online:
+	if online and not online_save.is_valid():
 		return
 	var data: PackedByteArray = core.get_save()
 	if data.is_empty() or hash(data) == _saved_hash:
+		return
+	if online:
+		_saved_hash = hash(data)
+		online_save.call(data)
 		return
 	DirAccess.make_dir_recursive_absolute(save_file.get_base_dir())
 	var f := FileAccess.open(save_file + ".tmp", FileAccess.WRITE)

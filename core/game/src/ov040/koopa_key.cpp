@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov040/koopa_key.h"
 #include "main/save_blocks.h"
 #include "ov049/plain_ride_height_mushroom.h"
@@ -108,7 +109,7 @@ BOOL KoopaKey::EnterCarriedStateOnContact() {
         mCollider.RemoveFromColliderList();
         SetCurrentFunc(&gKoopaKeyCarriedFuncEntry);
         SlotPlayer *slotPlayer;
-        if (GetSlotCount() == 1) {
+        if (coop_rules_slots() == 1) {
             slotPlayer = GetCurrentSlotObject();
         } else {
             slotPlayer = GetObjectBySlot(gSharedSlotIndex);

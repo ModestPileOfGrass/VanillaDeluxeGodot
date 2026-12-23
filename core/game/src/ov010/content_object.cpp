@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/content_object_pch.h"
 #include "main/sound_ids.h"
 #include "timing.h"
@@ -290,7 +291,7 @@ s32 ContentObject::ReactToHazard() {
 }
 
 void ContentObject::StartEndTimerWhenTwoSlots() {
-    if (GetSlotCount() != 2) {
+    if (coop_rules_slots() != 2) {
         return;
     }
     mEndTimer = 600;
@@ -299,7 +300,7 @@ void ContentObject::StartEndTimerWhenTwoSlots() {
 }
 
 void ContentObject::AdvanceEndTimerAndToggle() {
-    if (GetSlotCount() == 1) {
+    if (coop_rules_slots() == 1) {
         return;
     }
     if (mEndTimer == 0) {
@@ -1193,7 +1194,7 @@ BOOL ContentObject::AdvanceRiseAndAddCoin() {
         }
         if (isFinished != 0) {
             TryAddCoin((s8) mSlotIndex);
-            if (GetSlotCount() == 1) {
+            if (coop_rules_slots() == 1) {
                 this->AddScoreAtOffsetUnlessTwoSlots(0, 0, 0, mSlotIndex);
             } else {
                 s32 coinIndex = GetCoinCount((s8) mSlotIndex) - 1;
@@ -1831,7 +1832,7 @@ BOOL ContentObject::TryInitOnCreate() {
         mDrawFlags = 0x20;
         if (initBit80 != 0) {
             mHandlerFuncStep = 2;
-            if (GetSlotCount() == 1) {
+            if (coop_rules_slots() == 1) {
                 mUnk_5cf = 0;
             } else {
                 mUnk_5cf = (initWord & 0x100) >> 8;

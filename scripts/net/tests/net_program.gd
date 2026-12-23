@@ -9,6 +9,8 @@ extends Node
 ##           cable2 cable20 cable40  nothing gets through for so many seconds in the match
 ##           pause                   the guest opens the menu over the game for 5 seconds: the match goes on
 ##           stalls                  the guest's display stands still again and again for 100 to 500 ms
+##           coop                    the campaign in file 2 of the host (VD_SAVE = a .sav for his folder): into a level, then both
+##                                   pick each other up and throw for VD_SECONDS (60)
 ##   VD_MATCHES=2 how many matches in a row     VD_LOOK=classic|deluxe     VD_FPS=60 picture rate of this copy
 ## Exit code 0 when the result screen came, both programs stayed equal and the player's save files were left alone.
 
@@ -127,6 +129,15 @@ func _play() -> void:
 	o.p.player_name = "Anna" if role == "host" else "Ben"
 	if not check(o.p.why_not() == "", "direct play can be chosen " + o.p.why_not()):
 		return
+	if role == "host" and what == "coop":
+		if OS.get_environment("VD_SAVE") != "":
+			DirAccess.make_dir_recursive_absolute(SaveVault.path("vanilla").get_base_dir())
+			DirAccess.copy_absolute(OS.get_environment("VD_SAVE"), SaveVault.path("vanilla"))
+			check(SaveVault.copy_file("vanilla", 0, 1) and SaveVault.file_text("vanilla", 1) != "", "file 2 of the host holds a game")
+		menu.sel = 2
+		o.nav(&"right")
+		o.nav(&"right")
+		check(o.game == 1 and o.file == 1, "co-op with file 2 is chosen")
 	if role == "host":
 		menu.sel = 0
 		o.nav(&"accept")
@@ -179,6 +190,22 @@ func _play() -> void:
 		return
 	if not await until("the game runs", 30.0, func() -> bool: return app.view.game != null and app.view.game.state().has("kind")):
 		return say("problem: %s %s" % [o.problem, o.p.link.status()])
+	if what == "coop":
+		await _together()
+		_look()
+		await shot("4_coop")
+		var link: NetLink = app.online_with.link if app.online_with else null
+		if role == "host" and link:             # the guest leaves first, and the host must be told at once
+			await until("the host is told that the guest left", 15.0, func() -> bool: return app.view.game == null)
+			say("message: " + str(app.stack[-1].get("text")) if app.stack.size() else "")
+			return
+		if link:
+			link.command("simulate 0 0 0")      # else the made-up delay would hold back the goodbye of a program that ends
+		await get_tree().create_timer(3.0).timeout
+		app.leave_game()
+		await get_tree().create_timer(0.5).timeout
+		check(app.view.game == null and app.stack.size() > 0, "back in the menu")
+		return
 	for i in matches:
 		if not await _match(i):
 			break
@@ -205,6 +232,50 @@ func _bad(o: MenuOnline) -> void:
 		return
 	if OS.get_environment("VD_BAD") != "":
 		check(o.p.link.command("simulate " + OS.get_environment("VD_BAD")), "simulated connection " + OS.get_environment("VD_BAD"))
+
+
+## The campaign for two: the map, a level, and then grabbing and throwing without a pause. Buttons go by the steps of the game.
+func _together() -> void:
+	var seconds := maxi(20, int(OS.get_environment("VD_SECONDS")) if OS.get_environment("VD_SECONDS") != "" else 60)
+	var kind := -1
+	var began := 0
+	var levels := 0
+	var lifted := 0
+	var played := 0
+	var last := 0
+	var end := Time.get_ticks_msec() + (seconds + 90) * 1000
+	while Time.get_ticks_msec() < end and played < seconds * 60:
+		await get_tree().process_frame
+		if app.view.game == null:
+			check(false, "the game went on running: %s" % (str(app.stack[-1].get("text")) if app.stack.size() else ""))
+			return
+		var s: Dictionary = app.view.game.state()
+		var step := int(s.get("frame", 0))
+		if int(s.get("kind", -1)) != kind:
+			kind = int(s.kind)
+			began = step
+			say("scene %d, world %s at step %d" % [kind, s.get("world"), step])
+			levels += int(kind == 3)
+		var at := step - began
+		pad.bits = 0
+		if kind == 9 and role == "host" and at > 300:       # on the map: start the course under the players, else go right first
+			pad.bits = A if at % 120 < 5 else RIGHT if at % 240 in range(60, 68) else 0
+		if kind == 3 and at > 60:
+			played += maxi(0, mini(step - last, 10))
+			var both: Array = s.get("players", [])
+			if both.size() == 2:
+				var me := 0 if role == "host" else 1
+				var dx: float = both[1 - me].x - both[me].x
+				var dy: float = both[1 - me].y - both[me].y
+				lifted += int(absf(dx) < 3 * 4096 and absf(dy) > 10 * 4096 and absf(dy) < 40 * 4096)
+				var turn := (step / 90 + me) % 2 == 0           # one after the other
+				if turn:
+					pad.bits = (RIGHT if dx > 0 else LEFT) | (Y if step % 90 > 20 else 0)
+				elif step % 47 < 4:
+					pad.bits = A
+		last = step
+	check(levels > 0 and played >= seconds * 60, "played %d s in %d levels" % [played / 60, levels])
+	check(lifted > 60, "one was above the other in %d pictures" % lifted)
 
 
 ## One match to its result. The buttons go by the steps of the game, so both programs may draw as fast or slowly as they can.

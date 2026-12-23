@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov000/reactive_object.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_zoom.h"
@@ -271,7 +272,7 @@ void Goomba::ResolveContactWithPlayer(Collider *collider, SlotPlayer *other) {
         return;
     }
     mFacing = IsRightOfOther(other);
-    if (GetSlotCount() == 1) {
+    if (coop_rules_slots() == 1) {
         mReflectTimer = 2;
     }
     if (mHasWings == 1) {
@@ -564,7 +565,7 @@ BOOL Goomba::AdvanceSpinFall(s32 funcArgument) {
         mRotation.mAngleX = mRotation.mAngleX + 0x800;
         AdvanceVelocityY();
         AdvancePositionByAngle();
-        if (GetSlotCount() == 1) {
+        if (coop_rules_slots() == 1) {
             AdvanceStepsToLanding();
         }
         AdvanceDrawIndex();
@@ -786,7 +787,7 @@ s32 Goomba::TryInitOnCreate() {
         if (mIsSmall != 0) {
             SetCurrentFunc(&Goomba::AdvanceDefaultMove, 0);
         } else if ((initWord & 0xf) == 1) {
-            if (GetSlotCount() == 1) {
+            if (coop_rules_slots() == 1) {
                 mFallingTopBounds.mFlags = TILE_BOUNDS_RECORD_FLAGS_BOTH_HIGH_BITS;
                 mFallingTopBounds.mFirst = 0;
                 mFallingTopBounds.mSecond = 0;

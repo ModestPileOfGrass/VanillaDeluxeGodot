@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/textured_strip.h"
 #include "main/touch_record.h"
 #include "autoload_3/end_fade_hook.h"
@@ -41,7 +42,7 @@ void UpdateTouchRecords(void) {
             SetTouchRecordFromTouchData(i, touchSource->mTouch);
         }
     }
-    gTouchRecordIndex = gOwnParticipantIndex;
+    gTouchRecordIndex = coop_campaign() ? 0 : gOwnParticipantIndex;  // PORT: coop
 }
 
 void SetTouchRecordFromTouchData(s32 slotIndex, TouchData touch) {

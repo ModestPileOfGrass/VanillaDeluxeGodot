@@ -7,6 +7,7 @@
 #include "net_ahead.h"
 #include "net_api.h"
 #include "net_host.h"
+#include "host_save.h"
 
 static void run(const uint32_t pad[4], int touch_x, int touch_y) {
     CoopPad p[COOP_MAX_PLAYERS];
@@ -16,7 +17,20 @@ static void run(const uint32_t pad[4], int touch_x, int touch_y) {
     coop_step(p);
 }
 
-// Every PC starts the same game: an empty save memory, a fixed clock, and the settings of the host. Only the view differs.
+// Text after "KEY":" in the host's settings, which are JSON made by our own menu. Values hold no quotes and no backslashes.
+static bool text_of(const char *settings, const char *key, char *out, size_t size) {
+    const char *at = strstr(settings, key);
+    if (!at) return false;
+    at += strlen(key);
+    size_t n = strcspn(at, "\"\\");
+    if (at[n] != '"' || n >= size) return false;
+    memcpy(out, at, n);
+    out[n] = 0;
+    return true;
+}
+
+// Every PC starts the same game: a fixed clock, the settings of the host, and an empty save memory, for the campaign with
+// the host's file in it. Mario vs. Luigi: only the view differs. Campaign: one picture for all, nothing differs.
 static int prepare(const char *settings) {
     if (!hw_rom) return 1;
     static uint8_t blank[0x2000];
@@ -24,11 +38,20 @@ static int prepare(const char *settings) {
     const uint8_t *rom = hw_rom;
     const uint32_t size = hw_rom_size;
     hw_shutdown();
+    const bool campaign = strstr(settings, "\"mode\":\"coop\"") != nullptr;
+    static char file[SAVE_TEXT];
+    const bool goes_on = campaign && text_of(settings, "\"file\":\"", file, sizeof file) && file[0];
+    if (goes_on && save_put_file(blank, 0, file)) return 4;
     hw_fixed_clock = 1;
     if (hw_save_set(blank, sizeof blank)) return 2;
     if (hw_boot(rom, size)) return 3;
     CoopSession s = {COOP_VERSUS, 2, net_host_own_character(), COOP_START_VERSUS, 1, 0, {}};
-    if (strstr(settings, "\"coop\"")) return 4;       // the campaign for two is not ready for online play
+    if (campaign) {
+        const CoopSession together = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
+        net::net_ahead_versus(false);
+        if (core_start(0, 0, goes_on ? CORE_START_CONTINUE : CORE_START_NEW)) return 6;
+        return coop_start(&together) ? 5 : 0;
+    }
     net::net_ahead_versus(true);
     return coop_start(&s) ? 5 : 0;
 }

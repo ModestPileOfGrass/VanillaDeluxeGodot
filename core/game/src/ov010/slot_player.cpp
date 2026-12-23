@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/slot_player_pch.h"
 #include "main/slot_players.h"
 
@@ -4123,8 +4124,10 @@ BOOL SlotPlayer::AdvanceApproachPointAction(s32 funcArgument) {
 
 void SlotPlayer::StartDeath() {
     s8 slot = mOwnerSlot;
-    gTimeRemainingGateFlags |= 8;
-    gDeathStartedForScroll[slot] = 1;
+    if (!coop_others_play(slot)) {  // PORT: coop
+        gTimeRemainingGateFlags |= 8;
+        gDeathStartedForScroll[slot] = 1;
+    }
     SetDeathStarted(slot, 1);
     mKind = SLOT_PLAYER_KIND_DEATH;
     SetColorTimer(mOwnerSlot, 0);
@@ -4347,6 +4350,7 @@ void SlotPlayer::StartEntranceOrEndLevel(s32 unusedValue) {
     s32 currentItemIndex = gFlatItemIndex;
     if (currentItemIndex == savedItemIndex) {
         gCourseSceneFlags |= 0x2000;
+        coop_travel(this);  // PORT: coop
         SetActionFunc(&SlotPlayer::AdvancePlaceAtEntrance, 0);
         return;
     }
@@ -9244,7 +9248,7 @@ BOOL SlotPlayer::AdvanceBuriedDamage(s32 unusedArgument) {
 }
 
 void SlotPlayer::StartSequenceForCurrentSlot(s32 sequenceId) {
-    if (mOwnerSlot != gCurrentSlot) {
+    if (mOwnerSlot != gCurrentSlot || coop_others_play(mOwnerSlot)) {  // PORT: coop
         return;
     }
     ResumeAndStartSeqAtNormalTempo(sequenceId);
@@ -11841,6 +11845,7 @@ void SlotPlayer::ResolveSlotObjectContact(Collider *self, Collider *otherCollide
     if (otherCollider->mParams.mCategory != 0) {
         return;
     }
+    if (!coop_contact(firstObject, secondObject)) return;  // PORT: coop
     s32 firstHalfOverlapColumn = self->mHalfOverlapColumns[0];
     s32 secondHalfOverlapColumn = otherCollider->mHalfOverlapColumns[0];
     s32 firstHalfOverlapRow = self->mHalfOverlapRows[0];
@@ -14465,6 +14470,7 @@ void SlotPlayer::StartDeathAtFixedDepthBelowView() {
     if (IsDeathStarted(mOwnerSlot) != 0) {
         return;
     }
+    if (coop_falls_free(this)) return;  // PORT: coop
     SetActionFunc(HandlerForGroup1(HANDLER_ADVANCE_DEATH_AT_FIXED_DEPTH), 0);
 }
 
@@ -14483,6 +14489,10 @@ void SlotPlayer::RemoveLifeAndStartAction() {
             return;
         }
         UnlinkObjectIfLinked();
+        if (coop_campaign()) {  // PORT: coop
+            SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+            return;
+        }
         SetActionFunc(HandlerForGroup14(HANDLER_ADVANCE_PLACE_AT_ENTRANCE4), 1);
     }
 }
@@ -17432,6 +17442,7 @@ BOOL SlotPlayer::AdvanceOnExecute() {
     mExtraFlags &= ~PLAYER_FLAG_TINY_ON_SINKING_SURFACE;
     mMoverPushedSideBits = 0;
     mPathProgressTracker.RefreshSlotProgress();
+    coop_after_player(this);  // PORT: coop
     return TRUE;
 }
 

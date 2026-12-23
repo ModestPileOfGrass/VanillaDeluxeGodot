@@ -1,0 +1,32 @@
+# Playing together
+
+Mario and Luigi in one game: Mario vs. Luigi (two views, as on two consoles) and the campaign (one picture for both). Code: `core/coop`, hooks in `core/game` marked `PORT: coop`. When it is off, the game is the original, step for step.
+
+## How to start
+- On one PC: Select a File, then **Mario & Luigi** on the page Choose a Player. The first controller is Mario, the second one Luigi. With one controller the keyboard is Luigi. A choice on the page Controls, Players always counts.
+- Online: Play a Friend, Game: **Co-op, File 1 to 3**. The host's file travels to the friend, and only the host's file keeps the progress.
+
+## Rules of the campaign (CoopRules in coop.h)
+| Rule | Default | Other choices |
+|---|---|---|
+| Camera | one picture, looks at the middle of both | each PC follows its own player |
+| Lives and coins | one supply | separate |
+| Touching | bounce on the head, push softly, never hurts | only the bounce, or none |
+| Picking up | on | off |
+| Map | both can walk | only player 1 |
+
+- A lost player floats beside the other one and comes back with a jump button, or by himself after 5 seconds. The level is lost when both are gone.
+- One takes a pipe or door: both go.
+- Things written for one player (enemies that look at him, platforms, doors) take the nearest one who plays.
+
+## Picking each other up
+Press run beside the other one, both on the ground, and keep it held. Walk, run and jump with him. Let go: he flies forwards and knocks out what he hits. Let go with Down held: put down gently. The carried one gets free with jump.
+
+The original already has the carrier's half: `SlotPlayer::TryCarryObject` accepts another player, and the throw animation, the arms and the speeds are those for shells. Nothing in it moves the carried player, so that half is `SlotPlayer::AdvanceCoopCarried` in `core/coop/coop_player.cpp`. Not possible: lifting a Mega Mario, lifting as Mini Mario or Mega Mario. It ends by itself at a pipe, a hit, a loss and the goal, and nobody is put down inside a wall.
+
+## Tests
+`core/build/coop_test.exe ROM --mode campaign --p KEYS1 --p KEYS2 ...` plays without a window.
+- `--grab SEED`: both pick each other up and throw all the time. Counts it, and players inside walls.
+- `--rollback N`: after every step goes back N steps and plays them again. The memory must be the same byte for byte.
+- `--twice`: everything a second time, must be the same.
+- `scripts/net/tests/net_program.gd` with `VD_CASE=coop`: two whole programs, from the menu into a level.

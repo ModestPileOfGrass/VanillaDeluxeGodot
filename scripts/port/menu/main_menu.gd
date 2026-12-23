@@ -657,22 +657,29 @@ func _copy_file() -> void:
 func _build_player() -> void:
 	_header = UiText.t("menu.player")
 	var ground := MenuDraw.MID1 - 90
-	for i in 2:
+	for i in 3:
 		var on := i == sel
-		var cx: float = V.x / 2.0 + [-250.0, 170.0][i]
+		var cx: float = V.x / 2.0 + [-460.0, -60.0, 340.0][i]
 		if on:
 			_p(Rect2(cx - 300, 191, 600, 399), 0, "", func(d: MenuDraw): _glow(d, Vector2(300, 180)))
 		_p(Rect2(cx - 150, 200, 300, 380), 0, "char" if on else "", func(d: MenuDraw):
-			_draw_character(d, i, Vector2(150, ground - 200), 0.36 if on else 0.32, not on), _accept if on else _hover.bind(i), _hover.bind(i))
-		var name: String = ["Mario", "Luigi"][i]
+			if i < 2:
+				_draw_character(d, i, Vector2(150, ground - 200), 0.36 if on else 0.32, not on)
+			else:
+				_draw_character(d, 1, Vector2(205, ground - 200), 0.33 if on else 0.29, not on)
+				_draw_character(d, 0, Vector2(95, ground - 200), 0.33 if on else 0.29, not on),
+			_accept if on else _hover.bind(i), _hover.bind(i))
+		var name: String = ["Mario", "Luigi", UiText.t("menu.both")][i]
 		if on:
 			_p(Rect2(cx - 165, 512, 330, 70), 3, "pop", _draw_plate.bind(name), Callable(), Callable(), "plate%d_%d" % [i, skin])
-			_skins(i, cx + 215)
+			if i < 2: _skins(i, cx + 215)
 			_p(Rect2(cx - 40, 193, 80, 46), 4, "tag", func(d: MenuDraw):
 				d.bar(Rect2(0, 0, 80, 46), Color8(220, 40, 40))
-				d.text("1P", Vector2(40, 23), 0.5, MenuDraw.ORANGE, 1, 1))
+				d.text("1P" if i < 2 else "2P", Vector2(40, 23), 0.5, MenuDraw.ORANGE, 1, 1))
 		else:
 			_p(Rect2(cx - 130, 520, 260, 56), 3, "", func(d: MenuDraw): d.info(name, Rect2(0, 0, 260, 56), 0.55), Callable(), _hover.bind(i))
+	if sel == 2:
+		_p(Rect2(V.x / 2.0 - 420, 592, 840, 52), 2, "", func(d: MenuDraw): d.info(UiText.t("menu.both.info"), Rect2(0, 0, 840, 52)))
 	_hints = [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
 
 
@@ -1153,11 +1160,11 @@ func nav(a: StringName, _repeat := false) -> void:
 				_copy_file()
 		S.PLAYER:
 			if side:
-				sel = 1 - sel
+				sel = posmod(sel + step[a], 3)
 				skin = 0
 				_moved()
 			elif step.has(a):
-				_step_skin(step[a])
+				if sel < 2: _step_skin(step[a])
 			elif a == &"accept":
 				_accept()
 		S.ONLINE:

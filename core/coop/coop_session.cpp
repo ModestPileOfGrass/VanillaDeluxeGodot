@@ -27,6 +27,7 @@ extern "C" {
 CoopPad coop_pads[COOP_MAX_PLAYERS];
 int coop_mode, coop_players = 1, coop_own, coop_linked;
 static CoopSession sSession;
+extern u16 gParticipantCount;
 static int sBars = 3;
 
 // Writes at most 10 letters, returns how many.
@@ -54,6 +55,8 @@ int coop_start(const CoopSession *s) {
     coop_players = s->players;
     coop_own = s->view;
     coop_linked = s->mode == COOP_VERSUS;
+    coop_rules = s->rules;
+    if (coop_mode == COOP_CAMPAIGN && coop_rules.camera == COOP_CAMERA_SHARED) coop_own = 0;  // one picture for all
     NvramUserInfo *u = &SYSTEM_WORK_PTR->mNvramUserInfo;
     u16 name[11] = {0};
     u->mNickNameLength = coop_name(coop_own, name);
@@ -61,7 +64,7 @@ int coop_start(const CoopSession *s) {
     return 0;
 }
 
-int coop_view(void) { return coop_own; }
+int coop_view(void) { return coop_mode ? sSession.view : 0; }
 void coop_link_quality(int bars) { sBars = bars; }
 int coop_link_bars(void) { return sBars; }
 u32 coop_seed(void) { return coop_mode ? sSession.seed : 0; }
@@ -78,6 +81,10 @@ u32 coop_first_kind(void) {
 void coop_step(const CoopPad *pads) {
     static const CoopPad none = {0, -1, -1};
     for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) coop_pads[i] = i < coop_players ? pads[i] : none;
+    if (coop_campaign()) {  // the views of the level ask the connection how many play and who sits here
+        gParticipantCount = coop_players;
+        gOwnParticipantIndex = coop_own;
+    }
     hw_step(coop_pads[0].buttons, coop_pads[0].touch_x, coop_pads[0].touch_y);
 }
 

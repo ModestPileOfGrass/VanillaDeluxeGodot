@@ -40,7 +40,7 @@ enum : uint32_t {
     LINK_QUIT,
     LINK_RUN,       // the game runs on its own clock, see link_show.h. arg[0]: 0 = off, 1 = run, 2 = hold. arg[1]: AheadConfig.show
     LINK_NET,       // online play: the text in net_line, see core/net/net_api.h
-    LINK_START,     // arg: save file 0..2, character 0..1, 0 = continue 1 = new: starts on the world map (core_start)
+    LINK_START,     // arg: save file 0..2, character 0..1 or 2 = both players together, 0 = continue 1 = new: starts on the world map (core_start)
 };
 enum : uint32_t {
     LINK_ASK_TILES,          // arg 1..4: first column, first row, columns, rows (wide_tiles)

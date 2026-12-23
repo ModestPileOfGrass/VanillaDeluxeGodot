@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../coop/coop.h"
 #include "../../platform/platform.h"
 #include "../link_os.h"
 #include "host.h"
@@ -41,6 +42,10 @@ void host_no_stop(void) {}
 int host_no_net(const char *) { return 2; }
 }
 #pragma comment(linker, "/alternatename:_net_host_command=_host_no_net")
+extern "C" int host_no_coop(const CoopSession *) { return 1; }
+#pragma comment(linker, "/alternatename:_coop_start=_host_no_coop")
+extern "C" void host_play_one(const uint32_t *pad, int touch_x, int touch_y) { hw_step(pad[0] & 0xfff, touch_x, touch_y); }
+#pragma comment(linker, "/alternatename:_host_play=_host_play_one")
 #pragma comment(linker, "/alternatename:_net_host_close=_host_no_stop")
 #pragma comment(linker, "/alternatename:_net_host_open=_host_no_stop")
 #pragma comment(linker, "/alternatename:_net_playing=_host_no_ahead")
@@ -70,7 +75,12 @@ static int run(const LinkCommand *c) {
         }
         case LINK_START: {
             host_ahead_stop();  // its saves belong to the game that ends here. The display sends LINK_RUN again
-            const int result = core_start(c->arg[0], c->arg[1], c->arg[2]);
+            const bool both = c->arg[1] == 2;  // Mario and Luigi play the campaign together on this PC
+            int result = core_start(c->arg[0], both ? 0 : c->arg[1], c->arg[2]);
+            if (result == 0 && both) {
+                static const CoopSession together = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
+                result = coop_start(&together);
+            }
             if (result == 0) host_link->status = LINK_RUNNING;
             return result;
         }

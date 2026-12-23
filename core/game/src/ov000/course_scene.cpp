@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "autoload_3/course_node_bits.h"
 #include "main/display_and_geometry_init.h"
 #include "types.h"
@@ -529,6 +530,7 @@ void CourseScene::AdvanceActiveState() {
                 }
                 openRequested = 1;
                 gMenuOpen = 1;
+                coop_menu_player = mMenuSlot;  // PORT: coop
                 gSoundRequestBlockFlags |= 2;
                 gExecuteBlockedMask |= 0x80;
                 mMenuScale = 0x1000;
@@ -697,7 +699,7 @@ void CourseScene::AdvancePauseMenuState() {
         } else {
             switch (menuPage) {
                 case 0: {
-                    u16 repeatBits = gRepeatBits[0];
+                    u16 repeatBits = gRepeatBits[gOwnParticipantInputIndex];  // PORT: coop, was 0
                     if (repeatBits & 0x80) {
                         if (gMenuCursorRow < 3) {
                             StartSoundId(SE_SYS_CURSOR, NULL);
@@ -745,7 +747,7 @@ void CourseScene::AdvancePauseMenuState() {
                 }
                 case 1:
                 case COURSE_MENU_PAGE_FADE_OUT_SUB_SCREEN: {
-                    u16 repeatBits = gRepeatBits[0];
+                    u16 repeatBits = gRepeatBits[gOwnParticipantInputIndex];  // PORT: coop, was 0
                     if (((repeatBits & 0x10) && gMenuChoiceIndex == 0) ||
                         ((repeatBits & 0x20) && gMenuChoiceIndex == 1)) {
                         StartSoundId(SE_SYS_CURSOR, NULL);
@@ -784,7 +786,7 @@ void CourseScene::AdvancePauseMenuState() {
                 case COURSE_MENU_PAGE_TWO_CHOICE_SECOND:
                 case COURSE_MENU_PAGE_TWO_CHOICE_THIRD:
                 case COURSE_MENU_PAGE_TWO_CHOICE_FOURTH: {
-                    u16 repeatBits = gRepeatBits[0];
+                    u16 repeatBits = gRepeatBits[gOwnParticipantInputIndex];  // PORT: coop, was 0
                     if (((repeatBits & 0x10) && gMenuChoiceIndex == 0) ||
                         ((repeatBits & 0x20) && gMenuChoiceIndex == 1)) {
                         StartSoundId(SE_SYS_CURSOR, NULL);
@@ -829,6 +831,7 @@ void CourseScene::AdvancePauseMenuState() {
         }
         gMenuIsPagePreselected = 0;
         mInputClearPending[mMenuSlot] = 1;
+        coop_menu_player = 0;  // PORT: coop
         mMenuScale = 0;
         mStep = COURSE_SCENE_STEP_SHRINK_MENU;
         return;

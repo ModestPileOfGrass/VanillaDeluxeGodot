@@ -22,7 +22,7 @@ public:
     explicit Room(Hub &hub) : hub_(hub) {}
     std::string name = "Player";
     bool ready = false;
-    std::string settings;                    // text of the host, up to 600 bytes. For the others: what the host has
+    std::string settings;                    // text of the host, up to 900 bytes. For the others: what the host has
     uint32_t build = 0, rom = 0;
 
     // With a meeting server: a short code. server: found by the caller.

@@ -39,7 +39,7 @@ const TABLES := {"en": {
 	"title.press": "Press any button",
 	# Main menu
 	"menu.game": "Select a Game", "menu.story": "Mario Game", "menu.mvl": "Mario Vs. Luigi", "menu.mini": "Minigames", "menu.options": "Options",
-	"menu.files": "Select a File", "menu.player": "Choose a Player", "menu.remap": "Controls", "menu.sound": "Sound Test",
+	"menu.files": "Select a File", "menu.player": "Choose a Player", "menu.both": "Mario & Luigi", "menu.both.info": "Play together: pick each other up with the run button, let go to throw.", "menu.remap": "Controls", "menu.sound": "Sound Test",
 	"menu.story.info": "Play through 8 worlds!", "menu.mvl.info": "Race a friend to the Big Stars!",
 	"menu.mini.info": "Opens the game's own menu.", "menu.options.info": "Video, audio, controls and more.",
 	"menu.file": "File", "menu.start": "Start", "menu.which": "Game", "menu.erase": "Erase", "menu.copy": "Copy",

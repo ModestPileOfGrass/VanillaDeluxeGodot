@@ -11,6 +11,7 @@ var nav := UiNav.new()
 var mode_now := ""
 var online_with: NetProvider        # set while an online game runs
 var online_game := ""
+var online_file := -1             # co-op online as the host: the file that keeps the progress
 var make_source := Callable()       # replaces the real game in tests: returns a GameSource
 var make_providers := Callable()    # replaces the online services in tests: returns an Array of NetProvider
 var picker := Callable()            # replaces the file picker in tests: (kind, callback)
@@ -185,6 +186,7 @@ func start_file(mode: String, file: int, player: int) -> void:
 func play_mode(mode: String) -> void:
 	var g: GameSource = make_source.call() if make_source.is_valid() else RunnerSource.new()
 	g.online = online_with
+	g.online_file = online_file if online_with else -1
 	var problem := g.start(mode, RomCheck.keep_path, self)
 	if problem != "":
 		if stack.is_empty():
@@ -202,9 +204,10 @@ func play_mode(mode: String) -> void:
 
 
 ## Everybody in the room was told to begin. The game source gets the provider before it starts.
-func start_online(provider: NetProvider, game: String) -> void:
+func start_online(provider: NetProvider, game: String, file := -1) -> void:
 	online_with = provider
 	online_game = game
+	online_file = file
 	play_mode("vanilla")
 
 

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov088/lift_drawer.h"
 #include "fixed12.h"
 #include "registers.h"
@@ -331,7 +332,7 @@ s32 ShiftingLift::TryInitOnCreate() {
             mRidersToStart = 1;
             break;
         case 1:
-            mRidersToStart = GetSlotCount();
+            mRidersToStart = coop_rules_slots();
             break;
     }
     mKeepsLineOnRelease = creationValue & 0x100;
@@ -343,7 +344,7 @@ s32 ShiftingLift::TryInitOnCreate() {
             mRidersToKeep = 1;
             break;
         case SHIFTING_LIFT_LIFETIME_RESET_ALL_RIDERS:
-            mRidersToKeep = GetSlotCount();
+            mRidersToKeep = coop_rules_slots();
             break;
     }
     u32 lifetimeMultiplier = (creationValue & 0xf0000) >> 16;

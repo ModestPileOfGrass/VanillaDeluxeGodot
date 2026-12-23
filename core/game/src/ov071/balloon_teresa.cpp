@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov071/balloon_teresa.h"
 #include "fixed12.h"
 #include "main/smoothed_value.h"
@@ -134,7 +135,7 @@ void BalloonTeresa::ResolveContactWithPlayer(Collider *collider, SlotPlayer *rea
     if (colliderOwner->mUsesModel != 0) {
         return;
     }
-    if (GetSlotCount() == 1) {
+    if (coop_rules_slots() == 1) {
         mReflectTimer = 2;
     }
 }

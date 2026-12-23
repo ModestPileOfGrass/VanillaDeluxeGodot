@@ -25,7 +25,7 @@ func begin(core: RefCounted) -> void:
 func update(input: CoreInput, touch: Vector2i, focused: bool) -> void:
 	input.poll()
 	if _core.has_method("set_controls"):
-		var list := _list(input.devices)
+		var list := _list(input.devices, input)
 		if list != _sent or focused != _focused:
 			_sent = list
 			_focused = focused
@@ -33,7 +33,7 @@ func update(input: CoreInput, touch: Vector2i, focused: bool) -> void:
 	var pads := PackedInt32Array([0, 0, 0, 0])
 	for d in input.devices:
 		if not _fast.has(d.id):
-			pads[maxi(d.player - 1, 0)] |= d.read_actions() & CoreNames.DS_MASK
+			pads[input.seat(d)] |= d.read_actions() & CoreNames.DS_MASK
 	_core.send_input(pads, touch)
 
 
@@ -41,7 +41,7 @@ func is_fast(d: CoreDevice) -> bool:
 	return _fast.has(d.id)
 
 
-func _list(devices: Array[CoreDevice]) -> PackedInt32Array:
+func _list(devices: Array[CoreDevice], input: CoreInput) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var xboxes := 0
 	for d in devices:
@@ -60,17 +60,17 @@ func _list(devices: Array[CoreDevice]) -> PackedInt32Array:
 			kind = XPAD
 			index = _core.control_stats()[2]
 			if index < 0:
-				out.append_array(_numbers(kind, 0, d))   # the thread has to look for it first
+				out.append_array(_numbers(kind, 0, d, input.seat(d) + 1))   # the thread has to look for it first
 				continue
 		if kind < 0 or out.size() >= 16 * 28:
 			continue
 		_fast[d.id] = true
-		out.append_array(_numbers(kind, index, d))
+		out.append_array(_numbers(kind, index, d, input.seat(d) + 1))
 	return out
 
 
-static func _numbers(kind: int, index: int, d: CoreDevice) -> PackedInt32Array:
-	var out := PackedInt32Array([kind, index, d.player, roundi(d.profile.deadzone * 1000.0)])
+static func _numbers(kind: int, index: int, d: CoreDevice, player: int) -> PackedInt32Array:
+	var out := PackedInt32Array([kind, index, player, roundi(d.profile.deadzone * 1000.0)])
 	for i in CoreNames.DS_ACTIONS:
 		for slot in 2:
 			out.append(code_number(d.profile.binding(CoreNames.ACTIONS[i], slot)))

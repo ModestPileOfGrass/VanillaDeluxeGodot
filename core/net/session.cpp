@@ -248,7 +248,7 @@ void Session::take(int q, const uint8_t *data, int size, Micros at) {
     const uint32_t flags = r.u8();
     const double its_gap = (double) (int64_t) r.u64();
     if (r.bad) return;
-    p.heard = at;
+    if (!p.said_bye) p.heard = at;  // the goodbye comes three times: the later ones are no sign of life
     const int32_t newer = (int32_t) (seq - p.seq_in);
     if (newer > 0) {
         if (p.seq_in) p.missed += newer - 1;

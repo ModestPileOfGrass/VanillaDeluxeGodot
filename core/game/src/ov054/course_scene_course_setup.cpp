@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov054/course_scene_course_setup.h"
 #include "autoload_3/course_tables_rect_entries.h"
 #include "autoload_3/course_and_remembered_game_state.h"
@@ -150,6 +151,7 @@ void SetupCourseEntries(u32 packedValue) {
         gStartEntrySetup.mStartZoom = entryZoom;
         gStartEntrySetup.mTargetZoom = entryZoom;
     }
+    if (coop_campaign()) gStartEntrySetup.mEntryIds[1] = gStartEntrySetup.mEntryIds[0];  // PORT: coop, start together
     SetSlotEntryById(gStartEntrySetup.mEntryIds[0], 0);
     SetSlotEntryById(gStartEntrySetup.mEntryIds[1], 1);
     SetSlotPositionAndCopyFlag(0, 0, 0);
@@ -194,6 +196,7 @@ void CourseScene::InitCourseSetup() {
             gStartEntrySetup.mStartZoom = entryZoom;
             gStartEntrySetup.mTargetZoom = entryZoom;
         }
+        if (coop_campaign()) gStartEntrySetup.mEntryIds[1] = gStartEntrySetup.mEntryIds[0];  // PORT: coop, start together
         SetSlotEntryById(gStartEntrySetup.mEntryIds[0], 0);
         SetSlotEntryById(gStartEntrySetup.mEntryIds[1], 1);
         SetSlotPositionAndCopyFlag(0, 0, 0);

@@ -48,6 +48,7 @@ var _adapter_on := false
 var _focused := true
 var _profiles := {}
 var _players := {}        # device id -> player
+var party := 1            # how many play on this PC. 2: devices that belong to nobody are shared out, see seat()
 var _motor_until := {}    # adapter port -> time when its motor stops
 
 
@@ -81,7 +82,7 @@ func read_pads() -> PackedInt32Array:
 		var bits := d.read_actions()
 		d.latched.clear()
 		held |= bits
-		pads[maxi(d.player - 1, 0)] |= bits & CoreNames.DS_MASK
+		pads[seat(d)] |= bits & CoreNames.DS_MASK
 	held &= ~CoreNames.DS_MASK
 	front_pressed = held & ~front
 	front = held
@@ -157,6 +158,26 @@ func describe_devices() -> Array[Dictionary]:
 	for d in devices:
 		out.append({"id": d.id, "name": d.name, "kind": d.kind, "player": d.player})
 	return out
+
+
+## Whose buttons a device gives, 0 = player 1. A choice made on the Players page always counts. With two players the rest is
+## shared out: the first controller is player 1, the next one player 2. With one controller the keyboard is player 2.
+func seat(d: CoreDevice) -> int:
+	if d.player > 0 or party < 2:
+		return maxi(d.player - 1, 0)
+	var taken := {}
+	var free: Array[CoreDevice] = []
+	for q in devices:
+		if q.player > 0: taken[q.player - 1] = true
+		elif q.kind != CoreNames.KEYBOARD: free.append(q)
+	for q in devices:
+		if q.player == 0 and q.kind == CoreNames.KEYBOARD: free.append(q)
+	var next := 0
+	for q in free:
+		while next < party - 1 and taken.has(next): next += 1
+		if q == d: return 0 if q.kind == CoreNames.KEYBOARD and next == party - 1 and free.size() > party else next
+		taken[next] = true
+	return 0
 
 
 func set_player(id: String, player: int) -> void:

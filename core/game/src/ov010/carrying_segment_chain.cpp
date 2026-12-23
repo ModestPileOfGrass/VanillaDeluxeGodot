@@ -442,7 +442,8 @@ const u32 gSoundIdsByCharacter[2] = {0x45, 0x141};
 void SegmentChain::SetParamsFromLowBits() {
     s32 lowBits = mCreationParam & 7;
     if ((u32) lowBits < 6) {
-        mParams = gChainParams + lowBits;
+        // PORT: the table has 4 entries. On the console gDefaultChainParams lies right behind it and gives 4 and 5
+        mParams = lowBits < 4 ? gChainParams + lowBits : gDefaultChainParams + (lowBits - 4);
     } else {
         mParams = gDefaultChainParams;
     }

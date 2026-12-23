@@ -4,6 +4,7 @@
 // This thread sleeps until the next step is due or until the controller thread of the display writes a changed input into
 // LinkMemory.input and sets the request event. Then it corrects the previews and publishes the new picture.
 #include <string.h>
+#include "../../coop/coop.h"
 #include "../../platform/ahead.h"
 #include "../../platform/platform.h"
 #include "../../platform/state.h"
@@ -100,11 +101,25 @@ static void finish(void) {
     online(f);
     f->past_number = host_link->past_written;
     // Online everybody plays on an empty save memory. It must never get into the player's own file.
-    f->save_writes = net_playing() ? 0 : ahead_save_data(f->save);
+    f->save_writes = net_playing() && !(coop_campaign() && net_own_place() == 0) ? 0 : ahead_save_data(f->save);  // co-op: the host keeps it
     MemoryBarrier();
     InterlockedExchange((volatile LONG *) &f->number, (LONG) ++published);
     host_link->newest = host_link->writing;
 }
+
+// One step with the buttons of everybody on this PC.
+extern "C" void host_play(const uint32_t *pad, int touch_x, int touch_y) {
+    if (!coop_campaign()) {
+        hw_step(pad[0] & 0xfff, touch_x, touch_y);
+        return;
+    }
+    CoopPad p[COOP_MAX_PLAYERS];
+    for (int i = 0; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) (pad[i] & 0xfff), -1, -1};
+    p[0].touch_x = (int16_t) touch_x;
+    p[0].touch_y = (int16_t) touch_y;
+    coop_step(p);
+}
+static void run_together(uint32_t, const AheadInput *in) { host_play(in->pad, in->touch_x, in->touch_y); }
 
 static void push_sound(void) {
     static int16_t part[1024][2];
@@ -144,7 +159,8 @@ extern "C" int host_ahead_command(const LinkCommand *c) {
         a.rate = link_clock_rate();
         a.steps_per_second = 60;
         a.show = c->arg[1];
-        a.local = 1;
+        a.local = coop_campaign() ? (1u << coop_players) - 1 : 1;
+        if (coop_campaign()) a.run = run_together;
         a.before = before;
         a.after = after;
         input_taken = host_link->input_written ? host_link->input_written - 1 : 0;  // what is held now

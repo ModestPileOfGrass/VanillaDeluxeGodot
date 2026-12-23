@@ -1004,6 +1004,8 @@ public:
     void StartFootstepSoundBySurface();
     BOOL AdvanceEntranceSetupAndStart(s32 funcArgument);
     BOOL AdvancePlaceAtEntrance(s32 flag);
+    BOOL AdvanceCoopReturn(s32 unused);  // PORT: coop, core/coop/coop_player.cpp
+    BOOL AdvanceCoopCarried(s32 unused);  // PORT: coop
     void SetupByEntranceType(u8 entranceType);
     void StartActionByEntranceType(u8 entranceType);
     void StartAnimationByEntranceType(s32 entranceType);

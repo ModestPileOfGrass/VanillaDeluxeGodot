@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov042/killer.h"
 #include "ov042/killer_cannon.h"
 #include "main/second_startup_screen.h"
@@ -429,7 +430,7 @@ BOOL Killer::AdvanceFlyAndCreateEmitter() {
                 emitterOrigin.x = emitterOrigin.x + gSmallRearOffsetXByFacing[mFacing];
                 mEmitterHandle = KeepEmitter207At(emitterOrigin.x, emitterOrigin.y, emitterOrigin.z);
                 u8 shotCount = gSmallShotCount;
-                if (GetSlotCount() != 2) {
+                if (coop_rules_slots() != 2) {
                     if (shotCount < 8) {
                         SetEmitterWordByHandle(mEmitterHandle, 0x13b);
                         SetEmitterHalfwordByHandle(mEmitterHandle, 0x16);

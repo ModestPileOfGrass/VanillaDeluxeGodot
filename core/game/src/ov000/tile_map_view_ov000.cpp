@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "autoload_3/course_tables_rect_entries.h"
 #include "ov000/tile_map_view_ov000.h"
 #include "types.h"
@@ -7438,8 +7439,9 @@ void TileMapView::StoreScrollLimit(s32 limit, u32 limitKind) {
     s32 slotIndex;
     s32 rectEdge;
 
+    for (slotIndex = 0; slotIndex < 2; slotIndex++) {  // PORT: coop, was slotIndex = gCurrentSlot
+    if (!(coop_limit_slots(gCurrentSlot) & 1 << slotIndex)) continue;
     fixedLimit = limit << 12;
-    slotIndex = gCurrentSlot;
     switch (limitKind) {
         case SCROLL_LIMIT_KIND_RIGHT:
             rectEdge = gSlotRectLeftRightFixed[slotIndex][1];
@@ -7469,6 +7471,7 @@ void TileMapView::StoreScrollLimit(s32 limit, u32 limitKind) {
             }
             mScrollLimits[slotIndex].mTopLimit = fixedLimit;
             break;
+    }
     }
 }
 

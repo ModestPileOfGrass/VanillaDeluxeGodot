@@ -6,7 +6,11 @@
 //                      FROM and TO count steps, both included, from power-on, or with @KIND from the last start of that scene
 //                      (3 level, 5 rules, 6 opponent, 9 map, 13 intro card, 10 result), #N = only its N-th start.
 //                      BUTTONS: RIGHT+B or TOUCH:x,y. "#" starts a comment
+//   --bot MASK          players that run to the right by themselves in levels (1 = player 1, 3 = both)
+//   --grab SEED         both players pick each other up and throw all the time. Counts it, and players inside walls
+//   --no-carry         rule: nobody can be picked up
 //   --mash SEED        all players press random buttons in levels
+//   --own-camera, --contact 0|1|2, --separate     rules of the campaign, see coop.h
 //   --steps N          stops after N steps (default 600)
 //   --shots EVERY PREFIX, --shot STEP FILE     pictures, upper screen first
 //   --hash-log FILE    the parts of coop_hash() after every step, for comparing two cores or two runs
@@ -31,8 +35,10 @@
 #include "state.h"
 
 struct Input { int kind, nth, from, to; unsigned pad; int x, y; };
+extern "C" uint8_t hw_main_arena[];
 static std::vector<Input> sInput[COOP_MAX_PLAYERS];
 
+static unsigned sGrabSeed;
 static bool read_input(const char *path, std::vector<Input> &out) {
     static const struct { const char *name; unsigned bit; } kNames[] = {
         {"A", PADB_A}, {"B", PADB_B}, {"SELECT", PADB_SELECT}, {"START", PADB_START}, {"RIGHT", PADB_RIGHT},
@@ -140,7 +146,7 @@ static LONG CALLBACK on_crash(EXCEPTION_POINTERS *e) {
 
 static struct { int kind, start, count[400]; } sScene;
 
-static unsigned sMash;
+static unsigned sMash, sBot;
 static unsigned next_random(unsigned *r) { return *r = *r * 1664525 + 1013904223, *r >> 8; }
 
 // Only depends on the step, so going back gives the same again.
@@ -168,6 +174,8 @@ static void pads_for(int step, CoopPad *pads) {
             pads[p].buttons |= in.pad;
             if (in.x >= 0) pads[p].touch_x = in.x, pads[p].touch_y = in.y;
         }
+        if (sBot >> p & 1) pads[p].buttons |= coop_bot(p);
+        if (sGrabSeed && sScene.kind == 3) pads[p].buttons |= coop_bot_grab(p, sGrabSeed);
         if (sMash && sScene.kind == 3) pads[p].buttons |= mash(p, step);
     }
 }
@@ -178,7 +186,9 @@ int main(int argc, char **argv) {
     AddVectoredExceptionHandler(1, on_crash);
     hw_fixed_clock = 1;
     snd_muted = 1;
+    coop_bot_memory(calloc(1, coop_bot_memory(nullptr)));
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
+    auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
     bool verbose = false, twice = false;
     int objectsAt = -1;
@@ -199,7 +209,10 @@ int main(int argc, char **argv) {
         else if (a == "--p") {
             const char *f = next();
             if (files >= COOP_MAX_PLAYERS || !read_input(f, sInput[files++])) return fprintf(stderr, "cannot read %s\n", f), 1;
-        } else if (a == "--steps") steps = atoi(next());
+        } else if (a == "--own-camera") r.camera = COOP_CAMERA_OWN;
+        else if (a == "--contact") r.contact = atoi(next());
+        else if (a == "--separate") r.separate_lives = 1;
+        else if (a == "--steps") steps = atoi(next());
         else if (a == "--shots") every = atoi(next()), prefix = next();
         else if (a == "--shot") {
             int n = atoi(next());
@@ -211,7 +224,10 @@ int main(int argc, char **argv) {
         else if (a == "--level") for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
         else if (a == "--save") savePath = next();
         else if (a == "--no-draw") hw_no_draw = 1;
+        else if (a == "--bot") sBot = atoi(next());
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
+        else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
+        else if (a == "--no-carry") r.no_carry = 1;
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
@@ -275,9 +291,18 @@ int main(int argc, char **argv) {
                 static char text[3000];
                 if (copy) state_compare(copy, text, sizeof text);
                 fprintf(stderr, "step %d: another state after going back %d steps %s\n", step, back, text);
+                if (const char *at = copy ? strstr(text, "hw_main_arena+") : nullptr) {  // whose bytes?
+                    const uint8_t *place = (const uint8_t *) hw_main_arena + strtoul(at + 14, nullptr, 16);
+                    static StateObject o[1000];
+                    const StateObject *best = nullptr;
+                    for (int i = 0, n = state_objects(o, 1000); i < n; i++)
+                        if ((const uint8_t *) o[i].address <= place && (!best || o[i].address > best->address)) best = &o[i];
+                    if (best) fprintf(stderr, "  object of kind %d, byte %x\n", best->kind, (unsigned) (place - (const uint8_t *) best->address));
+                }
             }
             state_copy_free(copy);
         }
+        coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer
         int kind = state_scene();
         if (kind != sScene.kind) {
             sScene.kind = kind;
@@ -309,6 +334,7 @@ int main(int argc, char **argv) {
     if (!back) state_open(2);
     printf("end: step %d scene %d coop %016llx state %016llx, %d bad rollbacks\n", steps, state_scene(),
            (unsigned long long) coop_hash(), (unsigned long long) state_hash(), bad);
+    if (sGrabSeed) printf("picked up %d, let go %d, in a wall %d (last at %d %d, course step %d)\n", (int) coop_bot_count()->picked, (int) coop_bot_count()->released, (int) coop_bot_count()->walls, (int) coop_bot_count()->x, (int) coop_bot_count()->y, (int) coop_bot_count()->frame);
     if (twice) {
         static char text[4000];
         int n = first ? state_compare(first, text, sizeof text) : 0;

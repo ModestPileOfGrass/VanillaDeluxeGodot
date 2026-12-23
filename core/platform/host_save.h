@@ -30,6 +30,11 @@ int save_summary(const uint8_t *save, uint32_t size, int file, SaveSummary *out)
 // two NO$GBA forms. Returns 0 = ok, 1 = not a save file of this game (out is not touched).
 int save_import(const uint8_t *data, uint32_t size, uint8_t out[SAVE_BYTES]);
 
+// One file as short text (SaveVault.file_text): each zero is followed by the length of its run, then base64 with - and _.
+// Puts it into a save chip as this file, in both halves. 0 = ok, 1 = not a file (save is not touched).
+enum { SAVE_TEXT = 1200 };
+int save_put_file(uint8_t save[SAVE_BYTES], int file, const char *text);
+
 #ifdef __cplusplus
 }
 #endif

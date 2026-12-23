@@ -81,7 +81,7 @@ func test_codes() -> void:
 	d.profile = CoreProfile.new()
 	d.profile.bindings = CoreNames.default_bindings(CoreNames.ADAPTER)
 	d.player = 2
-	var n := CoreFastControls._numbers(1, 3, d)
+	var n := CoreFastControls._numbers(1, 3, d, 2)
 	check(n.size() == 28 and n[1] == 3 and n[2] == 2 and n[3] == 350, "28 numbers per device")
 	# The same list as in core/input/tests/test_fast.cpp
 	check(n.slice(4) == PackedInt32Array([1000, 0, 1002, 0, 1009, 0, 1008, 0, 1005, 2000, 1004, 3000, 1007, 3001, 1006, 2001, 2005, 1010, 2004, 1011, 1003, 0, 1001, 0]),

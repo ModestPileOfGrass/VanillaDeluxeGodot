@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov000/reactive_object.h"
 #include "fixed12.h"
 #include "main/sound_requests.h"
@@ -2474,7 +2475,9 @@ void InitFogAndClearTables(void) {
         CreateEntryObjectsForSlot(0, FALSE);
         CreateEntryObjectsForSlot(1, FALSE);
     } else {
-        CreateEntryObjectsForSlot(gOwnParticipantIndex, FALSE);
+        for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was only for the own slot
+            CreateEntryObjectsForSlot(coop_campaign() ? slot : gOwnParticipantIndex, FALSE);
+        }
     }
 }
 
@@ -2559,8 +2562,11 @@ ReactiveObject *CreateObjectFromEntry(ObjectEntry *entry, ObjectKindRow *kindRow
     if (gCreationFlagHandles.mFlagHandleBytes[1] != 0) {
         gCreationFlagMask |= (u64) 1 << (gCreationFlagHandles.mFlagHandleBytes[1] - 1);
     }
+    s32 coopWas = gCurrentSlot;  // PORT: coop, it appears because of this player
+    if (coop_campaign()) gCurrentSlot = slot;
     createdObject = (ReactiveObject *) CreateWithStartValues(gProcessKindsByKindIndex[entry->mKindIndex],
                                                              entry->mCreationParam, &entryPos, NULL, NULL, NULL);
+    gCurrentSlot = coopWas;
     if (createdObject != NULL) {
         if (entry->mKindIndex >= OBJECT_KIND_INDEX_FIRST_WITH_ROW_DATA) {
             createdObject->mContainingRectId = containingRectId;
@@ -3256,7 +3262,7 @@ u8 GetNearestVerticalSignBit(void *unusedArg, Vector *position) {
 }
 
 void AddScoreAtPositionUnlessTwoSlots(Vector *position, u32 scoreIndex, s32 slot) {
-    if (GetSlotCount() == 2) {
+    if (coop_rules_slots() == 2) {  // PORT: coop
         return;
     }
     if (slot == -1) {
@@ -3272,7 +3278,7 @@ void AddScoreAtPositionUnlessTwoSlots(Vector *position, u32 scoreIndex, s32 slot
 }
 
 void ReactiveObject::AddScoreAtOffsetUnlessTwoSlots(s32 scoreIndex, s32 offsetX, s32 offsetY, s32 slot) {
-    if (GetSlotCount() == 2) {
+    if (coop_rules_slots() == 2) {  // PORT: coop
         return;
     }
     Vector scorePos;

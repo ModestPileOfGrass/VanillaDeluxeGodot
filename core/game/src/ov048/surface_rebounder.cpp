@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov048/surface_rebounder.h"
 #include "ov048/common.h"
 #include "types.h"
@@ -72,7 +73,7 @@ void SurfaceRebounder::ResolveContactWithPlayer(Collider *collider, SlotPlayer *
     if (reactiveObject->TryTakeDamage(this, 0, 0x4000, 0) == 0) {
         return;
     }
-    if (GetSlotCount() == 1) {
+    if (coop_rules_slots() == 1) {
         mReflectTimer = 2;
     }
 }

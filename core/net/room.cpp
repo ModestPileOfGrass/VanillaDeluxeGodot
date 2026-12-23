@@ -355,7 +355,7 @@ void Room::tick(Micros now) {
         if (from_host) {
             players = (int) r.u8();
             for (int &v : seat) v = (int) r.u8() & 3;
-            s = read_text(r, 600);
+            s = read_text(r, 900);
             for (auto &l : list) l = read_addresses(r);
         }
         if (r.bad || from_host != (q == 0)) continue;
@@ -387,7 +387,7 @@ void Room::tick(Micros now) {
     if (place_ == 0) {
         w.u8((uint32_t) (started_ ? players_ : 0));
         for (const int v : seat_) w.u8((uint32_t) v);
-        write_text(w, settings, 600);
+        write_text(w, settings, 900);
         // Addresses of the players for each other: only those that do not hide behind the relay
         for (int p = 0; p < MAX_PLAYERS; p++) {
             std::vector<Address> l = member_[p].addresses;

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/slot_players.h"
 #include "main/frame_counter.h"
 #include "ov010/slot_player.h"
@@ -254,10 +255,12 @@ void CreateSlotObject(u32 slotIndex, u32 character, u32 paramUpperBits, Vector *
 }
 
 void SetLivesRemaining(s32 slotIndex, s32 lives) {
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     gLivesRemaining[slotIndex] = lives;
 }
 
 s32 GetSlotLivesRemaining(s32 slotIndex) {
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     return gLivesRemaining[slotIndex];
 }
 
@@ -282,6 +285,7 @@ void AddLifeToSlot(u32 slotIndex) {
     if (slotIndex & ~1) {
         return;
     }
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     if (gLivesRemaining[slotIndex] < 99) {
         gLivesRemaining[slotIndex] += 1;
     }
@@ -295,6 +299,8 @@ s32 RemoveLifeFromSlot(u32 slotIndex) {
         }
     }
     if ((slotIndex & ~1) == 0) {
+        slotIndex = coop_purse(slotIndex);  // PORT: coop
+        if (coop_campaign() && gLivesRemaining[slotIndex] <= 0) return 0;
         gLivesRemaining[slotIndex] -= 1;
         return gLivesRemaining[slotIndex];
     }
@@ -337,10 +343,12 @@ void AddStarCoin(s32 slotIndex) {
 }
 
 void SetCoinCount(s32 slotIndex, u32 coins) {
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     gCoinCounts[slotIndex] = coins;
 }
 
 u32 GetCoinCount(s32 slotIndex) {
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     return gCoinCounts[slotIndex];
 }
 
@@ -360,21 +368,23 @@ BOOL TryAddCoin(s32 slotIndex) {
             gCoinCounts[slotIndex] = 0;
         }
     } else {
-        if (gCoinCounts[slotIndex] != 99) {
-            gCoinCounts[slotIndex]++;
+        if (gCoinCounts[coop_purse(slotIndex)] != 99) {  // PORT: coop
+            gCoinCounts[coop_purse(slotIndex)]++;
         } else {
             AddScoreAboveSlotPlayer(8, slotIndex);
-            gCoinCounts[slotIndex] = 0;
+            gCoinCounts[coop_purse(slotIndex)] = 0;
         }
     }
     return TRUE;
 }
 
 void SetScore(s32 slotIndex, u32 score) {
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     gScores[slotIndex] = score;
 }
 
 u32 GetScore(s32 slotIndex) {
+    slotIndex = coop_purse(slotIndex);  // PORT: coop
     return gScores[slotIndex];
 }
 
@@ -382,7 +392,7 @@ void AddScore(u32 slotIndex, s32 amount) {
     if (slotIndex & ~1) {
         return;
     }
-    gScores[slotIndex] += amount;
+    gScores[coop_purse(slotIndex)] += amount;  // PORT: coop
     gSaveCache.mRunningScore += amount;
 }
 
@@ -468,6 +478,7 @@ s32 GetSlotPower(s32 slotIndex) {
 
 void RefreshViewCenterAndVelocityBySlot(u32 slotIndex) {
     RefreshSlotViewCenterAndVelocity(GetObjectBySlot(slotIndex), slotIndex);
+    coop_view_center(slotIndex);  // PORT: coop
 }
 
 void SetInvincibleTimer(s8 slotIndex, u32 value) {
