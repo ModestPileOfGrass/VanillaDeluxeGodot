@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	now += delta
 	if visible and how != "none" and st:
 		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
-			st.star_total, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_ready, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
+			st.star_total, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
 			queue_redraw()
@@ -192,6 +192,11 @@ func _course(d: MenuDraw, r: Rect2) -> void:
 
 
 ## Reserve item in a round frame. It grows in, wobbles now and then and flies up when used, as in the original.
+## Colour behind the stored item: blue as always, and in the Deluxe mode one for the Ice Flower, the propeller and the acorn.
+const BOXES := [[[0.0, Color8(28, 52, 124)], [1.0, Color8(56, 108, 190)]], [[0.0, Color8(60, 190, 235)], [1.0, Color8(190, 245, 255)]],
+	[[0.0, Color8(30, 120, 50)], [1.0, Color8(110, 200, 90)]], [[0.0, Color8(96, 56, 24)], [1.0, Color8(190, 130, 70)]]]
+
+
 func _item(d: MenuDraw, m: Vector2) -> void:
 	if not st.knows("reserve") and st.reserve == 0:
 		return
@@ -202,7 +207,7 @@ func _item(d: MenuDraw, m: Vector2) -> void:
 	d.soft(Rect2(r.position + Vector2(0, 4), r.size), 46, 14, Color(0, 0, 0, 0.45))
 	d.fill(r, 46, [[0.0, Color.WHITE], [1.0, Color8(196, 212, 238)]])
 	d.line(r, 46, 1.5, Color8(60, 74, 120), Color8(28, 36, 74))
-	d.fill(r.grow(-6), 40, [[0.0, Color8(28, 52, 124)], [1.0, Color8(56, 108, 190)]])
+	d.fill(r.grow(-6), 40, BOXES[st.reserve_kind])
 	d.line(r.grow(-6), 40, 2, Color(0, 0.03, 0.15, 0.55), Color(1, 1, 1, 0.25))
 	d.fill(Rect2(m.x - 28, m.y - 37, 56, 26), 13, [[0.0, Color(1, 1, 1, 0.32)], [1.0, Color(1, 1, 1, 0.02)]])
 	d.alpha = 1.0

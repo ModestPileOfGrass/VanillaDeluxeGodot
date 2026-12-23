@@ -1,4 +1,5 @@
 // Reads the game's own variables for the host (docs/CORE_INTERFACE.md) and for the test program's trace.
+#include "deluxe.h"
 #include "ov010/slot_player.h"
 #include "platform.h"
 #include "types.h"
@@ -189,9 +190,9 @@ extern "C" const char *hw_state_json(void) {
     for (u32 i = 0; i < 2; i++) {
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;
-        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u}",
+        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d}",
                       text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
-                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex);
+                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex, deluxe_box(i));
     }
     snprintf(text + n, sizeof text - n, "]}");
     return text;

@@ -418,6 +418,14 @@ const NEEDS := {
 ## Copied too when they are there, for later versions.
 const NICE := ["obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl"]
 
+## Suits of the Deluxe game mode, by ExtraPower (core/deluxe/deluxe.h): 2 propeller, 3 acorn. Same bones as the usual body.
+## 1 (ice) is the usual body with the third set of colours. "name@2" is the model in that suit.
+const SUITS := {
+	2: {"mario_model": "PLMB_model", "mario_head_cap": "PLMH_model", "mario_head_nocap": "PLMH_model", "luigi_model": "PLLB_model", "luigi_head_cap": "PLLH_model", "luigi_head_nocap": "PLLH_model"},
+	3: {"mario_model": "MMB_model", "mario_head_cap": "MMH_model", "mario_head_nocap": "MMH_model", "luigi_model": "MLB_model", "luigi_head_cap": "MLH_model", "luigi_head_nocap": "MLH_model"},
+}
+const ICE := 1
+
 const KIND_WORDS := [["dead", "damage", "down", "dow", "dam"], ["walk", "run", "move", "dash"], ["fly", "wing", "swim"], ["attack", "throw", "fire", "shoot"],
 	["jump", "jmp"], ["open"], ["wait", "stop", "idle"]]
 

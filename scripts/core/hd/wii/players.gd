@@ -11,6 +11,7 @@ extends Node3D
 const Library := preload("library.gd")
 const Character := preload("character.gd")
 const Feed := preload("res://scripts/core/hd/render/hd_feed.gd")
+const Frozen := preload("frozen.gd")
 const LivePose := preload("live_pose.gd")
 const CarryPose := preload("carry_pose.gd")
 
@@ -63,14 +64,20 @@ func step(feed) -> void:
 	var state: PackedInt32Array = l.get("state", PackedInt32Array())
 	var power := state[POWER] if state.size() > POWER else 0
 	var skins := _skins_of(l, bodies, power)
+	var suits: Dictionary = Frozen.rows(l, Frozen.PLAYER)       # Deluxe game mode: what the fire form really is
+	var drawn := {}                   # the game leaves somebody who was hit out of every other picture
+	var parts_now: PackedInt32Array = l.d3_batch
+	for i in range(10, parts_now.size(), 20): drawn[parts_now[i]] = true
 	var hide := {}; var used := {}
 	for b in bodies:
 		var ok := true
 		for r in b.group:
+			r.suit = suits.get(m[b.row * MODEL + 2], 0) if power == FIRE else 0
 			var why := _cover(r, power)
 			if why != "": left[why] = left.get(why, 0) + 1; ok = false; break
 		if not ok: continue
-		var gone := false                 # inside the blue shell the DS shows nothing of the player
+		var gone := not drawn.has(b.row)  # not in this picture, or
+		# inside the blue shell the DS shows nothing of the player
 		for a in b.anims:
 			if a.kind == "J.AC" and power == SHELL and b.name.ends_with("_model"): gone = gone or "shell_in" in clip_id.call(a.file, a.index)
 		var now := _shift(feed, b.now.origin.z, false); var last := _shift(feed, b.last.origin.z, true)
@@ -91,7 +98,7 @@ func step(feed) -> void:
 			var p: Dictionary = _parts[id]
 			p.on = true; p.key = r.key; p.name = r.name; p.clips = r.clips; p.more = Library.Table.BY_CLIPS.get(r.name, 0.0)
 			p.now = r.now.translated(now); p.last = r.last.translated(last)
-			p.character.visible = true
+			p.character.visible = not gone
 			var kinds: Dictionary = Library.Table.BY_KIND.get(r.name, {})
 			for k in kinds:                   # back to the model's own picture first: figures are used again
 				for x in kinds[k]: p.character.picture(x, "_a0", kinds.get(m[r.row * MODEL + 3], {}).get(x, ""))
@@ -171,6 +178,11 @@ func _cover(r: Dictionary, power: int) -> String:
 	var better: bool = library._models.get(r.name) != null and library._models[r.name].data.source != "ds"
 	if not better and not from_ds: return "no model for " + r.name
 	r.key = r.name + ("#fire" if power == FIRE and not better else "")
+	r.suited = false
+	if better and Library.Table.SUITS.get(r.suit, {}).has(r.name):
+		var in_suit := "%s@%d" % [r.name, r.suit]
+		if not library.is_ready(in_suit): library.prepare(in_suit)         # the usual body until it is read
+		elif library._models.get(in_suit) != null: r.key = in_suit; r.suited = true
 	if not library.is_ready(r.key):
 		library.prepare(r.key)
 		return "still reading"
@@ -236,11 +248,12 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 		if a.kind != "M.PT" and a.kind != "M.TP": continue
 		for k in face_keys.call(a.file, a.index):
 			if k[0] <= a.frame + 0.01: face = FACES.get(k[1], 0)
-	var look := "%d|%d" % [face, power]
+	var look := "%d|%d|%d" % [face, power, r.suit]
 	if p.look == look: return
 	p.look = look
-	var skin := 1 if power == FIRE else 0
 	c.picture("mat_player_eye", "player_eye.%d" % face)
+	if r.suited: return
+	var skin := 0 if power != FIRE else 2 if r.suit == Library.Table.ICE else 1
 	c.picture("mat_player_body", "player_body.%d" % skin)
 	for x in ["mat_player_face", "mat_player_hair", "mat_player_hat"]: c.picture(x, "player_head.%d" % skin)
 

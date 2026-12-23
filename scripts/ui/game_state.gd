@@ -20,6 +20,7 @@ var progress := 0.0
 var checkpoint := -1.0         # extra: 0..1, below 0 for none
 var character := 0             # extra: 0 Mario, 1 Luigi
 var reserve := 0               # 0 none, 1 mushroom, 2 fire flower, 3 shell, 4 mini, 5 mega
+var reserve_kind := 0          # Deluxe mode, which flower: 0 fire, 1 ice, 2 propeller, 3 acorn
 var reserve_ready := false     # extra: a touch would use the item now
 var worlds: Array[bool] = [true, false, false, false, false, false, false, false]   # extra: worlds that can be touched
 var alive := true
@@ -63,6 +64,7 @@ func update(d: Dictionary) -> Array[String]:
 	if players is Array and players.size() > 0 and players[0] is Dictionary:
 		var p: Dictionary = players[0]
 		reserve = clampi(_int(p, "reserve", reserve), 0, 5)
+		reserve_kind = clampi(_int(p, "box_kind", 0), 0, 3) if reserve == 2 else 0
 		alive = bool(p.get("alive", alive))
 		character = clampi(_int(p, "character", character), 0, 1)
 	star_total = _int(d, "star_total", star_total)

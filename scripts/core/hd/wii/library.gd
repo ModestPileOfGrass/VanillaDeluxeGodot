@@ -123,6 +123,11 @@ static func _reader(d: PackedByteArray) -> RefCounted:
 ## Entry of the table for a DS model name or a class number.
 ## "name#fire" is the same model in the fire colours.
 static func entry(key) -> Dictionary:
+	if key is String and key.contains("@"):
+		var name: String = key.get_slice("@", 0)
+		var suit: Dictionary = entry(name).duplicate()
+		suit.find = [Table.SUITS[int(key.get_slice("@", 1))][name]]
+		return suit
 	if key is String: key = key.get_slice("#", 0)
 	if key is int:
 		var e: Dictionary = Table.SPRITES.get(key, {})

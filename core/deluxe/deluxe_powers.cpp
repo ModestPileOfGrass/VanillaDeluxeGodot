@@ -4,6 +4,7 @@
 #include "ov000/reactive_object.h"
 #include "ov011/slot_player_state.h"
 #include "main/slot_players.h"
+#include "main/remembered_game_state.h"
 #include "main/common.h"
 #include "main/sound_ids.h"
 #include "main/sound_requests.h"
@@ -36,6 +37,7 @@ void deluxe_reset(int on) {
 }
 
 int deluxe_power(int slot) { return deluxe_on && slot >= 0 && slot < SLOTS ? s.player[slot].power : EXTRA_NONE; }
+int deluxe_box(int slot) { return deluxe_on && slot >= 0 && slot < SLOTS && GetSlotStoredPower(slot) == SLOT_PLAYER_STATE_POWER_PROJECTILE ? s.player[slot].box : EXTRA_NONE; }
 int deluxe_throws(int slot) { return deluxe_power(slot) <= EXTRA_ICE; }
 
 // ---------------------------------------------------------------- items
@@ -199,6 +201,19 @@ void deluxe_wear(int slot, int power) {
     SlotPlayer *p = GetObjectBySlot(slot);
     if (!deluxe_on || p == NULL || p->mActionsBlocked) return;
     if (p->mPower == SLOT_PLAYER_STATE_POWER_PROJECTILE || p->TryRequestAllowedPower(SLOT_PLAYER_STATE_POWER_PROJECTILE)) s.player[slot].power = power;
+}
+
+void deluxe_drop(int slot, int power) {
+    SlotPlayer *p = GetObjectBySlot(slot);
+    if (!deluxe_on || p == NULL) return;
+    Vector at = p->mPos;
+    const s32 row = s.next_item;
+    CreateWithStartValues(PROCESS_KIND_CONTENT_OBJECT, power < 0 ? 0x1089 : 0x89, &at, NULL, NULL, NULL);
+    if (power >= 0) s.item[row].power = power;
+}
+
+void deluxe_hurt(int slot) {
+    if (SlotPlayer *p = GetObjectBySlot(slot)) p->TryRequestPower(1);
 }
 
 uint32_t deluxe_tint(int slot, int worn, int shade, uint32_t colour) {

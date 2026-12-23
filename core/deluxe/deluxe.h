@@ -23,6 +23,7 @@ void deluxe_step(int slot);         // after a player's step
 
 // Hooks. All do nothing when deluxe_on is 0.
 int deluxe_air_move(void *player);              // in place of throwing a ball. 1 = a new movement began
+int deluxe_box(int slot);                       // ExtraPower of the flower in the reserve box
 int deluxe_throws(int slot);                    // 0 = this power has no ball
 void deluxe_item_created(void *item, int from_box, int slot);
 int deluxe_item(const void *item);              // ExtraPower of a flower
@@ -35,6 +36,8 @@ int deluxe_item_kind(uint32_t id);              // the same as deluxe_item, by t
 uint32_t deluxe_tint(int slot, int worn, int shade, uint32_t colour);  // colour of the suit, RGB 5 bits each
 
 void deluxe_wear(int slot, int power);           // for tests: puts the suit on
+void deluxe_drop(int slot, int power);           // for tests: a flower on the player's place, -1 = the one out of his box
+void deluxe_hurt(int slot);                      // for tests
 
 // For the picture: rows of 3 numbers: what (0 player, 1 item, 2 frozen thing), its object id, ExtraPower or steps left.
 int deluxe_list(int32_t *out, int max);

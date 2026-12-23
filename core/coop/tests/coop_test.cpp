@@ -181,6 +181,26 @@ static void pads_for(int step, CoopPad *pads) {
     }
 }
 
+static bool sFlowers;
+static int sFlowersBad;
+
+// The flowers of the Deluxe mode, one every 200 steps after the level began. want: what is worn, and what lies in the box.
+static void flowers(int step) {
+    static const struct { int drop, worn, box; } kPlan[] = {{EXTRA_ICE, 1, 0}, {EXTRA_PROPELLER, 2, 0}, {EXTRA_PROPELLER, 2, 2}, {EXTRA_ACORN, 3, 2}, {-2, 0, 2}, {-1, 2, 2}, {EXTRA_NONE, 0, 2}};
+    static int begun = -1;
+    if (sScene.kind != 3) return;
+    if (begun < 0) begun = step;
+    const int at = step - begun - 100;
+    if (at < 0 || at / 200 >= (int) (sizeof kPlan / sizeof *kPlan)) return;
+    const auto &q = kPlan[at / 200];
+    if (at % 200 == 0) q.drop == -2 ? deluxe_hurt(0) : deluxe_drop(0, q.drop);
+    if (at % 200 == 199) {
+        const bool ok = deluxe_power(0) == q.worn && deluxe_box(0) == q.box;
+        sFlowersBad += !ok;
+        printf("flower %d: wears %d, box %d: %s\n", at / 200, deluxe_power(0), deluxe_box(0), ok ? "ok" : "WRONG");
+    }
+}
+
 static int sWear, sItems[4], sFrozen;
 
 // Counts the new items by kind, and everything that was frozen.
@@ -249,6 +269,7 @@ int main(int argc, char **argv) {
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
         else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
+        else if (a == "--flowers") r.deluxe = 1, sFlowers = true;  // picks up, swaps, stores, gets hurt, uses the box
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
@@ -288,6 +309,7 @@ int main(int argc, char **argv) {
     for (int step = 0; step < steps; step++) {
         sBeat++;
         if (r.deluxe) watch_extras(step);
+        if (sFlowers) flowers(step);
         CoopPad pads[COOP_MAX_PLAYERS];
         pads_for(step, pads);
         if (back) {
