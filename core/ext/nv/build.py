@@ -3,12 +3,14 @@
 
 Usage: build.py [--out FOLDER]
   nsmb_gfx.windows.x86_64.dll   the extension: low delay modes. Needs nothing from outside
-  nsmb_vk_layer.dll             our Vulkan layer (vk_hook.h), after "fetch.py vulkan-headers"
+  nsmb_vk_layer.dll             our Vulkan layer (vk_hook.h): low delay with Vulkan needs it. Gets the free Vulkan headers with
+                                fetch.py when they are not there yet (needs git and the internet once)
   nsmb_ngx.windows.x86_64.dll   DLSS and its relatives, after "fetch.py --accept-nvidia-licence".
                                 Contains NVIDIA's start-up code, so it is covered by their licence and never committed
 
 What is not there is left out, and the game says so in its options.
 """
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,6 +23,9 @@ out.mkdir(parents=True, exist_ok=True)
 ext.BUILD.mkdir(exist_ok=True)
 third = ext.BUILD / "third_party"
 headers, ngx = third / "vulkan-headers" / "include", third / "ngx-sdk"
+if not headers.exists():
+    if subprocess.run([sys.executable, str(HERE / "fetch.py"), "vulkan-headers"]).returncode:
+        print("the Vulkan headers could not be fetched (git and the internet are needed): core/ext/nv/fetch.py vulkan-headers")
 common = [HERE / "vk_hook.cpp", HERE.parent / "gd.cpp"]
 
 ext.build(out / "nsmb_gfx.windows.x86_64.dll", ext.DISPLAY, [HERE / "nv_ext.cpp", HERE / "low_delay.cpp", HERE / "low_delay_vk.cpp", *common],

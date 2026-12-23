@@ -48,7 +48,10 @@ var steps_done := 0
 var paused := false: set = set_paused
 var _running := false
 var _warming := false
+var _warm_since := 0
 var _left := false
+var online := false               # a game with a friend: nothing may stop its time, and it has no save file
+var _no_input := false
 var _rom := PackedByteArray()
 var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
 var _saved_hash := 0
@@ -101,6 +104,7 @@ func start(rom: PackedByteArray) -> bool:
 	_running = true
 	controls.begin(core)
 	ahead.begin(core, CoreOptions.run_ahead())
+	_hold()
 	started.emit()
 	return true
 
@@ -112,7 +116,41 @@ func start_file(file: int, character := 0, new_game := false) -> bool:
 	_left = false
 	clock.reset()
 	ahead.begin(core, CoreOptions.run_ahead())   # a new game ends the old clock
+	_hold()
 	return true
+
+
+## Takes over the core of a room (NetLink.core) whose online game begins. The save file is not read and not written.
+func start_online(from: RefCounted) -> bool:
+	stop()
+	if from == null:
+		return _fail(tr("The online game could not be started."))
+	core = from
+	online = true
+	_saved_hash = 0
+	_close_deluxe()
+	_choose_picture()
+	message.hide()
+	audio.begin(core)
+	clock.reset()
+	steps_done = 0
+	_left = false
+	_running = true
+	controls.begin(core)
+	core.net_command("display 0")     # nobody starts before the graphics of both PCs are ready
+	if not ahead.begin(core, CoreOptions.run_ahead()):
+		stop()
+		return _fail(tr("The online game could not be started."))
+	_when_ready()
+	started.emit()
+	return true
+
+
+func _when_ready() -> void:
+	while _running and online and _warming:
+		await get_tree().process_frame
+	if _running and online:
+		core.net_command("display 1")
 
 
 func stop() -> void:
@@ -124,6 +162,8 @@ func stop() -> void:
 	ahead.end()
 	core.stop()
 	core = null
+	online = false
+	_no_input = false
 
 
 ## Starts the same game again, for example after a crash. Continues from the last save data.
@@ -146,9 +186,14 @@ func is_running() -> bool:
 
 
 func set_paused(on: bool) -> void:
+	if online:            # the common game goes on. Only the own buttons are let go
+		_no_input = on
+		if view:
+			view.release_touch()
+		return
 	paused = on
 	clock.reset()
-	ahead.hold(on)
+	_hold()
 	if view:
 		view.release_touch()
 
@@ -160,6 +205,10 @@ func _process(_delta: float) -> void:
 		return
 	if not _running or paused or _left:
 		return
+	if _warming:
+		_warm_up()
+		if not online:
+			return
 	if ahead.active:
 		_draw_ahead()
 		return
@@ -182,7 +231,7 @@ func _process(_delta: float) -> void:
 ## One drawn frame while the game runs on its own clock. Nothing here waits for the game.
 func _draw_ahead() -> void:
 	var input := CoreInput.shared()
-	controls.update(input, view.take_touch(), get_window().has_focus())
+	controls.update(input, view.take_touch(), get_window().has_focus() and not _no_input)
 	input.read_pads()   # for the actions of the engine side
 	if not ahead.frame():
 		if not core.get_info().running:
@@ -261,14 +310,34 @@ func _choose_picture() -> void:
 		deluxe.open(_rom)
 		deluxe.start()
 		_warming = true
-	var ready := wanted and deluxe != null and deluxe.can_show()
+		_warm_since = Time.get_ticks_msec()
+		_hold()
+	var ready := wanted and deluxe != null and deluxe.can_show() and not _warming
 	view.visible = not ready
 	if deluxe:
-		_warming = _warming and deluxe.warm_up()
 		deluxe.visible = ready or _warming
 		get_viewport().disable_3d = not deluxe.visible
 	if core:
 		core.set_output((LISTS if wanted and deluxe else 0) | (0 if ready else PICTURES), WIDE if wanted else 0)
+
+
+func _hold() -> void:
+	ahead.hold((paused or _warming) and not online)
+
+
+## The graphics card gets everything ready that Deluxe uses. The game waits, so nobody misses anything: a moment, or some
+## seconds the very first time.
+func _warm_up() -> void:
+	if deluxe and deluxe.warm_up():
+		if not online and Time.get_ticks_msec() - _warm_since > 700:
+			message.text = tr("Preparing the Deluxe graphics") + "  %d %%" % (deluxe.warm_up_progress() * 100.0)
+			message.show()
+		return
+	_warming = false
+	message.hide()
+	clock.reset()
+	_hold()
+	_choose_picture()
 
 
 func _show_deluxe() -> void:
@@ -280,6 +349,7 @@ func _close_deluxe() -> void:
 	if deluxe:
 		deluxe.queue_free()
 		deluxe = null
+	_warming = false
 
 
 func _wait_for_late_input() -> void:
@@ -345,6 +415,8 @@ func _on_devices() -> void:
 
 
 func _write_save() -> void:
+	if online:
+		return
 	var data: PackedByteArray = core.get_save()
 	if data.is_empty() or hash(data) == _saved_hash:
 		return

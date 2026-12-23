@@ -1,0 +1,7 @@
+; Loaded by the engine before it starts Vulkan: our layer (core/ext/nv/vk_hook.h) has to be there first. Everything works
+; without the library, then GfxNative.why() says what is missing. Build it with core/ext/nv/build.py.
+[configuration]
+entry_symbol = "nsmb_gfx_init"
+compatibility_minimum = "4.8"
+[libraries]
+windows.x86_64 = "res://core/build/nsmb_gfx.windows.x86_64.dll"

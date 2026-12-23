@@ -7,6 +7,7 @@ extends RefCounted
 ## z grows towards the camera. Everything has a value for this step and one for the step before (last_...). A moment t
 ## (0..1) between two steps is last + (now - last) * t.
 
+const EMPTY := 1                # tile number of an empty cell, like 0
 const LEVEL := 3                # scene number of a running level
 const PLAY_Z := 256.0           # the game's own z of the player. Its camera stands at 1024
 const EYE_Z := 1024.0
@@ -35,10 +36,12 @@ var cut := true                 # another place than one step ago
 var has_level_lists := false
 var geometry_is_new := false
 var objects := PackedInt32Array()
-var changes := PackedInt32Array()   # cell x, y, from, to
+var changes := {}               # cells whose tile changed with this step: {cell: number now}, set by HdScene
 var time := 0.0                 # seconds the level has been running. Stands still while the game holds the action
 var last_time := 0.0
 var _area := -1
+var _known := {}
+var _tiles := PackedInt32Array()
 var _next_camera := Vector2.ZERO
 var _pieces_in_level := false
 
@@ -63,7 +66,6 @@ func update(core: RefCounted) -> void:
 		room = Vector2(c[10], c[11])
 		cut = info[1] & Flag.CUT != 0
 		objects = lists.get("w_object", PackedInt32Array())
-		changes = lists.get("w_change", PackedInt32Array())
 	elif state.size() > State.Y:
 		scene = state[State.SCENE]
 		if scene != LEVEL:
@@ -83,7 +85,6 @@ func update(core: RefCounted) -> void:
 		last_camera = camera if cut else before
 		last_zoom = zoom if cut else zoom_before
 		objects = PackedInt32Array()
-		changes = PackedInt32Array()
 	last_time = time
 	if state.size() > State.COURSE_FRAMES:
 		time = state[State.COURSE_FRAMES] / 60.0
@@ -100,6 +101,30 @@ func in_level() -> bool:
 
 static func _name(world: int, level: int, area: int) -> String:
 	return "%s%02d_%d" % [char(65 + world), level, area + 1]
+
+
+# ---------------------------------------------------------------- tiles
+## The cells around the view (more than the picture shows on both sides) that differ from `known` (cell -> tile number):
+## {cell: number now}. It compares what is there, it does not add up the game's list of changes: with run-ahead a step can
+## come again with other content, and steps can be skipped. So a block that was only hit in a wrong preview comes back.
+## behaviour: tile number -> the game's tile value. The game mixes several pictures of the same soil: that is no change.
+func tiles_unlike(known: Dictionary, behaviour := {}) -> Dictionary:
+	var out := {}
+	var tile: PackedInt32Array = lists.get("level_tiles", PackedInt32Array())
+	if tile.size() < 4 or is_same(known, _known) and tile == _tiles:
+		return out
+	_known = known   # the caller puts the answer into it
+	_tiles = tile
+	var at := 4
+	for y in range(tile[1], tile[1] + tile[3]):
+		for x in range(tile[0], tile[0] + tile[2]):
+			var now := tile[at] if tile[at] != EMPTY else 0
+			at += 1
+			var cell := Vector2i(x, y)
+			var was: int = known.get(cell, 0)
+			if now != was and (now == 0 or was == 0 or behaviour.get(now, 0) == 0 or behaviour[now] != behaviour.get(was, 0)):
+				out[cell] = now
+	return out
 
 
 # ---------------------------------------------------------------- objects

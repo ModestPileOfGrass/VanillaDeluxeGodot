@@ -37,6 +37,7 @@ var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
 var _warm := 0                  # frames drawn behind the DS picture
 var _samples: Node3D
+var _scenery_warm_up: HdWarmUp
 
 
 func _init() -> void:
@@ -91,14 +92,18 @@ func set_style(value: String) -> void:
 
 
 ## The first 3D frame makes the graphics driver prepare shadows, lights and effects, which can take seconds. So the scene
-## is drawn for a few frames right after the start, behind the DS picture, with one small thing of every kind in it.
+## is drawn for some frames right after the start, behind the DS picture, with one small thing of every kind in it. The
+## first time ever this takes many seconds, later the driver remembers it. Call once per frame until it returns false.
 func warm_up() -> bool:
 	const FRAMES := 12
 	if _warm > FRAMES:
-		return false
+		return _scenery_warm_up != null
 	if _warm == 0:
 		_samples = Node3D.new()
 		add_child(_samples)
+		_scenery_warm_up = HdWarmUp.start(style_name)
+		_scenery_warm_up.finished.connect(func() -> void: _scenery_warm_up = null)
+		add_child(_scenery_warm_up)
 		camera.position = Vector3(0, 0, HdCamera.distance_for(192.0))
 		for shader in HdPieces.SHADERS + [HdSprites.SHADER]:
 			var m := MeshInstance3D.new()
@@ -114,6 +119,10 @@ func warm_up() -> bool:
 	return true
 
 
+func warm_up_progress() -> float:
+	return _scenery_warm_up.progress if _scenery_warm_up else 1.0
+
+
 ## False where Deluxe has nothing to show yet: outside of levels, or without scenery for this one.
 func can_show() -> bool:
 	return feed.in_level() and world != null
@@ -124,13 +133,9 @@ func step(core: RefCounted) -> void:
 	if feed.area_name != _area:
 		_area = feed.area_name
 		_open_area()
-	if world:
-		var c := feed.changes
-		if not c.is_empty():
-			var cells := {}
-			for i in range(0, c.size() - 3, 4):
-				cells[Vector2i(c[i], c[i + 1])] = c[i + 3]
-			world.set_tiles(cells)
+	feed.changes = feed.tiles_unlike(world.course.cells, world.course.behaviour) if world else {}
+	if not feed.changes.is_empty():
+		world.set_tiles(feed.changes)
 	pieces.hidden_objects = actors.step(feed) if actors else {}
 	pieces.update(feed)
 	sprites.hidden_objects = pieces.hidden_objects
@@ -180,6 +185,10 @@ func _place_shadows() -> void:
 		for i in mini(boxes.size(), before.size()):
 			now.append(Vector4(boxes[i].get_center().x, boxes[i].position.y, boxes[i].size.x * 0.4, 1.0))
 			last.append(Vector4(before[i].get_center().x, before[i].position.y, before[i].size.x * 0.4, 1.0))
+		if actors and actors.has_method("shadow_spots"):   # figures that stand in for sprites
+			var more: Array = actors.shadow_spots()
+			now.append_array(more[0])
+			last.append_array(more[1])
 	stage.set_shadows(now, last, ground_below)
 
 
@@ -262,7 +271,7 @@ func _show_world(area: String) -> void:
 	add_child(world)
 	for n: VisualInstance3D in world.find_children("*", "VisualInstance3D", true, false):
 		n.layers = HdLight.SCENERY
-	light.set_theme(world.look)
+	light.set_theme(world.look, world as StyleWorld)
 	pieces.hide_blocks = true
 
 

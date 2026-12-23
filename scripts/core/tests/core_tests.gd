@@ -59,6 +59,7 @@ func _ready() -> void:
 	CoreProfile.folder = folder + "/controls"
 	CorePlayer.save_file = folder + "/save.bin"
 	test_clock()
+	test_blocks_under_run_ahead()
 	test_view()
 	test_options()
 	test_profile()
@@ -84,6 +85,89 @@ func _delete(folder: String) -> void:
 	for f in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(f))
 	DirAccess.remove_absolute(folder)
+
+
+# ---------------------------------------------------------------- Deluxe scenery
+class TileCore extends RefCounted:
+	var tiles := {}      # cell -> number, what the game has in the step it shows now
+	func get_lists() -> Dictionary:
+		var list := PackedInt32Array([2, -1, 8, 6])
+		for y in range(-1, 5):
+			for x in range(2, 10):
+				list.append(tiles.get(Vector2i(x, y), 0))
+		var info := PackedInt32Array()
+		info.resize(17)
+		info[1] = HdFeed.Flag.LEVEL
+		info[2] = HdFeed.LEVEL
+		info[4] = 1   # A01_1
+		var camera := PackedFloat64Array()
+		camera.resize(14)
+		camera[4] = 1.0
+		camera[5] = 1.0
+		return {"w_info": info, "w_camera": camera, "level_tiles": list}
+
+
+class TileWorld extends HdWorld:
+	func set_tiles(changes: Dictionary) -> void:
+		for c: Vector2i in changes:
+			if changes[c]:
+				course.cells[c] = changes[c]
+			else:
+				course.cells.erase(c)
+	func look_at_view(_camera: Vector3, _time: float) -> void: pass
+
+
+## Run-ahead shows a step again with other content, or leaves steps out. The scenery must always end up with the blocks the
+## game has now. truth: what the final steps do. Shown in between: wrong previews and gaps.
+func test_blocks_under_run_ahead() -> void:
+	var scene := HdScene.new()
+	var core := TileCore.new()
+	scene.world = TileWorld.new()
+	scene.world.course = HdCourse.new()
+	scene._area = "A01_1"
+	core.tiles = {Vector2i(3, 0): 20, Vector2i(4, 0): 21, Vector2i(9, 4): 7}
+	scene.world.course.cells = core.tiles.duplicate()
+	scene.step(core)
+	check(scene.feed.changes.is_empty(), "the level file and the game agree: nothing to do")
+	scene.world.course.behaviour = {901: 0x10000, 902: 0x10000}
+	core.tiles[Vector2i(5, 3)] = 901
+	core.tiles[Vector2i(6, 3)] = HdFeed.EMPTY
+	scene.step(core)
+	check(scene.feed.changes == {Vector2i(5, 3): 901}, "an empty cell is no change")
+	core.tiles[Vector2i(5, 3)] = 902
+	scene.step(core)
+	check(scene.feed.changes.is_empty(), "another picture of the same ground is no change")
+	core.tiles.erase(Vector2i(5, 3))
+	core.tiles.erase(Vector2i(6, 3))
+	# A preview hits a block, the corrected step does not.
+	core.tiles[Vector2i(3, 0)] = 99
+	scene.step(core)
+	check(scene.world.course.cells[Vector2i(3, 0)] == 99, "a preview is shown at once")
+	core.tiles[Vector2i(3, 0)] = 20
+	scene.step(core)
+	check(scene.world.course.cells[Vector2i(3, 0)] == 20, "a wrong preview is taken back")
+	# Many steps with random hits. Every third one is not shown, every fourth one is shown wrong first.
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	for n in 400:
+		var cell := Vector2i(random.randi_range(2, 9), random.randi_range(-1, 4))
+		if random.randf() < 0.5:
+			core.tiles.erase(cell)
+		else:
+			core.tiles[cell] = random.randi_range(2, 900)
+		if n % 3 == 0:
+			continue
+		if n % 4 == 0:
+			var right := core.tiles.duplicate()
+			core.tiles[Vector2i(random.randi_range(2, 9), 1)] = 555
+			core.tiles.erase(Vector2i(random.randi_range(2, 9), 2))
+			scene.step(core)
+			core.tiles = right
+		scene.step(core)
+		check(scene.world.course.cells == core.tiles, "blocks after step %d" % n)
+	scene.world.free()
+	scene.world = null
+	scene.free()
 
 
 # ---------------------------------------------------------------- timing

@@ -22,11 +22,15 @@ var _layer := CanvasLayer.new()
 var _finish := ColorRect.new()  # light shafts and colours over the finished 3D picture, below every control
 var _theme: HdTheme
 var _quality := Quality.HIGH
+var _wants_ao := true           # some looks have none of it
+var _wants_glow := true
 
 
 func _init() -> void:
 	sun.rotation_degrees = Vector3(-52, -28, 0)
-	sun.shadow_enabled = true
+	# The old renderer (OpenGL, for cards without Vulkan) adds a sun with shadows as a second pass on finished colours, which
+	# bleaches everything. Without shadows it is one pass with the right colours.
+	sun.shadow_enabled = _can_shadow()
 	sun.light_cull_mask = SCENERY
 	sun.directional_shadow_pancake_size = 0.0
 	sun.shadow_bias = 0.3
@@ -60,7 +64,8 @@ func _init() -> void:
 
 ## theme: the scenery's HdTheme with its values under "light", or null. The same values as HdWorld.light_for_tests, so the
 ## game looks like the approved pictures. Only distances are converted: this camera stands farther away (THEIR_CAMERA).
-func set_theme(theme: HdTheme) -> void:
+## maker: a look with a builder of its own sets its light itself.
+func set_theme(theme: HdTheme, maker: StyleWorld = null) -> void:
 	_theme = theme
 	sun.rotation_degrees = Vector3(_num("height", -52), _num("side", -28), 0)
 	sun.light_color = _colour("light.sun", Color(1, 0.96, 0.88))
@@ -99,6 +104,18 @@ func set_theme(theme: HdTheme) -> void:
 	_blur.dof_blur_far_distance = here + _behind(_num("blur_from", 1500.0) - THEIR_CAMERA, longer)
 	_blur.dof_blur_far_transition = _behind(_num("blur_over", 2500.0), longer)
 	_blur.dof_blur_amount = _num("blur", 0.0)
+	_blur.dof_blur_near_enabled = false
+	_wants_ao = true
+	_wants_glow = true
+	if maker:   # everything there stands close behind the level, so its distances only move with the camera
+		maker.tune(sun, e, _blur)
+		var farther := here - THEIR_CAMERA
+		sun.directional_shadow_max_distance += farther
+		_blur.dof_blur_far_distance += farther
+		_blur.dof_blur_near_distance += farther
+		sun.shadow_enabled = _can_shadow()
+		_wants_ao = e.ssao_enabled
+		_wants_glow = e.glow_enabled
 	_finish.material = theme.material("finish") if theme and theme.get_at("materials.finish") != null else null
 	_choose()
 
@@ -125,9 +142,6 @@ func set_quality(viewport: Viewport, q: Quality) -> void:
 		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 	_quality = q
 	_choose()
-	environment.ssao_enabled = q >= Quality.MEDIUM
-	environment.ssil_enabled = q >= Quality.ULTRA
-	environment.glow_enabled = q >= Quality.MEDIUM
 
 
 ## What depends on both the look and the quality.
@@ -135,7 +149,14 @@ func _choose() -> void:
 	sun.light_angular_distance = _num("softness", 1.5) if _quality >= Quality.HIGH else 0.0
 	_blur.dof_blur_far_enabled = _blur.dof_blur_amount > 0.0 and _quality >= Quality.HIGH
 	_place.camera_attributes = _blur if _blur.dof_blur_far_enabled else null
+	environment.ssao_enabled = _quality >= Quality.MEDIUM and _wants_ao
+	environment.ssil_enabled = _quality >= Quality.ULTRA
+	environment.glow_enabled = _quality >= Quality.MEDIUM and _wants_glow
 	_finish.visible = _finish.material != null and _quality >= Quality.MEDIUM
+
+
+static func _can_shadow() -> bool:
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility"
 
 
 ## The screen pass lies in a layer of its own, which does not follow this node's visibility.

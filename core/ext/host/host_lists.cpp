@@ -20,6 +20,8 @@ int link_no_tiles(int, int, int, int, WideTile *) { return 0; }
 void link_no_layer(int, int, int, int, int, uint32_t *, int) {}
 void link_no_sprite(int, uint32_t *, int) {}
 int link_no_state(int *) { return 0; }
+int link_no_level(int32_t *, int) { return 0; }
+int level_tiles(int32_t *out, int room);   // core/platform/sys_tiles.cpp
 void link_no_layers(int, const Gfx2dLayers *, Gfx2dLayers *) {}
 void link_no_obj(const Gfx2dLayers *, int, uint32_t *, int) {}
 uint64_t link_no_key(const Gfx2dLayers *, int) { return 0; }
@@ -39,6 +41,7 @@ int link_zero_width;
 #pragma comment(linker, "/alternatename:_wide_sprite_pixels=_link_no_sprite")
 #pragma comment(linker, "/alternatename:_wide_wanted=_link_zero_width")
 #pragma comment(linker, "/alternatename:_state_read=_link_no_state")
+#pragma comment(linker, "/alternatename:_level_tiles=_link_no_level")
 #pragma comment(linker, "/alternatename:_state_column_count=_link_zero")
 
 void *host_array(LinkFrame *f, const char *name, uint32_t type, uint32_t count) {
@@ -457,6 +460,13 @@ void host_lists_pack(LinkFrame *f, uint32_t want) {
                 o[state_column_count] = player;
             }
         }
+    }
+    // level_tiles: x, y, columns, rows, then a tile number per cell (core/platform/sys_tiles.cpp)
+    if (want & LINK_LIST_WIDE) {
+        static int32_t tiles[4096];
+        const int n = level_tiles(tiles, 4096);
+        if (n > 0)
+            if (int32_t *o = ints(f, "level_tiles", n)) memcpy(o, tiles, (size_t) n * 4);
     }
     if (want & LINK_LIST_3D)
         if (const gfx3d_list *l = gfx3d_draw_list()) pack_3d(f, l);
