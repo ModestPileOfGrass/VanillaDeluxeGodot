@@ -232,6 +232,7 @@ LONG CALLBACK on_fault(EXCEPTION_POINTERS *e) {
         sStats.faults++;
     }
     InterlockedExchange(&sLock, 0);
+    host_low_memory_goes_on(e->ContextRecord);
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 

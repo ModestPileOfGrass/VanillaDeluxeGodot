@@ -21,6 +21,7 @@ HostFiber *host_fiber_current(void);                             // NULL = the h
 void host_fibers_end(void);
 void host_reserve_hardware_range(void);
 void host_install_division_fix(void);                            // and the handler for address 0, see hw_low_memory
+void host_low_memory_goes_on(void *context);                     // for another fault handler that lets a fault go on
 void host_print_stack(const char *reason);
 void host_install_crash_reports(void);  // test programs only
 void hw_panic(const char *fmt, ...);                             // reports and ends the program
@@ -86,7 +87,7 @@ int core_wants_restart(void);
 void core_restart(void);
 
 // ---------------------------------------------------------------- sys_state.cpp
-extern int hw_level_override[4];     // group (world), level, area, power given to every level start; -1 = the game's own
+extern int hw_level_override[5];     // group (world), level, area, power, entrance given to every level start; -1 = the game's own
 const char *state_check_heaps(void);  // NULL = intact
 int state_scene(void);               // the game's number of the running scene (process kind)
 int state_turn(void);                // finished turns of the main loop

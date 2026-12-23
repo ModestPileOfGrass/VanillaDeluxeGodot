@@ -130,6 +130,12 @@ static bool run_copy(CONTEXT *c, DWORD address, DWORD wanted) {
     return true;
 }
 
+// For the fault handler of state.cpp. The one instruction may also write to a page that is protected there. Windows then
+// forgets that the program has to stop after it, and the register would keep the moved address.
+extern "C" void host_low_memory_goes_on(void *context) {
+    if (sLow.active) ((CONTEXT *) context)->EFlags |= 0x100;
+}
+
 static LONG CALLBACK low_memory(EXCEPTION_POINTERS *e) {
     const EXCEPTION_RECORD *r = e->ExceptionRecord;
     CONTEXT *c = e->ContextRecord;

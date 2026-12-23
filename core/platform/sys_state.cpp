@@ -34,7 +34,7 @@ static SlotPlayer *player_of(u32 slot) {
 
 extern "C" {
 
-int hw_level_override[4] = {-1, 0, 0, -1};
+int hw_level_override[5] = {-1, 0, 0, -1, -1};
 
 int state_scene(void) { return gCurrentKind; }
 int state_turn(void) { return gElapsedFrames; }

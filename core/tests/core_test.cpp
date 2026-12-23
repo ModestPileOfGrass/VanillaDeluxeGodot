@@ -14,12 +14,14 @@
 //   --symbols PATH          DS addresses of functions and variables: symbols.txt of the decompilation, or its folder
 //                           config/usa/arm9 with all of them. Needed to compare pointers
 //   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn ends (hex)
-//   --level WORLD LEVEL AREA [POWER]   every level start loads this one instead (numbers from 0, as in the files)
+//   --level WORLD LEVEL AREA [POWER [ENTRANCE]]   every level start loads this one instead (numbers from 0, as in the
+//                           files; -1 = the game's own)
 //   --start SCENE TURN      turn at which the original reached that scene, when a script differs from the usual ones
 //   --no-align              leave the turn counter alone at scene changes
 //   --save FILE             save memory: read at start if it exists, written at the end
 //   --map FILE CHARACTER MODE   starts on the world map with core_start(): file 0..2, character 0..1, mode 0 = continue,
 //                           1 = new. The turn counter then begins with the map (scene 9)
+//   --put TURN X Y          puts the player at a place of the level (pixels, y down) before that turn
 //   --memory TURN FILE      writes all game memory after that turn, for compare_memory.py
 //   --no-draw               skips drawing, for speed
 //   --wav OUT.wav           records the sound
@@ -373,6 +375,7 @@ int main(int argc, char **argv) {
     std::vector<Shot> shots;
     std::vector<Watch> watches;
     std::vector<Shot> dumps, memories;
+    std::vector<Input> puts;
     int map[3] = {-1, 0, 0};
     Reference reference;
     ReferenceObjects objects;
@@ -396,6 +399,11 @@ int main(int argc, char **argv) {
         } else if (a == "--memory") {
             int n = atoi(next());
             memories.push_back({n, next()});
+        } else if (a == "--put") {
+            Input in = {atoi(next()), 0, 0, 0, 0};
+            in.x = atoi(next());
+            in.y = atoi(next());
+            puts.push_back(in);
         } else if (a == "--map") {
             for (int &m : map) m = atoi(next());
         } else if (a == "--shots") {
@@ -441,7 +449,8 @@ int main(int argc, char **argv) {
                 if (k.scene == wanted) k.turn = at;
         } else if (a == "--level") {
             for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
-            if (i + 1 < argc && isdigit((unsigned char) argv[i + 1][0])) hw_level_override[3] = atoi(next());
+            for (int k = 3; k < 5; k++)
+                if (i + 1 < argc && (isdigit((unsigned char) argv[i + 1][0]) || !strcmp(argv[i + 1], "-1"))) hw_level_override[k] = atoi(next());
         } else if (a == "--trace") tracePath = next();
         else if (a == "--save") savePath = next();
         else if (a == "--wav") wavPath = next(), snd_muted = 0;  // written to the file only, nothing is played
@@ -506,6 +515,11 @@ int main(int argc, char **argv) {
                     if (in.x >= 0) x = in.x, y = in.y;
                 }
             int before = turn;
+            for (auto &in : puts) {
+                unsigned size;
+                int *player = in.from == turn ? (int *) state_player_memory(0, &size) : nullptr;
+                if (player) player[0x60 / 4] = in.x * 4096, player[0x64 / 4] = -in.y * 4096;
+            }
             hw_step(pad, x, y);
             if (core_left()) {
                 fprintf(stderr, "turn %d: the game has left for the title\n", turn);
