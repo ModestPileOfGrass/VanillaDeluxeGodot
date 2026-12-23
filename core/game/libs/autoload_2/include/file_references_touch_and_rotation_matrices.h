@@ -42,7 +42,7 @@ Heap *SetCurrentHeap(Heap *a);
 void *AllocFromHeapExWrapper(Heap *a, u32 b, s32 c);
 void *AllocFromHeap(Heap *a, u32 b);
 void FreeToHeapWrapper(Heap *a, void *b);
-void GetHeapBlockSizeWrapper(Heap *a);
+void GetHeapBlockSizeWrapper(Heap *a, void *b);  // PORT: b was only in the register
 void *ResizeHeapBlockOrNull(Heap *heap, void *block, u32 size);
 void CreateProcessHeap(u32 a, Heap *b);
 void FreeToHeapOrCurrent(void *a, Heap *b);

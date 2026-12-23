@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov052/opponent_search_screen.h"
 #include "types.h"
 #include "ov052/player_panel.h"
@@ -85,6 +86,7 @@ void InitMainScreenThreadEntry(u32 unusedZero) {
 
 s32 OpponentSearchScreen::TryInitOnCreate() {
     s32 i;
+    if (coop_linked) DisableEachBank();  // PORT: coop, may start without the title before it
     LoadOverlayOrHalt((s32) SDK_OVERLAY_OV010_ID);
     LoadOverlayOrHalt((s32) SDK_OVERLAY_OV011_ID);
     LoadOverlayOrHalt((s32) SDK_OVERLAY_OV052_ID);
@@ -148,7 +150,7 @@ s32 OpponentSearchScreen::TryInitOnCreate() {
     mButtons[2].SetPositionAndImage(0, 0, 0, 0);
     mTextPanel.LoadMessages(4);
     mSecondTextPanel.LoadMessages(2);
-    SetPage(&gInitialPage);
+    SetPage(coop_linked ? &gSecondPage : &gInitialPage);  // PORT: coop, the others are already there
     mNextPageTimer = 0;
     SetIrqsPerFrame(1);
     ResetHeapAndLoadGroup(0x24);
@@ -395,12 +397,18 @@ void OpponentSearchScreen::AdvanceSecondPage() {
         case 1:
             mSelectedCharacter = pressedIndex;
             mButtons[mSelectedCharacter].StartNudge();
+            if (coop_linked) {  // PORT: coop, no search
+                mSearchKind = OPPONENT_SEARCH_KIND_MESSAGE_THREAD;
+                TryStartSearch();
+                RequestPageAndStartTimer(&gConnectPage, 30, 1);
+                break;
+            }
             RequestPageAndStartTimer(&gThirdPage, 30, 1);
             break;
         case 2:
             mIsGoingBack = 1;
             mButtons[2].StartNudge();
-            RequestPageAndStartTimer(&gInitialPage, 30, 1);
+            RequestPageAndStartTimer(coop_linked ? NULL : &gInitialPage, 30, 1);  // PORT: coop
             break;
         default:
             if (mSelectedCharacter == 0) {
@@ -719,7 +727,8 @@ void OpponentSearchScreen::EnterConnectPage() {
     s32 messageIndex = 9;
     mTextPanel.SetupMainCanvasWithArgument(&messageIndex);
     reg_GXS_DB_DISPCNT = (reg_GXS_DB_DISPCNT & ~0x1f00) | 0x1800;
-    if (mSearchKind == OPPONENT_SEARCH_KIND_PARENT_SESSION && mSelectedCharacter == 1) {
+    if (coop_linked) coop_link_opponent(), ClearEntryResetStagesExchangeUntilLevel();  // PORT: coop
+    if ((coop_linked || mSearchKind == OPPONENT_SEARCH_KIND_PARENT_SESSION) && mSelectedCharacter == 1) {  // PORT: coop
         gParticipantCharacterIndices[0] = 1;
         gParticipantCharacterIndices[1] = 0;
     } else {

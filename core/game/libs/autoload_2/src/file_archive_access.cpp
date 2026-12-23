@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "file_archive_access.h"
 #include "scanned_parent_and_mp_flag.h"
 #include "block_message_and_child_lookup.h"
@@ -2859,6 +2860,7 @@ void ClearMpParameterFlagIfSecondHalfwordZero(u16 *a) {
 }
 
 u32 TrySetMpParameterClearingFlag(void) {
+    if (coop_linked) return 1;  // PORT: coop
     if (gUsesBlockSession != 0) {
         SetBlockSessionMask3550SansBitZero(0);
     }
@@ -2876,6 +2878,7 @@ void SetMpParameterFlagIfSecondHalfwordZero(u16 *a) {
 }
 
 u32 TrySetMpParameterRaisingFlag(void) {
+    if (coop_linked) return 1;  // PORT: coop
     if (gUsesBlockSession != 0) {
         SetBlockSessionMask3550SansBitZero(GetBlockSessionMask3558OrZero());
     }
@@ -2893,6 +2896,7 @@ u32 GetMpParameterFlag(void) {
 u32 TryStartParentWithUserGameInfo(u32 a, u8 b, u32 c, u16 d) {
     u64 t;
 
+    if (coop_linked) return coop_link_start();  // PORT: coop
     if (gWirelessSessionActive != 0) {
         return 0;
     }
@@ -3059,6 +3063,7 @@ u32 TryShareParticipantRecords(void *a) {
     u16 i;
     void *r;
 
+    if (coop_linked) return coop_link_share(a);  // PORT: coop
     MI_CpuCopy8(a, gDataSharingSendBuffer, sizeof(gDataSharingSendBuffer));
     MI_CpuFill8(gParticipantPresent, 0, 16);
     if (GetWirelessState() == 5 && TryStepDataSharing(gDataSharingSendBuffer) != 0) {
@@ -3088,6 +3093,7 @@ u32 TryShutDownWireless(void) {
     u64 t;
     u32 n;
 
+    if (coop_linked) return coop_link_stop();  // PORT: coop
     if (gWirelessSessionActive != 0) {
         EndConnectionByConnectionKind();
         n = 1;
@@ -3141,11 +3147,12 @@ u32 ConnectionMB_IsMultiBootChild(void) {
 
 
 u32 IsMultiBootParentActive(void) {
+    if (coop_linked && coop_link_is_child()) return 0;  // PORT: coop
     return gMultiBootParentActive;
 }
 
 u32 IsMultiBootParentInactive(void) {
-    return gMultiBootParentActive == 0;
+    return IsMultiBootParentActive() == 0;  // PORT: coop
 }
 
 u32 IsParticipantPresent(u32 a) {
@@ -3160,6 +3167,7 @@ u32 GetParticipantCount(void) {
 }
 
 u16 GetOwnParticipantIndex(void) {
+    if (coop_linked) return coop_own;  // PORT: coop
     return GetConnectMessageValue();
 }
 
@@ -3167,10 +3175,12 @@ u32 GetLinkLevel(void) {
     if (gLinkLevelAvailable == 0) {
         return 0;
     }
+    if (coop_linked) return coop_link_bars();  // PORT: coop
     return WM_GetLinkLevel();
 }
 
 u32 IsWirelessState8To10(void) {
+    if (coop_linked) return 0;  // PORT: coop
     if (GetWirelessState() == 8 || GetWirelessState() == 9 || GetWirelessState() == 10) {
         return 1;
     }
@@ -3182,6 +3192,7 @@ u32 GetParticipantBitMask(void) {
 }
 
 u32 TryClearEntryFlag(void) {
+    if (coop_linked) return 1;  // PORT: coop
     return WM_SetEntry(0, 0) == 2;
 }
 

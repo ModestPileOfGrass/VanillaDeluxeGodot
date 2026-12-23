@@ -5,23 +5,21 @@ extends RefCounted
 ##   mesh(name) gives an ArrayMesh with its materials. It is built once.
 
 var look: HdTheme
-var halls: HdHalls  ## shapes for places under a roof and under water
+var halls: HdHalls  ## shapes for places under a roof
+var reef: HdReef    ## shapes under water
 var _made := {}
 
 
 func _init(theme: HdTheme) -> void:
 	look = theme
 	halls = HdHalls.new(self)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and halls: halls.s = null
+	reef = HdReef.new(self)
 
 
 func mesh(name: String) -> ArrayMesh:
 	if not _made.has(name):
 		var from: Object = self if has_method("_" + name) else halls
-		_made[name] = from.call("_" + name) if from.has_method("_" + name) else null
+		_made[name] = from.call("_" + name) if from.has_method("_" + name) else reef.make(name)
 		if _made[name] == null: push_error("no shape " + name)
 	return _made[name]
 
@@ -46,26 +44,24 @@ func _question() -> ArrayMesh:
 	for x in [-1, 1]:
 		for y in [-1, 1]:
 			m.xf.origin = Vector3(x * (6.2 - frame * 0.5), y * (6.2 - frame * 0.5), 8.4)
-			m.add_blob(Vector3(0.75, 0.75, 0.5), 10)
+			m.add_blob(Vector3(0.8, 0.8, 0.45), 24)
 	var out := m.build(null, look.material("gold"))
 	m = HdMesh.new()
-	for copy in [-1, 0]:  # the mark in front and the one that follows from the left
-		m.uv_all = Vector2(copy, 0)
-		m.tint = _c("mark_side")
-		m.xf.origin = Vector3(0, 0, 8.45)
-		_mark(m, 3.6, 1.3)
-		m.tint = _c("mark")
-		m.xf.origin = Vector3(0, 0, 9.0)
-		_mark(m, 2.5, 1.6)
+	m.tint = _c("mark_side")
+	m.xf.origin = Vector3(0, 0, 8.45)
+	_mark(m, 3.6, 1.3)
+	m.tint = _c("mark")
+	m.xf.origin = Vector3(0, 0, 9.0)
+	_mark(m, 2.5, 1.6)
 	return m.build(out, look.material("mark"))
 
 
 func _mark(m: HdMesh, wide: float, deep: float) -> void:
 	var line := PackedVector2Array()
-	for i in 15:
-		var a := deg_to_rad(lerpf(188.0, -62.0, i / 14.0))
+	for i in 41:
+		var a := deg_to_rad(lerpf(188.0, -62.0, i / 40.0))
 		line.append(Vector2(cos(a) * 2.75, 1.75 + sin(a) * 2.55))
-	line.append_array([Vector2(0.55, -0.9), Vector2(0.12, -1.5), Vector2(0.0, -2.1)])
+	line.append_array([Vector2(0.55, -0.9), Vector2(0.12, -1.45), Vector2(0.0, -1.9), Vector2(0.0, -2.4)])
 	m.add_stroke(line, wide, deep, minf(0.6, deep * 0.45))
 	var at := m.xf.origin
 	m.xf.origin += Vector3(0, -4.55, 0)
@@ -85,7 +81,7 @@ func _used() -> ArrayMesh:
 	for x in [-1, 1]:
 		for y in [-1, 1]:
 			m.xf.origin = Vector3(x * 4.7, y * 4.7, 8.4)
-			m.add_blob(Vector3(0.9, 0.9, 0.6), 10)
+			m.add_blob(Vector3(0.9, 0.9, 0.5), 24)
 	return m.build(null, look.material("used"))
 
 

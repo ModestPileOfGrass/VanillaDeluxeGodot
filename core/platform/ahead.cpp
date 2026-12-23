@@ -31,6 +31,7 @@ struct Record {
     int sound_frames;
     int pose_count;
     bool saved;          // the game wrote to the save chip
+    bool restart;        // the game asked for a reset of the console: nothing may run after it until it is final
     int64_t input_time;
     AheadSteer next_steer[AHEAD_STEER];  // for the next step's picture
     int next_steer_count;
@@ -51,6 +52,7 @@ uint32_t sBaseStep;
 uint32_t sDone[AHEAD_PLAYERS];  // partners: no more changes up to this step
 bool sChanged;               // the table changed since the last look
 uint32_t sLive, sFinal, sSounded;
+uint32_t sKeepFrom;          // saves from here on stay, see ahead_keep_from. NONE = only what the scheduler needs
 int64_t sNewestInput;        // time of the newest press in the table
 int64_t sWorkStart;          // for react_us
 bool sReacting;
@@ -188,6 +190,7 @@ void run_step(uint32_t step, bool shown) {
         snd_mix(rest, n);
         frames -= n;
     }
+    r.restart = core_wants_restart() != 0;
     r.saved = hw_save_writes != writes;
     if (r.saved) memcpy(r.save, hw_save, SAVE_SIZE);
 
@@ -266,6 +269,7 @@ int ahead_start(const AheadConfig *config, int64_t now) {
     sNewestInput = 0;
     sReacting = false;
     sPaused = false;
+    sKeepFrom = NONE;
     reset_all(now);
     sRunning = true;
     return 0;
@@ -446,7 +450,8 @@ int ahead_work(int64_t now) {
             }
         sFinal = last;
         move_base(last);
-        state_drop_before(last);
+        state_drop_before(sKeepFrom != NONE && (int32_t) (sKeepFrom - last) < 0 ? sKeepFrom : last);
+        if (record_of(last).restart && record_of(last).step == last && sLive == last && state_restart()) sStats.restarts++;
         did |= AHEAD_NEW_FINAL;
     }
 
@@ -454,7 +459,8 @@ int ahead_work(int64_t now) {
     const uint32_t wanted = due + (uint32_t) sConfig.show;
     // Far behind a partner's buttons: do not run further than can be taken back.
     const uint32_t limit = sFinal + (uint32_t) sConfig.back + (uint32_t) sConfig.show + 1;
-    const bool may_run = !sConfig.remote || (int32_t) (limit - sLive) > 0;
+    const bool waits = record_of(sLive).step == sLive && record_of(sLive).restart && sLive != sFinal;
+    const bool may_run = !waits && (!sConfig.remote || (int32_t) (limit - sLive) > 0);
     if ((int32_t) (wanted - sLive) > 0 && may_run) {
         if ((int32_t) (due - sLive) > 1) sStats.late++;
         run_step(sLive + 1, sLive + 1 == wanted);
@@ -477,6 +483,8 @@ int ahead_work(int64_t now) {
     }
     return did;
 }
+
+void ahead_keep_from(uint32_t step) { sKeepFrom = step; }
 
 int64_t ahead_next_time(void) {
     Locked lock;

@@ -36,7 +36,7 @@ enum {
     AHEAD_RING = 64,        // steps whose data is kept
     AHEAD_MAX_BACK = 24,    // most steps that can be corrected
     AHEAD_MAX_SHOW = 4,
-    AHEAD_SOUND = 640,      // most sound frames of one step (547 on average)
+    AHEAD_SOUND = 768,      // most sound frames of one step: 3 or 4 passes of the driver, 170.5 each
     AHEAD_STEER = 96,
 };
 
@@ -121,6 +121,10 @@ enum {
 int ahead_work(int64_t now);
 int64_t ahead_next_time(void);           // when something is due without a new press. Sleep until then or until a press
 
+// Online play: keep the saves from this step on although they are final, to repair a difference between two PCs
+// (state_load, then ahead_restart). At most STATE_MAX_SAVES are kept, and none from before a reset of the console.
+void ahead_keep_from(uint32_t step);
+
 uint32_t ahead_due_step(int64_t now);    // newest step whose time has come
 uint32_t ahead_final_step(void);
 uint32_t ahead_live_step(void);          // where the game's memory is now (hw_frame)
@@ -177,6 +181,7 @@ typedef struct AheadStats {
     uint32_t corrections;   // times it went back
     uint32_t steps_again;   // steps run again
     uint32_t late;          // steps that were due before the game could run them
+    uint32_t restarts;      // resets of the console by the game (minigames). Nothing can go back behind one
     uint32_t too_old;       // corrections for steps that were already final or gone: a bug, or a broken connection
     double run_us;          // average time of a step, recent
     double react_us;        // recent average: from the start of ahead_work with a new press to the finished picture

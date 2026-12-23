@@ -421,7 +421,7 @@ void LoadSlotSeqIfPending(void) {
         return;
     }
     if (gIsSlotSeqLoaded != 0) {
-        ((void (*)(void)) RestoreSoundHeapStateBy)();
+        RestoreSoundHeapStateBy(gIsSlotSeqLoaded);  // PORT: the original leaves the number in r0
     }
     LoadSeqAndSaveHeapState(GetSlotSeqId(gCurrentSlot));
     gIsSlotSeqLoaded = 1;

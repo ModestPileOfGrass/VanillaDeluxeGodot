@@ -201,3 +201,48 @@ extern "C" int host_fibers_fit(const void *in) {
     }
     return 1;
 }
+
+extern "C" int host_fibers_compare(const void *copy, int *leftovers, int change) {
+    uint32_t count, used = 0;
+    memcpy(&count, copy, 4);
+    const uint8_t *p = (const uint8_t *) copy + 4;
+    for (HostFiber &f : sFibers) used += f.used;
+    int other = used != count;
+    *leftovers = 0;
+    while (count--) {
+        Entry e;
+        memcpy(&e, p, sizeof e);
+        const HostFiber &f = sFibers[e.slot];
+        if (!f.used || f.sp != e.sp || (uint32_t) (UINT_PTR) f.entry != e.entry || (uint32_t) (UINT_PTR) f.arg != e.arg) {
+            other = 1;
+        } else {
+            uint8_t *now = (uint8_t *) (UINT_PTR) e.sp;
+            for (uint32_t i = 0; i < e.size; i++) {
+                if (now[i] == p[sizeof e + i]) continue;
+                ++*leftovers;
+                if (change) now[i] = p[sizeof e + i];
+            }
+        }
+        p += sizeof e + e.size;
+    }
+    return other;
+}
+
+extern "C" uint32_t host_fibers_sum(void) {
+    uint32_t h = 1;
+    for (const HostFiber &f : sFibers)
+        if (f.used) h = (h ^ f.sp ^ (uint32_t) (&f - sFibers)) * 0x9e3779b1;
+    return h;
+}
+
+extern "C" void host_fibers_poison(uint32_t seed) {
+    for (HostFiber &f : sFibers) {
+        if (!f.used) continue;
+        uint32_t *p = (uint32_t *) (UINT_PTR) f.sp;
+        const uint32_t *low = (const uint32_t *) (UINT_PTR) (f.stack + 0x1000);
+        for (int i = 0; i < 0x4000 && p > low; i++) {
+            seed = seed * 1664525 + 1013904223;
+            *--p = seed;
+        }
+    }
+}

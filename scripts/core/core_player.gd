@@ -19,6 +19,7 @@ extends Control
 signal started
 signal stopped(reason: String)
 signal crashed(reason: String)     # the game's own process ended. message shows it, restart() starts it again
+signal left_game                  # the game has left for its title: the menu takes over. start_file() begins the next one
 signal menu_requested             # the "menu" action was pressed
 signal item_requested             # the "use stored item" action was pressed
 
@@ -40,10 +41,14 @@ const RESERVE_USEC := 6000        # late_input: time kept free for drawing
 var deluxe: HdScene               # the Deluxe picture, made when it is first needed
 var core: RefCounted
 var clock := CoreStepClock.new()
+var pace: LowDelay                # waits at the right moment of every frame, so the newest input gets into the picture
+var ahead := CoreRunAhead.new()            # the game on its own clock, docs/LATENCY.md. Not active: step() below runs it
+var controls := CoreFastControls.new()
 var steps_done := 0
 var paused := false: set = set_paused
 var _running := false
 var _warming := false
+var _left := false
 var _rom := PackedByteArray()
 var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
 var _saved_hash := 0
@@ -51,6 +56,8 @@ var _followed := -1.0             # monitor rate last given to the clock
 
 
 func _ready() -> void:
+	pace = LowDelay.new()
+	add_child(pace)
 	CoreOptions.changed().connect(_on_option)
 	CoreInput.shared().devices_changed.connect(_on_devices)
 	_apply_view_options()
@@ -88,10 +95,23 @@ func start(rom: PackedByteArray) -> bool:
 	audio.begin(core)
 	clock.reset()
 	steps_done = 0
+	_left = false
 	if FileAccess.file_exists(save_file):
 		DirAccess.copy_absolute(save_file, save_file + ".bak")   # the save as it was before this session
 	_running = true
+	controls.begin(core)
+	ahead.begin(core, CoreOptions.run_ahead())
 	started.emit()
+	return true
+
+
+## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi.
+func start_file(file: int, character := 0, new_game := false) -> bool:
+	if core == null or not core.start_file(file, character, new_game):
+		return false
+	_left = false
+	clock.reset()
+	ahead.begin(core, CoreOptions.run_ahead())   # a new game ends the old clock
 	return true
 
 
@@ -101,6 +121,7 @@ func stop() -> void:
 	_running = false
 	_write_save()
 	audio.end()
+	ahead.end()
 	core.stop()
 	core = null
 
@@ -127,6 +148,7 @@ func is_running() -> bool:
 func set_paused(on: bool) -> void:
 	paused = on
 	clock.reset()
+	ahead.hold(on)
 	if view:
 		view.release_touch()
 
@@ -136,9 +158,12 @@ func _process(_delta: float) -> void:
 		if CoreInput.shared().read_pads()[0] & START_BIT:
 			restart()
 		return
-	if not _running or paused:
+	if not _running or paused or _left:
 		return
-	if CoreOptions.late_input() and clock.is_following_monitor():
+	if ahead.active:
+		_draw_ahead()
+		return
+	if CoreOptions.late_input() and clock.is_following_monitor() and not pace.is_pacing():
 		_wait_for_late_input()
 	var due := clock.advance(Time.get_ticks_usec())
 	if due == 0:
@@ -154,19 +179,66 @@ func _process(_delta: float) -> void:
 	_show_deluxe()
 
 
+## One drawn frame while the game runs on its own clock. Nothing here waits for the game.
+func _draw_ahead() -> void:
+	var input := CoreInput.shared()
+	controls.update(input, view.take_touch(), get_window().has_focus())
+	input.read_pads()   # for the actions of the engine side
+	if not ahead.frame():
+		if not core.get_info().running:
+			_crash(core.get_info().error)
+		return
+	if ahead.fresh:
+		if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
+			deluxe.step(core)
+			_choose_picture()
+		if view.visible:
+			view.show_screens(core)
+		if core.get_info().left:
+			_left = true
+			ahead.end()
+			_write_save()
+			left_game.emit()
+			return
+	if ahead.steps > 0:
+		audio.feed(core)
+		var before := steps_done
+		steps_done += ahead.steps
+		if steps_done / SAVE_CHECK_STEPS != before / SAVE_CHECK_STEPS:
+			_write_save()
+			_check_monitor()
+	_engine_actions(input)
+	_show_deluxe()
+
+
 ## One game step with the input of this moment. False when the game has stopped.
 func step() -> bool:
 	var input := CoreInput.shared()
 	var pads := input.read_pads()
+	pace.note_input()
 	core.step(pads, view.take_touch())
-	if not core.get_info().running:
-		_crash(core.get_info().error)
+	var info: Dictionary = core.get_info()
+	if not info.running:
+		_crash(info.error)
+		return false
+	if info.left:
+		_left = true
+		_write_save()
+		left_game.emit()
 		return false
 	audio.feed(core)
 	steps_done += 1
 	if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 		deluxe.step(core)
 		_choose_picture()
+	_engine_actions(input)
+	if steps_done % SAVE_CHECK_STEPS == 0:
+		_write_save()
+		_check_monitor()
+	return true
+
+
+func _engine_actions(input: CoreInput) -> void:
 	if input.is_front_pressed("graphics"):
 		CoreOptions.set_graphics(1 - CoreOptions.graphics())
 	if input.is_front_pressed("swap_screens"):
@@ -175,10 +247,6 @@ func step() -> bool:
 		item_requested.emit()
 	if input.is_front_pressed("menu"):
 		menu_requested.emit()
-	if steps_done % SAVE_CHECK_STEPS == 0:
-		_write_save()
-		_check_monitor()
-	return true
 
 
 # ---------------------------------------------------------------- Classic or Deluxe
@@ -188,6 +256,7 @@ func _choose_picture() -> void:
 	var wanted := CoreOptions.graphics() == CoreOptions.Graphics.DELUXE
 	if wanted and deluxe == null and DisplayServer.get_name() != "headless":
 		deluxe = HdScene.new()
+		deluxe.set_style(CoreOptions.deluxe_style())
 		add_child(deluxe)
 		deluxe.open(_rom)
 		deluxe.start()
@@ -204,7 +273,7 @@ func _choose_picture() -> void:
 
 func _show_deluxe() -> void:
 	if deluxe and deluxe.visible and not _warming:
-		deluxe.show_moment(clock.alpha, size)
+		deluxe.show_moment(ahead.share if ahead.active else clock.alpha, size)
 
 
 func _close_deluxe() -> void:
@@ -234,7 +303,7 @@ func _notification(what: int) -> void:
 
 
 func _apply_options() -> void:
-	CoreOptions.apply_frame_options()
+	CoreOptions.apply_frame_options(pace)
 	_followed = -1.0
 	_check_monitor()
 	_apply_view_options()
@@ -250,6 +319,7 @@ func _check_monitor() -> void:
 	if rate != _followed:
 		_followed = rate
 		clock.follow_monitor(rate)
+		ahead.clock.follow_monitor(rate)
 
 
 func _apply_view_options() -> void:
@@ -259,11 +329,14 @@ func _apply_view_options() -> void:
 		_choose_picture()
 		if deluxe:
 			deluxe.set_quality(CoreOptions.deluxe_quality())
+			deluxe.set_style(CoreOptions.deluxe_style())
 	view.queue_redraw()
 	audio.volume_linear = CoreOptions.volume()
 
 
-func _on_option(_key: String) -> void:
+func _on_option(key: String) -> void:
+	if key == "run_ahead" and ahead.active:
+		ahead.set_show(CoreOptions.run_ahead())
 	_apply_options()
 
 

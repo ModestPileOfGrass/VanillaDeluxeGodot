@@ -3,11 +3,13 @@ extends RefCounted
 ## Shapes for places under a roof and under water: walls, columns, arches, windows, torches, lamps, rocks, corals.
 ## Used by HdBackground through HdShapes.mesh(name). Sizes in background pixels, x = middle, y = 0 at the given place.
 
-var s: HdShapes
+var s: HdShapes:
+	get: return _owner.get_ref()
+var _owner: WeakRef  # they know each other, a plain reference would never be freed
 
 
 func _init(shapes: HdShapes) -> void:
-	s = shapes
+	_owner = weakref(shapes)
 
 
 func _c(name: String) -> Color:
@@ -33,14 +35,68 @@ static func pane(w: float, h: float, slant := 0.0, wider := 1.0) -> ArrayMesh:
 	return m.build()
 
 
-## Round column of the castle: 256 high, repeats. Origin = middle of the capital.
-func _column_castle() -> ArrayMesh:
+## Round columns: 256 high, repeat. Origin = middle of the capital. r = radius of the shaft.
+func _column(r: float, colour: String) -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = Color(_c("column"), 0.0)
-	m.add_lathe(PackedVector2Array([Vector2(8.6, -8), Vector2(8.0, -120), Vector2(8.6, -248)]), 28)
+	m.tint = Color(_c(colour), 0.0)
+	m.add_lathe(PackedVector2Array([Vector2(r, -r), Vector2(r * 0.94, -120), Vector2(r, -248)]), 36)
 	m.tint = Color(_c("column_trim"), 0.0)
-	m.add_lathe(PackedVector2Array([Vector2(9.5, 9), Vector2(10, 5), Vector2(14.5, 3.5), Vector2(15, 0), Vector2(13.0, -3), Vector2(10.4, -6), Vector2(9.8, -9), Vector2(8.6, -10)]), 32)
+	var q := r / 8.6
+	var p := PackedVector2Array()
+	for k in [[9.5, 8], [10, 5], [14.0, 3.5], [14.4, 0], [12.6, -3], [10.2, -5.5], [10.6, -7], [9.8, -9], [8.6, -10]]: p.append(Vector2(k[0], k[1]) * q)
+	m.add_lathe(p, 40)
 	return m.build(null, s.look.material("column"))
+
+
+func _column_castle() -> ArrayMesh: return _column(15.0, "column")
+func _column_thick() -> ArrayMesh: return _column(17.5, "column")
+func _column_small() -> ArrayMesh: return _column(6.5, "column_back")
+
+
+## Round niche with a stone frame for a fire, 56 wide, 74 high. Origin = where the flame stands.
+func _niche() -> ArrayMesh:
+	var m := HdMesh.new()
+	var p := PackedVector2Array([Vector2(-18, -12), Vector2(18, -12)])
+	for i in 13: p.append(Vector2(cos(PI * i / 12.0) * 18, 14 + sin(PI * i / 12.0) * 18))
+	m.tint = Color(0.035, 0.03, 0.02)
+	m.add_plate(p, 1.0, 0.2, 1)
+	for i in 9:
+		var a := PI * (i + 0.5) / 9.0
+		m.tint = _c("column_trim").darkened(0.12 * fposmod(i * 0.61, 1.0) + 0.15)
+		m.xf = Transform3D(Basis(Vector3.BACK, a - PI / 2), Vector3(cos(a) * 22.5, 14 + sin(a) * 22.5, 2))
+		m.add_round_box(Vector3(7.6, 9.0, 7), 1.2, 2)
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			m.tint = _c("column_trim").darkened(0.18 + 0.08 * i)
+			m.xf = Transform3D(Basis.IDENTITY, Vector3(side * 22.5, 9.4 - i * 9.2, 2))
+			m.add_round_box(Vector3(9.4, 8.8, 7), 1.2, 2)
+	m.xf.origin = Vector3(0, -17, 3)
+	m.add_round_box(Vector3(58, 9.5, 9), 1.4, 2)
+	return m.build(null, s.look.material("column"))
+
+
+## Two gathered curtains between columns 128 apart, 96 high. Origin = middle of the rail.
+func _curtain() -> ArrayMesh:
+	var m := HdMesh.new()
+	for side: float in [-1.0, 1.0]:
+		var first := m.v.size()
+		for j in 25:
+			var t := j / 24.0
+			var open := smoothstep(0.0, 0.62, t)
+			var inner := lerpf(5.0, 47.0, open) - 5.0 * smoothstep(0.66, 1.0, t)
+			var outer := 60.0
+			for i in 41:
+				var u := i / 40.0
+				var fold := sin(u * 30.0 + t * 2.0)
+				var x := lerpf(inner, outer, u)
+				var deep := (2.6 - 1.2 * open) * fold
+				m.vert(Vector3(side * x, -96.0 * t - 6.0 * sin(u * PI) * (1.0 - open), 3.0 + deep), Vector3(side * -cos(u * 30.0 + t * 2.0) * 0.9, 0.12, 0.8), Vector2(u, t), _c("curtain").darkened(0.30 - 0.22 * fold))
+		m.grid(first, 25, 41, side < 0)
+		m.tint = _c("column_trim")
+		m.xf.origin = Vector3(side * 52.0, -62, 5)
+		m.add_round_box(Vector3(17, 3.4, 5), 1.0, 2)
+		m.xf.origin = Vector3.ZERO
+	return m.build(null, s.look.material("cloth"))
 
 
 ## Square pillar of the tower: 128 high, repeats. Origin = top.

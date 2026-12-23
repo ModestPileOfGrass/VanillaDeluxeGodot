@@ -10,15 +10,17 @@ extends RefCounted
 const LEVEL := 3                # scene number of a running level
 const PLAY_Z := 256.0           # the game's own z of the player. Its camera stands at 1024
 const EYE_Z := 1024.0
+const RAISE := 0.6              # the DS rounds the corners of its 3D models up to whole lines: measured over recorded runs
 const JUMP := 64.0              # a camera that moves farther than this in one step has jumped
 
 enum Flag { LEVEL = 1, WIDEN = 2, CUT = 4, PLAIN = 8, FROZEN = 16, WRAP = 32, EXACT = 64 }
 enum Obj { ID, KIND, ORDER, PARAM, FLAGS, X, Y, Z, LAST_X, LAST_Y, LAST_Z, VX, VY, ROT_X, ROT_Y, ROT_Z, LAST_ROT_X, LAST_ROT_Y, LAST_ROT_Z,
 	SCALE_X, SCALE_Y, SCALE_Z, FACING, SLOT, POWER, BEHAVIOUR, STEP, ACTION, HALF_W, HALF_H, MODEL, ANIMATION, FRAME, FIRST_SPRITE, SPRITES, SPARE, SIZE }
+enum ObjFlag { VISIBLE = 1, NEW = 2, JUMP = 4, PLAYER = 8, REACTIVE = 16, DEFEATED = 32, MODEL = 64, SPRITE = 128 }
 enum Batch { PLACE, LOOK, INDEX, VERTICES, INDICES, TEXTURE, KIND, MODE, WRAP_S, WRAP_T, MODEL, CAMERA, OBJECT, OBJECT_KIND, ID, DEPTH_WRITE,
 	DEPTH_EQUAL, FLAGS, ORDER, LIT, SIZE }
 ## Columns of the "state" list (core/platform/sys_state.cpp), used while the level lists are not there.
-enum State { SCENE = 1, ZOOM = 12, LEFT = 13, TOP = 14, AREA = 17, X = 18, Y = 19 }
+enum State { SCENE = 1, COURSE_FRAMES = 2, ZOOM = 12, LEFT = 13, TOP = 14, AREA = 17, X = 18, Y = 19 }
 
 var lists := {}
 var step := 0
@@ -34,8 +36,11 @@ var has_level_lists := false
 var geometry_is_new := false
 var objects := PackedInt32Array()
 var changes := PackedInt32Array()   # cell x, y, from, to
+var time := 0.0                 # seconds the level has been running. Stands still while the game holds the action
+var last_time := 0.0
 var _area := -1
 var _next_camera := Vector2.ZERO
+var _pieces_in_level := false
 
 
 func update(core: RefCounted) -> void:
@@ -79,8 +84,14 @@ func update(core: RefCounted) -> void:
 		last_zoom = zoom if cut else zoom_before
 		objects = PackedInt32Array()
 		changes = PackedInt32Array()
+	last_time = time
+	if state.size() > State.COURSE_FRAMES:
+		time = state[State.COURSE_FRAMES] / 60.0
+		if time < last_time or time > last_time + 0.1:
+			last_time = time
 	var d3: PackedInt32Array = lists.get("d3_info", PackedInt32Array())
 	geometry_is_new = d3.size() > 1 and d3[1] != 0
+	_pieces_in_level = d3.size() > 6 and d3[6] != 0
 
 
 func in_level() -> bool:
@@ -116,7 +127,9 @@ static func depth(game_z: float) -> float:
 
 
 # ---------------------------------------------------------------- 3D pieces
-## Added to the positions of the 3D pieces: they come as the DS camera sees them.
+## Added to the positions of the 3D pieces: they come in level coordinates, or as the DS camera sees them.
 func piece_offset(last: bool) -> Vector3:
+	if _pieces_in_level:
+		return Vector3(0.0, RAISE, -PLAY_Z)
 	var c := last_camera if last else camera
-	return Vector3(c.x, -c.y - 192.0, EYE_Z - PLAY_Z)
+	return Vector3(c.x, -c.y - 192.0 + RAISE, EYE_Z - PLAY_Z)

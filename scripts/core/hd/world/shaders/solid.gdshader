@@ -17,6 +17,7 @@ uniform float wood = 0.0;        // stretches the grain along y
 uniform float rim = 0.15;
 uniform float edge_dark = 0.0;   // darker where the surface turns away
 #include "mirror.gdshaderinc"
+#include "shine.gdshaderinc"
 uniform float haze = 0.0;        // 0..1 fades to the haze colour (far things)
 uniform vec4 haze_colour : source_color = vec4(0.7, 0.88, 1.0, 1.0);
 uniform float fill = 0.0;        // own light, keeps far things bright
@@ -26,6 +27,7 @@ varying vec3 face;
 varying mat3 to_view;
 
 void vertex() {
+	shine_at = VERTEX;
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	place = VERTEX * size + fract(o * 0.0137) * 91.0;
@@ -42,7 +44,7 @@ vec4 look(vec3 p, vec3 n) {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2)) * tint.rgb;
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * tint.rgb;
 	vec4 a = look(place, face);
 	if (grain > 0.0) {
 		float e = 0.3;
@@ -61,6 +63,7 @@ void fragment() {
 	CLEARCOAT = coat;
 	CLEARCOAT_ROUGHNESS = coat_rough;
 	EMISSION = c * edge * rim * (1.0 - haze) + ALBEDO * fill;
+	if (shine > 0.0) EMISSION += c * shine_band();
 	if (mirror > 0.0) EMISSION += mirror_light(NORMAL, VIEW, INV_VIEW_MATRIX, c);
 	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)

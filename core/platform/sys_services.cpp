@@ -33,6 +33,7 @@ struct BackupRequest {
 
 uint8_t hw_save[0x2000];
 int hw_save_writes;
+int hw_save_ready;
 int hw_fixed_clock;
 
 static u32 sQueue[256];
@@ -223,7 +224,6 @@ void hw_pxi_send(u32 tag, u32 data, u32 err) {
             }
             break;
         case TAG_RESET:
-            hw_log("the game asked for a system reset");
             break;
         case TAG_CARTRIDGE:
         case TAG_CARD:

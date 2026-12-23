@@ -1,35 +1,61 @@
 {
-	"title": "Under water: golden evening light from above, corals",
+	"title": "Under water: golden evening light through the surface, reef and sand",
 	"ground_first": 256, "ground_last": 1023,
 	"grass": { "cover": 0 },
+	"things": [
+		{ "shape": "anemone", "look": "reef_play", "z": -5, "ids": [[339, 340], [355, 356]] },
+		{ "shape": "tubes4", "look": "reef_play", "size": 0.42, "z": -4, "ids": [[336]] },
+		{ "shape": "tubes3", "look": "reef_play", "size": 0.46, "z": -4, "ids": [[337]] }
+	],
 	"after": {
 		"ground": { "round": 5 },
-		"rim": { "every": 5.0, "size": [2.0, 4.4], "colours": ["#7a6a4c", "#5c5140", "#7da84a", "#4f7f3c", "#9a8560", "#5f9a55"] },
-		"scatter": [ { "shape": "seaweed", "every": 105, "size": [0.45, 0.85], "z": [-13, -9] }, { "shape": "pebble", "every": 80, "size": [0.8, 1.4], "z": [-9, -4] } ],
-		"haze": "#4aa0a8", "haze_of": 0,
-		"light": { "sun": "#ffe2a4", "sun_power": 1.5, "sky": "#6fc0cc", "sky_power": 0.62, "height": -66, "side": -18, "far_shadows": 0, "blur": 0.05, "glow": 0.6, "shadow_opacity": 0.6 },
+		"colours": { "coral_a": "#e0789c", "coral_b": "#eba055", "coral_c": "#58c0a0", "weed": "#a5cc4a", "weed_low": "#1f5f4a", "pebble": "#a39a80" },
+		"rim": { "every": 5.0, "size": [2.0, 4.4], "colours": ["#6d6a52", "#565848", "#7da84a", "#4f8a48", "#8a8866", "#5f9a6a", "#9a6f9c"] },
+		"scatter": [ { "shape": "seaweed", "every": 85, "size": [0.45, 0.9], "z": [-13, -9] }, { "shape": "pebble", "every": 70, "size": [0.8, 1.4], "z": [-9, -4] } ],
+		"haze": "#1c7488", "haze_of": 0,
+		"light": { "sun": "#f2f0b4", "sun_power": 1.55, "sky": "#58b4c4", "sky_power": 0.66, "height": -66, "side": -18, "far_shadows": 0, "blur": 0.06, "blur_from": 1100, "glow": 0.6, "shadow_opacity": 0.55 },
+		"drift": [
+			{ "look": "fish", "count": 26, "sort": -40 },
+			{ "look": "specks", "count": 170, "sort": 20 },
+			{ "look": "bubbles", "count": 26, "sort": 21 }
+		],
 		"background": [
+			{ "factor": 0.125, "rise": 0.06, "items": [
+				{ "shape": "table3", "look": "reef_far", "x": 30, "y": 486, "every": 190, "size": 0.62 },
+				{ "shape": "table1", "look": "reef_far", "x": 88, "y": 486, "every": 190, "size": 0.45, "z": -4, "mirror": true },
+				{ "shape": "table2", "look": "reef_far", "x": 140, "y": 486, "every": 190, "size": 0.7, "z": 2 } ] },
 			{ "factor": 0.25, "rise": 0.12, "items": [
-				{ "shape": "coral", "look": "coral_far", "x": 24, "y": 500, "h": 120, "seed": 1, "every": 256, "z": -10 },
-				{ "shape": "coral", "look": "coral_far", "x": 96, "y": 500, "h": 86, "seed": 2, "every": 256, "z": -4 },
-				{ "shape": "coral", "look": "coral_far", "x": 160, "y": 500, "h": 136, "seed": 3, "every": 256, "z": -12 },
-				{ "shape": "coral", "look": "coral_far", "x": 222, "y": 500, "h": 74, "seed": 4, "every": 256, "z": -2 },
-				{ "shape": "glow", "look": "beam", "x": 40, "y": 250, "w": 60, "h": 260, "slant": 70, "wider": 2.2, "every": 220, "z": 10 },
-				{ "shape": "glow", "look": "beam", "x": 140, "y": 250, "w": 34, "h": 230, "slant": 62, "wider": 2.4, "every": 220, "z": 12 } ] },
+				{ "shape": "bed", "look": "bed_far", "x": 512, "y": 462, "every": 1024, "z": -20 },
+				{ "shape": "table1", "look": "reef_middle", "x": 24, "y": 486, "every": 256, "z": -10, "size": 0.72 },
+				{ "shape": "branch1", "look": "reef_middle", "x": 66, "y": 474, "every": 256, "z": -4 },
+				{ "shape": "table4", "look": "reef_middle", "x": 98, "y": 486, "every": 256, "z": -2, "mirror": true, "size": 0.8 },
+				{ "shape": "table3", "look": "reef_middle", "x": 166, "y": 480, "every": 256, "z": -12, "size": 0.75 },
+				{ "shape": "tubes2", "look": "reef_middle", "x": 204, "y": 476, "every": 256, "z": -3 },
+				{ "shape": "table2", "look": "reef_middle", "x": 234, "y": 488, "every": 256, "z": -5, "size": 0.75 } ] },
 			{ "factor": 0.5, "rise": 0.25, "items": [
-				{ "shape": "coral", "look": "coral_near", "x": 60, "y": 510, "h": 84, "seed": 5, "every": 300, "z": -8 },
-				{ "shape": "coral", "look": "coral_near", "x": 206, "y": 510, "h": 62, "seed": 6, "every": 300, "z": -4 },
-				{ "shape": "seaweed", "x": 120, "y": 496, "every": 150, "z": 4 },
-				{ "shape": "glow", "look": "beam", "x": 10, "y": 240, "w": 90, "h": 290, "slant": 90, "wider": 2.0, "every": 330, "z": 20 } ] }
+				{ "shape": "bed", "look": "bed_near", "x": 700, "y": 482, "every": 1024, "z": -26 },
+				{ "shape": "branch2", "look": "reef_near", "x": 60, "y": 486, "every": 310, "z": -8 },
+				{ "shape": "brain", "look": "reef_near", "x": 96, "y": 490, "every": 310, "z": -4 },
+				{ "shape": "seaweed", "x": 128, "y": 490, "every": 155, "z": -6 },
+				{ "shape": "starfish", "look": "reef_near", "x": 160, "y": 490, "every": 310, "z": 2 },
+				{ "shape": "tubes1", "look": "reef_near", "x": 206, "y": 488, "every": 310, "z": -6 },
+				{ "shape": "shell", "look": "reef_near", "x": 240, "y": 491, "every": 310, "z": 2 },
+				{ "shape": "branch3", "look": "reef_near", "x": 276, "y": 488, "every": 310, "z": -10, "size": 0.8 } ] }
 		],
 		"materials": {
 			"brick": { "s_rim": 0.15, "fill": 0.08 }, "gold": { "s_rim": 0.3 },
-			"earth": { "shader": "wall", "kind": 0, "colour": "#6b5540", "colour_b": "#4d4236", "joint_colour": "#1b1a18", "facet": 17.0, "relief": 1.0, "grain": 0.4, "vary": 0.35, "blotch": 0.35, "rough": 0.7, "gloss": 0.4, "inside": 0.45, "caustic": 0.55 },
-			"coral_far": { "shader": "solid", "haze": 0.62, "rough": 0.9, "gloss": 0.1, "blotch": 0.1, "fill": 0.1, "s_rim": 0.0 },
-			"coral_near": { "shader": "solid", "haze": 0.34, "rough": 0.8, "gloss": 0.2, "blotch": 0.15, "fill": 0.05 },
-			"beam": { "inner": "#fff0b8", "outer": "#6fd0c8", "power": 0.22 },
-			"sky": { "high": "#e8a868", "middle": "#3f9aa4", "horizon": "#164f7c", "sun": "#fff2c0", "sun_at": [0.35, -0.1], "sun_size": 1.2, "sun_power": 0.22, "veil": 0.0, "horizon_at": 1.0 },
-			"finish": { "shafts": 0.05, "sun_at": [0.2, -0.1], "shaft_colour": "#ffe9b0", "contrast": 1.08, "vignette": 0.25, "shadows": "#8fb4c4" }
+			"earth": { "shader": "wall", "kind": 0, "colour": "#5f5c4c", "colour_b": "#454a44", "joint_colour": "#131c1f", "facet": 17.0, "relief": 1.0, "grain": 0.4, "vary": 0.35, "blotch": 0.35, "rough": 0.7, "gloss": 0.4, "inside": 0.45, "caustic": 0.6, "haze": 0.10 },
+			"sky": { "shader": "water", "surface": "#a8f0d0", "gold": "#ffcf70", "middle": "#1c93a6", "deep": "#0c3f74", "level": 0.34, "sun_at": [0.36, 0.0] },
+			"reef_far": { "shader": "coral", "haze": 0.80, "caustic": 0.0, "pores": 0.2, "s_rim": 0.0 },
+			"reef_middle": { "shader": "coral", "haze": 0.66, "haze_low": 0.25, "caustic": 0.25, "moss_amount": 0.3, "s_rim": 0.0 },
+			"reef_near": { "shader": "coral", "haze": 0.30, "caustic": 0.4, "s_rim": 0.1 },
+			"bed_far": { "shader": "coral", "haze": 0.62, "caustic": 0.3, "pores": 0.0, "bumps": 0.3, "ripples": 0.25, "s_rim": 0.0 },
+			"bed_near": { "shader": "coral", "haze": 0.34, "caustic": 0.55, "pores": 0.0, "bumps": 0.3, "ripples": 0.45, "s_rim": 0.0 },
+			"reef_play": { "shader": "coral", "haze": 0.05, "caustic": 0.4, "pores": 0.25, "bumps": 0.4 },
+			"specks": { "shader": "drift", "kind": 0, "strength": 0.55 },
+			"bubbles": { "shader": "drift", "kind": 1, "size": [1.2, 4.2], "speed": [0, 22, 0], "colour": "#e6fff4", "strength": 0.6 },
+			"fish": { "shader": "drift", "kind": 2, "box": [2400, 900, 500], "middle": [0, -60, -1900], "size": [16, 34], "speed": [55, 0, 0], "colour": "#0f5570", "strength": 0.55 },
+			"finish": { "shafts": 0.0, "contrast": 1.08, "saturation": 1.08, "vignette": 0.25, "shadows": "#7fb8c4" }
 		}
 	}
 }

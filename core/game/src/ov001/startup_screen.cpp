@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/view_bounds_checks.h"
 #include "ov001/startup_screen.h"
 #include "types.h"
@@ -176,7 +177,7 @@ s32 StartupScreen::AdvanceOnExecute() {
                         if (gParticipantInputBits[gOwnParticipantInputIndex].mDownBits == 0xf03) {
                             RequestSaveResetSceneAndClearFlag(11);
                         } else {
-                            RequestObjectAndFadeOut(4, 0);
+                            RequestObjectAndFadeOut(coop_first_kind(), 0);  // PORT: coop, was 4
                         }
                     }
                     gScreenTransitionHolder.mScreenTransition.mUnk_5c4 = 0;

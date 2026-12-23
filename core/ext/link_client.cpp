@@ -10,6 +10,7 @@ static LinkProcess process;
 static uint32_t number;       // of the last command
 static int64_t sent;
 static bool alive, open_command;
+static const LinkFrame *pinned;  // see link_pin
 static char error_text[1200];
 
 static struct { double step, step_max, exchange, exchange_max; uint32_t count; } timing;
@@ -148,10 +149,13 @@ bool link_step(const LinkInput *input, const LinkWish *wish, int count) {
     return link_finish();
 }
 
-static const LinkFrame *pinned;
 void link_pin(const LinkFrame *frame) { pinned = frame; }
 void *link_request_event(void) { return request_event; }
-void *link_core_process(void) { return process.handle; }
+bool link_alive(void) {
+    if (!alive) return false;
+    uint32_t code;
+    return link_process_running(&process, &code) ? true : lost(LINK_WAIT_ENDED);
+}
 
 const LinkFrame *link_frame(void) {
     if (!mem) return nullptr;

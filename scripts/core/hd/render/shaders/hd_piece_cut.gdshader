@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, alpha_to_coverage;
+render_mode cull_disabled, diffuse_lambert, ambient_light_disabled, alpha_to_coverage;
 #include "hd_piece.gdshaderinc"
 
 void fragment() {
@@ -10,6 +10,6 @@ void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;   // the normals are the model's own, whatever way the triangle runs
 	ROUGHNESS = rough;
 	SPECULAR = shine;
-	EMISSION = ALBEDO * ((1.0 - lit) + rim * lit * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0));
+	EMISSION = ALBEDO * (1.0 - lit) + character_light(NORMAL, VIEW, ALBEDO) * lit;
 	ALBEDO *= lit;
 }

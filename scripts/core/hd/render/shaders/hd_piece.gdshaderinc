@@ -1,5 +1,6 @@
 // The DS game's own 3D models, drawn with modern light. Shared by hd_piece_solid, _cut and _soft.
 // Positions: CUSTOM0 = one step ago. now_place and last_place move both into the level, now_place.w = moment 0..1.
+#include "hd_character_light.gdshaderinc"
 instance uniform vec4 now_place : instance_index(0) = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform vec4 last_place : instance_index(1) = vec4(0.0);
 
@@ -7,8 +8,7 @@ uniform sampler2D picture : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec4 wrap = vec4(0.0);        // x y: 0 stop at the edge, 1 repeat, 2 mirror. z: 1 = has a picture
 uniform float lit = 1.0;              // 0: the game chose the final colour itself (effects)
 uniform float rough = 0.62;
-uniform float shine = 0.35;
-uniform float rim = 0.35;
+uniform float shine = 0.06;           // little, or the sky colours the clean reds and blues
 
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));

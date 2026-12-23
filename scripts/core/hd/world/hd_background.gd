@@ -14,6 +14,7 @@ var _layers := []  # [node, factor, vertical movement]
 var _sky: MeshInstance3D
 var far_shadows := false  ## castle and hills throw shadows (a second shadow range far away)
 var _home := 0.0
+var _left := 0.0
 var _high := 192.0
 var _mist := []    # [node, height on the screen]
 var _moving := []  # [node, first x, pixels per second, period]
@@ -38,6 +39,22 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float, high := 19
 	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_sky)
 	for l in look.get_at("background", []): _layer(l, width)
+	for d in look.list("drift"):  # specks, bubbles, fish: they follow the camera by themselves
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = _quad2()
+		mm.instance_count = int(d.count)
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+			mm.set_instance_color(i, Color(fposmod(i * 0.6180340, 1.0), fposmod(i * 0.7548777, 1.0), fposmod(i * 0.5698403, 1.0), fposmod(i * 0.3819660 + 0.17, 1.0)))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = look.material(d.look)
+		node.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.sorting_offset = float(d.get("sort", 0))
+		add_child(node)
 	if look.get_at("outdoors", false):  # what an art direction adds in the open air
 		for l in look.list("background_more"): _layer(l, width)
 		for m in look.list("mist"):
@@ -53,6 +70,12 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float, high := 19
 			add_child(sheet)
 
 
+## The game counts the background's movement from the left and lower border of the camera zone the player is in.
+func anchor(zone: Rect2i) -> void:
+	_left = zone.position.x
+	_home = 96.0 - zone.end.y
+
+
 ## time: seconds since the level began, moves the clouds.
 func look_at_view(camera: Vector3, time := 0.0) -> void:
 	for m in _moving: m[0].position.x = m[1] - fposmod(time * m[2], m[3])
@@ -60,7 +83,7 @@ func look_at_view(camera: Vector3, time := 0.0) -> void:
 		var node: Node3D = l[0]
 		var k: float = l[1]
 		node.scale = Vector3.ONE / k
-		node.position = Vector3(128.0, camera.y - l[2] * (camera.y - _home) / k, -camera.z * (1.0 / k - 1.0))
+		node.position = Vector3(_left + 128.0, camera.y - l[2] * (camera.y - _home) / k, -camera.z * (1.0 / k - 1.0))
 	for m in _mist: m[0].position = Vector3(camera.x, camera.y + m[1], m[0].position.z)
 	_sky.position = Vector3(camera.x, camera.y, -11000.0)
 
@@ -70,8 +93,8 @@ func _layer(l: Dictionary, width: float) -> void:
 	add_child(node)
 	var k: float = l.factor
 	_layers.append([node, k, float(l.get("rise", 0.1))])
-	var from := -230.0
-	var to := width * k + 330.0
+	var from := -300.0
+	var to := width * k + 400.0
 	for item in l.items:
 		var every: float = item.get("every", 0.0)
 		var down: float = item.get("every_y", 0.0)
@@ -93,7 +116,7 @@ func _place(parent: Node3D, item: Dictionary, x: float, y: float, l: Dictionary)
 	# z only sorts things inside a layer. Size and height are corrected for it, so they stay as in the original picture.
 	var deep := (CAMERA - float(item.get("z", 0))) / CAMERA
 	made.scale *= deep
-	made.position = Vector3(x + float(l.get("shift", 0)) - 128.0, (TOP_ROW + 96.0 - y) * deep, float(item.get("z", 0)))
+	made.position = Vector3(x - 128.0, (TOP_ROW + 96.0 - y) * deep, float(item.get("z", 0)))
 	for c in [made] + made.get_children():
 		if c is GeometryInstance3D and far_shadows and item.shape != "cloud": continue
 		if c is GeometryInstance3D: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -185,6 +208,9 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 			t.scale = Vector3.ONE * float(item.get("size", 1.0))
 			return t
 		_:
+			if item.has("look"): m.material_override = look.material(item.look)
+			m.scale = Vector3.ONE * float(item.get("size", 1.0))
+			if item.get("mirror", false): m.scale.x *= -1.0
 			m.mesh = shapes.mesh(item.shape)
 	return m
 
@@ -194,5 +220,12 @@ static func _quad(c := Color.WHITE) -> ArrayMesh:
 	b.tint = c
 	for q in [[-0.5, 0.5, 0, 0], [0.5, 0.5, 1, 0], [0.5, -0.5, 1, 1], [-0.5, -0.5, 0, 1]]:
 		b.vert(Vector3(q[0], q[1], 0), Vector3.BACK, Vector2(q[2], q[3]))
+	b.quad(0, 1, 2, 3)
+	return b.build()
+
+
+static func _quad2() -> ArrayMesh:  # 2 x 2 around 0
+	var b := HdMesh.new()
+	for q in [[-1, 1, 0, 0], [1, 1, 1, 0], [1, -1, 1, 1], [-1, -1, 0, 1]]: b.vert(Vector3(q[0], q[1], 0), Vector3.BACK, Vector2(q[2], q[3]))
 	b.quad(0, 1, 2, 3)
 	return b.build()

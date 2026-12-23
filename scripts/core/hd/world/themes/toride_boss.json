@@ -1,6 +1,19 @@
 {
 	"title": "Tower, room of the boss",
 	"from": "toride",
-	"after": { "colours": { "column": "#4f7480", "column_trim": "#7ba0a4" },
-		"materials": { "back_wall": { "colour": "#23484c", "colour_b": "#1c3a48" }, "earth": { "colour": "#9a86d8", "colour_b": "#b06cc8" } } }
+	"after": {
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -700, "w": 2600, "h": 1500, "z": -12 },
+				{ "shape": "niche", "x": 64, "y": 360, "every": 128, "z": -8 },
+				{ "shape": "glow", "look": "flame", "x": 64, "y": 342, "w": 13, "h": 21, "every": 128, "z": 2 },
+				{ "shape": "glow", "look": "halo", "x": 64, "y": 312, "w": 80, "h": 80, "every": 128, "z": 1 },
+				{ "shape": "light", "colour": "warm", "x": 64, "y": 352, "power": 3.5, "range": 60, "every": 128, "z": 18 } ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -400, "w": 3000, "h": 662, "z": -6 },
+				{ "shape": "arch", "x": 62, "y": 340, "every": 128, "z": -8 },
+				{ "shape": "beam_stone", "x": 62, "y": 270, "every": 128, "z": 0 },
+				{ "shape": "column_thick", "x": 126, "y": 344, "every": 128, "z": -2 } ] } ],
+		 "colours": { "column": "#3f6474", "column_trim": "#6d98a0", "arch": "#24485a" },
+		"materials": { "back_wall": { "colour": "#1b4c48", "colour_b": "#173a52" }, "earth": { "colour": "#9a86d8", "colour_b": "#b06cc8" } } }
 }

@@ -15,13 +15,15 @@ extends Node3D
 ##       step(feed: HdFeed) -> Dictionary   after every step; returns {object id: true} for everything it draws itself,
 ##                                          so the DS model of that object is left out
 ##       show_moment(feed: HdFeed, t)       every drawn frame: places and poses for the moment t, HdFeed.object_place(row, t)
-##   Both: 1 unit = 1 DS pixel, y up, play plane z = 0, no lights or environments of their own, shadows on.
+##   Both: 1 unit = 1 DS pixel, y up, play plane z = 0, no lights or environments of their own.
+##   Characters: render_mode ambient_light_disabled plus render/shaders/hd_character_light.gdshaderinc, cast_shadow off (HdStage gives them one soft shadow), any light layer but the third.
 
 const ACTORS := "res://scripts/core/hd/wii/actors.gd"
 
 var feed := HdFeed.new()
 var camera := HdCamera.new()
 var light := HdLight.new()
+var stage := HdStage.new()
 var pieces := HdPieces.new()
 var sprites := HdSprites.new()
 var world: HdWorld
@@ -31,7 +33,8 @@ var _rom: NdsRom
 var _area := ""
 var _worlds := {}               # area -> HdWorld, null = there is none
 var _tasks := {}                # area -> number of the thread task that builds it
-var style_name := HdTheme.DEFAULT
+var style_name := ""            # see CoreOptions.deluxe_style
+var _player := Vector4.ZERO
 var _warm := 0                  # frames drawn behind the DS picture
 var _samples: Node3D
 
@@ -39,8 +42,9 @@ var _samples: Node3D
 func _init() -> void:
 	add_child(camera)
 	add_child(light)
-	add_child(pieces)
-	add_child(sprites)
+	add_child(stage)
+	stage.add_child(pieces)
+	stage.add_child(sprites)
 
 
 func open(rom: PackedByteArray) -> void:
@@ -49,9 +53,11 @@ func open(rom: PackedByteArray) -> void:
 		_rom = null
 	elif not RomStore.is_ready():
 		RomStore.load_rom_bytes(rom)   # the scenery takes the names of the tile sets from there
-	if ResourceLoader.exists(ACTORS):
-		actors = load(ACTORS).new()
-		add_child(actors)
+	# Without it, or while it has an error, the DS models and sprites are drawn.
+	var script: GDScript = load(ACTORS) if ResourceLoader.exists(ACTORS) else null
+	if script and script.can_instantiate():
+		actors = script.new()
+		stage.add_child(actors)
 		actors.open(rom)
 
 
@@ -60,9 +66,28 @@ func start() -> void:
 	camera.make_current()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		light.show_finish(is_visible_in_tree())
+
+
 func set_quality(value: int) -> void:
 	quality = value as HdLight.Quality
 	light.set_quality(get_viewport(), quality)
+
+
+## Another look for the scenery. The old one stays on the screen until the new one is built.
+func set_style(value: String) -> void:
+	if value == style_name:
+		return
+	style_name = value
+	for area: String in _worlds.keys():
+		if area != _area:
+			if _worlds[area]:
+				_worlds[area].queue_free()
+			_worlds.erase(area)
+	if _area != "":
+		_build(_area)
 
 
 ## The first 3D frame makes the graphics driver prepare shadows, lights and effects, which can take seconds. So the scene
@@ -101,12 +126,16 @@ func step(core: RefCounted) -> void:
 		_open_area()
 	if world:
 		var c := feed.changes
-		for i in range(0, c.size() - 3, 4):
-			world.set_tile(Vector2i(c[i], c[i + 1]), c[i + 3])
+		if not c.is_empty():
+			var cells := {}
+			for i in range(0, c.size() - 3, 4):
+				cells[Vector2i(c[i], c[i + 1])] = c[i + 3]
+			world.set_tiles(cells)
 	pieces.hidden_objects = actors.step(feed) if actors else {}
 	pieces.update(feed)
 	sprites.hidden_objects = pieces.hidden_objects
 	sprites.update(feed)
+	_place_shadows()
 
 
 func show_moment(t: float, window: Vector2) -> void:
@@ -115,14 +144,70 @@ func show_moment(t: float, window: Vector2) -> void:
 	sprites.show_moment(feed, t)
 	if actors:
 		actors.show_moment(feed, t)
+	stage.line_up(camera.position)
+	stage.show_moment(t)
 	if world:
-		world.look_at_view(camera.position, (feed.step + t) / 60.0)
+		world.look_at_view(camera.position, lerpf(feed.last_time, feed.time, t))
+		if world.background:
+			world.background._sky.position.z = -camera.position.z * 20.0   # behind the farthest hills with this long lens
+
+
+# ---------------------------------------------------------------- shadows on the ground
+func _place_shadows() -> void:
+	var now := PackedVector4Array()
+	var last := PackedVector4Array()
+	if feed.has_level_lists:
+		for i in feed.object_count():
+			var flags := feed.object(i, HdFeed.Obj.FLAGS)
+			if flags & HdFeed.ObjFlag.VISIBLE == 0 or flags & (HdFeed.ObjFlag.REACTIVE | HdFeed.ObjFlag.PLAYER) == 0:
+				continue
+			var half := clampf(feed.object(i, HdFeed.Obj.HALF_W), 5.0, 40.0)
+			for t in 2:
+				var p := feed.object_place(i, float(t))
+				if t == 1:
+					now.append(Vector4(p.x, p.y, half, 1.0))
+				else:
+					last.append(Vector4(p.x, p.y, half, 1.0))
+	else:
+		var s: PackedInt32Array = feed.lists.get("state", PackedInt32Array())
+		if s.size() > HdFeed.State.Y and s[s.size() - 1]:
+			var p := Vector2(s[HdFeed.State.X], s[HdFeed.State.Y]) / 4096.0
+			now.append(Vector4(p.x, p.y, 7.0, 1.0))
+			last.append(now[0] if feed.cut else _player)
+			_player = now[0]
+		var boxes := sprites.boxes(false)
+		var before := sprites.boxes(true)
+		for i in mini(boxes.size(), before.size()):
+			now.append(Vector4(boxes[i].get_center().x, boxes[i].position.y, boxes[i].size.x * 0.4, 1.0))
+			last.append(Vector4(before[i].get_center().x, before[i].position.y, before[i].size.x * 0.4, 1.0))
+	stage.set_shadows(now, last, ground_below)
+
+
+## Height (y up) of the ground below this place, NAN when there is none near.
+func ground_below(x: float, y: float) -> float:
+	if world == null:
+		return NAN
+	var column := floori(x / 16.0)
+	var row := floori((-y - 4.0) / 16.0)
+	for r in range(row, row + 5):
+		var cell := Vector2i(column, r)
+		var value: int = world.course.behaviour.get(world.course.cells.get(cell, 0), 0)
+		if value == 0:
+			continue
+		var top := r * 16.0
+		if value & 0x200000:   # a slope: height at the left and at the right border
+			var s: Array = HdGround.SLOPES.get(value & 0xff, HdGround.FULL)
+			top += lerpf(s[0], s[1], x / 16.0 - column)
+		if top >= -y - 5.0:
+			return -top
+	return NAN
 
 
 # ---------------------------------------------------------------- scenery
 ## Building an area takes seconds, so it happens on a worker thread. Until it is ready can_show() is false. Areas stay
 ## in memory while the level runs: going back through a pipe costs nothing.
 func _open_area() -> void:
+	HdTheme.low_detail = quality == HdLight.Quality.LOW
 	if world:
 		remove_child(world)
 		world = null
@@ -138,33 +223,45 @@ func _open_area() -> void:
 
 func _build(area: String) -> void:
 	if _rom == null or _tasks.has(area):
-		return
+		return   # _built looks at the style again when this one is ready
 	RomStore.level_table("unt", 0)   # reads its table now, so the thread only looks things up
 	var style := style_name
 	_tasks[area] = WorkerThreadPool.add_task(func() -> void:
 		var course := HdCourse.open(area, _rom.get_file, RomStore.level_table)
 		var w: HdWorld = null
 		if course:
-			w = HdWorld.new()
+			w = StyleWorld.make(style.get_slice(",", 0).strip_edges())   # some looks have a builder of their own
 			w.open(course, style)
-		_built.call_deferred(area, w))
+		_built.call_deferred(area, w, style))
 
 
-func _built(area: String, w: HdWorld) -> void:
+func _built(area: String, w: HdWorld, style: String) -> void:
 	WorkerThreadPool.wait_for_task_completion(_tasks[area])
 	_tasks.erase(area)
 	if w == null:
 		push_warning("Deluxe: no level file %s" % area)
+	if style != style_name:   # changed again in the meantime
+		if w:
+			w.free()
+		_build(area)
+		return
+	var old: HdWorld = _worlds.get(area)
 	_worlds[area] = w
 	if area == _area:
 		_show_world(area)
+	if old:
+		old.queue_free()
 
 
 func _show_world(area: String) -> void:
+	if world and world.get_parent() == self:
+		remove_child(world)
 	world = _worlds[area]
 	if world == null:
 		return
 	add_child(world)
+	for n: VisualInstance3D in world.find_children("*", "VisualInstance3D", true, false):
+		n.layers = HdLight.SCENERY
 	light.set_theme(world.look)
 	pieces.hide_blocks = true
 

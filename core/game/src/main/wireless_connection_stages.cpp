@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/wireless_connection_stages.h"
 #include "main/connection_callback_queue.h"
 #include "main/halt_screen_and_irq_wait.h"
@@ -788,6 +789,7 @@ void DrawLinkLevelTiles(u32 tileIndex, u32 paletteIndex, u8 isSubDisplay) {
         return;
     }
     linkLevel = GetLinkLevel();
+    if (linkLevel > 3) return;  // PORT: coop, no antenna picture
     UploadObjTilePair(isSubDisplay ? SUB_OBJ_VRAM_PTR : OBJ_VRAM_PTR,  // PORT: same type on both sides
                       gLinkLevelTiles[linkLevel][0],
                       gLinkLevelTiles[linkLevel][1], tileIndex, isSubDisplay);
@@ -837,7 +839,7 @@ void ClearOwnUnreadPayloadByte(void) {
 }
 
 void InitByteExchangeRandomState(void) {
-    SetRandomSeed(&gByteExchangeRandomState, gByteExchangeSeed);
+    SetRandomSeed(&gByteExchangeRandomState, gByteExchangeSeed + coop_seed());  // PORT: coop, the number of turns so far
     gRandomAdvanceCount++;
     AdvanceRandomState(&gByteExchangeRandomState.mStateWord);
     gRandomAdvanceCount = 0;

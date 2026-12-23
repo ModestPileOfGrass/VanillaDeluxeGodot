@@ -251,8 +251,10 @@ static void test_step(uint32_t pad, int x, int y) {
     const int64_t span = due - before;
     if (!sPartner) {
         // Something wrong first: other buttons for this step or the next one, taken back a moment later
+        uint32_t at = 0;
         if (random_number(4) == 0) {
-            const uint32_t at = step + random_number(2), wrong = sPadBefore ^ (1u << random_number(12)) ^ (1u << random_number(12));
+            at = step + random_number(2);
+            const uint32_t wrong = sPadBefore ^ (1u << random_number(12)) ^ (1u << random_number(12));
             go_to(before + 1 + (int64_t) random_number((unsigned) (span / 3)));
             ahead_input(at, 0, wrong & 0x30c ? wrong & ~4u : wrong, 0);
             go_to(before + span / 3 + 1 + (int64_t) random_number((unsigned) (span / 3)));
@@ -262,6 +264,7 @@ static void test_step(uint32_t pad, int x, int y) {
         const int64_t left = due - (sTime > before ? sTime : before);
         go_to(due - left + 1 + (int64_t) random_number((unsigned) (left > 2 ? left - 2 : 1)));
         ahead_stamp(0, pad, x, y, sTime);
+        if (at == step + 1) work(), ahead_input(at, 0, pad, 0);  // the guess for the next step, as if nobody had touched it
         AheadStamp s;
         while (ahead_next_stamp(sStampSent, &s)) {
             sStampSent = s.number;
@@ -329,6 +332,7 @@ static void report(void) {
     ahead_get_stats(&s);
     printf("show %d: %u real steps, %u runs, %u corrections, %u steps run again, %u late, %u too old; %d wrong stamps\n", sShow,
            s.steps, s.runs, s.corrections, s.steps_again, s.late, s.too_old, sWrongInput);
+    if (s.restarts) printf("  %u resets of the console by the game\n", s.restarts);
     printf("  a step takes %.0f us, a press is in the picture after %.0f us of work\n", s.run_us, s.react_us);
     uint64_t h = 1469598103934665603ull;
     for (int16_t v : sSoundOut) h = (h ^ (uint16_t) v) * 1099511628211ull;

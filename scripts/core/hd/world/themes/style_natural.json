@@ -21,7 +21,7 @@
 		"materials": {
 			"brick": {"rough": 0.88, "gloss": 0.25, "grain": 0.9, "blotch": 0.3},
 			"block": {"rough": 0.85, "gloss": 0.2, "grain": 0.8, "blotch": 0.25},
-			"gold": {"rough": 0.38, "grain": 0.12, "blotch": 0.12, "mirror": 0.6},
+			"gold": {"rough": 0.38, "grain": 0.0, "blotch": 0.03, "mirror": 0.6},
 			"pipe": {"rough": 0.35, "blotch": 0.14, "grain": 0.06, "mirror": 0.7}
 		}
 	},

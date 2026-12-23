@@ -4,14 +4,15 @@ extends Camera3D
 ## Things in front of and behind that plane get real depth.
 
 const DS := Vector2(256.0, 192.0)
-const VIEW_ANGLE := 22.0        # narrow, so that nothing on the play plane seems to lean
+const VIEW_ANGLE := 7.0         # a very long lens: blocks look straight on up to the borders of the picture
+const NEAR_ROOM := 140.0        # what may stick out of the level towards the camera
 const MAX_WIDTH := 512.0        # DS pixels, for very wide windows
 
 
 func _init() -> void:
 	fov = VIEW_ANGLE
-	near = 60.0
-	far = 14000.0
+	near = 1000.0
+	far = 40000.0
 	keep_aspect = Camera3D.KEEP_HEIGHT
 
 
@@ -38,3 +39,4 @@ func follow(feed: HdFeed, t: float, window: Vector2) -> void:
 	var width := minf(DS.y * window.x / maxf(window.y, 1.0), MAX_WIDTH)
 	var middle := Vector2(wide_left(width, feed.room) + width * 0.5, DS.y * 0.5) * zoom
 	position = Vector3(corner.x + middle.x, -(corner.y + middle.y), distance_for(DS.y * zoom))
+	near = position.z - NEAR_ROOM   # the shadow maps begin here, so nothing of them is wasted on empty air

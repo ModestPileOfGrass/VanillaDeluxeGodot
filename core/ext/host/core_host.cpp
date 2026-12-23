@@ -53,6 +53,12 @@ static int run(const LinkCommand *c) {
         case LINK_STEP: return host_step(c);
         case LINK_QUERY: return host_query(c);
         case LINK_RUN: return host_ahead_command(c);
+        case LINK_START: {
+            host_ahead_stop();  // its saves belong to the game that ends here. The display sends LINK_RUN again
+            const int result = core_start(c->arg[0], c->arg[1], c->arg[2]);
+            if (result == 0) host_link->status = LINK_RUNNING;
+            return result;
+        }
     }
     return -1;
 }

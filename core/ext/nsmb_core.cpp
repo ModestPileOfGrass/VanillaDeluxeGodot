@@ -2,10 +2,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../input/fast_input.h"
 #include "../input/gc_adapter.h"
+#include "../platform/host_save.h"
 #include "gd.h"
 #include "link_client.h"
 #include "link_os.h"
+#include "link_show.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -22,6 +25,9 @@ struct Game {
     uint8_t *save;  // from set_save, given to the game at the next start
     uint32_t save_size;
     LinkWish wish = {LINK_PICTURES, 0, false};
+    LinkRun run = LINK_RUN_OFF;
+    int show = 2;
+    uint32_t seen_step;
     uint32_t inputs;
     bool shown_error;
 } game;
@@ -54,13 +60,15 @@ void core_load_rom(void *, const void *const *args, Var &ret) {
                                   game.wish.muted));
 }
 
-void core_stop(void *, const void *const *, Var &) { link_stop(); }
+void core_stop(void *, const void *const *, Var &) {
+    game.run = LINK_RUN_OFF;
+    fast::stop();
+    link_stop();
+}
 
-void core_step(void *, const void *const *args, Var &) {
-    if (!link_running()) return;
+LinkInput input_from(const void *const *args) {
     LinkInput in = {};
     in.time = link_now();
-    in.number = ++game.inputs;
     const gd::View pads(args[0]);
     if (pads.type == GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY)
         for (int i = 0; i < 4 && i < pads.size; i++) {
@@ -76,16 +84,140 @@ void core_step(void *, const void *const *args, Var &) {
         gd::to_vector2i(args[1], t);
         if (t[0] >= 0 && t[0] < SCREEN_W && t[1] >= 0 && t[1] < SCREEN_H) in.touch_x = t[0], in.touch_y = t[1];
     }
+    return in;
+}
+
+void core_step(void *, const void *const *args, Var &) {
+    if (!link_running() || game.run != LINK_RUN_OFF) return;
+    LinkInput in = input_from(args);
+    in.number = ++game.inputs;
     if (!link_step(&in, &game.wish, 1) && !game.shown_error) {
         game.shown_error = true;
         gd::error(link_error());
     }
 }
 
+// ---------------------------------------------------------------- save files, for menus
+// Straight to the world map. file 0..2, character 0 Mario 1 Luigi. After load_rom.
+void core_start_file(void *, const void *const *args, Var &ret) {
+    const int32_t arg[3] = {(int32_t) gd::to_int(args[0]), (int32_t) gd::to_int(args[1]), gd::to_bool(args[2])};
+    bool ok = link_command(LINK_START, arg, 3, &game.wish);
+    if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
+    ret = Var::boolean(ok);
+}
+
+// These two only look at the bytes, no game has to run.
+void core_save_summary(void *, const void *const *args, Var &ret) {
+    static const char *const STATES[] = {"empty", "used", "damaged"};
+    const gd::View save(args[0]);
+    SaveSummary s = {};
+    if (save.type == GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY && save.size > 0)
+        save_summary((const uint8_t *) save.data, (uint32_t) save.size, (int) gd::to_int(args[1]), &s);
+    gd::Dict d;
+    d.set("state", Var::text(STATES[s.state < 0 || s.state > 2 ? 2 : s.state]));
+    const struct { const char *name; int value; } list[] = {
+        {"world", s.world}, {"lives", s.lives}, {"coins", s.coins}, {"score", s.score}, {"star_coins", s.star_coins},
+        {"star_coins_all", s.star_coins_all}, {"power", s.power}, {"finished", s.finished}, {"all_levels", s.all_levels}, {"complete", s.complete}};
+    for (const auto &e : list) d.set(e.name, Var::integer(e.value));
+    ret = d.var();
+}
+
+// A save file of a flash card or an emulator -> the 8 KB for set_save, empty = not a save file of this game.
+void core_save_import(void *, const void *const *args, Var &ret) {
+    const gd::View file(args[0]);
+    gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+    uint8_t save[SAVE_BYTES];
+    if (file.type == GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY && file.size > 0 &&
+        save_import((const uint8_t *) file.data, (uint32_t) file.size, save) == 0) {
+        out.resize(SAVE_BYTES);
+        memcpy(out.data(), save, SAVE_BYTES);
+    }
+    ret = out.var();
+}
+
+// ---------------------------------------------------------------- the game on its own clock (link_show.h)
+// mode: 0 = off (step() is needed), 1 = run, 2 = hold. show: 0 blend, 1 console timing, 2 run-ahead, 3 one more step.
+void core_run(void *, const void *const *args, Var &ret) {
+    const int64_t mode = gd::to_int(args[0]);
+    game.run = mode == 1 ? LINK_RUN_ON : mode == 2 ? LINK_RUN_HOLD : LINK_RUN_OFF;
+    game.show = (int) gd::to_int(args[1]);
+    game.seen_step = 0;
+    const bool ok = link_run(game.run, game.show, &game.wish);
+    if (!ok) game.run = LINK_RUN_OFF;
+    if (game.run == LINK_RUN_OFF) fast::stop();
+    ret = Var::boolean(ok);
+}
+
+// Which devices the controller thread reads by itself: 28 numbers per device, see fast::Device in core/input/fast_input.h.
+// focused: the window is in front. Starts the thread at the first call.
+void core_set_controls(void *, const void *const *args, Var &) {
+    const gd::View list(args[0]);
+    static_assert(sizeof(fast::Device) == 28 * 4, "scripts/core/step/fast_controls.gd");
+    fast::set_focused(gd::to_bool(args[1]));
+    if (list.type == GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY)
+        fast::set_devices((const fast::Device *) list.data, (int) (list.size / 28));
+    if (game.run != LINK_RUN_OFF) fast::start(link_input);
+}
+
+// [looks per second, changes so far, number of the only XInput controller or -1]
+void core_control_stats(void *, const void *const *, Var &ret) {
+    gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
+    out.resize(3);
+    int32_t *d = (int32_t *) out.data();
+    const fast::Stats s = fast::stats();
+    d[0] = s.looks_per_second, d[1] = (int32_t) s.changes, d[2] = fast::xpad_index();
+    ret = out.var();
+}
+
+// The buttons now, once per drawn frame. Only changes are sent. With set_controls: those of the devices that the controller
+// thread does not read.
+void core_send_input(void *, const void *const *args, Var &) {
+    const LinkInput in = input_from(args);
+    if (fast::running()) fast::set_other(in.pad, in.touch_x, in.touch_y);
+    else link_input(in.pad, in.touch_x, in.touch_y, in.time);
+}
+
+// The picture for a moment: offset = microseconds from now. Afterwards get_lists, get_screen and get_state belong to it.
+// Returns [fresh, step, share, steps, press age, final step, then id, x, y, z for every object that is still being
+// steered]: fresh 1 = another picture than last time; share: draw prev + (now - prev) * share; steps: how many game steps
+// have passed since the last call; press age: microseconds since the newest press was read, only in the first frame that
+// shows it, else -1; x, y, z: DS pixels, y up, to add to the object's place (id 4294967295 = the camera).
+// Empty = no picture (yet), or the game has ended.
+void core_moment(void *, const void *const *args, Var &ret) {
+    gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);
+    LinkMoment m;
+    const int64_t now = link_now(), rate = link_clock_rate();
+    if (game.run != LINK_RUN_OFF && link_moment(now + gd::to_int(args[0]) * rate / 1000000, &m)) {
+        out.resize(6 + m.steer_count * 4);
+        double *d = (double *) out.data();
+        const uint32_t step = m.frame->ahead.step;
+        d[0] = m.fresh;
+        d[1] = step;
+        d[2] = m.share;
+        d[3] = game.seen_step && step > game.seen_step ? step - game.seen_step : 0;
+        d[4] = m.press_time ? (double) (now - m.press_time) * 1e6 / (double) rate : -1;
+        d[5] = m.frame->final_step;
+        if (step > game.seen_step) game.seen_step = step;
+        for (int i = 0; i < m.steer_count; i++) {
+            d[6 + i * 4] = m.steer[i].id;
+            d[7 + i * 4] = m.steer[i].x / 4096.0;
+            d[8 + i * 4] = m.steer[i].y / 4096.0;
+            d[9 + i * 4] = m.steer[i].z / 4096.0;
+        }
+    } else if (link_error()[0] && !game.shown_error) {
+        game.shown_error = true;
+        gd::error(link_error());
+    }
+    ret = out.var();
+}
+
 // what: 1 = Classic pictures, 2 = 3D list, 4 = level lists, 8 = test masks, added together. width: DS pixels to prepare, 0 = 256.
 void core_set_output(void *, const void *const *args, Var &) {
+    const LinkWish before = game.wish;
     game.wish.want = (uint32_t) gd::to_int(args[0]) & 15;
     game.wish.wide_width = (int32_t) gd::to_int(args[1]);
+    if (game.run != LINK_RUN_OFF && (before.want != game.wish.want || before.wide_width != game.wish.wide_width))
+        link_run(game.run, game.show, &game.wish);
 }
 
 void core_get_state(void *, const void *const *, Var &ret) {
@@ -107,6 +239,10 @@ void core_get_info(void *, const void *const *, Var &ret) {
     d.set("running", Var::boolean(link_running()));
     d.set("error", Var::text(link_error()));
     d.set("frame", Var::integer(f ? f->number : 0));
+    bool left = false;
+    for (uint32_t i = 0; f && i < f->array_count && i < LINK_ARRAYS; i++)
+        if (strcmp(f->array[i].name, "core") == 0) left = *(const int32_t *) (f->blob + f->array[i].offset) != 0;
+    d.set("left", Var::boolean(left));
     d.set("top_is_main", Var::boolean(!f || f->top_is_main));
     d.set("step_us", Var::real(t.step));
     d.set("step_max_us", Var::real(t.step_max));
@@ -148,7 +284,11 @@ Var array_of(const LinkArray &a, const uint8_t *blob) {
 void core_get_lists(void *, const void *const *, Var &ret) {
     const LinkFrame *f = link_frame();
     gd::Dict d;
-    for (uint32_t i = 0; f && i < f->array_count && i < LINK_ARRAYS; i++) d.set(f->array[i].name, array_of(f->array[i], f->blob));
+    for (uint32_t i = 0; f && i < f->array_count && i < LINK_ARRAYS; i++) {
+        d.set(f->array[i].name, array_of(f->array[i], f->blob));
+        // Tells the core which pictures have arrived, see Sending in host/host_lists.cpp
+        if (strcmp(f->array[i].name, "core") == 0) link_memory()->lists_seen = ((const uint32_t *) (f->blob + f->array[i].offset))[1];
+    }
     ret = d.var();
 }
 
@@ -213,7 +353,8 @@ const GDExtensionVariantType NIL = GDEXTENSION_VARIANT_TYPE_NIL, BOOL = GDEXTENS
                              VEC2I = GDEXTENSION_VARIANT_TYPE_VECTOR2I, DICT = GDEXTENSION_VARIANT_TYPE_DICTIONARY,
                              BYTES = GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY,
                              INTS = GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY,
-                             VEC2S = GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR2_ARRAY;
+                             VEC2S = GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR2_ARRAY,
+                             DOUBLES = GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY;
 
 const gd::MethodDef core_methods[] = {
     {"open_core", core_open, 2, {STRING, STRING}, BOOL},  // full paths of nsmb_core.exe and of a log file
@@ -223,6 +364,14 @@ const gd::MethodDef core_methods[] = {
     {"get_lists", core_get_lists, 0, {}, DICT},
     {"query", core_query, 2, {INT, INTS}, DICT},
     {"step", core_step, 2, {INTS, VEC2I}, NIL},     // touch x below 0 = no touch
+    {"start_file", core_start_file, 3, {INT, INT, BOOL}, BOOL},
+    {"save_summary", core_save_summary, 2, {BYTES, INT}, DICT},
+    {"save_import", core_save_import, 1, {BYTES}, BYTES},
+    {"run", core_run, 2, {INT, INT}, BOOL},
+    {"send_input", core_send_input, 2, {INTS, VEC2I}, NIL},
+    {"set_controls", core_set_controls, 2, {INTS, BOOL}, NIL},
+    {"control_stats", core_control_stats, 0, {}, INTS},
+    {"moment", core_moment, 1, {INT}, DOUBLES},
     {"get_state", core_get_state, 0, {}, DICT},
     {"get_info", core_get_info, 0, {}, DICT},
     {"get_screen", core_get_screen, 1, {INT}, BYTES},
@@ -244,6 +393,7 @@ void adapter_set_enabled(void *, const void *const *args, Var &ret) {
     }
     if (on || service) {
         if (!service) service = new gc::Service(gc::open_usb);
+        service->set_listener(fast::on_adapter);
         service->set_enabled(on);
     }
     ret = Var::boolean(true);
@@ -284,6 +434,7 @@ void adapter_recalibrate(void *, const void *const *args, Var &) {
 void adapter_inject(void *, const void *const *args, Var &) {
     const gd::View report(args[0]);
     if (!service) service = new gc::Service(gc::open_usb);  // stays off, so no device is opened
+    service->set_listener(fast::on_adapter);
     if (report.type == BYTES && report.size > 0) service->inject((const uint8_t *) report.data, (int) report.size);
 }
 
@@ -312,6 +463,7 @@ void initialize(void *, GDExtensionInitializationLevel level) {
 
 void deinitialize(void *, GDExtensionInitializationLevel level) {
     if (level != GDEXTENSION_INITIALIZATION_SCENE) return;
+    fast::stop();
     delete service;
     service = nullptr;
     link_stop();

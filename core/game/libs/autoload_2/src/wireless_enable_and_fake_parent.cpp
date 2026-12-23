@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "wireless_enable_and_fake_parent.h"
 #include "cpu_clear_copy_fill_bytes.h"
 #include "wireless_init_and_command_send.h"
@@ -117,6 +118,7 @@ void SetWirelessEnabledFlag(WirelessMessage *) {
 }
 
 BOOL TryInitAndEnableWireless(void) {
+    if (coop_linked) return gWirelessEnabledFlag = 1;  // PORT: coop
     if (WM_Init(gWirelessInitWork, 1) == 0) {
         if (WM_Enable(SetWirelessEnabledFlag) == 2) {
             return 1;
@@ -133,6 +135,7 @@ void ClearWirelessEnabledFlag(WirelessMessage *) {
 BOOL TryDisableAndFinishWireless(void) {
     u64 a;
 
+    if (coop_linked) return gWirelessEnabledFlag = 0, 1;  // PORT: coop
     if (gWirelessEnabledFlag != 0) {
         if (WM_Disable(ClearWirelessEnabledFlag) != 2) {
             return 0;

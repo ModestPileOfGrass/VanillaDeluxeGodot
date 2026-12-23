@@ -1,5 +1,7 @@
 // Start-up and the frame loop.
 #include "platform.h"
+#include "coop.h"
+#include "state.h"
 #include "types.h"
 #include "registers.h"
 #include "wireless_system_commands.h"
@@ -34,6 +36,7 @@ extern "C" {
 uint32_t hw_screen3d[192][256];  // the 3D picture of this frame, an output like hw_screen
 }
 static BOOL sBooted;
+static BOOL sRestart;
 static u32 sTickExtra;
 
 enum { LINES = 263, IRQ_VBLANK = 1, IRQ_HBLANK = 2, IRQ_VCOUNT = 4 };
@@ -104,7 +107,6 @@ static void game_entry(void *unused) {
 }
 
 extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
-    static BOOL saveReady;
     if (rom == NULL || rom_size < 0x8000) return 1;
     hw_rom = rom;
     hw_rom_size = rom_size;
@@ -115,11 +117,11 @@ extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
     memset(hw_io, 0, sizeof hw_io);
     memset(hw_pal, 0, sizeof hw_pal);
     memset(hw_vram, 0, sizeof hw_vram);
+    vram_reset();
     memset(hw_shared, 0, sizeof hw_shared);
     memset(hw_main_arena, 0, sizeof hw_main_arena);
     for (u32 i = 0; i < sizeof hw_oam; i += 4) *(u32 *) (hw_oam + i) = 0x200;
-    if (!saveReady && hw_save_writes == 0 && hw_save[0] == 0 && hw_save[1] == 0) hw_save_set(NULL, 0);
-    saveReady = TRUE;
+    if (!hw_save_ready) hw_save_set(NULL, 0);  // a new chip
     fill_shared_memory();
     reg_PAD_KEYINPUT = 0x3ff;
     SYSTEM_WORK_PTR->mButtonXY = 0x2c00;
@@ -127,6 +129,7 @@ extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
     hw_frame = 0;
     hw_line = 192;
     sTickExtra = 0;
+    sRestart = FALSE;
     hw_g3_write(0x600, 0x04000000);
     gfx3d_reset();
     draw3d_connect();
@@ -134,9 +137,37 @@ extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
     host_fibers_begin();
     services_reset();
     start_reset();
+    coop_start(NULL);  // one player, until the host says otherwise
     game_start(game_entry);
     sBooted = TRUE;
     return 0;
+}
+
+// ---------------------------------------------------------------- restart
+// The game restarts the console when it changes between the main game and the minigames: they are two programs in one.
+// Which one comes next is a number in the shared memory (SYSTEM_WORK_PTR->mUnk_020), read by main(). As on the DS, the
+// program is loaded again, and the hardware, the shared memory and the pictures stay as they are.
+extern "C" void game_restart(void) {
+    if (!start_takes_reset()) sRestart = TRUE;
+    for (;;) hw_wait_vblank();
+}
+
+extern "C" int core_wants_restart(void) { return sRestart; }
+
+extern "C" void core_restart(void) {
+    if (!sRestart) return;
+    sRestart = FALSE;
+    overlays_boot();
+    memset(hw_main_arena, 0, sizeof hw_main_arena);
+    // OSi_DoBoot clears these two blocks and keeps one word.
+    u32 kept = *(u32 *) (hw_shared + 0xd9c);
+    memset(hw_shared + 0xd80, 0, 0x80);
+    *(u32 *) (hw_shared + 0xd9c) = kept;
+    memset(hw_shared + 0xf80, 0, 0x80);
+    reg_OS_IME = 0;
+    services_reset();
+    game_start(game_entry);
+    game_run();  // start-up, until the game waits for the first time
 }
 
 // ---------------------------------------------------------------- one picture
@@ -161,6 +192,7 @@ static void end_line(void) {
 // of the blank and the 192 visible lines follow, with the game's line interrupts in between.
 extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
     if (!sBooted) return;
+    if (sRestart && !state_is_open()) core_restart();
     if (hw_frame == 0) game_run();  // start-up, until the game waits for the first time
     hw_frame++;
     begin_line(192);

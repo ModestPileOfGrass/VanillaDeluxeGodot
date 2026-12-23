@@ -23,8 +23,8 @@ const FPS_MAX := 1000
 
 const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0,
-	"late_input": false, "share_adapter": true, "adapter": true, "rom_path": "",
-	"graphics": Graphics.DELUXE, "deluxe_quality": 2,
+	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
+	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden",
 }
 
 
@@ -67,7 +67,12 @@ static func max_fps_for(mode: int, cap: int, refresh: float) -> int:
 
 
 ## Sets the engine's frame limit and V-Sync. The core player calls it when it starts and after a change.
-static func apply_frame_options() -> void:
+## pace: the LowDelay node of the core player. It takes the limit over when it can, see scripts/core/gfx/low_delay.gd.
+static func apply_frame_options(pace: LowDelay = null) -> void:
+	if pace and pace.backend() != "" and DisplayServer.get_name() != "headless":
+		pace.set_mode(low_delay() as LowDelay.Mode)
+		pace.apply(vsync(), max_fps_for(fps_mode(), fps_cap(), monitor_rate()), monitor_rate())
+		return
 	# With V-Sync the monitor itself is the limit. A second limit at the same rate would make frames late.
 	var follow := vsync() and fps_mode() == Fps.MONITOR
 	Engine.max_fps = 0 if follow else max_fps_for(fps_mode(), fps_cap(), monitor_rate())
@@ -81,6 +86,16 @@ static func set_graphics(value: int) -> void: _write("graphics", clampi(value, 0
 ## 0 low (integrated graphics) .. 3 ultra. Shadows, edge smoothing, ambient occlusion.
 static func deluxe_quality() -> int: return _read("deluxe_quality")
 static func set_deluxe_quality(value: int) -> void: _write("deluxe_quality", clampi(value, 0, QUALITY_NAMES.size() - 1))
+## Look of the Deluxe scenery: "golden" (evening sun, the normal one), "natural", ... or a mix like "golden, sky=meadow".
+## Can be changed while the game runs. deluxe_styles() lists the names, the two favourites first.
+static func deluxe_style() -> String: return _read("deluxe_style")
+static func set_deluxe_style(value: String) -> void: _write("deluxe_style", value)
+static func deluxe_styles() -> PackedStringArray:
+	var out := PackedStringArray(["golden", "natural"])
+	for name in HdTheme.styles():
+		if not name in out:
+			out.append(name)
+	return out
 
 
 # ---------------------------------------------------------------- screen
@@ -97,10 +112,22 @@ static func set_volume(value: float) -> void: _write("volume", clampf(value, 0.0
 
 
 # ---------------------------------------------------------------- input
+## The graphics driver's low delay mode (LowDelay.Mode): 0 off, 1 on, 2 on with full card speed. Independent of it, V-Sync
+## never lets finished pictures wait in a queue where LowDelay works.
+static func low_delay() -> int: return _read("low_delay")
+static func set_low_delay(value: int) -> void: _write("low_delay", clampi(value, 0, 2))
 ## With V-Sync only: wait inside each frame and read the controller as late as possible. Lower delay, but a slow PC
 ## may miss frames.
 static func late_input() -> bool: return _read("late_input")
 static func set_late_input(on: bool) -> void: _write("late_input", on)
+## How the game follows the buttons (docs/LATENCY.md):
+##   0 Smooth: blends the last two pictures. One step (17 ms) later than the DS
+##   1 As on the DS: motion between the steps, with the delay of the original
+##   2 Run-ahead: shows the step that is happening now, computed with the real game. A press is in the next frame
+##   3 Run-ahead + 1: everything one step early, for slow screens. Motion is corrected after a press, which can be seen
+const AHEAD_NAMES: Array[String] = ["Smooth", "As on the DS", "Run-ahead", "Run-ahead + 1"]
+static func run_ahead() -> int: return _read("run_ahead")
+static func set_run_ahead(value: int) -> void: _write("run_ahead", clampi(value, 0, AHEAD_NAMES.size() - 1))
 ## Use a GameCube adapter that has the WinUSB, libusbK or HID driver.
 static func adapter() -> bool: return _read("adapter")
 static func set_adapter(on: bool) -> void: _write("adapter", on)
@@ -144,6 +171,7 @@ static func read_file() -> void:
 	_values.layout = clampi(_values.layout, 0, Layout.size() - 1)
 	_values.graphics = clampi(_values.graphics, 0, Graphics.size() - 1)
 	_values.deluxe_quality = clampi(_values.deluxe_quality, 0, QUALITY_NAMES.size() - 1)
+	_values.run_ahead = clampi(_values.run_ahead, 0, AHEAD_NAMES.size() - 1)
 	_values.fps_cap = clampi(_values.fps_cap, FPS_MIN, FPS_MAX)
 	_values.volume = clampf(_values.volume, 0.0, 1.0)
 

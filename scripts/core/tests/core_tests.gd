@@ -553,7 +553,17 @@ func test_native() -> void:
 	core.step(PackedInt32Array([0]), Vector2i(-1, -1))
 	check(core.get_save()[3] == 77, "save data is given to the new game")
 	check(core.get_info().exchange_us > 0.0 and core.get_info().step_us > 0.0, "times are measured")
-	check(core.get_lists().is_empty() and core.query(0, PackedInt32Array([0, 0, 1, 1])).is_empty(), "the test core has no lists")
+	check(core.get_lists().keys() == ["core"] and core.query(0, PackedInt32Array([0, 0, 1, 1])).is_empty(), "the test core has no lists")
+
+	# Save files for a menu, without a running game
+	var empty := PackedByteArray()
+	empty.resize(8192)
+	empty.fill(0xff)
+	check(core.save_summary(empty, 0).state != "used" and core.save_summary(PackedByteArray(), 0).state != "used", "an empty save has no files")
+	check(core.save_import(PackedByteArray([1, 2, 3])).is_empty(), "not a save file")
+	check(core.start_file(2, 1, true) and not core.start_file(5, 0, true), "start with a file")
+	core.step(PackedInt32Array([0x30c]), Vector2i(-1, -1))
+	check(core.get_info().left, "the game says when it has left")
 
 	# The adapter class, with one made-up report: port 2, A held, stick right.
 	var adapter := CoreNative.new_adapter()

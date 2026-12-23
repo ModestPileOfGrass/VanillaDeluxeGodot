@@ -40,6 +40,7 @@ public:
     void rumble(int port, bool on);
     void recalibrate(int port);  // measure the neutral position again
     void inject(const uint8_t *report, int size);  // tests: treat these bytes as a report from the adapter
+    void set_listener(void (*fn)(const Pad pads[4]));  // called from the reading thread for every report, at once
 
     struct Impl;
 

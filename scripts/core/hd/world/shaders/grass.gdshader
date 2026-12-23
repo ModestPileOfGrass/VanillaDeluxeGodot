@@ -24,7 +24,7 @@ void fragment() {
 	vec3 c = mix(top.rgb, mid.rgb, smoothstep(edge - 0.22, edge + 0.22, k));
 	c = mix(c, low.rgb, smoothstep(edge + 0.18, 1.02, k));
 	c *= 1.0 + (COLOR.b - 0.5) * vary + lines * 0.35 * strands;
-	c = mix(c, low.rgb * 0.8, groove * pow(1.0 - COLOR.r, 2.0) * smoothstep(0.1, 0.5, d));
+	c = mix(c, low.rgb * 0.8, groove * pow(clamp(1.0 - COLOR.r, 0.0, 1.0), 2.0) * smoothstep(0.1, 0.5, d));
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = c;
 	NORMAL = normalize(NORMAL + (INV_VIEW_MATRIX * vec4(0.0)).xyz + vec3(lines * 0.5 * strands, 0.0, 0.0));

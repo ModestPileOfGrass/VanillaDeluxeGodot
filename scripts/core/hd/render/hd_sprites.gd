@@ -9,7 +9,7 @@ enum Col { ID, OBJECT, KIND, PART, FLAGS, X, Y, LAST_X, LAST_Y, W, H, BOX_W, BOX
 enum Flag { SCREEN = 1, NEW = 2, JUMP = 4, AFFINE = 8, HFLIP = 16, VFLIP = 32, BLEND = 64, WINDOW = 128 }
 
 const SHADER := preload("shaders/hd_sprite.gdshader")
-const FRONT := 8.0              # in front of the players' plane, behind the front edge of the ground
+const FRONT := 8.0              # before the DS models
 const LAYER := 0.02
 
 var hidden_objects := {}
@@ -35,6 +35,7 @@ func update(feed: HdFeed) -> void:
 		if n == _pool.size():
 			var m := MeshInstance3D.new()
 			m.mesh = _quad
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
 			_pool.append(m)
 		var node := _pool[n]
@@ -66,6 +67,24 @@ func update(feed: HdFeed) -> void:
 		_pool[i].visible = false
 
 
+## Pictures that touch each other belong to one thing. One Rect2 per thing, y up, for the shadows on the ground.
+func boxes(last: bool) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i in _places.size() / 2:
+		var p := _places[i * 2 + int(last)]
+		var half := Vector2(absf(_pool[i].basis.x.x) + absf(_pool[i].basis.y.x), absf(_pool[i].basis.x.y) + absf(_pool[i].basis.y.y)) * 0.5
+		var r := Rect2(Vector2(p.x, p.y) - half, half * 2.0)
+		var joined := false
+		for k in out.size():
+			if out[k].grow(0.5).intersects(r):
+				out[k] = out[k].merge(r)
+				joined = true
+				break
+		if not joined:
+			out.append(r)
+	return out
+
+
 func show_moment(_feed: HdFeed, t: float) -> void:
 	for i in _places.size() / 2:
 		_pool[i].position = _places[i * 2 + 1].lerp(_places[i * 2], t)
@@ -73,7 +92,6 @@ func show_moment(_feed: HdFeed, t: float) -> void:
 
 func _take_picture(key: int, w: int, h: int, at: int, all: PackedByteArray) -> void:
 	var image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, all.slice(at, at + w * h * 4))
-	image.fix_alpha_edges()
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("picture", ImageTexture.create_from_image(image))

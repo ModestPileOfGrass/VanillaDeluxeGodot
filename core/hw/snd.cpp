@@ -1195,7 +1195,10 @@ static void run_hardware(uint32_t cycles) {
 
 static void update_status(void) {
     if (!sWork) return;
-    sWork->channelStatus = (uint16_t) busy_mask();
+    // Written at the end of the original's work. What stops until then is left out, like in voices_step.
+    uint16_t channels = 0;
+    for (int i = 0; i < 16; i++) channels |= spu_busy_after(i, kLookDelay + 16 * kLookStep) << i;
+    sWork->channelStatus = channels;
     sWork->captureStatus = (uint16_t) (spu_capture_busy(0) | spu_capture_busy(1) << 1);
 }
 

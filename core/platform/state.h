@@ -41,6 +41,11 @@ uint32_t state_newest(void);         // 0 = no save
 uint32_t state_oldest(void);
 void state_drop_before(uint32_t step);  // these steps are final: nobody will go back behind `step` any more
 void state_drop_after(uint32_t step);   // forgets newer saves without changing the game
+// The game resets the console on its way to the minigames and back (core_wants_restart, platform.h). While saves exist this
+// waits for whoever owns them: call it when the step the game stands at is final and before the next one runs. Forgets all
+// saves, because a state from before a reset must never come back after it, and starts the game again. hw_frame goes on.
+// Returns 1 when it did, 0 when the game did not ask. Do not run further steps while core_wants_restart() is 1.
+int state_restart(void);
 
 // ---------------------------------------------------------------- two PCs
 // A number for what matters in the game: turn, scene, the random numbers that both players share, score, coins, lives,
@@ -98,13 +103,18 @@ typedef struct StateStats {
     double save_us, load_us;         // time of the last call
 } StateStats;
 void state_get_stats(StateStats *out);
-// A number for all memory and stacks right now, down to the last pointer. Slow (some milliseconds).
+// A number for all memory right now, down to the last pointer. Slow (some milliseconds). Only for tests: use
+// state_checksum() between two PCs.
 uint64_t state_hash(void);
 // Compares the complete state with a copy: state_copy() makes one, state_compare() describes the first differences.
 void *state_copy(void);
-int state_compare(const void *copy, char *text, int size);  // number of different bytes
+// Returns the number of different bytes in memory, plus 1 if the threads or their stack pointers differ. What stands in the
+// frames of the stacks is not compared: some gaps there hold leftovers of earlier calls, which nobody reads
+// (state_test --again proves it: it exchanges them and the game goes on in the same way).
+int state_compare(const void *copy, char *text, int size);
 void state_copy_free(void *copy);
-// One number per page, and one for the stacks at the end. Returns how many there are.
+void state_stack_leftovers(const void *copy, int *bytes, int change);  // see host_fibers_compare
+// One number per page, and one for the threads at the end. Returns how many there are.
 int state_page_hashes(uint32_t *out, int max);
 uint32_t state_page_address(int page);
 

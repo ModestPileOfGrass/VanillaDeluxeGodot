@@ -124,6 +124,8 @@ func _thing(thing: Dictionary, at: Vector3, seed: int) -> Node3D:
 		if thing.shape != "bush": node.add_child(_one(thing.shape))
 	else:
 		node = _one(thing.shape)
+		node.scale = Vector3.ONE * float(thing.get("size", 1.0))
+		if thing.has("look"): node.material_override = look.material(thing.look)
 	node.position = at
 	return node
 

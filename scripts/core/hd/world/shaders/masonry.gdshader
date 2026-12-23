@@ -52,7 +52,7 @@ void fragment() {
 	NORMAL = normalize(NORMAL - normalize(frame[0]) * g.x - normalize(frame[1]) * g.y);
 	vec2 id;
 	float d = wall(p, id);
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	c *= 1.0 + (rnd(id + 0.5) - 0.5) * 2.0 * vary * COLOR.a;
 	c *= 1.0 + (texture(noise, p / 90.0).r - 0.5) * 2.0 * blotch + (texture(noise, p / 40.0).b - 0.5) * 0.25;
 	float gap = (1.0 - smoothstep(-0.1, soft * 0.6, d)) * COLOR.a;

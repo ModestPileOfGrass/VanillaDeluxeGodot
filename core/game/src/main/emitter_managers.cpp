@@ -14,6 +14,8 @@
 #include "heap_block_free_and_resize.h"
 #include "main/file_ids.h"
 
+u32 AllocPaletteVramOffset(u32 size, u32 fromStart);  // PORT: ov127, see InitEmitterManagers
+
 const u32 gFirstResourceFileIds[3] = {FILE_PARTICLE_SPL_SPA, FILE_PARTICLE_SPL_COURSESEL_SPA,
                                       FILE_PARTICLE_SPL_DEMO_SPA};
 const SecondResourceRow gSecondResourceRows[9] = {{0x6c2, 0x13}, {0x6c3, 0x2a}, {0x6c4, 0x40},
@@ -151,12 +153,14 @@ void EmitterManagerHolder::InitEmitterManagers(s32 resourceFileIndex) {
         SPLManager_UploadPalettes(mFirstEmitterManager);
     } else {
         SPLManager_UploadTexturesEx(mFirstEmitterManager, (s32(*)(s32, s32)) AllocTextureOffsetFromEndCallback);
-        SPLManager_UploadPalettesEx(mFirstEmitterManager, (s32(*)(s32, s32)) RefreshRectIdAtWrapper);
+        // PORT: the original calls through RefreshRectIdAtWrapper to a fixed address. In the minigames another overlay
+        // lies there, and with it this function.
+        SPLManager_UploadPalettesEx(mFirstEmitterManager, (s32(*)(s32, s32)) AllocPaletteVramOffset);
     }
     if (GetMainFunctionIndex() == 0 && !IsLinkSessionActive()) {
         u32 currentHeap = (u32) gCurrentHeap;
         s32 blockSize = mFirstResourceFile->mBlockSize;
-        GetHeapBlockSizeWrapper((Heap *) currentHeap);
+        GetHeapBlockSizeWrapper((Heap *) currentHeap, mFirstResourceFile);  // PORT: the block was only in the register
         ResizeHeapBlock((struct Heap *) currentHeap, (s32) mFirstResourceFile, blockSize);
     }
     if (GetMainFunctionIndex() == 0 && (gCourseSetupFlags & 0x40) != 0 &&
@@ -204,7 +208,7 @@ void EmitterManagerHolder::InitSecondEmitterManager() {
     SPLManager_UploadPalettes(mSecondEmitterManager);
     blockSize = mSecondResourceFile->mBlockSize;
     currentHeap = (u32) gCurrentHeap;
-    GetHeapBlockSizeWrapper((Heap *) currentHeap);
+    GetHeapBlockSizeWrapper((Heap *) currentHeap, mSecondResourceFile);  // PORT: the block was only in the register
     ResizeHeapBlock((struct Heap *) currentHeap, (s32) mSecondResourceFile, blockSize);
 }
 

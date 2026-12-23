@@ -16,6 +16,12 @@ void (*hw_panic_hook)(const char *text);
 int hw_save_writes, hw_no_draw, hw_line;
 void host_install_crash_reports(void) {}
 void hw_shutdown(void) {}
+static int left;
+int core_left(void) { return left; }
+int core_start(int file, int character, int mode) {
+    left = 0;
+    return file < 0 || file > 2 || character < 0 || character > 1 || mode < 0 || mode > 1;
+}
 uint32_t hw_frame;
 uint32_t hw_screen[2][192][256];
 int hw_top_is_main = 1;
@@ -48,6 +54,7 @@ int hw_boot(const uint8_t *rom, uint32_t size) {
 
 void hw_step(uint32_t bits, int touch_x, int touch_y) {
     pads = bits;
+    if ((bits & 0x30c) == 0x30c) left = 1;  // L + R + START + SELECT, as in the game
     hw_frame++;
     if (hw_frame == 30 && image[0x100] == 1) *(volatile int *) nullptr = 1;
     if (hw_frame == 30 && image[0x100] == 2) {

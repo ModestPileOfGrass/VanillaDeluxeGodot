@@ -50,7 +50,7 @@ void MicWaitBusy(void) {
     while (*(volatile u32 *) micWork == 1) hw_busy_wait();
 }
 u32 OS_GetDTCMAddress(void) { return (u32) gWordBase; }
-void WaitForResetThenReadCardAndBoot(void) { hw_panic("the game restarts the console"); }
+void WaitForResetThenReadCardAndBoot(void) { game_restart(); }
 
 // Lock numbers 0x40 to 0x7f: one bit each in two words, 1 = free.
 s32 OS_GetLockID(void) {

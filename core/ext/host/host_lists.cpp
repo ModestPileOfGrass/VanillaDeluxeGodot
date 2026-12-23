@@ -58,6 +58,25 @@ void *host_array(LinkFrame *f, const char *name, uint32_t type, uint32_t count) 
     return f->blob + at;
 }
 
+// Pictures (textures, sprites) go out with the lists until the display has read lists that contained them. It may skip
+// lists when the game runs on its own clock, so sending each picture once would leave holes.
+struct Sending {
+    enum { PLACES = 4096 };
+    struct Entry { uint64_t key; uint32_t first; bool done; } entry[PLACES];
+    // Must this picture be in the lists with this number?
+    bool wanted(uint64_t key, uint32_t number) {
+        uint32_t at = (uint32_t) (key * 0x9e3779b97f4a7c15ull >> 52);
+        for (int i = 0; i < 8 && entry[at].key && entry[at].key != key; i++) at = (at + 1) % PLACES;
+        Entry &e = entry[at];
+        if (e.key != key) e = {key, number, false};  // new, or the place of an old one: that one is sent again when it comes back
+        // All lists from `first` on had it, so having read any of them is enough
+        if (!e.done && (int32_t) (host_link->lists_seen - e.first) >= 0 && e.first != number) e.done = true;
+        return !e.done;
+    }
+};
+static Sending textures, sprite_pictures;
+static uint32_t list_number;
+
 static int32_t *ints(LinkFrame *f, const char *name, int count) { return (int32_t *) host_array(f, name, LINK_I32, (uint32_t) count); }
 static float *floats(LinkFrame *f, const char *name, int count) { return (float *) host_array(f, name, LINK_F32, (uint32_t) count); }
 
@@ -101,14 +120,60 @@ static int by_size(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
+// Pieces with a known source come in level coordinates, others as the game's camera sees them. If the camera is known
+// from any piece, all go into level coordinates.
+static struct Space {
+    bool level;                 // positions are level coordinates (y up), else the camera's
+    float back[12], last[12];   // camera to level: x, y, z axis, position; now and one step ago
+    static bool plain(const float *v) {
+        for (int i = 0; i < 16; i++)
+            if (fabsf(v[i] - (i % 5 == 0 ? 1.0f : 0.0f)) > 1e-5f) return false;
+        return true;
+    }
+    static void invert(const float *v, float *o) {
+        const float a = v[0], b = v[4], c = v[8], d = v[1], e = v[5], f = v[9], g = v[2], h = v[6], i = v[10];
+        const float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), k = det != 0 ? 1 / det : 0;
+        const float m[9] = {(e * i - f * h) * k, (f * g - d * i) * k, (d * h - e * g) * k, (c * h - b * i) * k, (a * i - c * g) * k, (b * g - a * h) * k,
+                            (b * f - c * e) * k, (c * d - a * f) * k, (a * e - b * d) * k};
+        memcpy(o, m, sizeof m);
+        for (int r = 0; r < 3; r++) o[9 + r] = -(m[r] * v[12] + m[3 + r] * v[13] + m[6 + r] * v[14]);
+    }
+    static void apply(const float *m, const float *p, float *o) {
+        for (int r = 0; r < 3; r++) o[r] = m[r] * p[0] + m[3 + r] * p[1] + m[6 + r] * p[2] + m[9 + r];
+    }
+    void find(const gfx3d_list *l) {
+        level = false;
+        for (int i = 0; i < l->camera_count && !level; i++)
+            if (l->camera[i].flat && !plain(l->camera[i].view)) {
+                level = true;
+                invert(l->camera[i].view, back);
+                invert(l->camera[i].prev_view, last);
+            }
+    }
+    void place(const gfx3d_list *l, const gfx3d_batch &q, const gfx3d_vertex &v, float *now, float *before) const {
+        if (level && plain(l->camera[q.camera].view)) {
+            apply(back, v.pos, now);
+            apply(last, v.prev_pos, before);
+        } else {
+            memcpy(now, v.pos, 12);
+            memcpy(before, v.prev_pos, 12);
+        }
+    }
+} space;
+
 static void find_depth(const gfx3d_list *l, bool flat) {
     // The player stands at z 256, 768 in front of the game's camera. GAP: larger than a body part, smaller than a layer
-    const float PLAY = -768, GAP = 14, NEAR = 5, REACH = 7, SOFT = 110;
+    const float PLAY = space.level ? 256.0f : -768.0f, GAP = 14, NEAR = 5, REACH = 7, SOFT = 110;
     static float z[1 << 16];
     int n = 0;
     depth.n = 0;
     if (!flat) return;
-    for (int i = 0; i < l->vertex_count && n < 1 << 16; i++) z[n++] = l->vertex[i].pos[2];
+    for (int b = 0; b < l->batch_count; b++)
+        for (int i = 0; i < l->batch[b].vertex_count && n < 1 << 16; i++) {
+            float now[3], before[3];
+            space.place(l, l->batch[b], l->vertex[l->batch[b].first_vertex + i], now, before);
+            z[n++] = now[2];
+        }
     qsort(z, (size_t) n, sizeof(float), by_size);
     for (int i = 0; i < n && depth.n < Depth::MOST;) {
         int e = i + 1;
@@ -122,9 +187,11 @@ static void find_depth(const gfx3d_list *l, bool flat) {
 }
 
 static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
+    space.find(l);
     find_depth(l, !l->camera_count || l->camera[0].flat);
-    // d3_info: frame, new list, batches, first soft batch, 1 = no perspective, vertices
-    if (int32_t *o = ints(f, "d3_info", 6)) {
+    // d3_info: frame, new list, batches, first soft batch, 1 = no perspective, vertices, 1 = level coordinates
+    if (int32_t *o = ints(f, "d3_info", 7)) {
+        o[6] = space.level;
         o[0] = (int32_t) l->frame, o[1] = l->is_new, o[2] = l->batch_count, o[3] = l->first_soft;
         o[4] = l->camera_count ? l->camera[0].flat : 1, o[5] = l->vertex_count;
     }
@@ -149,14 +216,16 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
         uint32_t *nor = (uint32_t *) (place + place_at + (uint32_t) n * 12);
         for (int k = 0; k < n; k++) {
             const gfx3d_vertex &v = l->vertex[q.first_vertex + k];
-            const float move = depth.shift(v.pos[2]);
-            memcpy(pos + k * 3, v.pos, 12);
+            float before[3];
+            space.place(l, q, v, pos + k * 3, before);
+            const float move = depth.shift(pos[k * 3 + 2]);
             pos[k * 3 + 2] += move;
             nor[k] = normal_code(v.normal);
             Look &o = look[look_at / sizeof(Look) + (uint32_t) k];
-            o.color = (v.base & 0xffffff) | (uint32_t) (q.alpha * 255.0f + 0.5f) << 24;
+            // Effects show the colour that the game's light made, solid things get the light of the display
+            o.color = ((q.kind == GFX3D_SOFT ? v.color : v.base) & 0xffffff) | (uint32_t) (q.alpha * 255.0f + 0.5f) << 24;
             o.u = v.uv[0] * tu, o.v = v.uv[1] * tv;
-            o.x = v.prev_pos[0], o.y = v.prev_pos[1], o.z = v.prev_pos[2] + move;
+            o.x = before[0], o.y = before[1], o.z = before[2] + move;
             lit += (v.flags & GFX3D_V_LIT) != 0;
         }
         const int count = n ? q.index_count : 0;
@@ -174,18 +243,19 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     int64_t *key = (int64_t *) host_array(f, "d3_tex", LINK_I64, (uint32_t) l->texture_count * 3);
     int32_t *ti = ints(f, "d3_tex_i", l->texture_count * 5);
     uint32_t bytes = 0;
+    static bool send[256];  // more than the DS can show at once
     for (int i = 0; i < l->texture_count; i++)
-        if (l->texture[i].is_new) bytes += (uint32_t) (l->texture[i].w * l->texture[i].h) * 4;
+        if ((send[i & 255] = textures.wanted(l->texture[i].key, list_number))) bytes += (uint32_t) (l->texture[i].w * l->texture[i].h) * 4;
     uint8_t *px = (uint8_t *) host_array(f, "d3_pixels", LINK_U8, bytes);
     uint32_t at = 0;
     for (int i = 0; key && ti && i < l->texture_count; i++) {
         const gfx3d_texture &t = l->texture[i];
         const int64_t k[3] = {(int64_t) t.key, (int64_t) t.shape, (int64_t) t.palette};
         memcpy(key + i * 3, k, sizeof k);
-        const bool send = t.is_new && px;
-        const int32_t row[5] = {t.w, t.h, t.format, t.alpha, send ? (int32_t) at : -1};
+        const bool now = send[i & 255] && px;
+        const int32_t row[5] = {t.w, t.h, t.format, t.alpha, now ? (int32_t) at : -1};
         memcpy(ti + i * 5, row, sizeof row);
-        if (send) {
+        if (now) {
             memcpy(px + at, t.pixels, (size_t) (t.w * t.h) * 4);
             at += (uint32_t) (t.w * t.h) * 4;
         }
@@ -244,7 +314,6 @@ static double px(wide_fx v) { return v / 4096.0; }
 
 // w_sprite: 24 numbers per sprite, front to back. The last but one: offset of its picture in w_sprite_pixels, -1 = sent
 // before. w_sprite_key: equal = equal pixels
-static uint64_t sent[4096];  // pictures the display already has, by their key
 static void pack_sprites(LinkFrame *f, int count, const WideSprite *q, void (*pixels)(int, uint32_t *, int)) {
     int64_t *key = (int64_t *) host_array(f, "w_sprite_key", LINK_I64, (uint32_t) count);
     int32_t *s = ints(f, "w_sprite", count * 24);
@@ -254,10 +323,7 @@ static void pack_sprites(LinkFrame *f, int count, const WideSprite *q, void (*pi
     for (int i = 0; i < count; i++, q++, s += 24) {
         key[i] = (int64_t) q->picture;
         int32_t at = -1;
-        uint32_t place = (uint32_t) (q->picture * 0x9e3779b97f4a7c15ull >> 52);
-        for (int k = 0; k < 8 && sent[place] && sent[place] != q->picture; k++) place = (place + 1) & 4095;
-        if (sent[place] != q->picture && used + 64 * 64 <= sizeof picture / 4) {
-            sent[place] = q->picture;
+        if (used + 64 * 64 <= sizeof picture / 4 && sprite_pictures.wanted(q->picture, list_number)) {
             pixels(i, picture + used, q->w);
             at = (int32_t) used * 4;
             used += (uint32_t) q->w * q->h;
@@ -366,12 +432,19 @@ static const bool scene_has_layers = state_column_count > 0;  // false in the te
 void host_lists_want(const LinkCommand *c) {
     static int on = -1;
     const int want = (c->want & LINK_LIST_3D) != 0;
-    if (want != on) gfx3d_list_enable(on = want);
+    if (want != on) {
+        gfx3d_list_enable(on = want);
+        memset(&textures, 0, sizeof textures);  // whoever reads the lists from now on may be new
+        memset(&sprite_pictures, 0, sizeof sprite_pictures);
+    }
     wide_wanted = c->want & LINK_LIST_WIDE ? c->wide_width : 0;
 }
 
 void host_lists_pack(LinkFrame *f, uint32_t want) {
     f->array_count = f->blob_used = f->blob_full = 0;
+    // core: 1 = the game has left for its title and the menu takes over; number of these lists
+    ++list_number;
+    if (int32_t *o = ints(f, "core", 2)) o[0] = core_left(), o[1] = (int32_t) list_number;
     if (want & LINK_LIST_WIDE) {
         if (const WideFrame *w = wide_frame()) pack_wide(f, w);
         else if (scene_has_layers) pack_plain_sprites(f);

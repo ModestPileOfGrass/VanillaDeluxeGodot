@@ -6,7 +6,7 @@
 //   snd_out_test devices    lists the sound cards and the periods they offer (asks only, starts nothing)
 //
 // Build (from core): clang++ --target=x86_64-pc-windows-msvc -std=c++17 -O2 hw/snd_out.cpp hw/snd_out_win.cpp
-//                    tests/snd_out_test.cpp -lole32 -lpropsys -o build/snd_out_test.exe
+//                    tests/snd_out_test.cpp -lole32 -o build/snd_out_test.exe
 #include "../hw/snd_out.h"
 #include <math.h>
 #include <stdio.h>
@@ -206,13 +206,14 @@ static int silence(const char *name, double seconds) {
     LARGE_INTEGER rate, t;
     QueryPerformanceFrequency(&rate);
     QueryPerformanceCounter(&t);
-    const double begin = (double) t.QuadPart / rate.QuadPart;
+    double begin = (double) t.QuadPart / rate.QuadPart;
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     double owed = 0, latest = 0;
     SndOutStats s = {}, first = {};
     for (int step = 0; step < seconds * 60; step++) {
         QueryPerformanceCounter(&t);
-        const double wait = begin + step / 60.0 - (double) t.QuadPart / rate.QuadPart;
+        double wait = begin + step / 60.0 - (double) t.QuadPart / rate.QuadPart;
+        if (wait < -3 / 60.0) begin -= wait + 3 / 60.0, wait = -3 / 60.0;  // like the engine: at most 3 steps at once
         if (wait > 0) {
             LARGE_INTEGER due;
             due.QuadPart = (LONGLONG) (-wait * 1e7);

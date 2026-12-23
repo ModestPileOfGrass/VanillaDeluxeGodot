@@ -4,29 +4,29 @@
 	"grass": { "cover": 0 },
 	"after": {
 		"ground": { "round": 2.5 },
-		"colours": { "brick": "#b87a52", "mortar": "#4e3630", "column": "#8e8798", "column_trim": "#a9a4a4", "arch": "#3f4a86" },
+		"colours": { "brick": "#b87a52", "mortar": "#4e3630", "column": "#8e8798", "column_trim": "#a9a4a4", "arch": "#353f78", "column_back": "#4a5294" },
 		"haze": "#1a1d3c", "haze_of": 0,
-		"light": { "sun": "#ffc890", "sun_power": 1.05, "sky": "#8088c8", "sky_power": 0.52, "height": -40, "side": -40, "far_shadows": 0, "blur": 0.05, "glow": 0.6, "shadow_opacity": 0.7 },
+		"light": { "sun": "#ffc890", "sun_power": 1.05, "sky": "#8088c8", "sky_power": 0.42, "height": -40, "side": -40, "far_shadows": 0, "blur": 0.03, "glow": 0.6, "shadow_opacity": 0.7 },
 		"background": [
 			{ "factor": 0.25, "rise": 0.25, "items": [
 				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -700, "w": 2600, "h": 1500, "z": -14 },
-				{ "shape": "window_evening", "x": 64, "y": 424, "every": 128, "every_y": 256, "z": -12 },
+				{ "shape": "window_evening", "x": 64, "y": 421, "every": 128, "every_y": 256, "z": -12 },
 				{ "shape": "arch", "x": 64, "y": 356, "every": 128, "every_y": 256, "z": -9 },
-				{ "shape": "column_castle", "x": 0, "y": 352, "every": 128, "every_y": 256, "z": -6 },
+				{ "shape": "column_small", "x": 0, "y": 352, "every": 128, "every_y": 256, "z": -6 },
 				{ "shape": "glow", "look": "beam", "x": 70, "y": 386, "w": 22, "h": 120, "slant": 50, "wider": 2.0, "every": 128, "every_y": 256, "z": 2 } ] },
 			{ "factor": 0.5, "rise": 0.5, "items": [
-				{ "shape": "column_castle", "x": 88, "y": 306, "every": 128, "every_y": 256, "z": -6 },
-				{ "shape": "torch", "x": 88, "y": 372, "every": 128, "every_y": 256, "z": 4 },
-				{ "shape": "glow", "look": "flame", "x": 88, "y": 352, "w": 13, "h": 21, "every": 128, "every_y": 256, "z": 6 },
-				{ "shape": "glow", "look": "halo", "x": 88, "y": 312, "w": 100, "h": 100, "every": 128, "every_y": 256, "z": 5 },
-				{ "shape": "light", "colour": "warm", "x": 88, "y": 364, "power": 4.0, "range": 70, "every": 128, "every_y": 256, "z": 22 } ] }
+				{ "shape": "column_castle", "x": 88, "y": 304, "every": 128, "every_y": 256, "z": -6 },
+				{ "shape": "torch", "x": 88, "y": 366, "every": 128, "every_y": 256, "z": 15 },
+				{ "shape": "glow", "look": "flame", "x": 88, "y": 346, "w": 13, "h": 21, "every": 128, "every_y": 256, "z": 17 },
+				{ "shape": "glow", "look": "halo", "x": 88, "y": 312, "w": 100, "h": 100, "every": 128, "every_y": 256, "z": 16 },
+				{ "shape": "light", "colour": "warm", "x": 88, "y": 364, "power": 4.0, "range": 70, "every": 128, "every_y": 256, "z": 30 } ] }
 		],
 		"materials": {
 			"brick": { "s_rim": 0.15, "fill": 0.08 }, "gold": { "s_rim": 0.3 },
 			"earth": { "shader": "wall", "kind": 2, "block": [16, 8], "colour": "#8a8a9e", "colour_b": "#7c7c92", "joint_colour": "#2c2c3c", "trim": 10.0, "trim_width": 16.0, "trim_colour": "#d5d2c0", "relief": 0.9, "soft": 1.2, "joint": 0.7, "grain": 0.3, "vary": 0.12, "blotch": 0.18, "rough": 0.75, "gloss": 0.35 },
-			"back_wall": { "kind": 2, "block": [18, 9], "colour": "#2c3468", "colour_b": "#262c5c", "joint_colour": "#0f1228", "relief": 0.8, "haze": 0.10 },
+			"back_wall": { "kind": 2, "block": [18, 9], "colour": "#27306a", "colour_b": "#20285c", "joint_colour": "#0b0e22", "relief": 0.8, "haze": 0.0 },
 			"column": { "haze": 0.06 },
-			"finish": { "shafts": 0.0, "contrast": 1.12, "vignette": 0.30 }
+			"finish": { "shafts": 0.0, "contrast": 1.22, "saturation": 1.12, "vignette": 0.30, "shadows": "#808080" }
 		}
 	}
 }

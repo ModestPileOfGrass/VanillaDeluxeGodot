@@ -19,7 +19,9 @@ namespace gc {
 namespace {
 
 const wchar_t DEVICE_ID[] = L"VID_057E&PID_0337";
-enum { READS = 2, BUFFER = 256 };  // two reads in flight, so the adapter is asked again without a gap
+// Reads in flight, so the adapter is asked again without a gap. Measured on another project with a 1000 Hz adapter: read one
+// report at a time it falls back to 500 per second until it is plugged in again; with 4 reads waiting it stays at 1000.
+enum { READS = 4, BUFFER = 256 };
 
 // Overlapped writes: one at a time. A write that is still running after 50 ms is cancelled.
 bool finish_write(HANDLE file, OVERLAPPED *ov, DWORD *done) {

@@ -20,7 +20,7 @@ var _materials := {}
 func _init() -> void:
 	mesh = ArrayMesh.new()
 	custom_aabb = AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))   # never culled as a whole
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # they have a soft one on the ground, see HdStage
 	_format = Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV \
 		| Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_FORMAT_INDEX \
 		| RenderingServer.ARRAY_FLAG_FORMAT_CURRENT_VERSION

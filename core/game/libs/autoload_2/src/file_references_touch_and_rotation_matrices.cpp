@@ -121,8 +121,8 @@ void FreeToHeapWrapper(Heap *a, void *b) {
     FreeToHeap(a, b);
 }
 
-void GetHeapBlockSizeWrapper(Heap *a) {
-    ((void (*)(void)) GetHeapBlockSize)();
+void GetHeapBlockSizeWrapper(Heap *a, void *b) {
+    GetHeapBlockSize(a, b);
 }
 
 void *ResizeHeapBlockOrNull(Heap *heap, void *block, u32 size) {

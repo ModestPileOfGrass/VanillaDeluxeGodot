@@ -1,12 +1,13 @@
-// Low delay modes of the graphics drivers, for Direct3D 12. One frame loop for all of them:
+// Low delay modes of the graphics drivers, for Direct3D 12 and Vulkan. One frame loop for all of them:
 //
 //     low_delay_wait()             at the end of a drawn frame, directly before the devices are read
 //     low_delay_mark(LD_...)       at the places named below, always, also when the mode is off
 //
-//   nvidia   Reflex Low Latency through NVAPI, the driver's own public interface. The same driver functions that
-//            Streamline's sl.reflex calls, so nothing of NVIDIA has to be shipped. GeForce 900 and newer.
-//   amd      Anti-Lag 2 (amd/ffx_antilag2_dx12.h, MIT). Radeon RX 5000 and newer.
-//   intel    Xe Low Latency (libxell.dll beside the program, see fetch.py). Intel Arc.
+//   nvidia   Reflex Low Latency through the driver's own public interfaces: NVAPI (Direct3D 12) or VK_NV_low_latency2
+//            (Vulkan, needs the layer of vk_hook.h). The same functions that Streamline's sl.reflex calls, so nothing of
+//            NVIDIA has to be shipped. GeForce 900 and newer.
+//   amd      Anti-Lag 2 (amd/ffx_antilag2_dx12.h, MIT). Direct3D 12, Radeon RX 5000 and newer.
+//   intel    Xe Low Latency (libxell.dll beside the program). Direct3D 12, Intel Arc.
 //   generic  every other card: waits until the card has finished the last picture, so none is ever queued.
 //
 // Only one thing may pace the frames. While a mode other than LD_OFF is set, the engine's own frame limit must be off
@@ -26,6 +27,8 @@ enum LowDelayMark {      // the numbers are NVIDIA's and Intel's
 
 // Opens the best backend for this card. generic: 1 = do not ask the driver (for comparing). Returns the backend.
 LowDelayBackend low_delay_open(ID3D12Device *device, ID3D12CommandQueue *queue, bool generic);
+// The same for Vulkan: VkDevice and the engine's main VkQueue.
+LowDelayBackend low_delay_open_vulkan(uint64_t device, uint64_t queue, bool generic);
 void low_delay_close(void);
 const char *low_delay_why(void);        // plain English: why the driver's own mode is not there, "" = it is
 

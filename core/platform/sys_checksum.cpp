@@ -17,6 +17,8 @@
 
 extern "C" int snprintf(char *out, __SIZE_TYPE__ size, const char *format, ...);
 
+enum { KIND_ROUND_BANNER = 18 };  // PROCESS_KIND_ROUND_BANNER
+
 // Every value goes through here, in the same order for the number and for the text.
 struct Values {
     u32 mHash;
@@ -78,7 +80,8 @@ static u32 all_values(Values *v) {
         const StateObject *o = &objects[i];
         put(v, "id", o->id);
         put(v, "kind", o->kind);
-        put(v, "param", o->param);
+        // The banner at the start of a round has the character of the shown view in its param: another one on each PC.
+        if (o->kind != KIND_ROUND_BANNER) put(v, "param", o->param);
         put(v, "life", o->lifecycle);
         if (o->category == 2) {  // things in the level. The others have no place or speed, there may be addresses there
             put(v, "x", o->x);

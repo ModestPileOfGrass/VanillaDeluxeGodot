@@ -12,7 +12,7 @@
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 2,         // change it with every change of this file
+    LINK_VERSION = 3,         // change it with every change of this file
     LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
@@ -38,6 +38,7 @@ enum : uint32_t {
     LINK_QUERY,     // arg[0] = LINK_ASK_*, the answer is in `reply`
     LINK_QUIT,
     LINK_RUN,       // the game runs on its own clock, see link_show.h. arg[0]: 0 = off, 1 = run, 2 = hold. arg[1]: AheadConfig.show
+    LINK_START,     // arg: save file 0..2, character 0..1, 0 = continue 1 = new: starts on the world map (core_start)
 };
 enum : uint32_t {
     LINK_ASK_TILES,          // arg 1..4: first column, first row, columns, rows (wide_tiles)
@@ -108,6 +109,7 @@ typedef struct LinkMemory {
     volatile uint32_t core_sleeps;
     int32_t result;
     volatile uint32_t newest;                  // slot of the newest finished step
+    volatile uint32_t lists_seen;              // number of the newest lists the display has read ("core" array, second value)
     volatile uint32_t reading;                 // slot the display is reading, LINK_SLOTS = none
     uint32_t writing;                          // LINK_RUN: the core's own note
     int64_t time_seen, time_answered;          // of the last command, by the core's clock

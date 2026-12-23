@@ -10,6 +10,9 @@
 //   --plain          no saves and no extra steps
 //   --write-hashes, --same-as   numbers for all memory pages and stacks every 16 pictures. Write them with --plain, then
 //                    compare a run that goes ahead: both games must be equal in memory, too
+//   --again N        runs 1..N steps twice from the same save and compares everything at the end
+//   --poison         puts random bytes below the stack pointers of all threads before every step: the game must not notice.
+//                    So bytes in the gaps of stack frames that differ after going back are leftovers without a meaning
 //   --exchange EVERY turns the game into bytes, plays something else and takes the bytes back
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -17,10 +20,11 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include "host_fiber.h"
 #include "platform.h"
 #include "state.h"
 
-static int sAhead = 2, sDeep = 10, sVerify = 1, sPlain, sExchange;
+static int sAhead = 2, sDeep = 10, sVerify = 1, sPlain, sExchange, sAgain, sPoison;
 static FILE *sWriteHashes, *sReadHashes;
 static unsigned sRandom = 12345;
 static unsigned random_number(unsigned n) {
@@ -51,6 +55,7 @@ static Times tSave, tLoad, tStep, tPreview, tChanged, tWarm, tSum, tExport, tImp
 static int sOfficial, sPreviews, sLoads, sBad, sVerified;
 static uint32_t sFaults;
 static volatile uint32_t sSum;
+static int sLeftovers, sLeftoverBytes;
 static int sCompared, sDifferent;
 
 static void check(const void *before, const char *what) {
@@ -137,18 +142,55 @@ static void exchange(void) {
     if (state_import(bytes.data(), size) != 1) printf("damaged bytes were taken\n"), sBad++;
 }
 
+// Runs N steps twice from the same save with the same buttons: everything must be equal at the end, stacks too
+static void twice(uint32_t pad, int x, int y) {
+    if (!sAgain) return;
+    const uint32_t here = state_save();
+    uint32_t pads[32];
+    const int n = 1 + (int) random_number((unsigned) sAgain);
+    for (int i = 0; i < n; i++) pads[i] = random_number(3) ? pad : random_number(0x1000) & ~4u;
+    for (int i = 0; i < n; i++) hw_step(pads[i], x, y);
+    void *first = state_copy();
+    state_load(here);
+    ahead(pad, x, y, (int) random_number(4), false, here);  // leaves other leftovers on the stacks
+    state_load(here);
+    for (int i = 0; i < n; i++) hw_step(pads[i], x, y);
+    check(first, "the same steps again");
+    // Bytes in the frames of the stacks that differ: are they leftovers, or does the game use them? Play on with both.
+    int leftovers = 0;
+    state_stack_leftovers(first, &leftovers, 0);
+    if (leftovers) {
+        sLeftovers++, sLeftoverBytes += leftovers;
+        const uint32_t there = state_save();
+        uint32_t more[40];
+        for (uint32_t &p : more) p = random_number(3) ? pad : random_number(0x1000) & ~4u;
+        for (uint32_t p : more) hw_step(p, x, y);
+        void *plain = state_copy();
+        state_load(there);
+        state_stack_leftovers(first, &leftovers, 1);
+        for (uint32_t p : more) hw_step(p, x, y);
+        check(plain, "exchanging the leftovers on the stacks");
+        state_copy_free(plain);
+    }
+    state_copy_free(first);
+    state_load(here);
+}
+
 static void test_step(uint32_t pad, int x, int y) {
     if (!state_is_open()) state_open(12);
+    if (sPoison) host_fibers_poison(hw_frame + 1);
     if (sPlain) {
         const double t = ms_now();
         hw_step(pad, x, y);
         tStep.add((ms_now() - t) * 1000);
         sOfficial++;
         drain();
+        sSum += state_checksum();  // it has a buffer in the memory that is compared
         hashes();
         return;
     }
     exchange();
+    twice(pad, x, y);
     const uint32_t here = state_save();
     StateStats s;
     state_get_stats(&s);
@@ -200,6 +242,7 @@ static void report(void) {
     tImport.print("from bytes", "us");
     tBytes.print("size", "KB");
     printf("memory after going back: %d checks, %d bad\n", sVerified, sBad);
+    if (sLeftovers) printf("leftovers on the stacks: %d times, %d bytes, exchanged and played on\n", sLeftovers, sLeftoverBytes);
     if (sReadHashes) printf("memory compared with a game that never went ahead: %d times, %d different\n", sCompared, sDifferent);
 }
 
@@ -227,6 +270,8 @@ int main(int argc, char **argv) {
         else if (a == "--verify") sVerify = number();
         else if (a == "--plain") sPlain = 1;
         else if (a == "--exchange") sExchange = number();
+        else if (a == "--poison") sPoison = 1;
+        else if (a == "--again") sAgain = std::min(number(), 14);
         else if (a == "--write-hashes" && i + 1 < argc) sWriteHashes = fopen(argv[++i], "wb");
         else if (a == "--same-as" && i + 1 < argc) sReadHashes = fopen(argv[++i], "rb");
         else rest.push_back(argv[i]);

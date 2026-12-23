@@ -5,18 +5,26 @@
 #include "registers.h"
 #include "wireless_system_commands.h"
 #include "autoload_3/course_and_remembered_game_state.h"
+#include "autoload_3/root_list_and_random_state.h"
 #include "autoload_3/sleep_and_startup_state.h"
 #include "main/common.h"
 #include "main/connection_callback_queue.h"
 #include "main/display_and_geometry_init.h"
 #include "main/remembered_game_state.h"
 #include "autoload_2/object_lists.h"
+#include "main/halt_screen_and_irq_wait.h"
 #include "main/save_blocks.h"
 #include "main/screen_transition_process.h"
 #include "main/sound_requests.h"
 #include "main/wireless_connection_stages.h"
+#include "ov000/camera_process.h"
+#include "ov000/tile_contact_find.h"
+#include "main/file_slot.h"
 
-enum { KIND_TITLE = 4, KIND_MAP = 9, KIND_SAVE_MESSAGE = 11, RESET_TO_TITLE = 0x100 };
+enum { KIND_TITLE = 4, KIND_MAP = 9, KIND_SAVE_MESSAGE = 11 };
+// The values the game itself leaves for main() when it resets: go to the title at once, without the logo screens, and the
+// second program on the card, the minigames.
+enum { RESET_TO_TITLE = 0x100, RESET_TO_MINIGAMES = 0x10101 };
 
 static BOOL sActive;   // this game was started by core_start
 static BOOL sPending;  // the first scene is still to come
@@ -27,22 +35,41 @@ extern "C" {
 
 void (*core_title_hook)(void);
 
-int core_start(int file, int character, int mode) {
-    if (file < 0 || file > 2 || character < 0 || character > 1 || mode < 0 || mode > 1) return 1;
+static int start(u32 value) {
     if (hw_rom == NULL) return 2;
     if (hw_frame != 0 || !game_is_booted()) {
         hw_shutdown();
         int error = hw_boot(hw_rom, hw_rom_size);
         if (error != 0) return 0x100 + error;
     }
-    // The original has this start value for a restart that goes to the title at once, without the logo screens.
-    SYSTEM_WORK_PTR->mUnk_020 = RESET_TO_TITLE;
-    sActive = sPending = TRUE;
+    SYSTEM_WORK_PTR->mUnk_020 = value;
+    sActive = TRUE;
+    sPending = value == RESET_TO_TITLE;
     sLeft = FALSE;
+    return 0;
+}
+
+int core_start(int file, int character, int mode) {
+    if (file < 0 || file > 2 || character < 0 || character > 1 || mode < 0 || mode > 1) return 1;
+    int error = start(RESET_TO_TITLE);
     sFile = file;
     sCharacter = character;
     sNew = mode == CORE_START_NEW;
-    return 0;
+    return error;
+}
+
+int core_start_minigames(void) { return start(RESET_TO_MINIGAMES); }
+
+static void leave(void) {
+    if (sLeft) return;
+    sLeft = TRUE;
+    if (core_title_hook != NULL) core_title_hook();
+}
+
+int start_takes_reset(void) {
+    if (!sActive || (SYSTEM_WORK_PTR->mUnk_020 & 0xf) != 0) return FALSE;  // the last digit is main()'s choice of program
+    leave();
+    return TRUE;
 }
 
 int core_left(void) { return sLeft; }
@@ -86,13 +113,12 @@ BOOL start_may_create_scene(void) {
         gIsEndFadeBitsActionEnabled = 1;
     }
     if (!sPending) {
-        if (!sLeft) {
-            sLeft = TRUE;
-            if (core_title_hook != NULL) core_title_hook();
-        }
+        leave();
         return FALSE;
     }
     sPending = FALSE;
+    SYSTEM_WORK_PTR->mUnk_020 = 0;
+    SetStartupScreenValue(0);
     u32 message = check_save();
     if (message != 0) {  // the game's own message scene repairs the file and then leaves for the title
         gIsEndFadeBitsActionEnabled = 0;
@@ -108,6 +134,17 @@ BOOL start_may_create_scene(void) {
     gIsEndFadeBitsActionEnabled = 1;
     RegisterMessageScreenCallbacks();
     ShutDownConnection();
+    // The random numbers come from the turns since the title. Here there were none, so every start would be the same.
+    if (!hw_fixed_clock) {
+        int clock[7];
+        host_clock(clock);
+        gByteExchangeSeed = (clock[5] * 60 + clock[6]) * 13;
+        gParticleRandomState = gByteExchangeSeed * 0x10dcd + 1;
+    }
+    gZoom[0] = 0x1000;
+    gViewLeft[0] = gViewTop[0] = 0;
+    gViewWidth[0] = 0x100000;
+    gViewHeight[0] = 0xc0000;
     // What its file menu does with the chosen file
     if (sNew) TryResetAndWriteSlotSaveBlock(sFile, &gSaveCache);
     gCharacterIndex = sCharacter;

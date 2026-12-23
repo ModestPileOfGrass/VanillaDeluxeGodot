@@ -32,6 +32,7 @@ struct Service::Impl {
     bool motor_changed = false;
     State state = OFF;
     int rate = 0;
+    void (*volatile listener)(const Pad pads[4]) = nullptr;
 
     static DWORD WINAPI entry(void *self) {
         ((Impl *) self)->run();
@@ -47,6 +48,11 @@ struct Service::Impl {
             memset(pads, 0, sizeof pads);
             for (Neutral &n : neutral) n.forget();
         }
+    }
+
+    void tell_nobody() {  // the listener must not keep a button that was down when the reports ended
+        const Pad none[4] = {};
+        if (listener) listener(none);
     }
 
     void run() {
@@ -69,6 +75,7 @@ struct Service::Impl {
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL);
             delete link;
             set_state(enabled ? SEARCHING : OFF);
+            tell_nobody();
             if (enabled && !stop) WaitForSingleObject(wake, 200);  // unplugged: give Windows a moment
         }
         set_state(OFF);
@@ -115,12 +122,16 @@ struct Service::Impl {
                     lost = true;
                     break;
                 }
-                Lock l(&lock);
-                if (decode(buf, n, neutral, pads)) {
+                Pad now[4];
+                {
+                    Lock l(&lock);
+                    if (!decode(buf, n, neutral, pads)) continue;
                     have = true;
                     last_report = GetTickCount();
                     count++;
+                    memcpy(now, pads, sizeof now);
                 }
+                if (listener) listener(now);
             }
             if (lost) break;
 
@@ -132,8 +143,13 @@ struct Service::Impl {
                 window = now;
             }
             if (now - last_report > STALE_AFTER_MS) {
-                Lock l(&lock);
-                have = false;
+                bool was;
+                {
+                    Lock l(&lock);
+                    was = have;
+                    have = false;
+                }
+                if (was) tell_nobody();
             }
             if (now - last_report > SILENT_AFTER_MS && now - last_start > SILENT_AFTER_MS) {
                 link->restart();
@@ -196,11 +212,17 @@ void Service::recalibrate(int port) {
 }
 
 void Service::inject(const uint8_t *report, int size) {
-    Lock l(&impl_->lock);
-    if (decode(report, size, impl_->neutral, impl_->pads)) {
+    Pad now[4];
+    {
+        Lock l(&impl_->lock);
+        if (!decode(report, size, impl_->neutral, impl_->pads)) return;
         impl_->have = true;
         impl_->state = CONNECTED;
+        memcpy(now, impl_->pads, sizeof now);
     }
+    if (impl_->listener) impl_->listener(now);
 }
+
+void Service::set_listener(void (*fn)(const Pad pads[4])) { impl_->listener = fn; }
 
 }  // namespace gc

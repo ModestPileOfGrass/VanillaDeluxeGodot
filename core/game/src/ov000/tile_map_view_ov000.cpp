@@ -2996,10 +2996,12 @@ void TileMapView::CycleTwoBgPalettes() {
         if (mFirstPaletteIndex >= 8) {
             mFirstPaletteIndex = 0;
         }
-        DC_FlushRange(gFirstPaletteTable + (mFirstPaletteIndex << 5), 16);
-        GX_BeginLoadBGExtPltt();
-        GX_LoadBGExtPltt(gFirstPaletteTable + (mFirstPaletteIndex << 5), 0x74a0, 16);
-        GX_EndLoadBGExtPltt();
+        if (gFirstPaletteTable != NULL) {  // PORT: the end of the level frees the table first; the DS reads its fast memory at 0 then
+            DC_FlushRange(gFirstPaletteTable + (mFirstPaletteIndex << 5), 16);
+            GX_BeginLoadBGExtPltt();
+            GX_LoadBGExtPltt(gFirstPaletteTable + (mFirstPaletteIndex << 5), 0x74a0, 16);
+            GX_EndLoadBGExtPltt();
+        }
     }
     mSecondPaletteFrames++;
     if (mSecondPaletteFrames < 8) {
@@ -3009,6 +3011,9 @@ void TileMapView::CycleTwoBgPalettes() {
     mSecondPaletteIndex++;
     if (mSecondPaletteIndex >= 8) {
         mSecondPaletteIndex = 0;
+    }
+    if (gSecondPaletteTable == NULL) {  // PORT: as above
+        return;
     }
     DC_FlushRange(gSecondPaletteTable + (mSecondPaletteIndex << 5), 16);
     GX_BeginLoadBGExtPltt();
@@ -3036,10 +3041,12 @@ void TileMapView::CycleFourBgPalettes() {
             }
             mPaletteCycles[i].mStepIndex = stepIndex;
             tableOffset = gPaletteCycleStepOffsets[stepIndex] + (i << 2) << 4;
-            DC_FlushRange(gPaletteCycleTable + tableOffset, 16);
-            GX_BeginLoadBGExtPltt();
-            GX_LoadBGExtPltt(gPaletteCycleTable + tableOffset, (i << 5) + 0x4600, 16);
-            GX_EndLoadBGExtPltt();
+            if (gPaletteCycleTable != NULL) {  // PORT: as above
+                DC_FlushRange(gPaletteCycleTable + tableOffset, 16);
+                GX_BeginLoadBGExtPltt();
+                GX_LoadBGExtPltt(gPaletteCycleTable + tableOffset, (i << 5) + 0x4600, 16);
+                GX_EndLoadBGExtPltt();
+            }
         }
         mPaletteCycles[i].mTimer = nextTimerValue;
     }

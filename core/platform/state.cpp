@@ -738,6 +738,13 @@ int state_import(const void *in, size_t size) {
     return 0;
 }
 
+int state_restart(void) {
+    if (!core_wants_restart()) return 0;
+    state_drop_after(0);
+    core_restart();
+    return 1;
+}
+
 void state_get_stats(StateStats *out) {
     *out = sStats;
     out->pages = sPages;
@@ -781,21 +788,16 @@ int state_compare(const void *copy, char *text, int size) {
             }
         }
     }
-    const uint8_t *was = c + (size_t) sPages * PAGE;
-    const size_t stacks = host_fibers_size();
-    uint8_t *now = (uint8_t *) need(malloc(stacks));
-    host_fibers_save(now);
-    uint32_t a, b;
-    memcpy(&a, now, 4);
-    memcpy(&b, was, 4);
-    int different = a != b;
-    if (!different)
-        for (size_t i = 0; i < stacks; i++) different += now[i] != was[i];
-    bytes += different;
-    if (different && at < size)
-        snprintf(text + at, (size_t) (size - at), "%sstacks of the threads (%d bytes, %u and %u threads)", at ? "; " : "", different, a, b);
-    free(now);
+    int leftovers;
+    if (host_fibers_compare(c + (size_t) sPages * PAGE, &leftovers, 0)) {
+        bytes++;
+        if (at < size) at += snprintf(text + at, (size_t) (size - at), "%sother threads or stack pointers", at ? "; " : "");
+    }
     return bytes;
+}
+
+void state_stack_leftovers(const void *copy, int *bytes, int change) {
+    host_fibers_compare((const uint8_t *) copy + (size_t) sPages * PAGE, bytes, change);
 }
 
 int state_page_hashes(uint32_t *out, int max) {
@@ -808,12 +810,7 @@ int state_page_hashes(uint32_t *out, int max) {
         out[i] = (uint32_t) (h >> 32) ^ (uint32_t) h;
     }
     if (sPages < max) {
-        const size_t size = host_fibers_size();
-        uint8_t *stacks = (uint8_t *) need(malloc(size));
-        host_fibers_save(stacks);
-        const uint64_t h = mix(0, stacks, size);
-        out[sPages] = (uint32_t) (h >> 32) ^ (uint32_t) h;
-        free(stacks);
+        out[sPages] = host_fibers_sum();
     }
     return sPages + 1;
 }

@@ -302,6 +302,11 @@ void *G2S_GetBG3CharPtr(void) {
     return 0;
 }
 
+#ifdef __cplusplus
+extern "C"
+#endif
+void vram_banks_changed(void);  // PORT: core/platform/sys_vram.cpp
+
 void GX_VRAMCNT_SetLCDC_(u32 lcdc) {
     if (lcdc & VRAM_BANK_BIT_A) {
         reg_GX_VRAMCNT_A = 0x80;
@@ -330,4 +335,5 @@ void GX_VRAMCNT_SetLCDC_(u32 lcdc) {
     if (lcdc & VRAM_BANK_BIT_I) {
         reg_GX_VRAMCNT_I = 0x80;
     }
+    vram_banks_changed();  // PORT
 }

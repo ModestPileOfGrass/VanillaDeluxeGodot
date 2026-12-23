@@ -9,6 +9,8 @@
 #include <string.h>
 #include "amd/ffx_antilag2_dx12.h"
 #include "low_delay.h"
+#include "low_delay_vk.h"
+#include "vk_hook.h"
 
 namespace {
 
@@ -124,6 +126,7 @@ struct {
     int64_t next;              // when the next frame may start (own limiter)
     AMD::AntiLag2DX12::Context amd;
     void *xell;
+    bool vulkan;
     char why[160];
 } s;
 
@@ -131,7 +134,8 @@ struct {
 // A thread notes when the card reaches a mark placed behind the picture's work.
 enum { RING = 64, KEEP = 4096 };
 struct {
-    ID3D12Fence *fence;
+    ID3D12Fence *fence;    // Direct3D 12
+    bool vulkan;           // or the fences of low_delay_vk.h
     HANDLE event, thread;
     volatile LONG64 written;
     volatile bool stop;
@@ -173,6 +177,7 @@ void limit_own() {
 
 // Waits until the card has done everything it was given so far.
 void wait_for_card() {
+    if (s.vulkan) return vk_wait_for_card();
     if (!s.fence || !s.queue) return;
     if (FAILED(s.queue->Signal(s.fence, ++s.fence_value))) return;
     if (s.fence->GetCompletedValue() >= s.fence_value) return;
@@ -292,11 +297,18 @@ void learn(double from, double done, bool late) {
 DWORD WINAPI watch(void *) {
     uint64_t seen = 0;
     while (!m.stop) {
-        m.fence->SetEventOnCompletion(seen + 1, m.event);
-        if (WaitForSingleObject(m.event, 200) != WAIT_OBJECT_0) continue;
+        uint64_t reached;
+        if (m.vulkan) {
+            if (seen >= (uint64_t) m.written) { WaitForSingleObject(m.event, 200); continue; }
+            if (!vk_marks_wait(seen + 1)) continue;
+            reached = seen + 1;
+        } else {
+            m.fence->SetEventOnCompletion(seen + 1, m.event);
+            if (WaitForSingleObject(m.event, 200) != WAIT_OBJECT_0) continue;
+            reached = m.fence->GetCompletedValue();
+            if (reached == UINT64_MAX) return 0;  // the device is gone
+        }
         const int64_t t = now();
-        const uint64_t reached = m.fence->GetCompletedValue();
-        if (reached == UINT64_MAX) return 0;  // the device is gone
         EnterCriticalSection(&m.lock);
         for (uint64_t i = seen + 1; i <= reached; i++) {
             const int64_t from = m.input[i % RING];
@@ -324,6 +336,7 @@ void watch_end() {
         CloseHandle(m.thread);
     }
     if (m.fence) m.fence->Release();
+    if (m.vulkan) vk_marks_end();
     if (m.event) CloseHandle(m.event);
     if (m.lock_ready) DeleteCriticalSection(&m.lock);
     memset((void *) &m, 0, sizeof m);
@@ -340,9 +353,16 @@ double median(double *v, int n) {
 
 const char *low_delay_why(void) { return s.why; }
 
+static void watch_begin(void) {
+    InitializeCriticalSection(&m.lock), m.lock_ready = true;
+    m.thread = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr);
+    if (m.thread) SetThreadPriority(m.thread, THREAD_PRIORITY_HIGHEST);
+}
+
 void low_delay_close(void) {
     watch_end();
     blanks_end();
+    if (s.vulkan) vk_close();
     if (s.backend == LD_NVIDIA && s.device) {
         NvSleepMode m = {};
         m.version = nv_version<NvSleepMode>(1);
@@ -369,9 +389,7 @@ LowDelayBackend low_delay_open(ID3D12Device *device, ID3D12CommandQueue *queue, 
     if (queue) device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&s.fence));
     m.event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (queue && SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m.fence)))) {
-        InitializeCriticalSection(&m.lock), m.lock_ready = true;
-        m.thread = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr);
-        if (m.thread) SetThreadPriority(m.thread, THREAD_PRIORITY_HIGHEST);
+        watch_begin();
     }
     if (!generic) {
         if (nv_load()) {
@@ -390,8 +408,26 @@ LowDelayBackend low_delay_open(ID3D12Device *device, ID3D12CommandQueue *queue, 
     return s.backend;
 }
 
+LowDelayBackend low_delay_open_vulkan(uint64_t device, uint64_t queue, bool generic) {
+    low_delay_close();
+    if (!device || !queue || !vk_open(device, queue)) return snprintf(s.why, sizeof s.why, "Needs the Vulkan or Direct3D 12 renderer."), LD_NONE;
+    s.vulkan = true;
+    s.timer = CreateWaitableTimerExW(nullptr, nullptr, 2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+    if (!s.timer) s.timer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+    m.event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (vk_marks_begin()) m.vulkan = true, watch_begin();
+    s.backend = LD_GENERIC;
+    if (!generic) {
+        if (vk_reflex_open()) s.backend = LD_NVIDIA;
+        else snprintf(s.why, sizeof s.why, "%s", vk_hook_ready() ? "This graphics driver has no low delay mode for Vulkan." : vk_hook_why());
+    }
+    low_delay_set(LD_OFF, 0);
+    return s.backend;
+}
+
 bool low_delay_set(LowDelayMode mode, uint32_t interval) {
     s.mode = mode, s.interval = interval, s.next = 0;
+    if (s.backend == LD_NVIDIA && s.vulkan) return vk_reflex_set(mode != LD_OFF, mode == LD_BOOST, interval);
     if (s.backend == LD_NVIDIA) {
         NvSleepMode m = {};
         m.version = nv_version<NvSleepMode>(1);
@@ -411,6 +447,7 @@ bool low_delay_sync(bool on, void *window) {
     if (!b.thread && !blanks_begin((HWND) window)) return blanks_end(), false;
     b.on = on, b.target = 0;
     if (!on) return low_delay_set(s.mode, s.interval);
+    if (s.backend == LD_NVIDIA && s.vulkan) return vk_reflex_set(s.mode == LD_BOOST, s.mode == LD_BOOST, 0);
     if (s.backend == LD_NVIDIA) {  // boost stays possible, the driver's sleep and limit do not
         NvSleepMode q = {};
         q.version = nv_version<NvSleepMode>(1), q.boost = s.mode == LD_BOOST, q.low_latency = s.mode == LD_BOOST;
@@ -422,9 +459,9 @@ bool low_delay_sync(bool on, void *window) {
 int64_t low_delay_wait(void) {
     const int64_t from = now();
     if (b.on && wait_for_refresh()) {
-        if (s.backend == LD_NVIDIA) nv.sleep(s.device);  // returns at once, the driver wants to see the call
+        if (s.backend == LD_NVIDIA) s.vulkan ? vk_reflex_sleep() : (void) nv.sleep(s.device);  // returns at once, the driver wants to see the call
     } else switch (s.backend) {
-        case LD_NVIDIA: nv.sleep(s.device); break;  // also when off, as NVIDIA asks. The limit is in the driver
+        case LD_NVIDIA: s.vulkan ? vk_reflex_sleep() : (void) nv.sleep(s.device); break;  // also when off, as NVIDIA asks. The limit is in the driver
         case LD_AMD: AMD::AntiLag2DX12::Update(&s.amd, s.mode != LD_OFF, s.interval ? (1000000 + s.interval / 2) / s.interval : 0); break;
         case LD_INTEL: xe.sleep(s.xell, (uint32_t) s.frame + 1); break;
         case LD_GENERIC:
@@ -441,6 +478,7 @@ int64_t low_delay_wait(void) {
 
 void low_delay_mark(LowDelayMark mark) {
     if (!s.frame) return;
+    if (s.backend == LD_NVIDIA && s.vulkan) return vk_reflex_mark(s.frame, mark);
     if (s.backend == LD_NVIDIA) {
         NvMarker m = {};
         m.version = nv_version<NvMarker>(1), m.frame = s.frame, m.type = mark;
@@ -455,7 +493,9 @@ void low_delay_shown(void) {
     m.input[(m.written + 1) % RING] = m.pending;  // 0: no input was read for this picture
     m.wanted[(m.written + 1) % RING] = b.on ? b.target : 0;
     m.pending = 0;
-    s.queue->Signal(m.fence, (uint64_t) InterlockedIncrement64(&m.written));
+    if (m.vulkan) {
+        if (vk_marks_put((uint64_t) m.written + 1)) InterlockedIncrement64(&m.written), SetEvent(m.event);
+    } else s.queue->Signal(m.fence, (uint64_t) InterlockedIncrement64(&m.written));
 }
 
 void low_delay_times(LowDelayTimes *out, bool restart) {
@@ -479,6 +519,7 @@ void low_delay_report(LowDelayReport *out) {
     memset(out, 0, sizeof *out);
     out->active = s.mode != LD_OFF && s.backend != LD_NONE;
     if (s.backend != LD_NVIDIA) return;
+    if (s.vulkan) return vk_reflex_report(out);
     NvSleepStatus t = {};
     t.version = nv_version<NvSleepStatus>(1);
     if (nv.status(s.device, &t) == 0) {

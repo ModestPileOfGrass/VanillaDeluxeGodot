@@ -44,11 +44,16 @@ void hw_rom_read(uint32_t offset, void *dst, uint32_t size);
 extern const uint8_t *hw_rom;
 extern uint32_t hw_rom_size;
 
+// ---------------------------------------------------------------- sys_vram.cpp
+void vram_banks_changed(void);       // the game wrote the bank registers: moves the contents of the banks
+void vram_reset(void);
+
 // ---------------------------------------------------------------- sys_services.cpp: the second CPU
 void services_reset(void);
 void services_frame(uint32_t pad_bits, int touch_x, int touch_y);
 extern uint8_t hw_save[0x2000];      // the 8 KB save chip
 extern int hw_save_writes;           // counts writes
+extern int hw_save_ready;            // 1 = the host has filled the chip, 0 = still the program's zeros
 extern int hw_fixed_clock;           // 1 = the clock starts at a fixed date and follows hw_frame (tests)
 
 // ---------------------------------------------------------------- sys_overlay.cpp
@@ -71,6 +76,12 @@ void gfx3d_shutdown(void);           // see gfx3d.h
 void draw3d_connect(void);           // sys_draw3d.cpp: names for the 3D draw list
 extern int hw_line;                  // current scanline, 0..262
 uint64_t hw_ticks(void);             // SDK ticks since boot (64 bus cycles each)
+void game_restart(void);             // game side: asks for a restart of the console. Does not return
+// The original restarts the console on its way to the minigames and back. The game then waits until this is done between
+// two steps. hw_step() does it by itself while no saved states exist (state.h); the owner of saved states asks after each
+// final step, closes them, calls core_restart() and opens them again.
+int core_wants_restart(void);
+void core_restart(void);
 
 // ---------------------------------------------------------------- sys_state.cpp
 extern int hw_level_override[4];     // group (world), level, area, power given to every level start; -1 = the game's own
@@ -113,12 +124,14 @@ uint32_t state_ds_address(uint32_t pc);  // PC address of game memory or hardwar
 // Damaged save memory: the game shows its own message, repairs it and then leaves for the title.
 enum { CORE_START_CONTINUE = 0, CORE_START_NEW = 1 };
 int core_start(int file, int character, int mode);
-// 1 when a game started this way has left for the title (quit on the map, game over, end of the credits, or the buttons
-// L + R + START + SELECT). Both screens are black and the game waits: show the menu, stop calling hw_step(). core_start()
+int core_start_minigames(void);        // the same for the minigames
+// 1 when a game started this way has left for the title (quit on the map or in the minigames, game over, end of the
+// credits, or the buttons L + R + START + SELECT). Both screens are black and the game waits: show the menu, stop calling hw_step(). core_start()
 // begins the next game. hw_state_json() has it as "left".
 int core_left(void);
 extern void (*core_title_hook)(void);  // called once when that happens, from the game's stack: only take a note
 void start_reset(void);
+int start_takes_reset(void);           // game side: a reset that would lead to the title
 int game_is_booted(void);              // sys_boot.cpp
 
 // ---------------------------------------------------------------- for the host, optional exports

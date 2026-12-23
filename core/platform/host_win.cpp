@@ -149,7 +149,18 @@ static LONG CALLBACK crash_filter(EXCEPTION_POINTERS *e) {
 }
 
 // Test programs only. The engine has its own crash handling.
-extern "C" void host_install_crash_reports(void) { SetUnhandledExceptionFilter(crash_filter); }
+// The stacks of the game's threads have no Windows frame at their end, so Windows would end the program without calling
+// the filter. The game itself never handles exceptions: every one that is left on such a stack is a crash.
+static LONG CALLBACK game_crash(EXCEPTION_POINTERS *e) {
+    static bool busy;
+    if (!host_fiber_current() || busy || (e->ExceptionRecord->ExceptionCode & 0xc0000000) != 0xc0000000) return EXCEPTION_CONTINUE_SEARCH;
+    busy = true;
+    return crash_filter(e);
+}
+extern "C" void host_install_crash_reports(void) {
+    SetUnhandledExceptionFilter(crash_filter);
+    AddVectoredExceptionHandler(0, game_crash);
+}
 
 void (*hw_panic_hook)(const char *text);
 

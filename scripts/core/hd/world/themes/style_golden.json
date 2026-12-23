@@ -10,13 +10,13 @@
 	},
 	"plants": { "materials": { "leaf": { "light": "#c4cc4c", "mid": "#4c8a30", "dark": "#173c26" } } },
 	"blocks": {
-		"colours": { "pipe": "#27a044", "gold": "#ffb524", "gold_dark": "#b8701a", "coin": "#ffb20c", "coin_mark": "#ffd848", "brick": "#c4603a", "mortar": "#5e3a34" },
+		"colours": { "pipe": "#27a044", "gold": "#ffb524", "gold_dark": "#b8701a", "coin": "#ffb20c", "coin_mark": "#ffd848", "brick": "#c4603a", "used": "#8a4a2c", "used_dark": "#5c2e1e", "mortar": "#5e3a34" },
 		"materials": {
 			"gold": { "fill": 0.12, "s_rim": 0.6, "s_rim_colour": "#ffe9b0" },
 			"mark": { "glow": 0.2 },
-			"brick": { "fill": 0.2, "s_rim": 0.8, "s_rim_colour": "#ffd9a0" },
+			"brick": { "grain": 0.22, "blotch": 0.14, "fill": 0.12, "s_rim": 0.8, "s_rim_colour": "#ffd9a0" },
 			"block": { "fill": 0.2, "s_rim": 0.7 },
-			"used": { "fill": 0.2, "s_rim": 0.7 },
+			"used": { "fill": 0.0, "s_rim": 0.4 },
 			"pipe": { "fill": 0.1, "s_rim": 0.6, "s_rim_colour": "#ffe2a0" },
 			"coin": { "glow": 0.24, "edge_dark": 0.9, "s_rim": 0.0, "mirror": 1.7 }
 		}

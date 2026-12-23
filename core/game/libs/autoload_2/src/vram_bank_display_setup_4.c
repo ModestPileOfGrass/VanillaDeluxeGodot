@@ -355,6 +355,11 @@ u32 GX_ResetBankForSubOBJExtPltt(void) {
     return resetBankForX_(&gVramBankMasks.mUnk_18);
 }
 
+#ifdef __cplusplus
+extern "C"
+#endif
+void vram_banks_changed(void);  // PORT: core/platform/sys_vram.cpp
+
 u32 disableBankForX_(u16 *group) {
     u32 r;
 
@@ -387,6 +392,7 @@ u32 disableBankForX_(u16 *group) {
     if (r & 0x100) {
         reg_GX_VRAMCNT_I = 0;
     }
+    vram_banks_changed();  // PORT
     OSi_UnlockVram(r, gVramLockId);
     return r;
 }
