@@ -1,0 +1,1104 @@
+extends Node
+## Headless tests of the whole UI: every screen, at every size, with keyboard, controller and mouse.
+## Run: engine --headless --path . res://scenes/ui/tests.tscn     (VD_ROM=path of the ROM, VD_OUT=scratch folder)
+## Exit code 0 when everything passed.
+
+const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(2560, 1080), Vector2i(3440, 1440), Vector2i(1024, 768), Vector2i(1366, 768), Vector2i(1280, 800)]
+
+var passed := 0
+var failed := 0
+var port: SubViewport
+var app: UiApp
+var game: FakeGame
+var quits := 0
+var picked: Array[String] = []
+var next_file := ""
+var part := ""
+var fake: FakePads
+
+
+func ok(cond: bool, what: String) -> bool:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL [%s] %s" % [part, what])
+	return cond
+
+
+func eq(a: Variant, b: Variant, what: String) -> bool:
+	return ok(a == b, "%s: got %s, expected %s" % [what, a, b])
+
+
+func _ready() -> void:
+	var base := OS.get_environment("VD_OUT") + "/test_user" if OS.get_environment("VD_OUT") != "" else "user://ui_test"
+	UiSettings.path = base + "/settings.json"
+	RomCheck.keep_path = base + "/rom/nsmb.nds"
+	SaveVault.folder = base + "/saves"
+	DirAccess.make_dir_recursive_absolute(base)
+	for f in [UiSettings.path, RomCheck.keep_path, SaveVault.path("vanilla"), SaveVault.path("vanilla") + ".old", SaveVault.path("deluxe"), SaveVault.path("deluxe") + ".old"]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+	_fake_input()
+	if not RomStore.is_ready() and OS.get_environment("VD_ROM") != "":
+		RomStore.load_rom_path(OS.get_environment("VD_ROM"))
+	if not RomStore.is_ready():
+		print("Set VD_ROM to run these tests")
+		get_tree().quit(2)
+		return
+	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate]:
+		part = t.get_method()
+		t.call()
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _controls, _pads]:
+		part = t.get_method()
+		await t.call()
+	print("%d passed, %d failed" % [passed, failed])
+	get_tree().quit(1 if failed else 0)
+
+
+# --- Tools --------------------------------------------------------------------------------------
+
+func _make(size: Vector2i, scene := "", wide := false) -> void:
+	if port:
+		port.queue_free()
+		await get_tree().process_frame
+	UiSettings.values = UiSettings.DEFAULTS.duplicate()
+	UiNav.device = "xbox"
+	port = SubViewport.new()
+	port.size = size
+	port.handle_input_locally = true
+	add_child(port)
+	app = UiApp.new()
+	app.skip_start = true
+	app.quit_call = func(): quits += 1
+	app.picker = func(kind: String, done: Callable):
+		picked.append(kind)
+		if next_file != "":
+			done.call(next_file)
+	port.add_child(app)
+	if scene != "":
+		game = FakeGame.new(scene, wide)
+		game.auto = false
+		app.make_source = func(): return game
+		app.play_mode("vanilla")
+	await frames(2)
+
+
+## Every state of the main menu, and the screens around it.
+const SCREENS := ["title", "game", "files", "player", "mvl", "options0", "options1", "options2", "options3", "options4", "remap", "sound",
+	"first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause"]
+
+
+func _open(name: String) -> UiScreen:
+	var states := {"title": MainMenu.S.TITLE, "game": MainMenu.S.GAME, "files": MainMenu.S.FILES, "player": MainMenu.S.PLAYER, "mvl": MainMenu.S.MVL, "remap": MainMenu.S.REMAP, "sound": MainMenu.S.SOUND}
+	match name:
+		"first_start":
+			app.show_only(FirstStart.new())
+		"wrong_file":
+			app.show_only(FirstStart.new())
+			(app.top() as FirstStart)._done({"key": "rom.region", "args": ["New Super Mario Bros. (Europe) (En,Fr,De,Es,It).nds", "Europe"], "bytes": PackedByteArray()})
+		"changed_file":
+			app.show_only(FirstStart.new())
+			(app.top() as FirstStart)._done({"key": "rom.changed", "args": ["a rather long file name for a changed game.nds"], "bytes": PackedByteArray()})
+		"ask":
+			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
+			app.push(AskScreen.ask(UiText.t("save.import.sure") % "Vanilla" + "\n" + UiText.t("save.restart"), func(): pass))
+		"tell":
+			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
+			app.push(AskScreen.tell(UiText.t("opt.wii.bad")))
+		"crash":
+			app.show_only(AskScreen.choose("The game ended by itself (0xc0000005).\n" + UiText.t("crash.saved"), [[UiText.t("crash.again"), Color.GREEN, Callable()], [UiText.t("crash.menu"), Color.BLUE, Callable()]], 0, UiText.t("crash.head")))
+		"pause":
+			app.show_only(PauseScreen.new())
+		_:
+			app.show_only(MainMenu.at_state(states.get(name, MainMenu.S.OPTIONS)))
+			if name.begins_with("options"):
+				_menu()._choose_cat(int(name.right(1)))
+	return app.top()
+
+
+func _menu() -> MainMenu:
+	return app.top() as MainMenu
+
+
+## The option row with this name gets the focus.
+func _row(id: String) -> Dictionary:
+	var m := _menu()
+	var rows := m._rows_of(m.cat)
+	for n in rows.size():
+		if rows[n].id == id:
+			m.row = n
+			m._build()
+			return rows[n]
+	ok(false, "no row " + id)
+	return {}
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func send(e: InputEvent) -> void:
+	port.push_input(e, true)
+
+
+func key(code: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.pressed = down
+		send(e)
+
+
+func pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		send(e)
+
+
+func trigger(axis: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = v
+	send(e)
+
+
+func mouse_to(px: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = px
+	e.relative = Vector2(5, 5)
+	send(e)
+
+
+func click(px: Vector2, both := true) -> void:
+	mouse_to(px)
+	for down in ([true, false] if both else [true]):
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = px
+		send(e)
+
+
+func centre(i: UiItem) -> Vector2:
+	return i.rect.get_center() * app.top().k
+
+
+# --- Data ---------------------------------------------------------------------------------------
+
+func _texts() -> void:
+	var used := {}
+	var rx := RegEx.create_from_string("UiText\\.t\\(\"([a-z0-9.A-Z]+)\"\\)")
+	var any := RegEx.create_from_string("\"((?:opt|save|mode|pause|hud|start|rom|region|ctl|menu|crash|title)\\.[a-z0-9.A-Z]+)\"")
+	for f in Array(_scripts("res://scripts/ui")) + ["main_menu", "menu_draw", "menu_back", "menu_icons", "menu_logo", "menu_trace"].map(func(n): return "res://scripts/port/menu/%s.gd" % n):
+		var s := FileAccess.get_file_as_string(f)
+		ok(not s.contains(char(0x2014)) and not s.contains(char(0x2013)), "no long dashes in " + f)
+		if f.contains("ui_text") or f.contains("/tests/"):
+			continue
+		for m in rx.search_all(s) + any.search_all(s):
+			if not m.get_string(1).ends_with("."):     # the first half of a key that is put together
+				used[m.get_string(1)] = f
+	for k: String in used:
+		ok(UiText.has(k), "text for %s (%s)" % [k, used[k]])
+	for k: String in UiText.TABLES.en:
+		if k.begins_with("opt.") and UiText.TABLES.en.has(k + ".help"):
+			ok(UiText.t(k) != "", k)
+		for i in UiText.t(k).length():
+			var c := UiText.t(k).unicode_at(i)
+			ok(c == 10 or MenuDraw.font().has_char(c), "the menu font has '%s' (%s)" % [char(c), k])
+
+
+func _scripts(dir: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir + "/" + f)
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_scripts(dir + "/" + d))
+	return out
+
+
+func _settings() -> void:
+	UiSettings.load_file()
+	eq(UiSettings.num("layout"), 0, "one screen is the first choice")
+	UiSettings.put("fps", 1)
+	UiSettings.put("mode", "vanilla")
+	ok(UiSettings.save_file(), "settings are written")
+	UiSettings.load_file()
+	eq(UiSettings.num("fps"), 1, "settings come back")
+	eq(UiSettings.mode(), "vanilla", "last game comes back")
+	for bad in ["", "{", "[1,2]", "{\"fps\": \"x\", \"music\": 900, \"wall\": -4, \"mode\": \"what\"}"]:
+		var f := FileAccess.open(UiSettings.path, FileAccess.WRITE)
+		f.store_string(bad)
+		f.close()
+		UiSettings.load_file()
+		ok(UiSettings.num("music") == 10 and UiSettings.num("wall") == 0 and UiSettings.mode() == "", "damaged settings are survived: " + bad)
+	eq(UiSettings.FPS[-1], 360, "frame rate list end")
+	UiSettings.put("fps", 1)
+	eq(CoreOptions.fps_mode(), CoreOptions.Fps.UNLIMITED, "unlimited means no cap")
+	UiSettings.put("fps", 5)
+	eq(CoreOptions.fps_cap(), 120, "120 FPS cap")
+	UiSettings.values = UiSettings.DEFAULTS.duplicate()
+
+
+func _header(code: String, size: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(size)
+	for i in 4:
+		b[0x0C + i] = code.unicode_at(i)
+	b.encode_u16(0x15C, 0xCF56)
+	return b
+
+
+func _write(name: String, b: PackedByteArray) -> String:
+	var p := UiSettings.path.get_base_dir() + "/" + name
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_buffer(b)
+	f.close()
+	return p
+
+
+func _rom_files() -> void:
+	eq(RomCheck.check("Z:/nothing here.nds").key, "rom.missing", "missing file")
+	eq(RomCheck.check(_write("small.nds", "hello".to_utf8_buffer())).key, "rom.small", "tiny file")
+	eq(RomCheck.check(_write("photo.nds", _noise(4096))).key, "rom.not_ds", "not a DS game")
+	eq(RomCheck.check(_write("game.7z", _noise(4096))).key, "rom.archive", "packed file")
+	eq(RomCheck.check(_write("empty.zip", _noise(4096))).key, "rom.archive", "zip without a game")
+	eq(RomCheck.check_bytes(_header("ADME", 4096), "x").key, "rom.other", "another DS game")
+	var eu := RomCheck.check_bytes(_header("A2DP", 4096), "x")
+	ok(eu.key == "rom.region" and RomCheck.message(eu).contains("Europe"), "European version is named")
+	eq(RomCheck.check_bytes(_header("A2DE", 4096), "x").key, "rom.small", "cut off USA version")
+	var rom := OS.get_environment("VD_ROM")
+	if rom != "":
+		ok(RomCheck.check(rom).ok, "the real ROM is accepted")
+		var b := FileAccess.get_file_as_bytes(rom)
+		var z := ZIPPacker.new()
+		z.open(UiSettings.path.get_base_dir() + "/game.zip")
+		z.start_file("folder/game.nds")
+		z.write_file(b)
+		z.close_file()
+		z.close()
+		ok(RomCheck.check(UiSettings.path.get_base_dir() + "/game.zip").ok, "the real ROM inside a zip is accepted")
+		DirAccess.remove_absolute(UiSettings.path.get_base_dir() + "/game.zip")
+		b[0x1000000] = b[0x1000000] ^ 1
+		eq(RomCheck.check_bytes(b, "x").key, "rom.changed", "one changed byte is noticed")
+	for k: String in UiText.TABLES.en:
+		if k.begins_with("rom."):
+			ok(RomCheck.message({"key": k, "args": ["a", "b"].slice(0, UiText.t(k).count("%s"))}) != "", k)
+
+
+func _noise(n: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(n)
+	for i in n:
+		b[i] = (i * 37 + 11) & 255
+	return b
+
+
+func _saves() -> void:
+	var b := UiTestSaves.sample()
+	var s := SaveVault.summary(b)
+	ok(s[0].used and s[0].world == 3 and s[0].stars == 14 and s[0].lives == 5, "file 1 is read")
+	ok(not s[2].used, "an unwritten file counts as new")
+	eq(SaveVault.block(b, 2, 584).size(), 584, "block found")
+	b[0x100 + 40] ^= 0xFF       # first half damaged, the second must take over, as in the game
+	ok(SaveVault.summary(b)[0].used, "the second copy is used when the first is damaged")
+	b[SaveVault.HALF + 0x100 + 40] ^= 0xFF
+	ok(not SaveVault.summary(b)[0].used, "both copies damaged")
+	var good := UiTestSaves.sample()
+	var padded := good.duplicate()
+	padded.resize(0x80000)
+	var tail := good.duplicate()
+	tail.append_array("|<-- extra -->|".to_ascii_buffer())
+	for f in [good, padded, tail]:
+		eq(SaveVault.import_from("vanilla", _write("in.sav", f)), "save.imported", "import of %d bytes" % f.size())
+		eq(SaveVault.load_save("vanilla"), good, "the 8 KB save is kept exactly")
+	eq(SaveVault.import_from("vanilla", _write("bad.sav", _noise(8192))), "save.bad", "a strange file is refused")
+	var broken := good.duplicate()
+	for n in [2, 7, 12]:
+		for half in [0, SaveVault.HALF]:
+			broken[half + n * 0x80 + 60] ^= 1
+	eq(SaveVault.import_from("vanilla", _write("broken.sav", broken)), "save.broken", "a damaged save is refused")
+	eq(SaveVault.load_save("vanilla"), good, "refused files change nothing")
+	eq(SaveVault.erase("vanilla"), "save.erased", "erase")
+	ok(SaveVault.is_blank(SaveVault.load_save("vanilla")), "erased")
+	eq(SaveVault.undo("vanilla"), "save.undone", "undo")
+	eq(SaveVault.load_save("vanilla"), good, "undo brings it back")
+	eq(SaveVault.export_to("deluxe", "x.sav"), "save.empty", "nothing to export in the other mode")
+	var out := UiSettings.path.get_base_dir() + "/out"
+	eq(SaveVault.export_to("vanilla", out), "save.exported", "export")
+	eq(FileAccess.get_file_as_bytes(out + ".sav"), good, "exported file is the same save")
+	ok(SaveVault.load_save("deluxe").is_empty(), "Vanilla and Deluxe saves are separate")
+
+
+func _state() -> void:
+	var s := GameState.new()
+	s.update({})
+	ok(s.scene == "none" and s.lives == 0, "an empty dictionary is fine")
+	s.update({"scene": 5, "lives": "x", "coins": null, "star_coins": 3, "players": [], "worlds": {}, "progress": "a"})
+	ok(s.lives == 0 and s.progress == 0.0, "wrong types are ignored")
+	var d := {"scene": "level", "world": 3, "level": "3-A", "lives": 250, "coins": 7, "score": 123, "time": 1200, "star_coins": [false, true, false],
+		"players": [{"reserve": 0, "alive": true}], "progress": 1.7}
+	s.update(d)
+	ok(s.world == 3 and s.node == 9 and s.lives == 99 and s.time == 999 and s.progress == 1.0, "values are read and limited")
+	for n in [["1-4", 4], ["tower", 13], ["8-castle2", 22], ["B", 10]]:
+		d.level = n[0]
+		s.update(d)
+		eq(s.node, n[1], "course name " + n[0])
+	var raw := GameState.new()
+	raw.update({"scene": "level", "kind": 3, "turn": 100, "world": 0, "level": 1, "time": 1228800, "players": [{"x": 0}]})
+	ok(raw.world == 1 and raw.time == 300 and raw.node == -1 and not raw.knows("reserve"), "the core's own numbers are understood")
+	d.players[0].reserve = 3
+	d.star_coins = [true, true, false]
+	d.lives = 251
+	var ev := s.update(d)
+	ok(ev.has("star0") and ev.has("item_new") and not ev.has("star1"), "changes are reported once: %s" % [ev])
+	d.players[0].reserve = 0
+	eq(s.update(d), ["item_used"] as Array[String], "item used")
+	eq(s.update(d), [] as Array[String], "nothing changed")
+
+
+func _nav_repeat() -> void:
+	for fps in [30, 60, 144, 1000]:
+		var n := UiNav.new()
+		var e := InputEventJoypadButton.new()
+		e.button_index = JOY_BUTTON_DPAD_DOWN
+		e.pressed = true
+		var count := n.event(e).size()
+		for i in fps:
+			count += n.tick(1.0 / fps).size()
+		ok(count >= 8 and count <= 9, "held for a second at %d FPS gives %d steps" % [fps, count])
+		e = e.duplicate()
+		e.pressed = false
+		n.event(e)
+		ok(n.tick(1.0).is_empty() and not n.anything_held(), "stops when let go")
+	var n := UiNav.new()
+	eq(n.feed_bits(1), [&"accept"] as Array[StringName], "DS button bits work as menu input")
+	eq(n.feed_bits(1), [] as Array[StringName], "held bits do not repeat accept")
+	n.feed_bits(0)
+	ok(not n.anything_held(), "bits released")
+	var m := InputEventJoypadMotion.new()
+	m.axis = JOY_AXIS_LEFT_Y
+	m.axis_value = 0.9
+	eq(n.event(m), [&"down"] as Array[StringName], "stick works")
+	m = m.duplicate()
+	m.axis_value = 0.45
+	eq(n.event(m), [] as Array[StringName], "stick wobble does not repeat")
+	for k in [["Nintendo Switch Pro Controller", "nintendo"], ["DualSense Wireless Controller", "playstation"], ["Xbox Series Controller", "xbox"], ["mayflash GameCube Adapter", "nintendo"]]:
+		eq(UiNav.pad_kind(k[0]), k[1], k[0])
+
+
+## Placing of the two pictures, for every size, layout and option.
+func _plans() -> void:
+	for v: Vector2i in SIZES:
+		for layout in 3:
+			for scaling in 3:
+				for touch in 3:
+					for both in [false, true]:
+						for main in [Vector2(256, 192), Vector2(342, 192), Vector2(426, 240)]:
+							var p := PlayView.plan(v, main, Vector2(256, 192), layout, scaling, touch, both, both)
+							var n := "%s layout %d scale %d touch %d both %s main %s" % [v, layout, scaling, touch, both, main]
+							var all := Rect2(Vector2.ZERO, v)
+							ok(all.encloses(p.main), "main inside: %s %s" % [n, p.main])
+							ok(p.main.has_area(), "main visible: " + n)
+							if both or layout > 0:
+								ok(all.encloses(p.sub) and p.sub.has_area(), "bottom inside: %s %s" % [n, p.sub])
+								ok(not p.main.intersects(p.sub), "pictures apart: " + n)
+							if scaling == 0 and (main.x <= 256.0 or layout > 0 or both):
+								ok(is_equal_approx(fmod(p.main.size.x / main.x, 1.0), 0.0), "whole pixels: " + n)
+							ok(absf(p.main.size.x / p.main.size.y - main.x / main.y) < 0.02, "shape kept: " + n)
+							if p.hud == "side":
+								ok(p.main.position.x >= HudView.SIDE * HudView.unit(p.area.size, "side", p.gap) - 1.0, "room beside the picture: " + n)
+							elif p.hud == "over":
+								eq(p.area, p.main, "the HUD stays on the picture: " + n)
+
+
+# --- Screens ------------------------------------------------------------------------------------
+
+## Everything can be reached with the keyboard, a controller and the mouse, and there is always something chosen.
+func _walk() -> void:
+	await _make(Vector2i(1280, 720))
+	SaveVault.store("vanilla", UiTestSaves.sample())
+	for name: String in ["first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause"]:
+		for with_pad in [true, false]:
+			var s := _open(name)
+			await frames(1)
+			ok(s.focused() != null and s.can_focus(s.focused()), name + " starts with a focus")
+			var seen := {s.focused().id: true}
+			var steps := [[JOY_BUTTON_DPAD_DOWN, KEY_DOWN], [JOY_BUTTON_DPAD_UP, KEY_UP], [JOY_BUTTON_DPAD_LEFT, KEY_LEFT], [JOY_BUTTON_DPAD_RIGHT, KEY_RIGHT]]
+			var r := 12345
+			for n in 200:
+				r = (r * 1103515245 + 12345) & 0x7fffffff
+				var d: Array = steps[(r >> 16) % 4]
+				if with_pad:
+					pad(d[0])
+				else:
+					key(d[1])
+				if not ok(s.focused() != null and s.can_focus(s.focused()), "%s keeps its focus" % name):
+					break
+				seen[s.focused().id] = true
+			for i in s.items:
+				if s.can_focus(i):
+					ok(seen.has(i.id), "%s: %s reached with %s" % [name, i.id, "the controller" if with_pad else "the keyboard"])
+		var s := _open(name)
+		await frames(1)
+		for i in s.items.size():
+			if s.can_focus(s.items[i]):
+				mouse_to(centre(s.items[i]) + Vector2(1, 1))
+				eq(s.focus, i, "%s: mouse focuses %s" % [name, s.items[i].id])
+		mouse_to(Vector2(2, 700))
+		ok(s.focused() != null, "leaving all buttons with the mouse keeps the focus")
+	# The main menu: a round trip with the controller alone
+	_open("title")
+	pad(JOY_BUTTON_A)
+	eq(_menu().state, MainMenu.S.GAME, "any press on the title opens Select a Game")
+	for n in 4:
+		eq(_menu().sel, n, "down goes through the modes")
+		pad(JOY_BUTTON_DPAD_DOWN)
+	eq(_menu().sel, 0, "and around")
+	pad(JOY_BUTTON_A)
+	eq(_menu().state, MainMenu.S.FILES, "Mario Game opens the files")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	eq(_menu().sel, 2, "files go around too")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	pad(JOY_BUTTON_A)
+	eq(_menu().state, MainMenu.S.PLAYER, "a file opens Choose a Player")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	eq(_menu().sel, 1, "Luigi")
+	pad(JOY_BUTTON_B)
+	eq(_menu().state, MainMenu.S.FILES, "Back to the files")
+	pad(JOY_BUTTON_B)
+	eq(_menu().state, MainMenu.S.GAME, "Back to the modes")
+	pad(JOY_BUTTON_B)
+	eq(_menu().state, MainMenu.S.TITLE, "Back to the title")
+	pad(JOY_BUTTON_B)
+	ok(app.top() is AskScreen, "Back on the title asks before quitting")
+	eq(app.top().focused().id, "choice1", "with No chosen")
+	for t in 5:
+		var m := _open("options%d" % t) as MainMenu
+		var ids := {}
+		var count := m._rows_of(t).size()
+		for n in count:
+			ids[m.row] = true
+			key(KEY_DOWN)
+		eq(ids.size(), count, "all rows of %s with down" % MainMenu.CATS[t][0])
+		eq(m.row, 0, "and around")
+		pad(JOY_BUTTON_RIGHT_SHOULDER)
+		eq(m.cat, (t + 1) % 5, "the shoulder button opens the next category")
+	# The mouse on every moving part of every state: hovering chooses, and nothing breaks
+	for name: String in SCREENS.slice(0, 12):
+		var m := _open(name) as MainMenu
+		await frames(1)
+		for n in m.pieces.size():
+			if n >= m.pieces.size() or not (m.pieces[n].hover as Callable).is_valid():
+				continue
+			mouse_to((m.pieces[n].r as Rect2).get_center() * m.k)
+			ok(app.top() == m, name + ": hovering stays on the screen")
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		e.pressed = true
+		send(e)
+	var g := _open("game") as MainMenu
+	click((g.pieces[3].r as Rect2).get_center() * g.k)
+	eq(_menu().state, MainMenu.S.OPTIONS, "one click on Options opens it")
+	click((_menu().pieces[-1].r as Rect2).get_center() * _menu().k)
+	eq(_menu().state, MainMenu.S.GAME, "a click on Back goes back")
+
+
+## No text or button leaves the screen, nothing overlaps, and no text is too small to read.
+func _layout() -> void:
+	for v: Vector2i in SIZES:
+		await _make(v)
+		SaveVault.store("vanilla", UiTestSaves.sample())
+		for own in [false, true]:
+			var keep := RomStore.files
+			if own:
+				RomStore.files = {}
+			for name: String in (["first_start", "wrong_file", "changed_file"] if own else SCREENS):
+				var s := _open(name)
+				s.now = 99.0
+				var n := "%s %s%s" % [name, v, " without ROM" if own else ""]
+				ok(s.V.x >= 1279.9 and s.V.y >= 719.9, "%s has %s units" % [n, s.V])
+				if s is MainMenu:
+					for i in {"game": 4, "files": 3, "player": 2}.get(name, 1):
+						s._hover(i)
+						s.now += 9.0
+						_check_screen(s, "%s, choice %d" % [n, i])
+					if name.begins_with("options") or name == "remap":
+						for i in (s._device_rows() if name == "remap" else s._rows_of(s.cat)).size():
+							s.row = i
+							s._build()
+							s.now += 9.0
+							_check_screen(s, "%s, row %d" % [n, i])
+				else:
+					_check_screen(s, n)
+			RomStore.files = keep
+
+
+func _check_screen(s: UiScreen, n: String) -> void:
+	var all := Rect2(Vector2.ZERO, s.V)
+	var list := s.items.filter(func(i: UiItem) -> bool: return i.rect.has_area())
+	for a in list.size():
+		ok(all.encloses(list[a].rect), "%s: %s inside the screen %s" % [n, list[a].id, list[a].rect])
+		for b in range(a + 1, list.size()):
+			ok(not list[a].rect.intersects(list[b].rect), "%s: %s and %s overlap" % [n, list[a].id, list[b].id])
+	var d := MenuDraw.recorder(s.k)
+	s.draw_with(d)
+	ok(d.texts.size() > 0, n + " has text")
+	_check_texts(d, Rect2(Vector2.ZERO, s.size), n)
+
+
+func _check_texts(d: MenuDraw, all: Rect2, n: String) -> void:
+	for t in d.texts:
+		ok(all.grow(1).encloses(t.px), "%s: text '%s' leaves the screen %s" % [n, t.text, t.px])
+		ok(t.scale >= 0.21, "%s: text '%s' is too small, %.2f" % [n, t.text, t.scale])
+	for a in d.texts.size():
+		for b in range(a + 1, d.texts.size()):
+			ok(not (d.texts[a].px as Rect2).grow(-1).intersects((d.texts[b].px as Rect2).grow(-1)), "%s: '%s' and '%s' overlap" % [n, d.texts[a].text, d.texts[b].text])
+
+
+func _hud_layout() -> void:
+	for v: Vector2i in SIZES:
+		for wide in [false, true]:
+			for scene in ["level", "map"]:
+				await _make(v, scene, wide)
+				for pick in ([-1, 3] if scene == "map" else [-1]):
+					var h := app.view.hud
+					h.picking = pick
+					h.now += 9.0
+					var d := MenuDraw.recorder(1.0)
+					h.draw_with(d)
+					var n := "%s %s%s %s" % [v, scene, " wide" if wide else "", h.how]
+					ok(h.areas.size() > 0, n + " has clickable places")
+					if scene == "level":
+						ok(d.texts.any(func(t): return t.text == "287") == wide, n + ": time is shown once, by the picture or by the HUD")
+					if not wide and float(v.x) / v.y > 1.65:
+						eq(h.how, "side", n + ": a DS picture on a wide screen has the HUD beside it")
+					_check_texts(d, h.area, n)
+					var main: Rect2 = app.view.place.main
+					if h.how == "side" and pick < 0:
+						for t in d.texts:
+							ok(not main.grow(HudView.AIR * h.d_unit() * 0.9).intersects(t.px), "%s: '%s' covers the picture %s" % [n, t.text, t.px])
+						for name in h.areas:
+							ok(not main.grow(-1).intersects(h.areas[name]), "%s: %s covers the picture" % [n, name])
+					for name in h.areas:
+						ok(Rect2(Vector2.ZERO, v).encloses(h.areas[name]), "%s: place %s inside %s" % [n, name, h.areas[name]])
+
+
+# --- Flows --------------------------------------------------------------------------------------
+
+func _first_start_flow() -> void:
+	await _make(Vector2i(1280, 720))
+	RomStore.forget_rom()
+	app.first_screen()
+	ok(app.top() is FirstStart, "without a ROM the first screen asks for it")
+	next_file = UiSettings.path.get_base_dir() + "/photo.nds"
+	pad(JOY_BUTTON_A)
+	eq(picked.back(), "rom", "A opens the file picker")
+	await _until(func(): return (app.top() as FirstStart).state == FirstStart.WRONG)
+	ok((app.top() as FirstStart).message.contains("photo.nds"), "a wrong file is named in the message")
+	eq(app.top().focused().id, "choose", "the focus is on choosing again")
+	next_file = ""
+	app._dropped(PackedStringArray([OS.get_environment("VD_ROM")]))
+	eq((app.top() as FirstStart).state, FirstStart.CHECK, "a dropped file is taken")
+	var t := Time.get_ticks_msec()
+	var worst := 0
+	while app.top() is FirstStart and Time.get_ticks_msec() - t < 60000:
+		var f := Time.get_ticks_msec()
+		await get_tree().process_frame
+		worst = maxi(worst, Time.get_ticks_msec() - f)
+	print("  first start took %d ms, longest frame %d ms" % [Time.get_ticks_msec() - t, worst])
+	ok(app.top() is MainMenu and _menu().state == MainMenu.S.TITLE, "after the right ROM the title opens")
+	ok(RomCheck.remembered(), "the ROM is remembered")
+	app.make_source = func(): game = FakeGame.new(); return game
+	app.first_screen()
+	ok(app.top() is MainMenu, "second start: the title")
+	for n in 4:
+		pad(JOY_BUTTON_A)
+	ok(app.game_running() and app.stack.is_empty(), "four presses of A from the title to the game")
+	eq(game.started_with.mode, "vanilla", "mode is handed over")
+	eq(game.opened, [0, 0], "file and player are handed over")
+	app.leave_game()
+	eq(_menu().state, MainMenu.S.GAME, "leaving the game shows Select a Game")
+	UiSettings.put("boot", 1)
+	app.first_screen()
+	ok(app.game_running() and app.stack.is_empty(), "the player can choose to start straight in the last file")
+	app.leave_game()
+	var m := _open("files") as MainMenu
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	eq(m.game, 1, "the shoulder button shows the Deluxe files")
+	pad(JOY_BUTTON_A)
+	ok(not app.game_running() and app.top() == m, "Deluxe cannot be started yet")
+	eq(UiSound.last, "no", "and says so with the refuse sound")
+
+
+func _until(done: Callable, ms := 60000) -> void:
+	var t := Time.get_ticks_msec()
+	while not done.call() and Time.get_ticks_msec() - t < ms:
+		await get_tree().process_frame
+
+
+func _hold_frames(seconds := 0.25) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < seconds * 1000:
+		await get_tree().process_frame
+
+
+## One of the extra buttons, read through scripts/core: 8 Touch, 7 Screens, 4 Select.
+func extra(button: int, hold := 2) -> void:
+	fake.down["0 b%d" % button] = true
+	await frames(hold)
+	fake.down.clear()
+	await frames(2)
+
+
+func _play_flow() -> void:
+	await _make(Vector2i(1920, 1080), "level")
+	ok(not app.view.bottom.visible and app.view.top.visible, "one screen: only the main picture")
+	await extra(8)
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT] as Array[Vector2i], "the Touch button uses the item, once")
+	eq(app.view.st.reserve, 0, "the item is gone from the HUD")
+	game.touches.clear()
+	game.d.players[0].reserve = 1
+	await frames(2)
+	var h := app.view.hud
+	h.draw_with(MenuDraw.recorder(1.0))
+	click((h.areas["item"] as Rect2).get_center())
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT] as Array[Vector2i], "a mouse click on the item uses it")
+	game.touches.clear()
+	click(app.view.place.main.get_center())
+	await _hold_frames(0.1)
+	ok(game.touches.is_empty(), "a click on the main picture does nothing")
+	# Looking at the original bottom screen
+	await extra(7)
+	ok(app.view.bottom.visible, "the bottom screen can be shown on request")
+	await extra(7)
+	ok(not app.view.bottom.visible, "and hidden again")
+	# Tap length at different frame rates: the game must see at least three of its 60 steps per second
+	for fps in [30.0, 60.0, 240.0, 1000.0]:
+		var v := PlayView.new()
+		v.tap(Vector2i(5, 5))
+		var down := 0.0
+		for i in int(fps):
+			if v._touch(1.0 / fps) != GameSource.NO_TOUCH:
+				down += 1.0 / fps
+		ok(down >= 0.03 and down < 0.08, "a tap at %d FPS lasts %.3f s" % [fps, down])
+		v.free()
+	for layout in [1, 2]:
+		UiSettings.put("layout", layout)
+		await frames(1)
+		ok(app.view.bottom.visible and app.view.hud.how == "none", "DS layout %d shows both screens and no extra HUD" % layout)
+	UiSettings.put("layout", 0)
+	# The game draws the whole window itself (Deluxe graphics)
+	game.own = true
+	await frames(2)
+	ok(not app.view.top.visible and h.how == "over" and h.counters, "Deluxe graphics: no DS picture on top, and the HUD shows coins and time")
+	game.own = false
+	await frames(2)
+	ok(app.view.top.visible, "and back")
+	# The game's own way out, and a crash
+	game.d["left"] = 1
+	await frames(2)
+	ok(not app.game_running() and app.top() is MainMenu, "a game that left for the title brings the menu")
+	app.play_mode("vanilla")
+	game.d.erase("left")
+	game.on_crash.call("The game ended by itself.")
+	await frames(2)
+	ok(app.top() is AskScreen and (app.top() as AskScreen).text.contains("ended by itself"), "a crash is explained")
+	eq(app.top().focused().id, "choice0", "Start Again is chosen")
+	pad(JOY_BUTTON_A)
+	ok(app.game_running() and app.stack.is_empty(), "Start Again starts it")
+	game.on_crash.call("")
+	await frames(2)
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	pad(JOY_BUTTON_A)
+	ok(not app.game_running() and app.top() is MainMenu, "Back to Menu leaves it")
+
+
+func _map_flow() -> void:
+	await _make(Vector2i(1920, 1080), "map")
+	var h := app.view.hud
+	await extra(8)
+	eq(h.picking, 0, "the Touch button opens the world list")
+	var seen := game.inputs
+	await frames(5)
+	eq(game.inputs, seen, "the game gets no buttons while choosing")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	eq(h.picking, 3, "closed worlds are skipped")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	eq(h.picking, 0, "the list goes around")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	pad(JOY_BUTTON_A)
+	await _hold_frames()
+	eq(game.touches, [HudView.WORLD_SPOTS[3]] as Array[Vector2i], "the world is touched on the bottom screen")
+	eq(app.view.st.world, 4, "and the game goes there")
+	eq(h.picking, -1, "the list closes")
+	h.draw_with(MenuDraw.recorder(1.0))
+	click((h.areas["worlds"] as Rect2).get_center())
+	eq(h.picking, 3, "a click on Worlds opens the list")
+	h.now += 9.0
+	h.draw_with(MenuDraw.recorder(1.0))
+	click((h.areas["world1"] as Rect2).get_center())
+	await _hold_frames()
+	eq(app.view.st.world, 2, "a world can be clicked")
+	game.touches.clear()
+	app.view.pick(true)
+	h.now += 9.0
+	h.draw_with(MenuDraw.recorder(1.0))
+	click((h.areas["world5"] as Rect2).get_center())
+	await _hold_frames(0.15)
+	ok(game.touches.is_empty(), "a closed world does nothing")
+	key(KEY_ESCAPE)
+	eq(h.picking, -1, "Back closes the list")
+	ok(app.stack.is_empty(), "and does not open the menu")
+
+
+func _touch_flow() -> void:
+	for touch in 3:
+		await _make(Vector2i(1920, 1080), "minigame")
+		UiSettings.put("touch", touch)
+		await frames(2)
+		var r: Rect2 = app.view.place.sub
+		ok(app.view.bottom.visible, "minigames show the bottom screen")
+		for p in [Vector2(3, 3), Vector2(128, 96), Vector2(250, 188)]:
+			game.touches.clear()
+			click(r.position + (p + Vector2(0.5, 0.5)) / Vector2(256, 192) * r.size, false)
+			await frames(3)
+			ok(game.touches.size() == 1 and Vector2(game.touches[0]).distance_to(p) < 1.1, "mouse at %s touches %s" % [p, game.touches])
+			ok(app.view.mouse_down, "and holds, for dragging")
+			var up := InputEventMouseButton.new()
+			up.button_index = MOUSE_BUTTON_LEFT
+			up.position = r.get_center()
+			send(up)
+			await frames(2)
+			ok(not game._down, "letting go ends the touch")
+	# Stick pointer
+	game.touches.clear()
+	app.view.pointer = Vector2(128, 96)
+	for i in 60:
+		app.view.push_pointer(Vector2(1, 0), 1.0 / 60.0)
+	eq(app.view.pointer, Vector2(255, 96), "a full push crosses half the screen within a second and stops at the edge")
+	app.view.pointer = Vector2(128, 96)
+	for i in 60:
+		app.view.push_pointer(Vector2(0.4, 0), 1.0 / 60.0)
+	ok(app.view.pointer.x > 130 and app.view.pointer.x < 170, "a light push aims slowly: %s" % app.view.pointer)
+	app.view.push_pointer(Vector2(0.1, 0.1), 1.0)
+	fake.down["0 b8"] = true
+	await frames(3)
+	ok(game.touches.size() == 1 and game._down, "the Touch button presses at the pointer and holds")
+	fake.down.clear()
+	await frames(3)
+	ok(not game._down, "and lets go")
+	var before := UiSettings.num("touch")
+	await extra(7)
+	eq(UiSettings.num("touch"), (before + 1) % 3, "screen sizes change with one button")
+
+
+func _menu_flow() -> void:
+	await _make(Vector2i(1920, 1080), "level")
+	key(KEY_ENTER)
+	pad(JOY_BUTTON_START)
+	ok(app.stack.is_empty(), "Start is left to the original pause menu")
+	await extra(4)
+	ok(app.top() is PauseScreen and game.paused, "Select opens the menu and the core stops")
+	ok(not app.view.hud.visible, "the HUD makes room for the menu")
+	var seen := game.inputs
+	await frames(3)
+	eq(game.inputs, seen, "no game frames while the menu is open")
+	key(KEY_ESCAPE)
+	await frames(1)
+	ok(app.stack.is_empty() and not game.paused, "Back continues")
+	# The button that closed the menu must not act in the game
+	app.open_menu()
+	var e := InputEventJoypadButton.new()
+	e.button_index = JOY_BUTTON_A
+	e.pressed = true
+	send(e)
+	seen = game.inputs
+	await frames(4)
+	eq(game.inputs, seen, "A closed the menu and is still held: the game sees no buttons")
+	e = e.duplicate()
+	e.pressed = false
+	send(e)
+	await frames(3)
+	ok(game.inputs > seen, "after letting go the game gets buttons again")
+	# Everything inside the menu
+	app.open_menu()
+	var was := UiSettings.num("graphics")
+	app.top().focus_id("graphics")
+	key(KEY_ENTER)
+	eq(UiSettings.num("graphics"), 1 - was, "Graphics switches between Classic and Deluxe")
+	ok(app.top().item("graphics").label.ends_with(["Classic", "Deluxe"][1 - was]), "and the button says so")
+	key(KEY_F8)
+	eq(UiSettings.num("graphics"), was, "F8 does the same at any time")
+	for page in [["options", MainMenu.S.OPTIONS], ["controls", MainMenu.S.REMAP]]:
+		app.top().focus_id(page[0])
+		key(KEY_ENTER)
+		ok(app.top() is MainMenu and _menu().state == page[1], page[0] + " opens from the menu")
+		key(KEY_ESCAPE)
+		ok(app.top() is PauseScreen, "Back returns to the menu")
+		eq(app.top().focused().id, page[0], "with the focus where it was")
+	app.top().focus_id("menu")
+	key(KEY_ENTER)
+	ok(app.top() is AskScreen, "leaving asks first")
+	eq(app.top().focused().id, "choice1", "with the safe answer chosen")
+	key(KEY_ENTER)
+	ok(app.top() is PauseScreen and app.game_running(), "No goes back")
+	key(KEY_ENTER)
+	key(KEY_LEFT)
+	key(KEY_ENTER)
+	ok(app.top() is MainMenu and not app.game_running(), "Yes leaves the game")
+	quits = 0
+	_open("title")
+	key(KEY_ESCAPE)
+	key(KEY_LEFT)
+	key(KEY_ENTER)
+	eq(quits, 1, "Back on the title and Yes quits")
+	# Confirm button follows the setting
+	UiSettings.put("confirm", 2)
+	_open("files")
+	pad(JOY_BUTTON_A)
+	eq(_menu().state, MainMenu.S.GAME, "with the right button as confirm, the bottom one is Back")
+	pad(JOY_BUTTON_B)
+	eq(_menu().state, MainMenu.S.FILES, "and the right one confirms")
+
+
+func _options_flow() -> void:
+	await _make(Vector2i(1920, 1080), "level")
+	app.open_menu()
+	app.push(MainMenu.options())
+	var m := _menu()
+	# Each row changes its setting with left, right and the mouse, and comes back after a full round
+	for t in 4:
+		m._choose_cat(t)
+		for r in m._rows_of(t):
+			if r.act.is_valid() or r.id in ["lang", "monitor"]:
+				continue
+			_row(r.id)
+			var was := UiSettings.num(r.id)
+			if not r.on:
+				key(KEY_RIGHT)
+				eq(UiSettings.num(r.id), was, "%s is switched off and does not change" % r.id)
+				eq(UiSound.last, "no", "%s says so" % r.id)
+				continue
+			if r.id in MainMenu.LEVELS:
+				for n in 12:
+					key(KEY_LEFT)
+				eq(UiSettings.num(r.id), 0, "%s stops at the end" % r.id)
+				for n in was:
+					key(KEY_RIGHT)
+				eq(UiSettings.num(r.id), was, "%s goes up again" % r.id)
+				continue
+			for n in r.words.size():
+				key(KEY_RIGHT)
+			eq(UiSettings.num(r.id), was, "%s goes around" % r.id)
+			key(KEY_LEFT)
+			eq(UiSettings.num(r.id), posmod(was - 1, r.words.size()), "%s is stored" % r.id)
+			for p in m.pieces:
+				if (p.key as String).begins_with("row%d_%d_" % [t, m.row]):
+					click(Vector2(p.r.end.x - 40.0, p.r.get_center().y) * m.k)
+					break
+			eq(UiSettings.num(r.id), was, "%s: click on the right arrow" % r.id)
+	m._choose_cat(0)
+	UiSettings.put("window", 0)
+	ok(not _row("size").on, "window size is off in fullscreen")
+	_row("window")
+	key(KEY_LEFT)
+	ok(_row("size").on, "and on in a window")
+	key(KEY_ESCAPE)
+	UiSettings.load_file()
+	eq(UiSettings.num("window"), 2, "closing the options writes them to disk")
+
+
+func _save_flow() -> void:
+	await _make(Vector2i(1920, 1080), "level")
+	app.make_source = func(): game = FakeGame.new(); return game
+	SaveVault.store("vanilla", UiTestSaves.sample())
+	_open("options4")
+	next_file = UiSettings.path.get_base_dir() + "/exported.sav"
+	_row("export")
+	key(KEY_ENTER)
+	ok(FileAccess.file_exists(next_file) and app._toast == UiText.t("save.exported"), "export writes a file and says so")
+	_row("erase")
+	key(KEY_ENTER)
+	ok(app.top() is AskScreen, "erase asks first")
+	key(KEY_LEFT)
+	var first := game
+	key(KEY_ENTER)
+	ok(SaveVault.is_blank(SaveVault.load_save("vanilla")), "erase after Yes")
+	ok(game != first and app.game_running(), "the running game starts again with the new save")
+	eq(first.stopped, "dropped", "and the old game does not write over it")
+	_open("options4")
+	ok(not _row("erase").on and not _row("export").on and _row("undo").on, "only what is possible is on")
+	_row("import")
+	key(KEY_ENTER)
+	ok(app.top() is AskScreen, "import asks first")
+	key(KEY_LEFT)
+	key(KEY_ENTER)
+	eq(SaveVault.load_save("vanilla"), UiTestSaves.sample(), "import brings the save in")
+	app.leave_game()
+	_open("options4")
+	_row("which")
+	key(KEY_RIGHT)
+	ok(_menu().game == 1 and not _row("export").on, "Deluxe has its own, empty save")
+	next_file = ""
+	# One file at a time, on the file screen
+	var m := _open("files") as MainMenu
+	pad(JOY_BUTTON_Y)
+	ok(m.files[2].used, "Copy fills the empty file")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	pad(JOY_BUTTON_X)
+	key(KEY_LEFT)
+	key(KEY_ENTER)
+	ok(not m.files[2].used and m.files[0].used, "Erase empties only the chosen file")
+
+
+# --- With scripts/core ---------------------------------------------------------------------------
+
+## Stand-in for the engine's input, so bindings can be tested without a real controller.
+class FakePads extends RefCounted:
+	var down := {}
+	var names := ["Xbox Wireless Controller"]
+	func pads() -> Array[int]:
+		var out: Array[int] = []
+		out.assign(range(names.size()))
+		return out
+	func pad_name(i: int) -> String: return names[i]
+	func pad_guid(i: int) -> String: return "test%d" % i
+	func pad_info(_i: int) -> Dictionary: return {"vendor_id": 0x045e}
+	func key(code: int) -> bool: return down.get("k%d" % code, false)
+	func button(i: int, n: int) -> bool: return down.get("%d b%d" % [i, n], false)
+	func axis(i: int, n: int) -> float: return down.get("%d a%d" % [i, n], 0.0)
+	func rumble(_i: int, _strength: float, _seconds: float) -> void: pass
+
+
+func _fake_input() -> void:
+	CoreProfile.folder = UiSettings.path.get_base_dir() + "/controls"
+	CoreOptions.settings_file = UiSettings.path.get_base_dir() + "/core_options.cfg"
+	for f in DirAccess.get_files_at(CoreProfile.folder) if DirAccess.dir_exists_absolute(CoreProfile.folder) else PackedStringArray():
+		DirAccess.remove_absolute(CoreProfile.folder + "/" + f)
+	fake = FakePads.new()
+	CoreInput._shared = CoreInput.new()
+	CoreInput._shared.start(fake, null)
+
+
+func _controls() -> void:
+	await _make(Vector2i(1920, 1080))
+	_open("remap")
+	var m := _menu()
+	eq(m._device.kind, CoreNames.XBOX, "the controller is shown first")
+	var bind := func(id: String, col: int):
+		m.row = m._device_rows().find(id)
+		m._col = col
+		m._build()
+	key(KEY_RIGHT)
+	eq(m._col, 1, "right goes to the second button")
+	# Bind Run to another button of the pad
+	bind.call("y", 1)
+	key(KEY_ENTER)
+	ok(m._capture.active, "Enter starts waiting for a button")
+	fake.down["0 b10"] = true
+	await frames(2)
+	fake.down.clear()
+	await frames(2)
+	eq(m._device.profile.binding("y", 1), "b10", "the pressed button is stored")
+	eq(m._device.profile.binding("r", 0), "", "and taken from its old action")
+	ok(m._say_text.contains("R: Look Right"), "the screen says so: " + m._say_text)
+	pad(JOY_BUTTON_X)
+	eq(m._device.profile.binding("y", 1), "", "Clear empties the field")
+	# Waiting ignores menu input, Esc stops it
+	key(KEY_ENTER)
+	var row := m.row
+	pad(JOY_BUTTON_DPAD_DOWN)
+	eq(m.row, row, "the focus does not move while waiting")
+	key(KEY_ESCAPE)
+	ok(not m._capture.active and app.top() == m, "Esc only stops waiting")
+	# Keyboard
+	pad(JOY_BUTTON_LEFT_SHOULDER)
+	eq(m._device.kind, CoreNames.KEYBOARD, "the shoulder button changes the device")
+	bind.call("a", 1)
+	key(KEY_ENTER)
+	key(KEY_J)
+	eq(m._device.profile.binding("a", 1), "k%d" % KEY_J, "a key is stored")
+	bind.call("reset", 0)
+	key(KEY_ENTER)
+	ok(app.top() is AskScreen, "reset asks first")
+	key(KEY_LEFT)
+	key(KEY_ENTER)
+	eq(m._device.profile.binding("a", 1), "", "reset brings the normal keys back")
+	fake.names = []
+	CoreInput.shared().poll()
+	await frames(1)
+	ok(m._device != null and m.pieces.size() > 0, "unplugging the controller is survived")
+	key(KEY_ESCAPE)
+	eq(m.state, MainMenu.S.OPTIONS, "Back closes the screen")
+	_fake_input()
+
+
+## Everything the runner may ask the core for also goes through the UI's gate.
+func _gate() -> void:
+	if not CoreNative.available():
+		print("  no native core here: gate not checked")
+		return
+	for m in ClassDB.class_get_method_list(&"NsmbCore", true):
+		ok(RunnerSource.Gate.new().has_method(m.name), "RunnerSource.Gate passes on %s()" % m.name)
+
+
+## The extra buttons with the player's own bindings, read through scripts/core.
+func _pads() -> void:
+	_fake_input()
+	await _make(Vector2i(1920, 1080), "level")
+	await frames(2)
+	fake.down["0 b8"] = true
+	await frames(2)
+	fake.down.clear()
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT] as Array[Vector2i], "the bound button uses the item")
+	fake.down["0 b4"] = true
+	await frames(2)
+	ok(app.top() is PauseScreen, "Select opens the menu while Menu has no button")
+	fake.down.clear()
+	key(KEY_ESCAPE)
+	await frames(3)
+	ok(app.stack.is_empty(), "closed again")
+	CoreInput.shared().devices[1].profile.bind("menu", 0, "b5")
+	fake.down["0 b4"] = true
+	await frames(2)
+	ok(app.stack.is_empty(), "with its own button, Select is left to the game")
+	fake.down = {"0 b5": true}
+	await frames(2)
+	ok(app.top() is PauseScreen, "and the bound button opens the menu")
+	fake.down.clear()
+	app.resume()
+	# Minigame: both sticks move the pointer, A touches, and stick bindings do not fire
+	await _make(Vector2i(1920, 1080), "minigame")
+	await frames(2)
+	var x := app.view.pointer.x
+	fake.down["0 a0"] = 1.0
+	await _hold_frames(0.2)
+	ok(app.view.pointer.x > x + 5, "the left stick moves the pointer in minigames")
+	fake.down = {"0 a3": -1.0}
+	game.touches.clear()
+	await _hold_frames(0.1)
+	ok(game.touches.is_empty(), "pushing the right stick only moves the pointer")
+	fake.down = {"0 b1": true}
+	await frames(3)
+	ok(game._down, "A touches at the pointer")
+	fake.down.clear()
+	await frames(3)
+	ok(not game._down, "and lets go")
+	# The game's action on the lower screen (bonus rooms)
+	await _make(Vector2i(1920, 1080), "level")
+	var a := app.view.top.texture
+	game.swapped = true
+	app.view.tap(HudView.ITEM_SPOT)
+	await _hold_frames(0.15)
+	ok(app.view.top.texture == a and app.view.top.visible, "one screen follows the action")
+	ok(game.touches.is_empty(), "and nothing is touched then, as on the DS")

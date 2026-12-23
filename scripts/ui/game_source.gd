@@ -1,0 +1,33 @@
+class_name GameSource
+extends RefCounted
+## What the UI needs from the running game. RunnerSource does it for the real game, FakeGame for tests. The UI calls
+## nothing else, and never changes the game except through touch and buttons.
+
+const NO_TOUCH := Vector2i(-1, -1)
+
+var on_crash := Callable()        # called with the reason when the game ended by itself. What it had saved is on disk
+
+
+## Starts the game with a ROM and the save of a mode. Nodes go below `host`. Returns "" or what went wrong.
+func start(_mode: String, _rom_path: String, _host: Node) -> String: return ""
+## Loads file 0 to 2 of the save, new or not, with Mario (0) or Luigi (1), and goes straight to the world map. Called right
+## after start(). False when this is not possible: then the game shows its own title and file screens.
+func open_file(_file: int, _player: int) -> bool: return false
+## Called once per drawn frame before the game steps. `touch` is a point on the bottom screen (256 x 192) or NO_TOUCH.
+## `input` is false while a menu is open or while the button that closed it is still held.
+func advance(_delta: float, _touch: Vector2i, _input: bool) -> void: pass
+## Called once per drawn frame after the game steps.
+func collect() -> void: pass
+func set_paused(_on: bool) -> void: pass
+## keep_save false: the save on disk was just replaced and must not be written over.
+func stop(_keep_save := true) -> void: pass
+## Picture with the action: 256 x 192, or wider when the core draws more of the level. The other one is the "sub" picture.
+func main_picture() -> Texture2D: return null
+func sub_picture() -> Texture2D: return null
+## False while the game shows its action on the lower screen (bonus rooms). One Screen always follows the action.
+func main_on_top() -> bool: return true
+func state() -> Dictionary: return {}
+## True while the game draws its own whole picture behind the UI (Deluxe graphics). Then the pictures above are not shown.
+func draws_itself() -> bool: return false
+## Asks for the two DS pictures also while the game draws itself, for example to show the bottom screen.
+func need_pictures(_on: bool) -> void: pass

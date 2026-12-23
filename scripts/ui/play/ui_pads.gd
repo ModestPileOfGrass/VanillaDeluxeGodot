@@ -1,0 +1,84 @@
+class_name UiPads
+## The devices of scripts/core for the UI: GameCube adapters in menus, the player's own bindings for the three extra
+## buttons, and the sticks for the pointer.
+
+const TOUCH := 1
+const PEEK := 2
+const MENU := 4
+const SHORT := {"b7": "LS", "b8": "RS", "a2-": "C left", "a2+": "C right", "a3-": "C up", "a3+": "C down"}
+const KINDS := {"keys": [CoreNames.KEYBOARD], "xbox": [CoreNames.XBOX, CoreNames.GENERIC], "playstation": [CoreNames.PLAYSTATION],
+	"nintendo": [CoreNames.SWITCH, CoreNames.ADAPTER, CoreNames.GC_PAD]}
+## DS bits that UiNav understands, for the fixed menu buttons of CoreUiNav and three more of a GameCube controller
+const BITS := {"ui_up": 64, "ui_down": 128, "ui_left": 32, "ui_right": 16, "ui_accept": 1, "ui_cancel": 2}
+const GC_MORE := {"b2": 1024, "b3": 2048, "a4+": 512, "a5+": 256, "b8": 8}
+
+
+## Buttons of the controllers that only scripts/core can read. The others already send engine events. The buttons are the
+## fixed ones of CoreUiNav, so menus work even with badly bound controls.
+static func menu_bits() -> int:
+	var bits := 0
+	for d in CoreInput.shared().devices:
+		if d.kind != CoreNames.ADAPTER:
+			continue
+		var own: Dictionary = CoreUiNav.OTHER[CoreNames.ADAPTER]
+		for a: String in BITS:
+			if d.pressed(own.get(a, CoreUiNav.PAD[a])) or d.pressed(CoreUiNav.STICK.get(a, "")):
+				bits |= BITS[a]
+		for code: String in GC_MORE:
+			if d.pressed(code):
+				bits |= GC_MORE[code]
+	return bits
+
+
+## Which of the three extra buttons are held. With the pointer on screen the sticks only move it, and A also touches,
+## because minigames use no buttons.
+static func held(pointer: bool, a_touches: bool) -> int:
+	var out := 0
+	for d in CoreInput.shared().devices:
+		if _on(d, "use_item", pointer) or (a_touches and d.kind != CoreNames.KEYBOARD and d.action_pressed("a")):
+			out |= TOUCH
+		if _on(d, "swap_screens", pointer):
+			out |= PEEK
+		# Select does nothing in the original game, so it opens the menu while no other button is set for it.
+		if _on(d, "menu", false) or (_free(d, "menu") and _on(d, "select", false)):
+			out |= MENU
+	return out
+
+
+static func _free(d: CoreDevice, action: String) -> bool:
+	return d.profile.binding(action, 0) == "" and d.profile.binding(action, 1) == ""
+
+
+static func _on(d: CoreDevice, action: String, no_sticks: bool) -> bool:
+	for slot in CoreProfile.SLOTS:
+		var code := d.profile.binding(action, slot)
+		if no_sticks and code.length() == 3 and code[0] == "a" and code[1] in "0123":
+			continue
+		if d.pressed(code):
+			return true
+	return false
+
+
+## The stick that is pushed furthest. `both`: the left stick may move the pointer too.
+static func stick(both: bool) -> Vector2:
+	var best := Vector2.ZERO
+	for d in CoreInput.shared().devices:
+		for first in ([2, 0] if both else [2]):
+			var v := Vector2(d.axis(first), d.axis(first + 1))
+			if v.length() > best.length():
+				best = v
+	return best
+
+
+## Names of the extra buttons for the button line, for the kind of device used last.
+static func words(kind: String) -> Dictionary:
+	var out := {}
+	for d in CoreInput.shared().devices:
+		if not d.kind in KINDS.get(kind, []):
+			continue
+		for pair in [["touch", "use_item"], ["peek", "swap_screens"], ["menu", "menu" if not _free(d, "menu") else "select"]]:
+			for slot in [1, 0]:
+				var code := d.profile.binding(pair[1], slot)
+				if code != "":
+					out[pair[0]] = (SHORT[code] if SHORT.has(code) and d.kind != CoreNames.PLAYSTATION else CoreNames.code_name(d.kind, code)).replace(" ", "\u00a0")
+	return out
