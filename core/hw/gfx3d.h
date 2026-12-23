@@ -198,7 +198,7 @@ typedef struct gfx3d_bone {      // node n of a model
     float m[12], prev_m[12];     // node to world, not rounded
     const char *name;
     int16_t parent;              // -1 = none
-    uint8_t valid;               // 0: the game did not work it out in this frame, m is the parent's place
+    uint8_t valid;               // 0: the model has no such joint, m is then the model's own place
     uint8_t visible;             // the game shows the shapes of this node
 } gfx3d_bone;
 
@@ -283,7 +283,8 @@ void gfx3d_set_texture_lookup(gfx3d_texture_lookup lookup, void *user);  // also
 void gfx3d_forget_textures(void);  // every texture is_new again, for a renderer that starts over
 
 // ---------------------------------------------------------------- where a polygon comes from (game side)
-// core/platform/sys_draw3d.cpp answers this. It only reads the game's own state while a model is drawn.
+// core/platform/sys_draw3d.cpp answers this (draw3d_connect(), once in hw_boot after gfx3d_reset). It only reads the
+// game's own state while a model is drawn. Without it the list works too, but nothing in it has a name.
 typedef struct gfx3d_source {
     const void *model;         // model resource, NULL = no model is being drawn
     const void *render;        // render object

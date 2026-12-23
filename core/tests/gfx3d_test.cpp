@@ -573,9 +573,13 @@ static void check_list(const std::string &dir) {
         g_failed++;
         return;
     }
-    double t2 = now_ms();
-    l = gfx3d_draw_list();
-    t2 = now_ms() - t2;
+    double t2 = 1e9;
+    for (int i = 0; i < 40; i++) {
+        double n = now_ms();
+        l = gfx3d_draw_list();
+        n = now_ms() - n;
+        if (n < t2) t2 = n;
+    }
     Words exact((size_t) (256 * S * 192 * S)), plain, smooth;
     gfx3d_render(exact.data(), S);
     Canvas k = {0, 0, S, false, false, 1, {}, {}, {}};
@@ -589,7 +593,7 @@ static void check_list(const std::string &dir) {
     k.smooth = false;
     draw_list(k, *l, lit);
     compare_look(plain, lit, k.w, k.h, &avg2, &wrong2, &cover);
-    printf("%-30s %4d batches (%d soft) %5d vertices %5d triangles %2d textures %2d materials | average %.2f wrong %.2f%% of %.0f%% | light per pixel %.2f %.2f%% | first %.2f ms, next %.2f ms | welded %d\n",
+    printf("%-30s %4d batches (%d soft) %5d vertices %5d triangles %2d textures %2d materials | average %.2f wrong %.2f%% of %.0f%% | light per pixel %.2f %.2f%% | first %.2f ms, best %.2f ms | welded %d\n",
            name.c_str(), l->batch_count, l->batch_count - l->first_soft, l->vertex_count, l->index_count / 3, l->texture_count,
            l->material_count, avg, wrong, cover, avg2, wrong2, t, t2, l->welded);
     // Shapes that only have colours get normals: every one of them must have length 1 and look at the viewer
