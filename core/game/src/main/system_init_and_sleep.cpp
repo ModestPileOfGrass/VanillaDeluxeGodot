@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/system_init_and_sleep.h"
 #include "main/file_slot.h"
 #include "main/sound_requests.h"
@@ -149,7 +150,7 @@ void InitSystem(void) {
     InitTouchAndClearSourcePointers();
     InitConnectionState(2);
     InitTick();
-    CreateProcessHeap(0x38000, NULL);
+    CreateProcessHeap(coop_campaign() ? 0x58000 : 0x38000, NULL);  // PORT: coop, twice the players and more awake things
     InitSlotInput();
     InitGlobalDefaults();
     NopAfterInitGlobalDefaults();

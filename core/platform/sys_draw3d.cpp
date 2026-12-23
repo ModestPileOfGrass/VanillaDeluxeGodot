@@ -18,7 +18,7 @@
 extern "C" __attribute__((weak)) uint32_t wide_drawing_id;
 extern "C" __attribute__((weak)) uint16_t wide_drawing_kind;
 
-extern "C" u8 hw_main_arena[0x24fe20];  // sys_boot.cpp: all files the game loads are in here
+extern "C" u8 hw_main_arena[0x2afe20];  // sys_boot.cpp: all files the game loads are in here
 
 namespace {
 

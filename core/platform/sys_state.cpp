@@ -130,7 +130,7 @@ int state_read(int *v) {
 
 }  // extern "C"
 
-extern "C" u8 hw_main_arena[0x24fe20];
+extern "C" u8 hw_main_arena[0x2afe20];
 
 static const char *scene_name(void) {
     switch (gCurrentKind) {
@@ -278,7 +278,7 @@ extern "C" const void *state_player_memory(int slot, unsigned *size) {
     return player_of(slot);
 }
 
-extern "C" u8 hw_main_arena[0x24fe20];
+extern "C" u8 hw_main_arena[0x2afe20];
 extern "C" uint32_t state_ds_address(uint32_t pc) {
     const struct {
         const u8 *base;

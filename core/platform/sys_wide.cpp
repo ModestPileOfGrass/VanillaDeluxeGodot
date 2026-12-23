@@ -45,7 +45,7 @@ void *malloc(__SIZE_TYPE__ size);
 void *memcpy(void *dst, const void *src, __SIZE_TYPE__ size);
 void *memset(void *dst, int value, __SIZE_TYPE__ size);
 int memcmp(const void *a, const void *b, __SIZE_TYPE__ size);
-extern u8 hw_main_arena[0x24fe20];
+extern u8 hw_main_arena[0x2afe20];
 extern int level_tiles_now(int32_t *out, int room);     // sys_tiles.cpp
 extern uint32_t hw_screen3d[192][256];  // sys_boot.cpp
 // The variables of core/platform and of the sound (build.py puts them between these marks): clock, threads, interrupts,
