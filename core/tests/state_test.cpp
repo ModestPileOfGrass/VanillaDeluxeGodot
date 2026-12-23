@@ -178,6 +178,12 @@ static void twice(uint32_t pad, int x, int y) {
 
 static void test_step(uint32_t pad, int x, int y) {
     if (!state_is_open()) state_open(12);
+    const uint32_t old = state_oldest();
+    if (state_restart()) {  // on the way to a minigame: nothing from before may come back
+        const bool gone = !state_newest() && (!old || (!state_has(old) && state_load(old) == 1));
+        printf("picture %u: reset of the console by the game, old saves are %s\n", hw_frame, gone ? "gone" : "STILL THERE");
+        if (!gone) sBad++;
+    }
     if (sPoison) host_fibers_poison(hw_frame + 1);
     if (sPlain) {
         const double t = ms_now();

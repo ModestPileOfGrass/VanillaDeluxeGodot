@@ -25,6 +25,7 @@ var steps := 0            # game steps since the last drawn frame
 var final_step := 0
 var steer := {}           # object id -> Vector3 in DS pixels, y up like the game. CAMERA for the camera
 var press_ms := -1.0         # only in the first frame that shows a press: milliseconds since it was read, else -1
+var chosen_usec := 0         # when this frame's picture was chosen (Time.get_ticks_usec): press_ms counts up to here
 var press_to_frame := -1.0   # milliseconds from the newest press to the start of the first frame that shows it, recent average
 var clock := CoreFrameClock.new()
 var _core: RefCounted
@@ -72,7 +73,8 @@ func send(pads: PackedInt32Array, touch: Vector2i) -> void:
 
 ## Once per drawn frame, as late as possible before drawing. False: no picture yet, or the game has ended.
 func frame() -> bool:
-	var m: PackedFloat64Array = _core.moment(clock.offset(Time.get_ticks_usec()))
+	chosen_usec = Time.get_ticks_usec()
+	var m: PackedFloat64Array = _core.moment(clock.offset(chosen_usec))
 	if m.is_empty():
 		fresh = false
 		steps = 0

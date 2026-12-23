@@ -18,6 +18,7 @@ struct Entry {
     uint32_t pad, held;  // held: for the steps after it
     int16_t touch_x, touch_y;
     bool pen;            // still down after it
+    int64_t time;        // when it was read, 0 = unknown
 };
 
 struct Pose { uint32_t id; int32_t x, y, z; };
@@ -53,7 +54,6 @@ uint32_t sDone[AHEAD_PLAYERS];  // partners: no more changes up to this step
 bool sChanged;               // the table changed since the last look
 uint32_t sLive, sFinal, sSounded;
 uint32_t sKeepFrom;          // saves from here on stay, see ahead_keep_from. NONE = only what the scheduler needs
-int64_t sNewestInput;        // time of the newest press in the table
 int64_t sWorkStart;          // for react_us
 bool sReacting;
 uint8_t sSave[SAVE_SIZE];
@@ -97,7 +97,7 @@ uint32_t due_at(int64_t now) {
 Entry &entry_of(uint32_t player, uint32_t step) { return sEntry[player][step % AHEAD_RING]; }
 Record &record_of(uint32_t step) { return sRecord[step % AHEAD_RING]; }
 
-void set_entry(uint32_t player, uint32_t step, uint32_t pad, uint32_t held, int touch_x, int touch_y, bool pen) {
+void set_entry(uint32_t player, uint32_t step, uint32_t pad, uint32_t held, int touch_x, int touch_y, bool pen, int64_t time = 0) {
     Entry &e = entry_of(player, step);
     e.step = step;
     e.pad = pad;
@@ -105,6 +105,7 @@ void set_entry(uint32_t player, uint32_t step, uint32_t pad, uint32_t held, int 
     e.touch_x = (int16_t) touch_x;
     e.touch_y = (int16_t) touch_y;
     e.pen = pen;
+    e.time = time;
     sChanged = true;
 }
 
@@ -169,7 +170,10 @@ void run_step(uint32_t step, bool shown) {
         r.version = 0;
     }
     r.used = in;
-    r.input_time = sNewestInput;
+    // The newest press that this step or an earlier one ran with
+    r.input_time = record_of(step - 1).step == step - 1 ? record_of(step - 1).input_time : 0;
+    for (uint32_t p = 0; p < AHEAD_PLAYERS; p++)
+        if (entry_of(p, step).step == step && entry_of(p, step).time > r.input_time) r.input_time = entry_of(p, step).time;
     const int writes = hw_save_writes;
     if (sConfig.before) sConfig.before(step, shown);
     QueryPerformanceCounter(&t0);
@@ -266,7 +270,6 @@ int ahead_start(const AheadConfig *config, int64_t now) {
     sSoundIn = sSoundOut = 0;
     memcpy(sSave, hw_save, SAVE_SIZE);
     sSaveNumber = 1;
-    sNewestInput = 0;
     sReacting = false;
     sPaused = false;
     sKeepFrom = NONE;
@@ -404,14 +407,13 @@ int ahead_work(int64_t now) {
             if (sStampNumber - sStampTaken > STAMPS) sStampTaken = sStampNumber - STAMPS;
             const AheadStamp &s = sStamp[(sStampTaken + 1) % STAMPS];
             if (!(sConfig.local >> s.player & 1)) continue;
-            set_entry(s.player, s.step, s.pad, s.held, s.touch_x, s.touch_y, s.pen != 0);
+            set_entry(s.player, s.step, s.pad, s.held, s.touch_x, s.touch_y, s.pen != 0, s.time);
             if (!sReacting) {
                 LARGE_INTEGER t;
                 QueryPerformanceCounter(&t);
                 sWorkStart = t.QuadPart;
                 sReacting = true;
             }
-            sNewestInput = s.time;
         }
     }
 
@@ -511,8 +513,8 @@ const AheadPicture *ahead_picture(uint32_t step) {
     out.version = r.version;
     out.from = ahead_step_time(step - (uint32_t) sConfig.show);
     out.to = ahead_step_time(step - (uint32_t) sConfig.show + 1);
-    out.input_time = r.input_time;
     const Record &shows = record_of(step - 1), &last = record_of(step - 2);
+    out.input_time = shows.step == step - 1 ? shows.input_time : 0;
     out.steer_count = shows.step == step - 1 ? shows.next_steer_count : 0;
     memcpy(out.steer, shows.next_steer, sizeof(AheadSteer) * (size_t) out.steer_count);
     out.before_version = shows.step == step - 1 ? shows.version : 0;

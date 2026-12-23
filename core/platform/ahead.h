@@ -140,7 +140,7 @@ int64_t ahead_step_time(uint32_t step);  // when it is due
 typedef struct AheadPicture {
     uint32_t step, version;
     int64_t from, to;
-    int64_t input_time;     // newest press inside it (AheadStamp.time), 0 = none yet
+    int64_t input_time;     // newest press that can be seen in it (AheadStamp.time), 0 = none yet
     int steer_count;
     AheadSteer steer[AHEAD_STEER];
     uint32_t before_version;    // the same for the picture before this one

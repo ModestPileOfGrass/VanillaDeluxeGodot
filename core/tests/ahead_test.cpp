@@ -171,9 +171,7 @@ static uint32_t sStampSent;
 static uint32_t sPadBefore;
 static std::vector<int16_t> sSoundOut;
 static int sCompared, sDifferent, sWrongInput;
-struct Late { uint32_t arrives; AheadStamp stamp; uint32_t done; bool change; };
-static std::vector<Late> sLate;
-static uint32_t sPartnerHeld;
+static bool sPenBefore;
 
 static void work(void) {
     for (int i = 0; i < 200; i++) {
@@ -219,6 +217,7 @@ static void hashes(uint32_t step) {
 
 static void plain_step(uint32_t pad, int x, int y) {
     if (!state_is_open()) state_open(4);
+    if (state_restart()) printf("reset of the console by the game before step %u\n", hw_frame + 1);
     hw_step(pad, x, y);
     int16_t sound[1024 * 2];
     for (int n; (n = std::min(snd_ready(), 1024)) > 0;) {
@@ -252,7 +251,10 @@ static void test_step(uint32_t pad, int x, int y) {
     if (!sPartner) {
         // Something wrong first: other buttons for this step or the next one, taken back a moment later
         uint32_t at = 0;
-        if (random_number(4) == 0) {
+        static bool pen;  // ahead_input() has no touch point: leave the steps with one alone
+        const bool touch = pen || x >= 0;
+        pen = x >= 0;
+        if (random_number(4) == 0 && !touch) {
             at = step + random_number(2);
             const uint32_t wrong = sPadBefore ^ (1u << random_number(12)) ^ (1u << random_number(12));
             go_to(before + 1 + (int64_t) random_number((unsigned) (span / 3)));
@@ -271,34 +273,30 @@ static void test_step(uint32_t pad, int x, int y) {
             if (s.step != step) printf("step %u: a press was stamped for step %u\n", step, s.step), sWrongInput++;
         }
     } else {
-        // The partner's changes are known now but arrive later, at any moment inside a step
-        Late l = {step + (uint32_t) sPartner, {0, step, 0, 0, pad, pad, (int16_t) x, (int16_t) y, x >= 0}, step, pad != sPartnerHeld || x >= 0 || sPartnerHeld == 0xffffffff};
-        sPartnerHeld = x >= 0 ? 0xffffffff : pad;
-        sLate.push_back(l);
-        go_to(before + 1 + (int64_t) random_number((unsigned) (span - 2)));
-        while (!sLate.empty() && sLate[0].arrives <= step) {
-            if (sLate[0].change) ahead_partner(&sLate[0].stamp);
-            ahead_partner_done(0, sLate[0].done);
-            sLate.erase(sLate.begin());
-        }
+        // The clock is N steps further when the partner's buttons for this step arrive, at any moment inside a step
+        const int64_t then = ahead_step_time(step + (uint32_t) sPartner), length = ahead_step_time(step + (uint32_t) sPartner + 1) - then;
+        go_to(then + 1 + (int64_t) random_number((unsigned) (length - 2)));
+        const AheadStamp change = {0, step, 0, 0, pad, pad, (int16_t) x, (int16_t) y, x >= 0};
+        if (pad != sPadBefore || x >= 0 || sPenBefore) ahead_partner(&change);
+        sPenBefore = x >= 0;
+        ahead_partner_done(0, step);
         work();
     }
-    go_to(due);
+    if (!sPartner) go_to(due);
     sPadBefore = pad;
     const uint32_t final_step = ahead_final_step();
     static uint32_t judged;
     for (uint32_t k = judged + 1; k <= final_step; k++) sReal[k] = sSeen[k % KEEP].places;
     judged = final_step;
     if (sFps) judge(final_step);
-    if (!sPartner && final_step != step) printf("step %u: only %u is final\n", step, final_step), sWrongInput++;
+    if (final_step != step) printf("step %u: only %u is final\n", step, final_step), sWrongInput++;
     int16_t sound[4096 * 2];
     for (int n; (n = ahead_take_sound(sound, 4096)) > 0;) sSoundOut.insert(sSoundOut.end(), sound, sound + n * 2);
-    // With a partner core_test looks at a step when it is final.
-    sNow = &sSeen[(sPartner ? final_step : step) % KEEP];
+    sNow = &sSeen[step % KEEP];
     if (sNow->objects.size() && !sPlayerId)
         for (const StateObject &o : sNow->objects)
             if (o.kind == 21) sPlayerId = (uint32_t) o.id;
-    if (step % 16 == 0 && !sPartner && sReadHashes) {
+    if (step % 16 == 0 && sReadHashes) {
         ahead_settle();
         hashes(step);
     }
