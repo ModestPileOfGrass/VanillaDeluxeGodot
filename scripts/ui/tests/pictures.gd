@@ -125,7 +125,7 @@ func _all(size: Vector2i) -> void:
 		await _shot("online_game")
 	for i in MainMenu.CATS.size():
 		await _menu(size, "options%d" % i, MainMenu.S.OPTIONS, func(m): m._choose_cat(i))
-	await _menu(size, "remap", MainMenu.S.REMAP)
+	await _controls(size)
 	await _menu(size, "sound", MainMenu.S.SOUND)
 	await _menu(size, "ask", MainMenu.S.FILES, func(m): m.nav(&"alt"))
 	for wide in [false, true]:
@@ -142,3 +142,56 @@ func _all(size: Vector2i) -> void:
 		_fresh(size, "level", true)
 		app.open_menu()
 		await _shot("pause")
+
+
+## The controls page with made-up devices and made-up presses.
+class Hands extends RefCounted:
+	var names := []
+	var down := {}
+	func pads() -> Array[int]:
+		var out: Array[int] = []
+		out.assign(range(names.size()))
+		return out
+	func pad_name(i: int) -> String: return names[i]
+	func pad_guid(i: int) -> String: return "made up %d" % i
+	func pad_info(_i: int) -> Dictionary: return {}
+	func key(code: int) -> bool: return down.get("k%d" % code, false)
+	func button(i: int, n: int) -> bool: return down.get("%d b%d" % [i, n], false)
+	func axis(i: int, n: int) -> float: return down.get("%d a%d" % [i, n], 0.0)
+	func rumble(_i: int, _strength: float, _seconds: float) -> void: pass
+
+
+func _controls(size: Vector2i) -> void:
+	CoreProfile.folder = out + "/user/controls_pictures"
+	var pressed := {"0 b0": true, "0 b14": true, "0 a0": 0.78, "0 a1": -0.4, "0 a5": 0.85, "0 a2": 0.18}
+	for e in [["pad_xbox", ["Xbox Wireless Controller"], pressed], ["pad_gamecube", ["GameCube Controller"], pressed],
+			["pad_playstation", ["DualSense Wireless Controller"], pressed], ["pad_switch", ["Nintendo Switch Pro Controller"], pressed],
+			["pad_keyboard", [], {"k%d" % KEY_D: true, "k%d" % KEY_SPACE: true, "k%d" % KEY_SHIFT: true}], ["pad_settings", ["Xbox Wireless Controller"], {"0 a0": 0.2, "0 a1": 0.1}],
+			["pad_players", ["Xbox Wireless Controller", "GameCube Controller", "Nintendo Switch Pro Controller"], {"0 b0": true, "1 a0": -0.9, "1 b0": true, "2 b1": true, "k%d" % KEY_D: true}],
+			["pad_conflict", ["GameCube Controller"], {}]]:
+		if not _want(e[0]):
+			continue
+		var hands := Hands.new()
+		hands.names = e[1]
+		CoreInput._shared = CoreInput.new()
+		CoreInput._shared.start(hands, null)
+		await _menu(size, e[0], MainMenu.S.REMAP, func(m):
+			var c: MenuControls = m.controls_page
+			c.dev = MenuControls.devices()[-1 if e[0] != "pad_players" else 0]
+			m.row = 5
+			c.dev.profile.reset()
+			if e[0] == "pad_settings":
+				c.show_tab(1)
+				m.row = 1
+			elif e[0] == "pad_players":
+				c.show_tab(2)
+				for i in 4:
+					CoreOptions.set_device_player(MenuControls.devices()[i].id, i + 1)
+				c._card = 1
+			elif e[0] == "pad_conflict":
+				c.dev.profile.reset()
+				m.row = 7
+				c._give("a5+")
+			hands.down = e[2]
+			m._build())
+	CoreInput._shared = null

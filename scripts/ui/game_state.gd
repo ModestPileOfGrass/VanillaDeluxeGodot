@@ -118,6 +118,15 @@ func knows(key: String) -> bool:
 	return keys.has(key)
 
 
+## Pages of Mario vs. Luigi that can be used with buttons: rules and course, opponent, result. There A must stay A. All other
+## touch parts, also the list of the minigames, only read the stylus.
+const BUTTON_PAGES := [5, 6, 10]
+
+
+func a_touches() -> bool:
+	return sub == "touch" and not _int(keys, "kind", 0) in BUTTON_PAGES
+
+
 ## The original shows no place markers in ghost houses, cannons and Toad Houses (DrawPanel in sub_screen_panel.cpp).
 func has_course() -> bool:
 	return not bonus and not node in [12, 16] and knows("progress")

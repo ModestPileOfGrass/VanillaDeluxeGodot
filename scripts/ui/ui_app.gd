@@ -26,6 +26,7 @@ var _prompt_kind := ""
 
 
 func _ready() -> void:
+	UiWork.stop = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -50,6 +51,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	UiWork.finish_all()
 	UiSettings.listeners.erase(_setting_changed)
 
 
@@ -333,7 +335,7 @@ func _read_pads() -> void:
 	if view.game == null or stack.size() > 0:
 		_extra = 7         # what is held while a menu closes does nothing yet
 		return
-	var now := UiPads.held(view.sub_visible(), view.st.sub == "touch")
+	var now := UiPads.held(view.sub_visible(), view.st.a_touches())
 	if _wait_release:
 		_extra &= now
 		return

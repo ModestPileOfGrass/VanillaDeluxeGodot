@@ -84,6 +84,7 @@ func draw_with(d: MenuDraw) -> void:
 	areas.clear()
 	if not shown():
 		return
+	d.halo = 0.75
 	d.origin = area.position
 	d.k = unit(area.size, how, gap)
 	var v := area.size / d.k
@@ -257,7 +258,7 @@ func _map(d: MenuDraw, v: Vector2) -> void:
 	y += 48.0
 	d.icon(_face(), Vector2(EDGE + 22, y), 38)
 	d.text("x%02d" % st.lives, Vector2(EDGE + 52, y), 0.5, MenuDraw.WHITE2, 0, 1)
-	if st.star_total >= 0:
+	if st.star_total >= 0 and counters:        # the DS picture shows them itself
 		y += 46.0
 		d.icon("im_collectionCoin_01", Vector2(EDGE + 22, y), 38)
 		d.text("x%d" % st.star_total, Vector2(EDGE + 52, y), 0.5, MenuDraw.WHITE2, 0, 1)

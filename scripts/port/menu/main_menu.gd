@@ -54,9 +54,7 @@ var _playing := ""
 var online := MenuOnline.new(self)
 var look := MenuLook.new(self)
 # Remap
-var _device: CoreDevice
-var _capture := CoreCapture.new()
-var _col := 0
+var controls_page := MenuControls.new(self)
 var _say_text := ""
 
 
@@ -85,7 +83,7 @@ func build() -> void:
 	game = maxi(0, GAMES.find(UiSettings.mode())) if DELUXE_READY else 0
 	file = UiSettings.num("file")
 	skin = 0
-	CoreInput.shared().devices_changed.connect(_devices)
+	CoreInput.shared().devices_changed.connect(controls_page.changed)
 	if RomStore.is_ready() and not from_game:
 		for i in 2:
 			var c := TextureRect.new()
@@ -112,8 +110,8 @@ func _exit_tree() -> void:
 	look.close()
 	if online.p and not app.online_with:
 		online.close()
-	if CoreInput.shared().devices_changed.is_connected(_devices):
-		CoreInput.shared().devices_changed.disconnect(_devices)
+	if CoreInput.shared().devices_changed.is_connected(controls_page.changed):
+		CoreInput.shared().devices_changed.disconnect(controls_page.changed)
 
 
 func place() -> void:
@@ -176,7 +174,7 @@ func _fill() -> void:
 		S.ONLINE: online.fill()
 		S.LOOK: look.fill()
 		S.OPTIONS: _build_options()
-		S.REMAP: _build_remap()
+		S.REMAP: controls_page.fill()
 		S.SOUND: _build_sound()
 	if state != S.TITLE:
 		var w := 200.0
@@ -752,7 +750,9 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			if not from_game:
 				add_row.call("soundtest", [UiText.t("opt.open")], true, func(): _go(S.SOUND, 0))
 		"controls":
-			add_row.call("remap", [UiText.t("opt.open")], true, func(): _go(S.REMAP, 0))
+			add_row.call("remap", [UiText.t("opt.open")], true, func(): controls_page.show_tab(0); _go(S.REMAP, 0))
+			if state != S.REMAP:
+				return out          # everything else is on that page
 			add_row.call("confirm", t.call(["opt.auto", "opt.confirm.bottom", "opt.confirm.right"]))
 			add_row.call("pics", t.call(["opt.auto", "opt.pics.xbox", "opt.pics.nintendo", "opt.pics.playstation", "opt.pics.keys"]))
 			add_row.call("pointer", tens)
@@ -768,6 +768,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("boot", t.call(["opt.boot.title", "opt.boot.last"]))
 			add_row.call("lang", [UiText.t("opt.lang.en")])
 			add_row.call("rom", [UiText.t("change")], true, _change_rom)
+			add_row.call("wiiu", [UiText.t("opt.wii.no" if WiiUFiles.root() == "" else "opt.wii.yes")], true, _choose_wiiu)
 			add_row.call("wii", [UiText.t("opt.wii.yes" if PortWiiAssets.available() else "opt.wii.no")], true, _choose_wii)
 		"save":
 			var b := SaveVault.load_save(GAMES[game])
@@ -943,6 +944,34 @@ func _change_rom() -> void:
 		app.push(s)))
 
 
+func _choose_wiiu() -> void:
+	var now_root := WiiUFiles.root()
+	if now_root == "":
+		app.pick_file("wii", take_wiiu)
+		return
+	app.push(AskScreen.choose(_wiiu_words(WiiUFiles.check(now_root)), [[UiText.t("ok"), Color8(70, 180, 40), Callable()],
+		[UiText.t("wiiu.other"), Color8(40, 120, 220), func(): app.pick_file("wii", take_wiiu)],
+		[UiText.t("wiiu.stop"), Color8(210, 50, 45), func(): WiiUFiles.forget(); _build(); _say(UiText.t("wiiu.stopped"))]], 0, UiText.t("opt.wiiu")))
+
+
+## A chosen folder: says what was found, and uses it when there is something.
+func take_wiiu(path: String) -> void:
+	var r := WiiUFiles.check(path)
+	var fine: bool = r.key in ["", "some"] and WiiUFiles.use(r.root)
+	UiSound.play("decide" if fine else "no")
+	_build()
+	app.push(AskScreen.choose(_wiiu_words(r), [[UiText.t("ok"), Color8(70, 180, 40), Callable()]], 0, UiText.t("wiiu.found" if fine else "wiiu.not_found")))
+
+
+func _wiiu_words(r: Dictionary) -> String:
+	if r.key in ["none", "locked"]:
+		return UiText.t("wiiu." + r.key)
+	var s := UiText.t("wiiu.count") % [r.ready, r.all]
+	if r.key == "some":
+		s += "\n" + UiText.t("wiiu.some")
+	return s + "\n" + UiText.t("wiiu.when")
+
+
 func _choose_wii() -> void:
 	app.pick_file("wii", func(path: String):
 		var root := WiiFiles.find(path)
@@ -984,159 +1013,6 @@ func _changed(key: String) -> void:
 	if _running() and key in ["save.imported", "save.erased", "save.undone"]:
 		app.restart_game()
 	app.toast(UiText.t(key))
-
-
-# --- Remap (devices and logic of scripts/core) --------------------------------------------------
-
-const DEVICE_COLORS := {CoreNames.KEYBOARD: Color8(90, 90, 100), CoreNames.XBOX: Color8(60, 150, 50), CoreNames.PLAYSTATION: Color8(40, 90, 200),
-	CoreNames.SWITCH: Color8(210, 50, 45), CoreNames.ADAPTER: Color8(110, 90, 210), CoreNames.GC_PAD: Color8(110, 90, 210), CoreNames.GENERIC: Color8(40, 150, 160)}
-const DEVICE_WORDS := {CoreNames.KEYBOARD: "ctl.keyboard", CoreNames.XBOX: "ctl.xbox", CoreNames.PLAYSTATION: "ctl.playstation",
-	CoreNames.SWITCH: "ctl.switch", CoreNames.ADAPTER: "ctl.port", CoreNames.GC_PAD: "ctl.gc", CoreNames.GENERIC: "ctl.other"}
-const ADAPTER_WORDS := {"busy": "ctl.adapter.busy", "no_driver": "ctl.adapter.no_driver"}
-
-
-func _devices() -> void:
-	if state == S.REMAP:
-		if not _device in CoreInput.shared().devices:
-			_capture.cancel()
-			_device = null
-			_say(UiText.t("ctl.gone"))
-		_build()
-
-
-## Rows after the bindings: only those that make sense for the device.
-func _device_rows() -> Array[String]:
-	var out: Array[String] = []
-	out.assign(CoreNames.LIST_ORDER)
-	if _device.kind != CoreNames.KEYBOARD:
-		out.append("deadzone")
-	if _device.can_rumble:
-		out.append("rumble")
-	if _device.kind == CoreNames.ADAPTER:
-		out.append("centre")
-	out.append_array(["player", "reset"])
-	return out
-
-
-func _build_remap() -> void:
-	_header = UiText.t("menu.remap")
-	var list := CoreInput.shared().devices.slice(0, 5)
-	if _device == null or not _device in list:
-		_device = list[mini(1, list.size() - 1)]
-	var rows := _device_rows()
-	row = clampi(row, 0, rows.size() - 1)
-	_categories(list.map(func(d: CoreDevice): return [UiText.t(DEVICE_WORDS[d.kind]) % (d.index + 1) if d.kind == CoreNames.ADAPTER else UiText.t(DEVICE_WORDS[d.kind]), DEVICE_COLORS[d.kind], "keyboard" if d.kind == CoreNames.KEYBOARD else "controls"]),
-		list.find(_device), func(i: int): _choose_device(list[i]))
-	_list(rows.size(), func(d: MenuDraw, n: int, w: float): _draw_binding(d, rows[n], n == row, w), func(n: int, x: float, w: float):
-		row = n
-		_col = 0 if x < w - 26 - 145 else 1
-		_use_binding(rows[n], 0, x > w - 330),
-		func(n: int): return "bind%s_%d" % [rows[n], _col],
-		func(n: int): return [_capture.active, _device.pressed(_device.profile.binding(rows[n], 0)), _device.pressed(_device.profile.binding(rows[n], 1))] if _is_binding(rows[n]) else [])
-	_note(_remap_note(rows[row]))
-	_hints = [["accept", "ctl.set"], ["alt", "ctl.clear"], ["tabs", "ctl.device"]]
-
-
-func _remap_note(id: String) -> String:
-	var s: String = CoreInput.shared().adapter_status().state
-	if ADAPTER_WORDS.has(s):
-		return UiText.t(ADAPTER_WORDS[s])
-	return UiText.t("ctl.%s.help" % id) if UiText.has("ctl.%s.help" % id) else UiText.t("ctl.how")
-
-
-func _is_binding(id: String) -> bool:
-	return id in CoreNames.LIST_ORDER
-
-
-func _draw_binding(d: MenuDraw, id: String, on: bool, w: float) -> void:
-	if not _is_binding(id):
-		var words := {"deadzone": "%d %%" % roundi(_device.profile.deadzone * 100), "rumble": UiText.t("on" if _device.profile.rumble else "off"), "centre": UiText.t("ctl.centre.do"),
-			"player": UiText.t("ctl.everyone") if _device.player == 0 else UiText.t("ctl.player.n") % _device.player, "reset": UiText.t("ctl.reset.do")}
-		var opens := id in ["centre", "reset"]
-		_draw_row(d, {"id": id, "label": UiText.t("ctl." + id), "words": [words[id]] if opens else [words[id], ""], "value": 0, "on": true, "act": back if opens else Callable()}, on, w)
-		return
-	_row_back(d, on, true, w)
-	d.text(UiText.t("ctl." + id), Vector2(26, 30), 0.4, MenuDraw.WHITE2, 0, 1, w - 350)
-	for slot in 2:
-		var code := _device.profile.binding(id, slot)
-		var r := Rect2(w - 316 + slot * 150, 10, 142, 40)
-		var chosen := on and slot == _col
-		var waiting := chosen and _capture.active
-		var held := not _capture.active and _device.pressed(code)
-		d.bar(r, Color8(200, 50, 40) if waiting else (Color8(60, 170, 50) if held else (Color8(110, 90, 210) if chosen else Color8(70, 78, 110))))
-		var s := "..." if waiting else ("-" if code == "" else CoreNames.code_name(_device.kind, code))
-		d.text(s, r.get_center(), 0.34, MenuDraw.GOLD if chosen else MenuDraw.WHITE2, 1, 1, 128)
-
-
-func _choose_device(d: CoreDevice) -> void:
-	if d != _device:
-		_device = d
-		row = 0
-		_moved()
-
-
-func _use_binding(id: String, dir: int, on_field := true) -> void:
-	var p := _device.profile
-	if _is_binding(id):
-		if dir != 0:
-			_col = posmod(_col + dir, 2)
-			_moved()
-		elif on_field:
-			UiSound.play("decide")
-			_capture.start(_device)
-			_build()
-		return
-	match id:
-		"deadzone":
-			p.deadzone = clampf(snappedf(p.deadzone + 0.05 * (dir if dir != 0 else 1), 0.05), CoreProfile.DEADZONE_MIN, CoreProfile.DEADZONE_MAX)
-			p.save()
-		"rumble":
-			p.rumble = not p.rumble
-			p.save()
-			CoreInput.shared().rumble(_device, 1.0 if p.rumble else 0.0, 0.3)
-		"player":
-			CoreOptions.set_device_player(_device.id, posmod(_device.player + (dir if dir != 0 else 1), CoreInput.PLAYERS + 1))
-		"centre":
-			if dir == 0:
-				CoreInput.shared().recalibrate(_device)
-				_say(UiText.t("ctl.centre.done"))
-		"reset":
-			if dir == 0:
-				app.push(AskScreen.ask(UiText.t("ctl.reset.sure") % _device.name, func():
-					p.reset()
-					p.save()
-					_say(UiText.t("ctl.reset.done"))
-					_build()))
-				return
-	_moved()
-
-
-## While waiting for a button, every event belongs to it. Esc keeps the old one.
-func grab(e: InputEvent) -> bool:
-	if state == S.ONLINE and online.grab(e):
-		return true
-	if not _capture.active:
-		return false
-	if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and _device_rows()[row] != "menu") or (e is InputEventMouseButton and e.pressed):
-		_capture.cancel()
-		UiSound.play("back")
-		_build()
-	elif _capture.take_event(e):
-		_captured()
-	return true
-
-
-func _captured() -> void:
-	var a := _device_rows()[row]
-	if _capture.code == "":
-		_say(UiText.t("ctl.nothing"))
-		UiSound.play("no")
-	else:
-		var taken := _device.profile.bind(a, _col, _capture.code)
-		UiSound.play("decide")
-		if taken != "":
-			_say(UiText.t("ctl.taken") % [CoreNames.code_name(_device.kind, _capture.code), UiText.t("ctl." + taken)])
-	_build()
 
 
 # --- Sound Test ---------------------------------------------------------------------------------
@@ -1190,6 +1066,12 @@ func _stop_song() -> void:
 
 
 # --- Input --------------------------------------------------------------------------------------
+
+func grab(e: InputEvent) -> bool:
+	if state == S.ONLINE and online.grab(e):
+		return true
+	return state == S.REMAP and controls_page.grab(e)
+
 
 func _go(s: int, new_sel := -1) -> void:
 	_press_at = now
@@ -1294,21 +1176,7 @@ func nav(a: StringName, _repeat := false) -> void:
 			elif a == &"accept":
 				_use_row(rows[row], 0)
 		S.REMAP:
-			var rows := _device_rows()
-			if side:
-				_use_binding(rows[row], step[a])
-			elif step.has(a):
-				row = posmod(row + step[a], rows.size())
-				_moved()
-			elif a in [&"tab_prev", &"tab_next"]:
-				var list := CoreInput.shared().devices.slice(0, 5)
-				_choose_device(list[posmod(list.find(_device) + (1 if a == &"tab_next" else -1), list.size())])
-			elif a == &"accept":
-				_use_binding(rows[row], 0)
-			elif a == &"alt" and _is_binding(rows[row]):
-				_device.profile.bind(rows[row], _col, "")
-				UiSound.play("back")
-				_build()
+			controls_page.nav(a)
 		S.SOUND:
 			if step.has(a) and not side:
 				row = posmod(row + step[a], maxi(1, _songs().size()))
@@ -1339,6 +1207,8 @@ func back() -> void:
 			else:
 				_go(S.GAME, 3)
 		S.REMAP:
+			if controls_page.back():
+				return
 			if from_game and cat != 2:
 				app.pop()
 			else:
@@ -1387,5 +1257,5 @@ func mouse_wheel(d: int) -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	online.poll()
-	if _capture.active and _capture.update(delta):
-		_captured()
+	if state == S.REMAP:
+		controls_page.animate(delta)

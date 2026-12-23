@@ -217,8 +217,7 @@ func animate() -> void:
 	var size := Vector2i(roundi(w * m.k), roundi(330 * m.k))
 	if port.size != size:
 		port.size = size
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task >= 0 and UiWork.done(_task):
 		_task = -1
 		_show()
 	if _task < 0 and shown != CoreOptions.deluxe_style() and m.now - _asked_at >= (WAIT if world else 0.0):
@@ -240,7 +239,7 @@ func _make(style: String) -> void:
 	RomStore.level_table("unt", 0)      # reads its table now, so the thread only looks things up
 	HdTheme.low_detail = CoreOptions.deluxe_quality() == 0
 	_making = style
-	_task = WorkerThreadPool.add_task(func() -> void:
+	_task = UiWork.add(func() -> void:
 		if _course == null:
 			_course = _piece()
 		_made = null
@@ -279,7 +278,7 @@ func _show() -> void:
 
 func close() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		UiWork.finish(_task)
 		_task = -1
 	if _made:
 		_made.free()

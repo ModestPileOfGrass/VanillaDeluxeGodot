@@ -204,11 +204,19 @@ func sub_picture() -> Texture2D:
 
 
 func state() -> Dictionary:
-	if _blank_since >= 0 and _seen - _blank_since >= BLANK_STEPS and not _state.has("sub"):
-		var s := _state.duplicate()
-		s.sub = "none"      # opening, credits and other parts that only use the top screen
-		return s
-	return _state
+	return told(_state, _blank_since >= 0 and _seen - _blank_since >= BLANK_STEPS)
+
+
+## What the bottom screen is for, when the core does not say it. Scenes it has no name for ("other": the list of the
+## minigames and more) may need a touch, so both pictures are shown. A bottom screen that stays black is never shown.
+static func told(d: Dictionary, black: bool) -> Dictionary:
+	var sub: String = d.get("sub", "")
+	var want := sub
+	if black and (sub == "" or d.get("scene") == "other"):
+		want = "none"
+	elif d.get("scene") == "other" and sub in ["", "none"]:
+		want = "touch"
+	return d if want == sub else d.merged({"sub": want}, true)
 
 
 func draws_itself() -> bool:

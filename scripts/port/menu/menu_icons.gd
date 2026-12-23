@@ -154,8 +154,8 @@ static func _coin() -> Array:
 static func _star_coin(got: bool) -> Array:
 	var st := _star(50, 52, 25, 13.5)
 	if not got:
-		return [100, 100, "<circle cx='50' cy='50' r='46' fill='#0d1330' fill-opacity='0.55'/><circle cx='50' cy='50' r='42' fill='none' stroke='#dfe8ff' stroke-opacity='0.75' stroke-width='5'/>" +
-			"<path d='%s' fill='#dfe8ff' fill-opacity='0.22' stroke='#dfe8ff' stroke-opacity='0.22' stroke-width='8' stroke-linejoin='round'/>" % st]
+		return [100, 100, "<circle cx='50' cy='50' r='47' fill='#0d1330' fill-opacity='0.62' stroke='#1d1b33' stroke-width='5'/><circle cx='50' cy='50' r='42' fill='none' stroke='#eef3ff' stroke-opacity='0.95' stroke-width='5'/>" +
+			"<path d='%s' fill='#dfe8ff' fill-opacity='0.34' stroke='#dfe8ff' stroke-opacity='0.34' stroke-width='8' stroke-linejoin='round'/>" % st]
 	return [100, 100, _defs([_ramp("a", [[0, "#fff7a6"], [0.5, "#ffcb10"], [1, "#d87f00"]], "0.2 0 0.8 1"), _ramp("b", [[0, "#d98a00"], [1, "#ffe771"]], "0.2 0 0.8 1"), _ramp("c", [[0, "#ffe05a"], [1, "#ffae00"]]), _ramp("d", [[0, "#fffbd0"], [0.5, "#ffe64a"], [1, "#ffb000"]])]) +
 		"<circle cx='50' cy='50' r='49' fill='%s'/><circle cx='50' cy='50' r='44.5' fill='url(#a)'/><circle cx='50' cy='50' r='36.5' fill='url(#b)'/><circle cx='50' cy='50' r='34' fill='url(#c)'/>" % EDGE +
 		"<path d='%s' fill='#a65a00' stroke='#a65a00' stroke-width='12' stroke-linejoin='round'/><path d='%s' fill='url(#d)' stroke='url(#d)' stroke-width='6.5' stroke-linejoin='round'/>" % [_star(50, 53, 25, 13.5), st] +

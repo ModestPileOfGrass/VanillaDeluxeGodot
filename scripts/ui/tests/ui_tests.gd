@@ -46,10 +46,10 @@ func _ready() -> void:
 		print("Set VD_ROM to run these tests")
 		get_tree().quit(2)
 		return
-	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate]:
+	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _controls, _pads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads]:
 		part = t.get_method()
 		await t.call()
 	print("%d passed, %d failed" % [passed, failed])
@@ -193,7 +193,7 @@ func centre(i: UiItem) -> Vector2:
 func _texts() -> void:
 	var used := {}
 	var rx := RegEx.create_from_string("UiText\\.t\\(\"([a-z0-9.A-Z]+)\"\\)")
-	var any := RegEx.create_from_string("\"((?:opt|save|mode|pause|hud|start|rom|region|ctl|menu|crash|title|online|look)\\.[a-z0-9.A-Z]+)\"")
+	var any := RegEx.create_from_string("\"((?:opt|save|mode|pause|hud|start|rom|region|ctl|menu|crash|title|online|look|wiiu)\\.[a-z0-9.A-Z]+)\"")
 	for f in Array(_scripts("res://scripts/ui")) + ["main_menu", "menu_draw", "menu_back", "menu_icons", "menu_logo", "menu_trace", "menu_online", "menu_look"].map(func(n): return "res://scripts/port/menu/%s.gd" % n):
 		var s := FileAccess.get_file_as_string(f)
 		ok(not s.contains(char(0x2014)) and not s.contains(char(0x2013)), "no long dashes in " + f)
@@ -529,7 +529,7 @@ func _layout() -> void:
 						s.now += 9.0
 						_check_screen(s, "%s, choice %d" % [n, i])
 					if name.begins_with("options") or name == "remap":
-						for i in (s._device_rows() if name == "remap" else s._rows_of(s.cat)).size():
+						for i in (s.controls_page.rows() if name == "remap" else s._rows_of(s.cat)).size():
 							s.row = i
 							s._build()
 							s.now += 9.0
@@ -990,55 +990,122 @@ func _fake_input() -> void:
 
 
 func _controls() -> void:
+	_fake_input()
 	await _make(Vector2i(1920, 1080))
 	_open("remap")
 	var m := _menu()
-	eq(m._device.kind, CoreNames.XBOX, "the controller is shown first")
-	var bind := func(id: String, col: int):
-		m.row = m._device_rows().find(id)
-		m._col = col
+	var c := m.controls_page
+	eq(c.dev.kind, CoreNames.XBOX, "the controller is shown first")
+	var go := func(id: String, slot: int):
+		m.row = c.rows().find(id)
+		c.col = slot
 		m._build()
 	key(KEY_RIGHT)
-	eq(m._col, 1, "right goes to the second button")
-	# Bind Run to another button of the pad
-	bind.call("y", 1)
+	eq(c.col, 1, "right goes to the second button")
+	# Run gets a button that Look Right had: the conflict is shown and swapped with one press
+	go.call("y", 0)
+	var old := c.dev.profile.binding("y", 0)
 	key(KEY_ENTER)
-	ok(m._capture.active, "Enter starts waiting for a button")
+	ok(c.capture.active, "Enter starts waiting for a button")
 	fake.down["0 b10"] = true
 	await frames(2)
 	fake.down.clear()
 	await frames(2)
-	eq(m._device.profile.binding("y", 1), "b10", "the pressed button is stored")
-	eq(m._device.profile.binding("r", 0), "", "and taken from its old action")
-	ok(m._say_text.contains("R: Look Right"), "the screen says so: " + m._say_text)
+	eq(c.dev.profile.binding("y", 0), "b10", "the pressed button is stored")
+	ok(c.dev.profile.binding("r", 0) == "" and c.note().contains("R: Look Right"), "what lost it is named: " + c.note())
 	pad(JOY_BUTTON_X)
-	eq(m._device.profile.binding("y", 1), "", "Clear empties the field")
+	eq(c.dev.profile.binding("r", 0), old, "one press swaps")
+	ok(c.swap.is_empty() and c.preset_of(c.dev.profile) == 2, "then it is done, and the layout is the player's own")
+	pad(JOY_BUTTON_X)
+	eq(c.dev.profile.binding("y", 0), old, "Reset brings one action back")
+	pad(JOY_BUTTON_X)
+	eq(c.dev.profile.binding("y", 0), "", "and Clear empties a normal one")
+	pad(JOY_BUTTON_X)
+	# From the picture
+	c.pick("b9")
+	ok(c.note().contains("LB") and m.row == c.rows().find("l"), "a button on the picture is named and its action is chosen")
+	go.call("use_item", 0)
+	pad(JOY_BUTTON_A)
+	eq(c.dev.profile.binding("use_item", 0), "b9", "the action gets that button")
 	# Waiting ignores menu input, Esc stops it
 	key(KEY_ENTER)
 	var row := m.row
 	pad(JOY_BUTTON_DPAD_DOWN)
 	eq(m.row, row, "the focus does not move while waiting")
 	key(KEY_ESCAPE)
-	ok(not m._capture.active and app.top() == m, "Esc only stops waiting")
-	# Keyboard
+	ok(not c.capture.active and app.top() == m and m.state == MainMenu.S.REMAP, "Esc only stops waiting")
+	# Settings
+	pad(JOY_BUTTON_Y)
+	eq(c.tab, MenuControls.Tab.SETTINGS, "Y opens the settings")
+	go.call("preset", 0)
+	key(KEY_RIGHT)
+	ok(c.preset_of(c.dev.profile) == 1 and c.dev.profile.binding("y", 1) == "a5+", "preset Modern: Run on the trigger")
+	key(KEY_RIGHT)
+	eq(c.preset_of(c.dev.profile), 0, "preset Original")
+	go.call("deadzone", 0)
+	var zone := c.dev.profile.deadzone
+	key(KEY_RIGHT)
+	ok(c.dev.profile.deadzone > zone and CoreProfile.open(c.dev.profile.id, c.dev.kind).deadzone > zone, "the dead zone is stored for this controller")
+	for kind in [CoreNames.KEYBOARD, CoreNames.XBOX, CoreNames.PLAYSTATION, CoreNames.SWITCH, CoreNames.ADAPTER, CoreNames.GC_PAD, CoreNames.GENERIC]:
+		var p := MenuControls.preset(kind, true)
+		var used := {}
+		for a in p:
+			for code: String in p[a]:
+				if code != "":
+					ok(CoreNames.is_code(kind, code) and not used.has(code), "Modern for %s: %s once" % [kind, code])
+					used[code] = true
+	# Players
+	pad(JOY_BUTTON_Y)
+	eq(c.tab, MenuControls.Tab.PLAYERS, "Y opens the players")
+	c._card = 1
+	var was: int = MenuControls.devices()[1].player
+	pad(JOY_BUTTON_DPAD_UP)
+	ok(MenuControls.devices()[1].player != was, "up changes the player")
+	CoreOptions.set_device_player(MenuControls.devices()[1].id, 0)
+	pad(JOY_BUTTON_Y)
+	# Another device takes the page when it is used, but not the one that only moves through the menu
 	pad(JOY_BUTTON_LEFT_SHOULDER)
-	eq(m._device.kind, CoreNames.KEYBOARD, "the shoulder button changes the device")
-	bind.call("a", 1)
+	eq(c.dev.kind, CoreNames.KEYBOARD, "the shoulder button changes the device")
+	await frames(2)
+	fake.down["0 b12"] = true
+	await frames(2)
+	fake.down.clear()
+	await frames(2)
+	eq(c.dev.kind, CoreNames.KEYBOARD, "the pad that chose it does not take the page back")
+	c._pinned = ""
+	fake.down["0 b0"] = true
+	await frames(2)
+	fake.down.clear()
+	eq(c.dev.kind, CoreNames.XBOX, "a used controller shows itself")
+	c.choose(MenuControls.devices()[0])
+	go.call("a", 1)
 	key(KEY_ENTER)
 	key(KEY_J)
-	eq(m._device.profile.binding("a", 1), "k%d" % KEY_J, "a key is stored")
-	bind.call("reset", 0)
+	eq(c.dev.profile.binding("a", 1), "k%d" % KEY_J, "a key is stored")
+	pad(JOY_BUTTON_Y)
+	go.call("reset", 0)
 	key(KEY_ENTER)
-	ok(app.top() is AskScreen, "reset asks first")
+	ok(app.top() is AskScreen, "reset for all asks first")
 	key(KEY_LEFT)
 	key(KEY_ENTER)
-	eq(m._device.profile.binding("a", 1), "", "reset brings the normal keys back")
+	eq(c.dev.profile.binding("a", 1), "", "and brings the normal keys back")
+	for kind in ["Xbox", "DualSense", "Nintendo Switch Pro Controller", "GameCube", "Thing"]:
+		fake.names = [kind]
+		CoreInput.shared().poll()
+		c.dev = MenuControls.devices()[-1]
+		for v in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(3440, 1440)]:
+			port.size = v
+			for t in 3:
+				c.show_tab(t)
+				await frames(1)
+				m.now += 9.0
+				_check_screen(m, "controls %s tab %d %s" % [kind, t, v])
 	fake.names = []
 	CoreInput.shared().poll()
 	await frames(1)
-	ok(m._device != null and m.pieces.size() > 0, "unplugging the controller is survived")
+	ok(c.dev != null and m.pieces.size() > 0, "unplugging the controller is survived")
 	key(KEY_ESCAPE)
-	eq(m.state, MainMenu.S.OPTIONS, "Back closes the screen")
+	eq(m.state, MainMenu.S.OPTIONS, "Back closes the page")
 	_fake_input()
 
 
@@ -1175,6 +1242,75 @@ func _look_flow() -> void:
 	CoreOptions.set_deluxe_style("golden")
 
 
+func _bottom_screen() -> void:
+	eq(RunnerSource.told({"scene": "other", "sub": "none"}, false).sub, "touch", "a scene without a name shows both screens")
+	eq(RunnerSource.told({"scene": "other", "sub": "none"}, true).sub, "none", "but never a black one")
+	eq(RunnerSource.told({"scene": "level", "sub": "panel"}, true).sub, "panel", "levels keep what the core says")
+	eq(RunnerSource.told({"scene": "title"}, true).sub, "none", "older cores: black is not shown")
+
+
+## Own Wii U files, with made-up folders in the test folder.
+func _wiiu_flow() -> void:
+	await _make(Vector2i(1920, 1080))
+	var before := FileAccess.get_file_as_string(WiiUFiles.NOTE) if FileAccess.file_exists(WiiUFiles.NOTE) else ""
+	WiiUFiles.forget()
+	var base := UiSettings.path.get_base_dir() + "/wiiu"
+	var actors := base + "/game/" + WiiUFiles.ACTORS
+	DirAccess.make_dir_recursive_absolute(actors)
+	DirAccess.make_dir_recursive_absolute(base + "/empty")
+	var put := func(path: String, tag: String):
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(tag + "xxxxxxxx")
+	for d in [actors, base + "/empty"]:
+		for f in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d + "/" + f)
+	eq(WiiUFiles.check(base + "/empty").key, "none", "an empty folder")
+	put.call(base + "/empty/00000001.app", "????")
+	eq(WiiUFiles.check(base + "/empty").key, "locked", "a folder with encrypted files")
+	put.call(actors + "/MarioMdl.szs", "????")
+	eq(WiiUFiles.check(base + "/game").key, "locked", "files that cannot be read")
+	put.call(actors + "/MarioMdl.szs", "Yaz0")
+	var r := WiiUFiles.check(base + "/game/content/Common")
+	ok(r.root == base + "/game" and r.key == "some" and r.ready > 0 and r.ready < r.all, "a folder further inside is understood: %s" % r)
+	eq(WiiUFiles.check(base).root, base + "/game", "and one above it")
+	_open("options3")
+	next_file = base + "/empty"
+	_row("wiiu")
+	key(KEY_ENTER)
+	ok(app.top() is AskScreen and WiiUFiles.root() == "", "a wrong folder is explained and not kept")
+	key(KEY_ENTER)
+	next_file = base + "/game"
+	key(KEY_ENTER)
+	ok(app.top() is AskScreen and WiiUFiles.root() == base + "/game", "the right one is kept")
+	_check_screen(app.top(), "Wii U files found")
+	key(KEY_ENTER)
+	key(KEY_ENTER)
+	_check_screen(app.top(), "Wii U files again")
+	key(KEY_RIGHT)
+	key(KEY_RIGHT)
+	key(KEY_ENTER)
+	eq(WiiUFiles.root(), "", "Do Not Use forgets them")
+	next_file = ""
+	if before != "":
+		WiiUFiles.use(before)
+
+
+## Closing right after the start must not leave a thread behind that waits for ever.
+func _close_flow() -> void:
+	for i in 6:
+		await _make(Vector2i(1920 + i, 1080))        # another size: nothing is ready from the last time
+		MenuDraw.refresh()
+		MenuBack.refresh()
+		_open("title")
+		await frames(i)
+		var t := Time.get_ticks_msec()
+		port.queue_free()
+		port = null
+		await frames(1)
+		ok(UiWork._tasks.is_empty() and Time.get_ticks_msec() - t < 3000, "closed after %d frames, no work left" % i)
+		UiWork.stop = false
+
+
 ## Everything the runner may ask the core for also goes through the UI's gate.
 func _gate() -> void:
 	if not CoreNative.available():
@@ -1227,6 +1363,18 @@ func _pads() -> void:
 	fake.down.clear()
 	await frames(3)
 	ok(not game._down, "and lets go")
+	# Pages that take buttons: A is A there, the Touch button still touches
+	game.d["kind"] = 5
+	await frames(2)
+	game.touches.clear()
+	fake.down = {"0 b1": true}
+	await frames(3)
+	ok(game.touches.is_empty(), "A does not touch on the rules page of Mario vs. Luigi")
+	fake.down = {"0 b8": true}
+	await frames(3)
+	eq(game.touches.size(), 1, "the Touch button does")
+	fake.down.clear()
+	await frames(3)
 	# The game's action on the lower screen (bonus rooms)
 	await _make(Vector2i(1920, 1080), "level")
 	var a := app.view.top.texture

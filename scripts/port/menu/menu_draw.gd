@@ -45,6 +45,7 @@ var light := 1.0                # above 1: brighter
 var zoom := 1.0                 # size of what is drawn, around `pivot` (units, relative to off)
 var pivot := Vector2.ZERO
 var snap := true                # letters on whole pixels: off while they move
+var halo := 0.35                # strength of the shadow around letters. More over a running game
 var record := false
 var texts: Array[Dictionary] = []
 var jobs := {}                  # pictures and letters a recorded screen needs, for prepare()
@@ -467,7 +468,9 @@ static func text_size(s: String, scale: float) -> Vector2:
 
 ## Draws a line. align: 0 left, 1 centre, 2 right. valign: 0 the capitals start at `at`, 1 they are centred on it, so lines
 ## with and without long letters sit on the same height. Shrinks when wider than max_w. Returns the size used.
-func text(s: String, at: Vector2, scale: float, cols: Array = ORANGE, align := 0, valign := 0, max_w := 0.0, edge := LINE, drop := 0.35) -> Vector2:
+func text(s: String, at: Vector2, scale: float, cols: Array = ORANGE, align := 0, valign := 0, max_w := 0.0, edge := LINE, drop := -1.0) -> Vector2:
+	if drop < 0.0:
+		drop = halo
 	if s == "":
 		return Vector2.ZERO
 	var w := text_w(s, scale)
@@ -543,8 +546,10 @@ static func prepare(list: Dictionary) -> void:
 			todo.push_front(j)
 	if todo.is_empty():
 		return
-	WorkerThreadPool.add_task(func():
+	UiWork.add(func():
 		for j in todo:
+			if UiWork.stop:
+				return
 			if j.is_empty():
 				for name in MenuBack.LAYERS:
 					MenuBack._blurred(name)
