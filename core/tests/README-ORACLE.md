@@ -12,7 +12,7 @@ the BIOS is melonDS's free one, so two runs of the same script give the same byt
 1. Clone melonDS at commit `068ef39083b4983819ee4ee25c748ff4be59f049` into a scratch folder outside the repository.
 2. Apply the hooks with the scratch script `patch_melonds.py <melonDS folder>`. It adds `src/OracleHooks.h` and calls at:
    each ARM9/ARM7 instruction whose address is marked (interpreter), the start of each drawn line, line 192 before and after
-   the 3D swap, the end of the 3D drawing at line 215, each geometry FIFO entry when it is executed, each main CPU I/O write and
+   the 3D swap, the end of the 3D drawing at line 215 (drawing can be switched off for input searches), each geometry FIFO entry when it is executed, each main CPU I/O write and
    each sound register write. `tools/emu/harness/melonds_hook.patch` is the older single hook version.
 3. `cmake -S melonDS -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_QT_SDL=OFF -DENABLE_OGLRENDERER=OFF
    -DENABLE_GDBSTUB=OFF -DENABLE_JIT=OFF -DENABLE_LTO_RELEASE=OFF`, then `ninja -C build -j2 core teakra`.
@@ -34,12 +34,16 @@ must match the library.
 | `fixture DIR` | save the hardware state and picture of one frame |
 | `gxcheck DIR...` | replay the saved geometry commands in a fresh geometry engine and compare the polygon list |
 | `trace DIR [all]`, `trace off` | one row per turn: player, camera, counters, random states, all objects |
-| `sound NAME`, `sound off` | sound register writes, command lists sent to the second CPU, channel registers per frame |
+| `record NAME`, `record off` | sound: command lists, channel registers and shared work area per pass of the sound driver, every register write, memory changes, mixed output |
+| `call N ADDR R0 R1 R2` | N turns from now, call a game function at the end of a turn (used to start one sound effect) |
+| `level GROUP LEVEL AREA [POWER]` | replace these arguments of the game's `SetupCourseAndRequestObject` |
+| `search FILE LASTTURN UP SEED` | find buttons that keep the player alive and moving, drawing is skipped |
 | `force ADDR REG VALUE`, `unforce` | set a register each time the code reaches ADDR (used to pick another level) |
 | `poke`, `peek`, `dump`, `save`, `load`, `shot`, `info`, `list` | small tools |
 
 `make_fixtures.sh` rebuilds all fixtures from power-on. `mktrace.sh NAME LASTTURN` makes one trace from `keys/NAME.txt`.
-File formats are described in the README of the output folders (`fixtures/`, `traces/`).
+`scripts/sound_*.txt` make the sound references, `scripts/search_all.py` the traces of the other World 1 levels.
+File formats are described in the README of the output folders (`fixtures/`, `traces/`, `sound/`).
 
 ## Counting frames
 Scripts count TURNS of the game's main loop. The console spends extra vertical blanks loading from the card, a PC build does
@@ -47,9 +51,11 @@ not, so vertical blanks since power-on do not line up. Turn N is the one that st
 one turn is one vertical blank. The ROM is started directly: no logo or health screen time is included.
 
 ## Loading another level
-On the world map, before pressing A: `force 0201f53c 1 LEVEL` and `force 0201f53c 2 AREA` (arguments of
-`ComputeFlatItemIndex`), then `poke 2085a14 LEVEL 1` after the load for boss rooms. World 1: 1-2 = 1, tower = 6, castle = 7,
-underwater level = 5. Areas start at 0: tower boss 6 1, castle boss 7 2.
+Use `level 0 LEVEL AREA` before entering 1-1 on the map. It changes the arguments subgroupIndex and itemIndex of the one call of
+`SetupCourseAndRequestObject`, so the game stores the right level number itself. World 1 levels: 1-1 = 0, 1-2 = 1, 1-3 = 2,
+1-4 = 3, 1-5 = 4, 1-A = 5, tower = 6, castle = 7. Areas start at 0: tower boss 6 1, castle boss 7 2. The core can do the same to
+replay these traces. The first fixtures used an older way (forcing the arguments of `ComputeFlatItemIndex`), which loads the
+same area but leaves the level number at 0.
 
 ## Limits
 melonDS is a strong reference, not the console. Register writes in the middle of a line count for the whole line, and its 3D
