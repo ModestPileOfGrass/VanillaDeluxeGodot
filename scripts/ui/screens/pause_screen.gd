@@ -8,7 +8,7 @@ func build() -> void:
 	wall = false
 	for e in [["resume", Color8(70, 180, 40), func(): app.resume()], ["graphics", Color8(220, 120, 40), _graphics],
 			["options", Color8(110, 90, 210), func(): app.push(MainMenu.options())], ["controls", Color8(40, 160, 90), func(): app.push(MainMenu.controls())],
-			["menu", Color8(40, 150, 160), func(): app.push(AskScreen.ask(UiText.t("pause.leave"), app.leave_game))],
+			["menu", Color8(40, 150, 160), func(): app.push(AskScreen.ask(UiText.t("pause.leave.online" if app.online_with else "pause.leave"), app.leave_game))],
 			["quit", Color8(90, 90, 100), func(): app.push(AskScreen.ask(UiText.t("pause.leave"), app.quit))]]:
 		add(UiItem.make(e[0], UiText.t("pause." + e[0]), e[1], e[2]))
 	prompts = [["updown", "select"], ["accept", "ok"], ["back", "pause.resume"]]
@@ -36,6 +36,8 @@ func paint(d: MenuDraw) -> void:
 	d.card(b.grow(8), 40)
 	d.fill(b, 32, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
 	d.line(b, 32, 1.5, Color8(12, 18, 50), Color8(12, 18, 50))
+	if app.online_with:
+		d.info(UiText.t("pause.online"), Rect2(V.x / 2.0 - 260.0, V.y / 2.0 - 342.0, 520, 46), 0.34, MenuDraw.GOLD)
 	d.text(UiText.t("pause.title"), Vector2(V.x / 2.0, V.y / 2.0 - 236.0), 0.76, MenuDraw.ORANGE, 1, 1)
 
 

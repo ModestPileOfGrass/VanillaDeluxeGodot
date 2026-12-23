@@ -91,7 +91,38 @@ func _all(size: Vector2i) -> void:
 		await _menu(size, "game%d" % i, MainMenu.S.GAME, func(m): m._hover(i))
 	await _menu(size, "files", MainMenu.S.FILES)
 	await _menu(size, "player", MainMenu.S.PLAYER)
-	await _menu(size, "mvl", MainMenu.S.MVL)
+	for n in ["online_home", "online_missing", "online_code", "online_room", "online_ready", "online_error"]:
+		await _menu(size, n, MainMenu.S.GAME, func(m):
+			var f := FakeProvider.new()
+			if n == "online_missing":
+				f.problem = "Start the game from the YouGame app to play with YouGame friends."
+			app.make_providers = func(): return [f]
+			m._hover(1)
+			m._accept()
+			if n == "online_code":
+				m.online._press(1)
+				for c in "mk7q":
+					m.online._key(c)
+			elif n in ["online_room", "online_ready"]:
+				m.online._press(0)
+				f.opened()
+				if n == "online_ready":
+					f.arrive()
+					f.friend(true)
+			elif n == "online_error":
+				m.online._press(0)
+				f.breaks("The friend's PC did not answer. Check the code and try again."))
+	for look in ["golden", "meadow", "natural, sky=mist, hills=clean", "I_clay", "J_paper", "H_miniature"]:
+		var n: String = "look_" + look.replace(", ", "_").replace("=", "-")
+		await _menu(size, n, MainMenu.S.TITLE, func(m):
+			CoreOptions.set_deluxe_style(look)
+			m.row = 0 if not look.contains("=") else 5
+			m._show(MainMenu.S.LOOK), 9.0)
+	CoreOptions.set_deluxe_style("golden")
+	if _want("online_game"):
+		_fresh(size, "level", true)
+		(app.view.game as FakeGame).friend = {"name": "Anna", "ping": 190.0, "loss": 0.01, "relay": false, "message": "Waiting for Anna"}
+		await _shot("online_game")
 	for i in MainMenu.CATS.size():
 		await _menu(size, "options%d" % i, MainMenu.S.OPTIONS, func(m): m._choose_cat(i))
 	await _menu(size, "remap", MainMenu.S.REMAP)

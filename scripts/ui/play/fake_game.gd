@@ -16,6 +16,7 @@ var opened := []
 var can_open := true
 var swapped := false
 var own := false
+var friend := {}
 var _main: ImageTexture
 var _sub: ImageTexture
 var _down := false
@@ -83,6 +84,10 @@ func set_paused(on: bool) -> void:
 
 func state() -> Dictionary:
 	return d
+
+
+func connection() -> Dictionary:
+	return friend
 
 
 func draws_itself() -> bool:

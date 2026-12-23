@@ -76,7 +76,8 @@ static func num(key: String) -> int:
 		"adapter": return 0 if CoreOptions.adapter() else 1
 		"graphics": return CoreOptions.graphics()
 		"quality": return CoreOptions.deluxe_quality()
-		"style": return maxi(0, CoreOptions.deluxe_styles().find(CoreOptions.deluxe_style()))
+		"style": return maxi(0, MenuLook.styles().find(MenuLook.read(CoreOptions.deluxe_style())[""]))
+		"classic": return int((CoreOptions as GDScript).call("classic_look")) if classic_looks() else 0
 		"response": return CoreOptions.run_ahead()
 		"lowdelay": return CoreOptions.low_delay()
 	return int(values.get(key, 0))
@@ -106,7 +107,8 @@ static func put(key: String, v: Variant) -> void:
 		"adapter": CoreOptions.set_adapter(v == 0)
 		"graphics": CoreOptions.set_graphics(v)
 		"quality": CoreOptions.set_deluxe_quality(v)
-		"style": CoreOptions.set_deluxe_style(CoreOptions.deluxe_styles()[v])
+		"style": CoreOptions.set_deluxe_style(MenuLook.styles()[v])
+		"classic": (CoreOptions as GDScript).call("set_classic_look", v)
 		"response": CoreOptions.set_run_ahead(v)
 		"lowdelay": CoreOptions.set_low_delay(v)
 		_: values[key] = v
@@ -160,3 +162,10 @@ static func _apply_window() -> void:
 
 ## Turn on when the core can set music and effects apart. Until then the two rows are shown as coming later.
 const SPLIT_SOUND := false
+
+
+## True when the game can draw the Classic picture in other looks: scripts/core/classic is there and CoreOptions has
+## classic_look() and set_classic_look(), 0 original pixels, 1 smooth, 2 redrawn (ClassicDraw.Look).
+static func classic_looks() -> bool:
+	return ResourceLoader.exists("res://scripts/core/classic/classic_draw.gd") \
+		and (CoreOptions as GDScript).get_script_method_list().any(func(f: Dictionary) -> bool: return f.name == "set_classic_look")

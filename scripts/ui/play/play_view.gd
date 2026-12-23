@@ -206,6 +206,7 @@ func _process(_delta: float) -> void:
 
 
 func refresh() -> void:
+	hud.friend = game.connection()
 	var old := st.reserve
 	var ev := st.update(game.state())
 	hud.happened(ev, old)

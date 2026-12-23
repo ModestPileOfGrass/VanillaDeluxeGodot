@@ -10,7 +10,7 @@ extends UiScreen
 const K := preload("res://scripts/port/menu/menu_kit.gd")
 const P := preload("res://scripts/port/menu/menu_paint.gd")
 
-enum S { TITLE, GAME, FILES, PLAYER, MVL, OPTIONS, REMAP, SOUND }
+enum S { TITLE, GAME, FILES, PLAYER, ONLINE, OPTIONS, REMAP, SOUND, LOOK }
 
 const M := MenuDraw.M
 const BAND := MenuDraw.BAND_T
@@ -51,7 +51,8 @@ var _logo: Array[TextureRect] = []       # shadow and logo of the title
 var _snd: PortSound
 var _playing := ""
 # Mario Vs. Luigi
-var _ready_p := [false, false]
+var online := MenuOnline.new(self)
+var look := MenuLook.new(self)
 # Remap
 var _device: CoreDevice
 var _capture := CoreCapture.new()
@@ -98,6 +99,8 @@ func build() -> void:
 			move_child(c, back_parts[2].get_index() + 1 + i)
 			_logo.append(c)
 	_load_files()
+	if state == S.ONLINE:
+		online.open()
 	_show(state, false)
 	if state == S.TITLE and RomStore.is_ready():
 		for i in 2:
@@ -106,7 +109,11 @@ func build() -> void:
 
 
 func _exit_tree() -> void:
-	CoreInput.shared().devices_changed.disconnect(_devices)
+	look.close()
+	if online.p and not app.online_with:
+		online.close()
+	if CoreInput.shared().devices_changed.is_connected(_devices):
+		CoreInput.shared().devices_changed.disconnect(_devices)
 
 
 func place() -> void:
@@ -166,7 +173,8 @@ func _fill() -> void:
 		S.GAME: _build_game()
 		S.FILES: _build_files()
 		S.PLAYER: _build_player()
-		S.MVL: _build_mvl()
+		S.ONLINE: online.fill()
+		S.LOOK: look.fill()
 		S.OPTIONS: _build_options()
 		S.REMAP: _build_remap()
 		S.SOUND: _build_sound()
@@ -313,6 +321,10 @@ func animate() -> void:
 	for v: Dictionary in _live.values():
 		if v.sv.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 			_pose_character(v)
+	if state == S.LOOK:
+		look.animate()
+	else:
+		look.leave()
 	_place_logo()
 	move_back()
 	if now - _enter < 0.3:
@@ -703,41 +715,6 @@ func _set_skin(i: int) -> void:
 		_moved()
 
 
-# --- Mario Vs. Luigi ----------------------------------------------------------------------------
-
-func _build_mvl() -> void:
-	_header = UiText.t("menu.mvl")
-	for i in 2:
-		var x: float = V.x / 2.0 + [-472.0, 190.0][i]
-		_p(Rect2(x, BAND - 8, 282, 302), 1 + i, "", func(d: MenuDraw):
-			d.soft(Rect2(0, 7, 282, 302), 22, 22, Color(0, 0, 0, 0.45))
-			d.fill(Rect2(0, 0, 282, 302), 24, [[0.0, [Color8(255, 110, 96), Color8(110, 214, 100)][i]], [1.0, [Color8(196, 24, 34), Color8(24, 124, 48)][i]]])
-			d.line(Rect2(0, 0, 282, 302), 24, 2, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.2))
-			d.fill(Rect2(11, 11, 260, 280), 14, [[0.0, [Color8(255, 226, 214), Color8(224, 252, 214)][i]], [1.0, [Color8(240, 120, 110), Color8(110, 205, 116)][i]]])
-			_draw_character(d, i, Vector2(141, 262), 0.25, false)
-			d.text(["1P", "2P"][i], Vector2(26, 270), 0.5, MenuDraw.ORANGE, 0, 1)
-			if _ready_p[i]:
-				d.plate(Rect2(21, 200, 240, 60))
-				d.text(UiText.t("menu.ready"), Vector2(141, 230), 0.7, MenuDraw.GREEN, 1, 1, 220), _toggle_ready.bind(i))
-		_p(Rect2(x + 21, BAND + 302, 240, 48), 3, "", func(d: MenuDraw): d.info(["Mario", "Luigi"][i], Rect2(0, 0, 240, 48), 0.5))
-	_p(Rect2(V.x / 2.0 - 100, BAND + 10, 200, 110), 4, "pulse", func(d: MenuDraw): d.text("VS", Vector2(100, 55), 1.2, [Color8(255, 245, 120), Color8(255, 120, 0)], 1, 1))
-	for i in 4:
-		_p(Rect2(V.x / 2.0 - 165, BAND + 130 + i * 46, 330, 40), 3, "", func(d: MenuDraw):
-			d.plate(Rect2(0, 0, 330, 40))
-			d.text(UiText.t("mvl.rule%d" % i), Vector2(16, 20), 0.36, MenuDraw.ORANGE, 0, 1)
-			d.text(UiText.t("mvl.value%d" % i), Vector2(314, 20), 0.36, MenuDraw.GOLD, 2, 1))
-	_p(Rect2(V.x / 2.0 - 165, BAND + 318, 330, 40), 0, "", func(d: MenuDraw): d.text(UiText.t("later"), Vector2(165, 20), 0.42, MenuDraw.GOLD, 1, 1, 330))
-	_hints = [["accept", "menu.ready"], ["back", "back"]]
-
-
-func _toggle_ready(i: int) -> void:
-	_ready_p[i] = not _ready_p[i]
-	UiSound.play("decide")
-	if _ready_p[0] and _ready_p[1]:
-		_say(UiText.t("menu.mvl.later"))
-	_build()
-
-
 # --- Options ------------------------------------------------------------------------------------
 
 ## Rows of a category: {id, label, words, value, on, note, act}. `act` is set on rows that open something.
@@ -751,8 +728,14 @@ func _rows_of(c: int) -> Array[Dictionary]:
 	match CATS[c][0]:
 		"video":
 			add_row.call("graphics", t.call(["opt.graphics.classic", "opt.graphics.deluxe"]))
-			add_row.call("style", Array(CoreOptions.deluxe_styles()).map(func(s: String): return s.capitalize()), UiSettings.num("graphics") == 1)
+			var deluxe := UiSettings.num("graphics") == 1
+			add_row.call("style", MenuLook.styles().map(MenuLook.title), deluxe)
+			if out[-1].value < out[-1].words.size() and CoreOptions.deluxe_style().contains("="):
+				out[-1].words[out[-1].value] = MenuLook.word(CoreOptions.deluxe_style())
+			add_row.call("mix", [UiText.t("opt.open")], deluxe, func(): _go(S.LOOK, 0))
 			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), UiSettings.num("graphics") == 1)
+			var classic := UiSettings.classic_looks()
+			add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]), classic, Callable(), "" if classic else UiText.t("opt.missing"))
 			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))
@@ -791,9 +774,10 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("which", t.call(["mode.vanilla", "mode.deluxe"]))
 			out[0].value = game
 			add_row.call("export", [UiText.t("save.go")], not SaveVault.is_blank(b), _export)
-			add_row.call("import", [UiText.t("save.go")], true, _import)
-			add_row.call("undo", [UiText.t("save.undo.do")], SaveVault.has_undo(GAMES[game]), func(): _sure("save.undo.sure", func(): _changed(SaveVault.undo(GAMES[game]))))
-			add_row.call("erase", [UiText.t("save.erase.do")], not SaveVault.is_blank(b), func(): _sure("save.erase.sure", func(): _changed(SaveVault.erase(GAMES[game]))))
+			var alone: bool = app.online_with == null         # the save data rests during an online game
+			add_row.call("import", [UiText.t("save.go")], alone, _import)
+			add_row.call("undo", [UiText.t("save.undo.do")], alone and SaveVault.has_undo(GAMES[game]), func(): _sure("save.undo.sure", func(): _changed(SaveVault.undo(GAMES[game]))))
+			add_row.call("erase", [UiText.t("save.erase.do")], alone and not SaveVault.is_blank(b), func(): _sure("save.erase.sure", func(): _changed(SaveVault.erase(GAMES[game]))))
 	return out
 
 
@@ -1129,6 +1113,8 @@ func _use_binding(id: String, dir: int, on_field := true) -> void:
 
 ## While waiting for a button, every event belongs to it. Esc keeps the old one.
 func grab(e: InputEvent) -> bool:
+	if state == S.ONLINE and online.grab(e):
+		return true
 	if not _capture.active:
 		return false
 	if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and _device_rows()[row] != "menu") or (e is InputEventMouseButton and e.pressed):
@@ -1214,7 +1200,7 @@ func _go(s: int, new_sel := -1) -> void:
 
 
 func _hover(i: int) -> void:
-	if state in [S.OPTIONS, S.REMAP, S.SOUND]:
+	if state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK]:
 		if i != row:
 			row = i
 			_moved()
@@ -1230,7 +1216,9 @@ func _accept() -> void:
 			UiSound.play("decide")
 			match sel:
 				0: _go(S.FILES, file)
-				1: _go(S.MVL)
+				1:
+					online.open()
+					_go(S.ONLINE, 0)
 				2: app.play_mode("vanilla")
 				3:
 					cat = 0
@@ -1290,9 +1278,10 @@ func nav(a: StringName, _repeat := false) -> void:
 				_step_skin(step[a])
 			elif a == &"accept":
 				_accept()
-		S.MVL:
-			if a == &"accept":
-				_toggle_ready(0 if not _ready_p[0] else 1)
+		S.ONLINE:
+			online.nav(a)
+		S.LOOK:
+			look.nav(a)
 		S.OPTIONS:
 			var rows := _rows_of(cat)
 			if side:
@@ -1336,9 +1325,12 @@ func back() -> void:
 		S.GAME: _go(S.TITLE)
 		S.FILES: _go(S.GAME, 0)
 		S.PLAYER: _go(S.FILES, file)
-		S.MVL:
-			_ready_p = [false, false]
-			_go(S.GAME, 1)
+		S.ONLINE:
+			online.back()
+		S.LOOK:
+			UiSettings.save_file()
+			cat = 0
+			_go(S.OPTIONS, 2)
 		S.OPTIONS:
 			if not UiSettings.save_file():
 				app.toast(UiText.t("save.write"))
@@ -1388,11 +1380,12 @@ func mouse_down(px: Vector2) -> void:
 
 
 func mouse_wheel(d: int) -> void:
-	if state in [S.OPTIONS, S.REMAP, S.SOUND, S.GAME]:
+	if state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK, S.GAME]:
 		nav(&"down" if d > 0 else &"up")
 
 
 func _process(delta: float) -> void:
 	super(delta)
+	online.poll()
 	if _capture.active and _capture.update(delta):
 		_captured()

@@ -19,6 +19,7 @@ var area := Rect2()        # the part of the screen the HUD may use, in screen p
 var gap := 0.0             # free width beside the picture, in screen pixels
 var taken := 0.0           # screen pixels at the top of the picture where the game itself draws coins and time
 var counters := false      # coins and time are drawn here, because the picture does not have them
+var friend := {}           # GameSource.connection()
 var picking := -1: set = _pick          # world under the cursor in the world list, -1 when closed
 var pick_at := -9.0
 var areas := {}            # name -> Rect2
@@ -54,7 +55,7 @@ func happened(events: Array[String], old_item: int) -> void:
 func _process(delta: float) -> void:
 	now += delta
 	if visible and how != "none" and st:
-		var sig := [how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_ready, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
@@ -90,6 +91,24 @@ func draw_with(d: MenuDraw) -> void:
 		_map(d, v)
 	else:
 		_level(d, v)
+	if not friend.is_empty():
+		_friend(d, v)
+
+
+## Online: signal bars with the friend's name, and the message of the game while it waits.
+func _friend(d: MenuDraw, v: Vector2) -> void:
+	var n := MenuOnline.quality(friend.ping, friend.loss)
+	var word := MenuOnline.short(friend.name)
+	if n in [1, 2]:
+		word += ": " + UiText.t("online.quality%d" % n)
+	var w := MenuDraw.text_w(word, 0.3) + 78.0
+	var r := Rect2((v.x - w) / 2.0, 14, w, 38)
+	d.plate(r, MenuDraw.DARK, 0.6)
+	MenuOnline.draw_bars(d, Vector2(r.position.x + 18, r.end.y - 9), 20.0, n)
+	d.text(word, Vector2(r.position.x + 58, r.get_center().y), 0.3, MenuDraw.WHITE2, 0, 1)
+	if friend.message != "":
+		var mw := MenuDraw.text_w(friend.message, 0.46) + 80.0
+		d.info(friend.message, Rect2((v.x - mw) / 2.0, v.y / 2.0 - 32, mw, 64), 0.46)
 
 
 ## Screen pixels per unit. Beside a narrow gap the HUD gets smaller instead of covering the picture.

@@ -9,7 +9,10 @@ var stack: Array[UiScreen] = []
 var view := PlayView.new()
 var nav := UiNav.new()
 var mode_now := ""
+var online_with: NetProvider        # set while an online game runs
+var online_game := ""
 var make_source := Callable()       # replaces the real game in tests: returns a GameSource
+var make_providers := Callable()    # replaces the online services in tests: returns an Array of NetProvider
 var picker := Callable()            # replaces the file picker in tests: (kind, callback)
 var quit_call := Callable()         # replaces quitting in tests
 var skip_start := false
@@ -179,6 +182,7 @@ func start_file(mode: String, file: int, player: int) -> void:
 ## Starts the game at its own title screen.
 func play_mode(mode: String) -> void:
 	var g: GameSource = make_source.call() if make_source.is_valid() else RunnerSource.new()
+	g.online = online_with
 	var problem := g.start(mode, RomCheck.keep_path, self)
 	if problem != "":
 		if stack.is_empty():
@@ -193,6 +197,13 @@ func play_mode(mode: String) -> void:
 	_drop_all()
 	_back_to_game()
 	_show_stack()
+
+
+## Everybody in the room was told to begin. The game source gets the provider before it starts.
+func start_online(provider: NetProvider, game: String) -> void:
+	online_with = provider
+	online_game = game
+	play_mode("vanilla")
 
 
 ## Classic or Deluxe graphics, from the options, the menu over the game or the key.
@@ -248,6 +259,9 @@ func _crashed(why: String) -> void:
 
 
 func _close_game() -> void:
+	if online_with:
+		online_with.leave()
+		online_with = null
 	if view.game:
 		view.game.stop()
 	view.game = null
@@ -439,4 +453,4 @@ func _draw_toast() -> void:
 	var w := minf(MenuDraw.text_size(_toast, 0.4).x + 60.0, v.x - 80.0)
 	var t := UiScreen.ease_out(minf(TOAST - _toast_t, _toast_t) / 0.2)
 	d.alpha = t
-	d.info(_toast, Rect2((v.x - w) / 2.0, lerpf(-60.0, 54.0, t), w, 50), 0.4, MenuDraw.GOLD)
+	d.info(_toast, Rect2((v.x - w) / 2.0, lerpf(-60.0, 6.0, t), w, 42), 0.4, MenuDraw.GOLD)

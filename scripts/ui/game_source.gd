@@ -5,6 +5,7 @@ extends RefCounted
 
 const NO_TOUCH := Vector2i(-1, -1)
 
+var online: NetProvider           # set before start() when this is an online game
 var on_crash := Callable()        # called with the reason when the game ended by itself. What it had saved is on disk
 
 
@@ -31,3 +32,12 @@ func state() -> Dictionary: return {}
 func draws_itself() -> bool: return false
 ## Asks for the two DS pictures also while the game draws itself, for example to show the bottom screen.
 func need_pictures(_on: bool) -> void: pass
+## The other player of an online game, for the small display: {name, ping (milliseconds), loss (0..1), relay, message}. {} = offline.
+func connection() -> Dictionary:
+	if online == null or online.link == null:
+		return {}
+	var s := online.link.status()
+	for q: Dictionary in s.get("game", {}).get("players", []):
+		if int(q.place) != int(s.get("room", {}).get("place", 0)):
+			return {"name": q.name, "ping": float(q.ping), "loss": float(q.loss), "relay": q.relay, "message": s.game.get("message", "")}
+	return {}

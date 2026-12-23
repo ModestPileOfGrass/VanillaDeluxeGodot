@@ -80,6 +80,8 @@ class Gate extends RefCounted:
 	func save_summary(data: PackedByteArray, file: int) -> Dictionary: return core.save_summary(data, file)
 	func save_import(data: PackedByteArray) -> PackedByteArray: return core.save_import(data)
 	func take_audio(frames: int) -> PackedVector2Array: return core.take_audio(frames)
+	func net_command(line: String) -> int: return core.net_command(line)
+	func net_status() -> String: return core.net_status()
 	func set_muted(on: bool) -> void: core.set_muted(on)
 
 
@@ -104,13 +106,14 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	player.visible = false
 	host.add_child(player)
 	player.crashed.connect(_crashed)
+	if online and online.link and online.link.core:         # the room already runs in a core: the game goes on in that one
+		if player.has_method("start_online") and player.call("start_online", online.link.core):
+			return _connect_gate()
+		player.queue_free()
+		player = null
+		return UiText.t("opt.missing")
 	if player.start(FileAccess.get_file_as_bytes(rom_path)):
-		gate.core = player.core
-		player.core = gate
-		player.controls.begin(gate)
-		player.ahead.begin(gate, CoreOptions.run_ahead())
-		player.left_game.connect(func(): _state = _state.merged({"left": 1}, true))
-		return ""
+		return _connect_gate()
 	var why := player.message.text
 	player.queue_free()
 	player = null
@@ -123,6 +126,15 @@ func _crashed(_message: String) -> void:
 	player.message.hide()
 	if on_crash.is_valid():
 		on_crash.call(why)
+
+
+func _connect_gate() -> String:
+	gate.core = player.core
+	player.core = gate
+	player.controls.begin(gate)
+	player.ahead.begin(gate, CoreOptions.run_ahead())
+	player.left_game.connect(func(): _state = _state.merged({"left": 1}, true))
+	return ""
 
 
 func open_file(file: int, who: int) -> bool:

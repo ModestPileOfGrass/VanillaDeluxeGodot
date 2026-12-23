@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _controls, _pads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _controls, _pads]:
 		part = t.get_method()
 		await t.call()
 	print("%d passed, %d failed" % [passed, failed])
@@ -85,12 +85,12 @@ func _make(size: Vector2i, scene := "", wide := false) -> void:
 
 
 ## Every state of the main menu, and the screens around it.
-const SCREENS := ["title", "game", "files", "player", "mvl", "options0", "options1", "options2", "options3", "options4", "remap", "sound",
+const SCREENS := ["title", "game", "files", "player", "online", "options0", "options1", "options2", "options3", "options4", "remap", "sound", "look",
 	"first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause"]
 
 
 func _open(name: String) -> UiScreen:
-	var states := {"title": MainMenu.S.TITLE, "game": MainMenu.S.GAME, "files": MainMenu.S.FILES, "player": MainMenu.S.PLAYER, "mvl": MainMenu.S.MVL, "remap": MainMenu.S.REMAP, "sound": MainMenu.S.SOUND}
+	var states := {"title": MainMenu.S.TITLE, "game": MainMenu.S.GAME, "files": MainMenu.S.FILES, "player": MainMenu.S.PLAYER, "online": MainMenu.S.ONLINE, "look": MainMenu.S.LOOK, "remap": MainMenu.S.REMAP, "sound": MainMenu.S.SOUND}
 	match name:
 		"first_start":
 			app.show_only(FirstStart.new())
@@ -193,8 +193,8 @@ func centre(i: UiItem) -> Vector2:
 func _texts() -> void:
 	var used := {}
 	var rx := RegEx.create_from_string("UiText\\.t\\(\"([a-z0-9.A-Z]+)\"\\)")
-	var any := RegEx.create_from_string("\"((?:opt|save|mode|pause|hud|start|rom|region|ctl|menu|crash|title)\\.[a-z0-9.A-Z]+)\"")
-	for f in Array(_scripts("res://scripts/ui")) + ["main_menu", "menu_draw", "menu_back", "menu_icons", "menu_logo", "menu_trace"].map(func(n): return "res://scripts/port/menu/%s.gd" % n):
+	var any := RegEx.create_from_string("\"((?:opt|save|mode|pause|hud|start|rom|region|ctl|menu|crash|title|online|look)\\.[a-z0-9.A-Z]+)\"")
+	for f in Array(_scripts("res://scripts/ui")) + ["main_menu", "menu_draw", "menu_back", "menu_icons", "menu_logo", "menu_trace", "menu_online", "menu_look"].map(func(n): return "res://scripts/port/menu/%s.gd" % n):
 		var s := FileAccess.get_file_as_string(f)
 		ok(not s.contains(char(0x2014)) and not s.contains(char(0x2013)), "no long dashes in " + f)
 		if f.contains("ui_text") or f.contains("/tests/"):
@@ -490,7 +490,7 @@ func _walk() -> void:
 		pad(JOY_BUTTON_RIGHT_SHOULDER)
 		eq(m.cat, (t + 1) % 5, "the shoulder button opens the next category")
 	# The mouse on every moving part of every state: hovering chooses, and nothing breaks
-	for name: String in SCREENS.slice(0, 12):
+	for name: String in SCREENS.slice(0, 13):
 		var m := _open(name) as MainMenu
 		await frames(1)
 		for n in m.pieces.size():
@@ -524,7 +524,7 @@ func _layout() -> void:
 				var n := "%s %s%s" % [name, v, " without ROM" if own else ""]
 				ok(s.V.x >= 1279.9 and s.V.y >= 719.9, "%s has %s units" % [n, s.V])
 				if s is MainMenu:
-					for i in {"game": 4, "files": 3, "player": 2}.get(name, 1):
+					for i in {"game": 4, "files": 3, "player": 2, "online": 4, "look": 6}.get(name, 1):
 						s._hover(i)
 						s.now += 9.0
 						_check_screen(s, "%s, choice %d" % [n, i])
@@ -1040,6 +1040,139 @@ func _controls() -> void:
 	key(KEY_ESCAPE)
 	eq(m.state, MainMenu.S.OPTIONS, "Back closes the screen")
 	_fake_input()
+
+
+## Play a Friend against the made-up service: create, code, room, ready, start, and everything that can go wrong.
+func _online_flow() -> void:
+	await _make(Vector2i(1920, 1080))
+	var f := FakeProvider.new()
+	var other := FakeProvider.new()
+	other.problem = "Not here."
+	app.make_providers = func(): return [other, f]
+	app.make_source = func(): game = FakeGame.new(); return game
+	var m := _open("game") as MainMenu
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_A)
+	eq(m.state, MainMenu.S.ONLINE, "Mario Vs. Luigi opens Play a Friend")
+	ok(m.online.p == f, "the first service that can be used is chosen")
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	ok(m.online.p == other, "another service can be chosen")
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_A)
+	ok(not other.ways.has("create") and m.online.problem == "Not here.", "a service that cannot be used says why and is not called")
+	m.online._use(1)
+	pad(JOY_BUTTON_A)
+	eq(f.ways.get("create"), [{"mode": "versus"}, false], "a private room is asked for, never a public one")
+	f.breaks("No answer.")
+	ok(m.online.page == MenuOnline.Page.HOME and m.online.problem == "No answer.", "a failure is shown in the service's own words")
+	pad(JOY_BUTTON_A)
+	f.opened()
+	eq(m.online.page, MenuOnline.Page.ROOM, "the room opens when it is there")
+	await _room_check(m, "alone")
+	pad(JOY_BUTTON_X)
+	eq(m._say_text, UiText.t("online.copied"), "the code can be copied")
+	f.arrive("A Very Long Player Name 123")
+	await _room_check(m, "with a friend")
+	pad(JOY_BUTTON_A)
+	ok(not m.online._can_start() and UiSound.last == "no", "the host cannot start before the friend is ready")
+	f.friend(true)
+	await _room_check(m, "all ready")
+	f.gone()
+	ok(m._say_text.contains("left") and not m.online._can_start(), "a friend who leaves is named, and the game cannot start")
+	f.arrive()
+	f.friend(true)
+	pad(JOY_BUTTON_A)
+	ok(app.game_running() and game.online == f and app.stack.is_empty(), "the host starts the game, and the game gets the service")
+	game.friend = {"name": "Anna", "ping": 40.0, "loss": 0.0, "relay": false, "message": "Waiting for Anna"}
+	await frames(2)
+	var d := MenuDraw.recorder(1.0)
+	app.view.hud.draw_with(d)
+	ok(d.texts.any(func(t): return t.text == "Anna") and d.texts.any(func(t): return t.text == "Waiting for Anna"), "the HUD shows the friend and the waiting message")
+	f.ways.clear()
+	app.leave_game()
+	ok(f.ways.has("leave") and app.online_with == null, "leaving the game leaves the room")
+	eq([MenuOnline.quality(0, 0), MenuOnline.quality(40, 0), MenuOnline.quality(120, 0), MenuOnline.quality(200, 0), MenuOnline.quality(60, 0.2)], [0, 4, 3, 2, 1], "signal bars")
+	# Joining with a code
+	m = _open("online") as MainMenu
+	m.online._use(1)
+	m.sel = 1
+	pad(JOY_BUTTON_A)
+	eq(m.online.page, MenuOnline.Page.CODE, "Join asks for the code")
+	pad(JOY_BUTTON_A)
+	eq(m.online.typed, "a", "the pad types")
+	for c in [KEY_B, KEY_7, KEY_W, KEY_X]:
+		var e := InputEventKey.new()
+		e.keycode = c
+		e.physical_keycode = c
+		e.unicode = char(c).to_lower().unicode_at(0)
+		e.pressed = true
+		send(e)
+		e = e.duplicate()
+		e.pressed = false
+		send(e)
+	eq(m.online.typed, "ab7wx", "so does the keyboard, and no letter is taken for a menu key")
+	await _room_check(m, "code")
+	pad(JOY_BUTTON_X)
+	eq(m.online.typed, "ab7w", "X deletes")
+	pad(JOY_BUTTON_Y)
+	eq(f.ways.get("join"), "ab7w", "Y joins")
+	f.opened(false)
+	eq(m.online.page, MenuOnline.Page.ROOM, "and the room opens")
+	f.friend(true)
+	f.set_ready(true)
+	ok(not m.online._can_start(), "only the host can start")
+	pad(JOY_BUTTON_B)
+	ok(app.top() is AskScreen, "leaving a room asks first")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	pad(JOY_BUTTON_A)
+	ok(m.online.page == MenuOnline.Page.HOME and f.state == NetProvider.State.OFF, "Yes leaves it")
+	m.sel = 1
+	pad(JOY_BUTTON_A)
+	m.online.paste("VD1" + "x".repeat(200))
+	eq((f.ways.join as String).length(), 203, "a whole invitation is used at once")
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_B)
+	eq(m.state, MainMenu.S.GAME, "Back to Select a Game")
+
+
+func _room_check(m: MainMenu, what: String) -> void:
+	for v in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(3440, 1440)]:
+		port.size = v
+		await frames(1)
+		m.now += 9.0
+		_check_screen(m, "online %s %s" % [what, v])
+	port.size = Vector2i(1920, 1080)
+	await frames(1)
+
+
+## The page Deluxe Look: every style, every part, and what is stored.
+func _look_flow() -> void:
+	await _make(Vector2i(1920, 1080))
+	CoreOptions.set_deluxe_style("golden")
+	ok(MenuLook.styles().size() >= 10 and MenuLook.title("golden") == "Golden Evening" and MenuLook.title("I_clay") == "Clay", "styles have proper names")
+	eq(MenuLook.styles()[0], "meadow", "in a fixed order")
+	ok(MenuLook.is_whole("J_paper") and not MenuLook.is_whole("mist"), "styles with a builder of their own are whole")
+	eq(MenuLook.write(MenuLook.read("golden, sky=meadow, hills=golden")), "golden, sky=meadow", "a mix is written as short as possible")
+	var m := _open("look") as MainMenu
+	var seen := {}
+	for n in MenuLook.styles().size():
+		seen[CoreOptions.deluxe_style()] = true
+		pad(JOY_BUTTON_DPAD_RIGHT)
+	eq(seen.size(), MenuLook.styles().size(), "right goes through every style")
+	eq(CoreOptions.deluxe_style(), "golden", "and around")
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	ok(CoreOptions.deluxe_style().begins_with("golden, sky="), "a part can be changed: " + CoreOptions.deluxe_style())
+	pad(JOY_BUTTON_X)
+	eq(CoreOptions.deluxe_style(), "golden", "Reset brings the style back")
+	CoreOptions.set_deluxe_style("I_clay")
+	m._build()
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	ok(CoreOptions.deluxe_style() == "I_clay" and UiSound.last == "no", "a whole style cannot be mixed")
+	pad(JOY_BUTTON_B)
+	eq(m.state, MainMenu.S.OPTIONS, "Back to the options")
+	CoreOptions.set_deluxe_style("golden")
 
 
 ## Everything the runner may ask the core for also goes through the UI's gate.
