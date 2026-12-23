@@ -60,7 +60,7 @@ enum {
     HANDLER_START_RESULT_TIMER_AND_ADJUST_COUNTERS,
 };
 
-inline const MultiRingPieceSceneFn &MultiRingPieceScene::HandlerFor(s32 use) {
+inline MultiRingPieceSceneFn MultiRingPieceScene::HandlerFor(s32 use) {  // PORT: by value, was a reference to a temporary
     return use == HANDLER_START_NEXT_PLAYER_AFTER_NEXT_PLAYER_BOX_PRESSED ? &MultiRingPieceScene::StartNextPlayer
            : &MultiRingPieceScene::StartResultTimerAndAdjustCounters;
 }

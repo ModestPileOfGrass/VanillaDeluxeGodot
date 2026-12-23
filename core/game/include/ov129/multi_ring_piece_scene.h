@@ -30,7 +30,7 @@ public:
     BOOL IsTouchPressedInNextPlayerBox();
     void ReplaceShownKind(s32 kind);
     void AdvanceFallingPieces();
-    const MultiRingPieceSceneFn &HandlerFor(s32 use);
+    MultiRingPieceSceneFn HandlerFor(s32 use);  // PORT: by value, was a reference to a temporary
 
     /* 097c */ RingPiece mPieces[21];
     /* 0d6c */ EntriesAndCounters mEntriesAndCounters;

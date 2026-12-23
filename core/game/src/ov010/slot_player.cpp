@@ -4684,7 +4684,7 @@ inline SlotPlayerFn SlotPlayer::HandlerForGroup13(s32 use) {
            : use == HANDLER_ADVANCE_GROUND_MOVE50                   ? &SlotPlayer::AdvanceGroundMove
                                                                     : &SlotPlayer::AdvancePlaceAtEntrance;
 }
-inline const SlotPlayerFn &SlotPlayer::AdvanceFall31Func() {
+inline SlotPlayerFn SlotPlayer::AdvanceFall31Func() {  // PORT: by value, was a reference to a temporary
     return &SlotPlayer::AdvanceFall;
 }
 inline SlotPlayerFn SlotPlayer::HandlerForGroup14(s32 use) {

@@ -225,8 +225,8 @@ public:
     void ClearTouchMarkers();
     void AdvanceNextPlayerAfterStepFrames();
     void ResetCurrentPlayer();
-    static const MultiDropBinSceneVoidNoArgFn &AdvanceTimerThenBlankBinTilesFunc();
-    static const MultiDropBinSceneIndexFn &AdvanceActorSequenceAndUnblockFunc();
+    static MultiDropBinSceneVoidNoArgFn AdvanceTimerThenBlankBinTilesFunc();  // PORT: by value, was a reference to a temporary
+    static MultiDropBinSceneIndexFn AdvanceActorSequenceAndUnblockFunc();  // PORT: by value, was a reference to a temporary
     s32 NopAlwaysZero();
     void RefreshLocalButtonFlag();
     void AdvanceButtons();

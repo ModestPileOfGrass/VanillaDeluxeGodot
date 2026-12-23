@@ -62,7 +62,7 @@ public:
     void StartHiddenTimer();
     BOOL TryInitModelAndAnimation(s32 playerIndex);
     BOOL TryInitCharacters(s32 playerCount);
-    static const MultiCharacterFn &AdvanceLowerOffscreenFunc();
+    static MultiCharacterFn AdvanceLowerOffscreenFunc();  // PORT: by value, was a reference to a temporary
 
     /* 18 */ Vector mPos;
     /* 28 */ Vector mVelocity;

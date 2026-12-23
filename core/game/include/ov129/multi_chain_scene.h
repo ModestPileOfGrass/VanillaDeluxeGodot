@@ -39,10 +39,10 @@ public:
     void AdvanceHeadAngleToTargetAngle();
     void InitAtAlternatingSide(s32 chainIndex);
     void InitForMoveKind(s32 chainIndex, s32 latestValue);
-    static const MultiChainFn &AdvanceReactionStartTimerThenShrinkFunc();
-    static const MultiChainFn &AdvanceReactionStartTimerThenShrinkFunc2();
-    static const MultiChainFn &AdvanceHeadAngleAndBlinkFunc();
-    static const MultiChainFn &WrapRowAtEdgesFunc();
+    static MultiChainFn AdvanceReactionStartTimerThenShrinkFunc();  // PORT: by value, was a reference to a temporary
+    static MultiChainFn AdvanceReactionStartTimerThenShrinkFunc2();  // PORT: by value, was a reference to a temporary
+    static MultiChainFn AdvanceHeadAngleAndBlinkFunc();  // PORT: by value, was a reference to a temporary
+    static MultiChainFn WrapRowAtEdgesFunc();  // PORT: by value, was a reference to a temporary
 
     /* 00 */ MultiChainFn mHandlerFunc;
     /* 08 */ MultiChainFn mMoveHandlerFunc;
@@ -130,7 +130,7 @@ public:
     void AdvanceStartTimerThenEnterTouch();
     void InitChainsAndTarget();
     void LoadMainAndSubBg3();
-    static const MultiChainSceneFn &AdvanceTouchOrCountdownFunc();
+    static MultiChainSceneFn AdvanceTouchOrCountdownFunc();  // PORT: by value, was a reference to a temporary
 
     /* c0 */ MultiChainSceneFn mHandlerFunc;
     /* c8 */ s32 mStartTimer;

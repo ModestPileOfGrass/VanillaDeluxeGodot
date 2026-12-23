@@ -538,7 +538,7 @@ AnimationFile gCharacterWjmpAnmFile(0xd30f);
 u8 gLaunchAtBottom;
 AnimationFile gCharacterSdownAnmFile(0xd30a);
 AnimationFile gCharacterStruggleAnmFile(0xd30b);
-inline const MultiCharacterFn &MultiCharacter::AdvanceLowerOffscreenFunc() {
+inline MultiCharacterFn MultiCharacter::AdvanceLowerOffscreenFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiCharacter::AdvanceLowerOffscreen;
 }
 s32 gCharacterRequestLaunchVelocityY = 0x5000;

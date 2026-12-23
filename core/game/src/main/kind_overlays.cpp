@@ -62,7 +62,7 @@ u32 AdvanceRandomAndSetCaller(void) {
 
     gRandomCallerAddress = callerAddress;
     gRandomAdvanceCount++;
-    AdvanceRandomState(&gByteExchangeRandomState.mStateWord);
+    return AdvanceRandomState(&gByteExchangeRandomState.mStateWord);  // PORT: the original leaves the result in r0
 }
 
 s32 AdvanceRandomAndSetCallerShifted(void) {

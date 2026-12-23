@@ -1153,7 +1153,7 @@ public:
     static SlotPlayerVoidNoArgFn HandlerForGroup11(s32 use);
     static SlotPlayerFn HandlerForGroup12(s32 use);
     static SlotPlayerFn HandlerForGroup13(s32 use);
-    const SlotPlayerFn &AdvanceFall31Func();
+    SlotPlayerFn AdvanceFall31Func();  // PORT: by value, was a reference to a temporary
     static SlotPlayerFn HandlerForGroup14(s32 use);
     static SlotPlayerFn HandlerForGroup15(s32 use);
 

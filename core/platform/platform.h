@@ -18,6 +18,8 @@ HostFiber *host_fiber_create(void (*entry)(void *), void *arg);  // 1 MB stack, 
 void host_fiber_delete(HostFiber *fiber);
 void host_fiber_switch(HostFiber *fiber);                        // NULL = the host
 HostFiber *host_fiber_current(void);                             // NULL = the host
+void host_fibers_end(void);
+void host_reserve_hardware_range(void);
 void host_install_division_fix(void);
 void host_print_stack(const char *reason);
 void host_install_crash_reports(void);  // test programs only
@@ -64,7 +66,8 @@ void overlay_run_destructors(int id);
 
 // ---------------------------------------------------------------- sys_boot.cpp
 extern int hw_no_draw;               // 1 = hw_step skips the picture (faster tests)
-void gfx2d_frame_end(void);           // see gfx2d.h
+void gfx2d_frame_end(void);          // see gfx2d.h
+void gfx3d_shutdown(void);           // see gfx3d.h
 extern int hw_line;                  // current scanline, 0..262
 uint64_t hw_ticks(void);             // SDK ticks since boot (64 bus cycles each)
 
@@ -72,7 +75,7 @@ uint64_t hw_ticks(void);             // SDK ticks since boot (64 bus cycles each
 const char *state_check_heaps(void);  // NULL = intact
 int state_scene(void);               // the game's number of the running scene (process kind)
 int state_turn(void);                // finished turns of the main loop
-int state_power_on_done(void);       // 1 once the main loop runs
+void state_set_turn(int turn);       // tests: makes up for loading time, which a PC does not need
 void state_set_level_random(uint32_t shared, uint32_t particle);
 // One value per column of kStateColumns. player = 0 when the player does not exist (its columns are then not filled).
 typedef enum { STATE_DEC, STATE_HEX, STATE_HEX8, STATE_FUNC } StateFormat;

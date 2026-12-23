@@ -18,6 +18,7 @@ extern "C" OSThreadQueue OSi_IrqThreadQueue;
 static u32 sIrqOff = 0x80;  // bit 7 of the CPU status: 0x80 = interrupts off
 static BOOL sInIrq;
 static HostFiber *sGameFiber;  // the stack that gave control back to the host
+static HostFiber *sFirstFiber;  // the stack of main()
 uint32_t hw_idle_yields;
 
 // The fiber of a thread is kept in the place where its registers were saved.
@@ -167,10 +168,9 @@ void game_start(void (*entry)(void *)) {
     sIrqOff = 0x80;
     sInIrq = FALSE;
     // The first thread's stack. The SDK's record for it is OSi_LauncherThread.
-    static HostFiber *first;
-    host_fiber_delete(first);
-    first = host_fiber_create(entry, NULL);
-    sGameFiber = first;
+    host_fiber_delete(sFirstFiber);
+    sFirstFiber = host_fiber_create(entry, NULL);
+    sGameFiber = sFirstFiber;
 }
 
 void game_shutdown(void) {
@@ -179,8 +179,8 @@ void game_shutdown(void) {
         sThreads[i].fiber = NULL;
         sThreads[i].thread = NULL;
     }
-    host_fiber_delete(sGameFiber);
-    sGameFiber = NULL;
+    host_fiber_delete(sFirstFiber);
+    sFirstFiber = sGameFiber = NULL;
 }
 
 void game_run(void) {

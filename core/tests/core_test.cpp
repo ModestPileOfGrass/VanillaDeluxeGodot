@@ -10,8 +10,8 @@
 //   --trace OUT.csv         one line per turn, same columns as the reference traces
 //   --compare REF.csv       compares every turn with a reference trace; prints the first difference of each column
 //   --symbols FILE          DS addresses of functions (symbols.txt of the decompilation), for state_func columns
-//   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn starts (hex)
-//   --no-align              do not shift turn numbers at scene changes
+//   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn ends (hex)
+//   --no-align              leave the turn counter alone at scene changes
 //   --save FILE             save memory: read at start if it exists, written at the end
 //   --no-draw               skips drawing, for speed
 //   --wav OUT.wav           records the sound
@@ -188,8 +188,9 @@ struct Difference {
 };
 
 // TURN: the game counts gElapsedFrames up at the end of each turn, so turn N runs while the counter is N. The console
-// needs more turns than the PC while it loads. The turn numbers are therefore shifted at each first scene change to
-// those of the original (new save file, opening not skipped).
+// waits in some places until an amount of real time has passed. Loading is part of that time there, but takes none here,
+// so the PC needs more turns. The turn counter is therefore set at each first scene change to that of the original (new
+// save file, opening not skipped).
 static const struct {
     int scene, turn;
 } kSceneStart[] = {{4, 155}, {9, 2204}, {13, 2756}, {3, 2860}};
@@ -291,17 +292,17 @@ int main(int argc, char **argv) {
     if (wav) fseek(wav, 44, SEEK_SET);
     unsigned wavFrames = 0;
     std::map<std::string, Difference> differences;
-    int compared = 0;
+    int compared = 0, lastCompared = -1;
     for (int boot = 0; boot < boots; boot++) {
         int error = hw_boot(rom.data(), (uint32_t) rom.size());
         if (error) return fprintf(stderr, "hw_boot failed: %d\n", error), 1;
-        int scene = 0, shift = 0;
+        int scene = 0;
         bool seen[4] = {};
         LARGE_INTEGER t0, t1, freq;
         QueryPerformanceFrequency(&freq);
         QueryPerformanceCounter(&t0);
         for (;;) {
-            int before = state_turn(), turn = before + shift;
+            int turn = state_turn();
             if (turn >= turns) break;
             sHeartbeat++;
             unsigned pad = 0;
@@ -311,7 +312,7 @@ int main(int argc, char **argv) {
                     pad |= in.pad;
                     if (in.x >= 0) x = in.x, y = in.y;
                 }
-            if (turn == randomTurn) state_set_level_random(randomShared, randomParticle), randomTurn = -1;
+            int before = turn;
             hw_step(pad, x, y);
             if (checkHeaps)
                 if (const char *e = state_check_heaps()) return fprintf(stderr, "turn %d: %s\n", turn, e), 5;
@@ -329,12 +330,30 @@ int main(int argc, char **argv) {
                 for (int i = 0; i < 4 && align; i++)
                     if (kSceneStart[i].scene == scene && !seen[i]) {
                         seen[i] = true;
-                        shift += kSceneStart[i].turn - turn;
-                        turn = before + shift;
+                        turn = kSceneStart[i].turn;
                     }
+                // The level starts again after a death: go to the next stretch of rows of the reference. The console
+                // spent a different number of turns on the card before it, so the clock dependent states come from there.
+                if (scene == 3 && lastCompared >= 0) {
+                    auto r = reference.rows.upper_bound(lastCompared);
+                    while (r != reference.rows.end() && reference.rows.count(r->first - 1)) ++r;
+                    if (r != reference.rows.end()) {
+                        turn = r->first;
+                        randomTurn = turn;
+                        for (size_t c = 0; c < reference.columns.size(); c++) {
+                            if (reference.columns[c] == "random_shared") randomShared = strtoul(r->second[c].c_str(), nullptr, 16);
+                            if (reference.columns[c] == "random_particle") randomParticle = strtoul(r->second[c].c_str(), nullptr, 16);
+                        }
+                    }
+                }
+                // The game's own counter follows, so that everything that blinks with it has the phase of the original.
+                if (turn != old) state_set_turn(turn + 1);
                 if (verbose) fprintf(stderr, "[core %u] turn %d: scene %d, now called turn %d\n", hw_frame, old, scene, turn);
             }
             if (state_turn() == before) continue;  // this picture had no turn
+            bool waiting = false;  // the console was already in the next scene here
+            for (int i = 0; i < 4 && align; i++) waiting |= !seen[i] && turn >= kSceneStart[i].turn;
+            if (turn == randomTurn && !waiting) state_set_level_random(randomShared, randomParticle), randomTurn = -1;
             int values[64];
             int hasPlayer = state_read(values);
             if (trace) {
@@ -343,9 +362,11 @@ int main(int argc, char **argv) {
                     fprintf(trace, ",%s", state_columns[i].player && !hasPlayer ? "" : format_value(state_columns[i].format, values[i]).c_str());
                 fputs("\n", trace);
             }
-            auto row = reference.rows.find(turn);
+            waiting |= lastCompared >= 0 && scene != 3;
+            auto row = waiting ? reference.rows.end() : reference.rows.find(turn);
             if (row != reference.rows.end()) {
                 compared++;
+                lastCompared = turn;
                 for (size_t c = 0; c < reference.columns.size() && c < row->second.size(); c++) {
                     for (int i = 0; i < state_column_count; i++) {
                         if (reference.columns[c] != state_columns[i].name || reference.columns[c] == "elapsed_frames") continue;
@@ -405,6 +426,7 @@ int main(int argc, char **argv) {
             fclose(f);
         }
     }
+    hw_shutdown();
     fflush(nullptr);
-    TerminateProcess(GetCurrentProcess(), 0);
+    return 0;
 }

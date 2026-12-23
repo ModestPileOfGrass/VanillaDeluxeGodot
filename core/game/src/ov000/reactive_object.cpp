@@ -1304,30 +1304,31 @@ BOOL ReactiveObject::AdvanceSlideState() {
 }
 
 s32 ReactiveObject::AdvanceOnExecute() {
+    // PORT: returns, because the original leaves the result of the last call in r0.
     UpdateScalePulse();
     if (mBehaviorState == BEHAVIOR_STATE_NORMAL) {
-        AdvanceNormalState();
+        return AdvanceNormalState();
     } else if (mBehaviorState == BEHAVIOR_STATE_UNUSED) {
-        AdvanceUnusedState();
+        return AdvanceUnusedState();
     } else if (mBehaviorState == BEHAVIOR_STATE_DEFEATED_FLIGHT) {
-        AdvanceDefeatedFlightState();
+        return AdvanceDefeatedFlightState();
     } else if (mBehaviorState == BEHAVIOR_STATE_SOUND_STARTED_FLIGHT) {
-        AdvanceSoundStartedFlightState();
+        return AdvanceSoundStartedFlightState();
     } else if (mBehaviorState == BEHAVIOR_STATE_FLIP_CARRIED) {
-        AdvanceFlipCarriedState();
+        return AdvanceFlipCarriedState();
     } else if (mBehaviorState == BEHAVIOR_STATE_BEING_CARRIED) {
-        AdvanceBeingCarriedState();
+        return AdvanceBeingCarriedState();
     } else if (mBehaviorState == BEHAVIOR_STATE_THROWN_IN_PLACE) {
-        AdvanceThrownInPlaceState();
+        return AdvanceThrownInPlaceState();
     } else if (mBehaviorState == BEHAVIOR_STATE_THROWN_REVERSE_KEEP_SPEED) {
-        AdvanceThrownReverseKeepSpeedState();
+        return AdvanceThrownReverseKeepSpeedState();
     } else if (mBehaviorState == BEHAVIOR_STATE_THROWN_REVERSE_HALF_SPEED) {
-        AdvanceThrownReverseHalfSpeedState();
+        return AdvanceThrownReverseHalfSpeedState();
     } else if (mBehaviorState == BEHAVIOR_STATE_SLIDE) {
-        AdvanceSlideState();
+        return AdvanceSlideState();
     } else {
         mBehaviorState = BEHAVIOR_STATE_NORMAL;
-        AdvanceNormalState();
+        return AdvanceNormalState();
     }
 }
 

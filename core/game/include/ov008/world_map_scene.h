@@ -429,13 +429,13 @@ public:
     void ClearMatchedCountWrapper();
     void AdvanceSelectionState();
     void DrawSelectionState();
-    static const WorldMapSceneFn & HandlerForGroup2(s32 use);
-    static const WorldMapSceneFn & HandlerForGroup3(s32 use);
-    static const WorldMapSceneFn & HandlerForGroup4(s32 use);
-    static const WorldMapSceneFn & HandlerForGroup5(s32 use);
-    static const WorldMapSceneFn & HandlerForGroup6(s32 use);
-    static const WorldMapSceneFn & HandlerForGroup7(s32 use);
-    static const WorldMapSceneFn & HandlerForGroup1(s32 use);
+    static WorldMapSceneFn HandlerForGroup2(s32 use);  // PORT: by value, was a reference to a temporary
+    static WorldMapSceneFn HandlerForGroup3(s32 use);  // PORT: by value, was a reference to a temporary
+    static WorldMapSceneFn HandlerForGroup4(s32 use);  // PORT: by value, was a reference to a temporary
+    static WorldMapSceneFn HandlerForGroup5(s32 use);  // PORT: by value, was a reference to a temporary
+    static WorldMapSceneFn HandlerForGroup6(s32 use);  // PORT: by value, was a reference to a temporary
+    static WorldMapSceneFn HandlerForGroup7(s32 use);  // PORT: by value, was a reference to a temporary
+    static WorldMapSceneFn HandlerForGroup1(s32 use);  // PORT: by value, was a reference to a temporary
 
     /* 064 */ EmitterManagerHolder mEmitterManagers;
     /* 858 */ PlaneVector mDrawScale;

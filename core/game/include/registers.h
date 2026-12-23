@@ -118,7 +118,17 @@ template <u32 kOffset> struct HwG3Port {
 #define reg_G3_END_VTXS HW_G3_PORT(0x504)
 #define reg_G3_SWAP_BUFFERS HW_G3_PORT(0x540)
 #define reg_G3_VIEWPORT HW_G3_PORT(0x580)
+#ifdef __cplusplus
+struct HwG3Status {  // reads are plain memory, writes go to the 3D unit
+    operator u32() const { return *(vu32 *) HW_IO(0x04000600); }
+    void operator=(u32 value) const { hw_g3_write(0x600, value); }
+    void operator|=(u32 value) const { hw_g3_write(0x600, *(vu32 *) HW_IO(0x04000600) | value); }
+};
+static const HwG3Status hw_g3_status = {};
+#define reg_G3X_GXSTAT hw_g3_status
+#else
 #define reg_G3X_GXSTAT (*(vu32 *) HW_IO(0x04000600))
+#endif
 #define reg_GXS_DB_DISPCNT (*(vu32 *) HW_IO(0x04001000))
 #define reg_G2S_DB_BG0CNT (*(vu16 *) HW_IO(0x04001008))
 #define reg_G2S_DB_BG1CNT (*(vu16 *) HW_IO(0x0400100a))

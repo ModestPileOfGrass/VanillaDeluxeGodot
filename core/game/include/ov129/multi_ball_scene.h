@@ -207,8 +207,8 @@ public:
     void ResetGame();
     void ResetDrifters();
     void RefreshRanks();
-    static const MultiBallSceneFn & HandlerFor(s32 use);
-    static const MultiBallSceneFn & AdvanceSlowLeftThenBrakeFunc();
+    static MultiBallSceneFn HandlerFor(s32 use);  // PORT: by value, was a reference to a temporary
+    static MultiBallSceneFn AdvanceSlowLeftThenBrakeFunc();  // PORT: by value, was a reference to a temporary
     s32 GetRank(s32 playerIndex);
     BOOL IsAllTied();
     void DrawDrifters();

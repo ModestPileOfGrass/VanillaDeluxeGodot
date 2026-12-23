@@ -99,7 +99,7 @@ MultiBallSceneFn gMultiDrifterFastStepAdvanceFuncs[4] = {
     MultiBallScene::HandlerFor(HANDLER_ADVANCE_FAST_PAUSE_THEN_RANDOM_STEP),
     MultiBallScene::HandlerFor(HANDLER_ADVANCE_FAST_RIGHT_THEN_BRAKE), &MultiBallScene::AdvanceFastLeftThenBrake,
     &MultiBallScene::AdvanceFastBrake};
-inline const MultiBallSceneFn &MultiBallScene::HandlerFor(s32 use) {
+inline MultiBallSceneFn MultiBallScene::HandlerFor(s32 use) {  // PORT: by value, was a reference to a temporary
     return use == HANDLER_ADVANCE_FAST_PAUSE_THEN_RANDOM_STEP ? &MultiBallScene::AdvanceFastPauseThenRandomStep
                                                               : &MultiBallScene::AdvanceFastRightThenBrake;
 }
@@ -111,7 +111,7 @@ MultiBallSceneFn gMultiDrifterVerticalAdvanceFuncs[3] = {&MultiBallScene::Advanc
                                                          &MultiBallScene::AdvanceVerticalToTarget,
                                                          &MultiBallScene::AdvanceVerticalRemainingThenLower};
 ModelFile gBallModelFile(FILE_SNOWBALL_SNOWMAN_HEAD_NSBMD);
-inline const MultiBallSceneFn &MultiBallScene::AdvanceSlowLeftThenBrakeFunc() {
+inline MultiBallSceneFn MultiBallScene::AdvanceSlowLeftThenBrakeFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiBallScene::AdvanceSlowLeftThenBrake;
 }
 const u8 gMultiDrifterFastNextStep[4] = {1, 2, 0, 0};

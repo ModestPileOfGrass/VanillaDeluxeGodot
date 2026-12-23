@@ -26,6 +26,7 @@ extern "C" {
 
 int state_scene(void) { return gCurrentKind; }
 int state_turn(void) { return gElapsedFrames; }
+void state_set_turn(int turn) { gElapsedFrames = turn; }
 
 void state_set_level_random(uint32_t shared, uint32_t particle) {
     gByteExchangeRandomState.mStateWord = shared;

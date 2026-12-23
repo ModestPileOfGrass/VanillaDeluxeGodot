@@ -49,11 +49,11 @@ public:
     void RefreshSpeedsAddingToSquared(s32 squaredIncrease);
     void RefreshSpeedsFromSquared(s32 speedSquared);
     BOOL TryInitArray(s32 objectCount);
-    static const MultiRibbonCharacterFn & ClearPosYFunc();
-    static const MultiRibbonCharacterFn & ClearPosY2Func();
-    static const MultiRibbonCharacterFn & ClearPosY3Func();
-    static const MultiRibbonCharacterFn & HandlerForGroup1(s32 use);
-    const MultiRibbonCharacterFn &HandlerFor(s32 use);
+    static MultiRibbonCharacterFn ClearPosYFunc();  // PORT: by value, was a reference to a temporary
+    static MultiRibbonCharacterFn ClearPosY2Func();  // PORT: by value, was a reference to a temporary
+    static MultiRibbonCharacterFn ClearPosY3Func();  // PORT: by value, was a reference to a temporary
+    static MultiRibbonCharacterFn HandlerForGroup1(s32 use);  // PORT: by value, was a reference to a temporary
+    MultiRibbonCharacterFn HandlerFor(s32 use);  // PORT: by value, was a reference to a temporary
 
     /* 20 */ Vector mPos;
     /* 30 */ Vector mPrevPos;

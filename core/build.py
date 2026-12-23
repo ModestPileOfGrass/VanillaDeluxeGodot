@@ -66,6 +66,7 @@ GAME_FLAGS = [
     "-fno-exceptions", "-fno-rtti", "-fsigned-char", "-fno-threadsafe-statics", "-fuse-cxa-atexit",
     "-fno-delete-null-pointer-checks", "-fno-strict-return", "-fno-finite-loops",
     "-fno-lifetime-dse",  # the game reads objects after their destructor cleared them
+    "-ftrivial-auto-var-init=zero",  # a few originals read variables they never set: always the same value
     "-fno-asynchronous-unwind-tables",
     "-fno-stack-protector", "-mno-stack-arg-probe", "-fno-auto-import", "-fno-access-control", "-ferror-limit=0", "-w",
     "-fms-extensions", "-fms-compatibility",  # enums are int, functions convert to void *

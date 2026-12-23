@@ -166,7 +166,7 @@ void Floater::StartFromSideAtGameStart(const FloaterParams *params) {
     mHandlerFunc = HandlerForGroup2(HANDLER_ADVANCE_APPROACH_AT_GAME_START);
 }
 
-inline const FloaterFn & Floater::HandlerForGroup1(s32 use) {
+inline FloaterFn Floater::HandlerForGroup1(s32 use) {  // PORT: by value, was a reference to a temporary
     return use == HANDLER_ADVANCE_DIAGONAL_SHUTTLE_RISING ? &Floater::AdvanceDiagonalShuttleRising
            : use == HANDLER_ADVANCE_V_SHAPE_SHUTTLE ? &Floater::AdvanceVShapeShuttle
            : use == HANDLER_ADVANCE_APPROACH_DURING_PLAY ? &Floater::AdvanceApproachDuringPlay
@@ -340,7 +340,7 @@ void Floater::StartFlyAway() {
     mHandlerFunc = HandlerForGroup2(HANDLER_ADVANCE_FLY_AWAY_THEN_PARK);
 }
 
-inline const FloaterFn & Floater::NopHandlerFunc() {
+inline FloaterFn Floater::NopHandlerFunc() {  // PORT: by value, was a reference to a temporary
     return &Floater::NopHandler;
 }
 void Floater::AdvanceFlyAwayThenPark() {
@@ -1407,16 +1407,16 @@ void StartParkedFloaterFromLateRecords() {
         }
     }
 }
-inline const FloaterFn & Floater::AdvanceReflectVerticallyFunc() {
+inline FloaterFn Floater::AdvanceReflectVerticallyFunc() {  // PORT: by value, was a reference to a temporary
     return &Floater::AdvanceReflectVertically;
 }
-inline const FloaterFn & Floater::AdvanceSquashFunc() {
+inline FloaterFn Floater::AdvanceSquashFunc() {  // PORT: by value, was a reference to a temporary
     return &Floater::AdvanceSquash;
 }
-inline const FloaterFn & Floater::NopHandler2Func() {
+inline FloaterFn Floater::NopHandler2Func() {  // PORT: by value, was a reference to a temporary
     return &Floater::NopHandler;
 }
-inline const FloaterFn & Floater::AdvanceEdgesClockwiseFunc() {
+inline FloaterFn Floater::AdvanceEdgesClockwiseFunc() {  // PORT: by value, was a reference to a temporary
     return &Floater::AdvanceEdgesClockwise;
 }
 void StartParkedFloaterFromEarlyRecords() {
@@ -1435,11 +1435,11 @@ void StartParkedFloaterFromEarlyRecords() {
     }
 }
 
-inline const FloaterFn & Floater::HandlerForGroup2(s32 use) {
+inline FloaterFn Floater::HandlerForGroup2(s32 use) {  // PORT: by value, was a reference to a temporary
     return use == HANDLER_ADVANCE_FLY_AWAY_THEN_PARK ? &Floater::AdvanceFlyAwayThenPark
            : &Floater::AdvanceApproachAtGameStart;
 }
-inline const FloaterFn & Floater::AdvanceDodge2Func() {
+inline FloaterFn Floater::AdvanceDodge2Func() {  // PORT: by value, was a reference to a temporary
     return &Floater::AdvanceDodge;
 }
 void StartAllFloatersFlyAway() {

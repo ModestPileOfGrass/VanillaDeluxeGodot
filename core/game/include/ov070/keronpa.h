@@ -44,9 +44,9 @@ public:
     void InitTrail();
     void AdvanceCurrentFunc(s32 funcArgument);
     BOOL SetCurrentFunc(KeronpaFn newFunc, s32 funcArgument);
-    const KeronpaFn &GetAdvanceShootSegmentFromDrawObject();
-    const KeronpaFn &GetAdvanceChaseFromAdvanceShootSegment();
-    const KeronpaFn &GetAdvanceShootSegmentFromAdvanceChase();
+    KeronpaFn GetAdvanceShootSegmentFromDrawObject();  // PORT: by value, was a reference to a temporary
+    KeronpaFn GetAdvanceChaseFromAdvanceShootSegment();  // PORT: by value, was a reference to a temporary
+    KeronpaFn GetAdvanceShootSegmentFromAdvanceChase();  // PORT: by value, was a reference to a temporary
 
     /* 3f4 */ ModelRenderAnimation mKeronpaNsbmdAndNsbca;
     /* 49c */ ModelRender mKeronpaBodyNsbmd;

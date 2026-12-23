@@ -34,15 +34,15 @@
 #include "timing.h"
 #include "main/sound_ids.h"
 
-inline const KeronpaFn &Keronpa::GetAdvanceShootSegmentFromDrawObject() {
+inline KeronpaFn Keronpa::GetAdvanceShootSegmentFromDrawObject() {  // PORT: by value, was a reference to a temporary
     return &Keronpa::AdvanceShootSegment;
 }
 // Not read. The data order of this file needs this object here; what it held is not known.
 static const s32 sUnreadPair[2] = {1, 2};
 
-static inline const KeronpaFn &GetAdvanceShootSegmentFromAdvanceChase();
-static inline const KeronpaFn &GetAdvanceChaseFromAdvanceShootSegment();
-static inline const KeronpaFn &GetAdvanceShootSegmentFromDrawObject();
+static inline KeronpaFn GetAdvanceShootSegmentFromAdvanceChase();  // PORT: by value, was a reference to a temporary
+static inline KeronpaFn GetAdvanceChaseFromAdvanceShootSegment();  // PORT: by value, was a reference to a temporary
+static inline KeronpaFn GetAdvanceShootSegmentFromDrawObject();  // PORT: by value, was a reference to a temporary
 
 ProcessKindRecord gKeronpaRecord = {{CreateKeronpa, 0x6c, 0x7c}, LoadKeronpaAndKeronpaBodyFiles};
 
@@ -173,7 +173,7 @@ BOOL Keronpa::AdvanceChase(s32 funcArgument) {
     return TRUE;
 }
 
-inline const KeronpaFn &Keronpa::GetAdvanceChaseFromAdvanceShootSegment() {
+inline KeronpaFn Keronpa::GetAdvanceChaseFromAdvanceShootSegment() {  // PORT: by value, was a reference to a temporary
     return &Keronpa::AdvanceChase;
 }
 
@@ -359,7 +359,7 @@ s32 Keronpa::DrawObject() {
     return TRUE;
 }
 
-inline const KeronpaFn &Keronpa::GetAdvanceShootSegmentFromAdvanceChase() {
+inline KeronpaFn Keronpa::GetAdvanceShootSegmentFromAdvanceChase() {  // PORT: by value, was a reference to a temporary
     return &Keronpa::AdvanceShootSegment;
 }
 

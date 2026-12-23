@@ -127,14 +127,14 @@ public:
     void StartFromSideAtGameStart(const FloaterParams *params);
     BOOL TryInitModelAndAnimation();
     BOOL TryInitFloaters(s32 floaterCount);
-    static const FloaterFn & HandlerForGroup1(s32 use);
-    static const FloaterFn & NopHandlerFunc();
-    static const FloaterFn & AdvanceReflectVerticallyFunc();
-    static const FloaterFn & AdvanceSquashFunc();
-    static const FloaterFn & NopHandler2Func();
-    static const FloaterFn & AdvanceEdgesClockwiseFunc();
-    static const FloaterFn & HandlerForGroup2(s32 use);
-    static const FloaterFn & AdvanceDodge2Func();
+    static FloaterFn HandlerForGroup1(s32 use);  // PORT: by value, was a reference to a temporary
+    static FloaterFn NopHandlerFunc();  // PORT: by value, was a reference to a temporary
+    static FloaterFn AdvanceReflectVerticallyFunc();  // PORT: by value, was a reference to a temporary
+    static FloaterFn AdvanceSquashFunc();  // PORT: by value, was a reference to a temporary
+    static FloaterFn NopHandler2Func();  // PORT: by value, was a reference to a temporary
+    static FloaterFn AdvanceEdgesClockwiseFunc();  // PORT: by value, was a reference to a temporary
+    static FloaterFn HandlerForGroup2(s32 use);  // PORT: by value, was a reference to a temporary
+    static FloaterFn AdvanceDodge2Func();  // PORT: by value, was a reference to a temporary
 
     /* 30 */ FloaterFn mHandlerFunc;
     /* 38 */ ModelRenderDefaultScaleAnimation mModel;

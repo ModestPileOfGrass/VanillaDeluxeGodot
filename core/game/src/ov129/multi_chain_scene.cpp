@@ -319,7 +319,7 @@ void MultiChainScene::EnterReveal() {
     mHandlerFunc = &MultiChainScene::AdvanceRevealThenEnterByTouch;
 }
 
-inline const MultiChainFn &MultiChain::AdvanceReactionStartTimerThenShrinkFunc() {
+inline MultiChainFn MultiChain::AdvanceReactionStartTimerThenShrinkFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiChain::AdvanceReactionStartTimerThenShrink;
 }
 OamSourceEntry *gMultiSegmentImages[11] = {gSegmentImage0EntriesPointer,
@@ -363,7 +363,7 @@ void MultiChainScene::EnterNopHandler() {
 }
 
 const s16 gMultiMoveKindByLatestValue[8] = {0, 0, 1, 1, 2, 2, 3, 3};
-inline const MultiChainFn &MultiChain::AdvanceReactionStartTimerThenShrinkFunc2() {
+inline MultiChainFn MultiChain::AdvanceReactionStartTimerThenShrinkFunc2() {  // PORT: by value, was a reference to a temporary
     return &MultiChain::AdvanceReactionStartTimerThenShrink;
 }
 void MultiChainScene::NopHandler() {}
@@ -571,7 +571,7 @@ void MultiChain::InitRandomPositions(s32 chainIndex) {
     mMoveHandlerFunc = mHandlerFunc;
 }
 
-inline const MultiChainSceneFn &MultiChainScene::AdvanceTouchOrCountdownFunc() {
+inline MultiChainSceneFn MultiChainScene::AdvanceTouchOrCountdownFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiChainScene::AdvanceTouchOrCountdown;
 }
 void MultiChain::AdvanceTargetAngleToRandomPoint() {
@@ -885,7 +885,7 @@ s32 MultiChain::ComputeSegmentDrawArg(s32 segmentIndex) {
 KindTableRecord gMultiChainSceneRecord = {
     {CreateMultiChainScene, 0x166, 0x166}, 1, 0xe, gMultiChainSceneArchiveSlotList};
 s16 gMultiMoveKind;
-inline const MultiChainFn &MultiChain::AdvanceHeadAngleAndBlinkFunc() {
+inline MultiChainFn MultiChain::AdvanceHeadAngleAndBlinkFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiChain::AdvanceHeadAngleAndBlink;
 }
 void MultiChain::ResetAfterReaction() {
@@ -996,7 +996,7 @@ void MultiChain::AdvanceWaveAngle() {
     mWaveAngle += mWaveAnglePerCall;
 }
 
-inline const MultiChainFn &MultiChain::WrapRowAtEdgesFunc() {
+inline MultiChainFn MultiChain::WrapRowAtEdgesFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiChain::WrapRowAtEdges;
 }
 void MultiChain::AdvanceReactionStartTimerThenReact() {

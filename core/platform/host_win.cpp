@@ -57,6 +57,21 @@ extern "C" void host_fiber_switch(HostFiber *f) {
 
 extern "C" HostFiber *host_fiber_current(void) { return sCurrent; }
 
+// Keeps other memory out of 0x04000000 to 0x07ffffff, where hw_ptr takes every number for a hardware address.
+extern "C" void host_reserve_hardware_range(void) {
+    static bool done;
+    if (done) return;
+    done = true;
+    for (UINT_PTR a = 0x04000000; a < 0x08000000;) {
+        MEMORY_BASIC_INFORMATION m;
+        if (!VirtualQuery((void *) a, &m, sizeof m)) break;
+        UINT_PTR end = (UINT_PTR) m.BaseAddress + m.RegionSize;
+        if (end > 0x08000000) end = 0x08000000;
+        if (m.State == MEM_FREE) VirtualAlloc((void *) a, end - a, MEM_RESERVE, PAGE_NOACCESS);
+        a = (end + 0xffff) & ~(UINT_PTR) 0xffff;
+    }
+}
+
 // ---------------------------------------------------------------- 64-bit helpers the game's compiler target calls
 // A zero divisor gives back the dividend, like the original library.
 extern "C" {

@@ -107,6 +107,7 @@ extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
     hw_rom = rom;
     hw_rom_size = rom_size;
     if (rom_word(0xc) != 0x45443241) return 2;  // "A2DE"
+    host_reserve_hardware_range();
     overlays_boot();
     if (!load_program_data()) return 3;
     memset(hw_io, 0, sizeof hw_io);
@@ -190,6 +191,9 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
 }
 
 extern "C" void hw_shutdown(void) {
+    if (!sBooted) return;
     game_shutdown();
+    gfx3d_shutdown();
+    host_fibers_end();
     sBooted = FALSE;
 }

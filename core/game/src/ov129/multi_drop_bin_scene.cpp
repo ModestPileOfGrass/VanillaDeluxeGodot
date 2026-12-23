@@ -74,7 +74,7 @@ static inline BOOL func_ov129_020dd614_inline2(u8 playerIndex) {
 }
 
 const u8 gMultiActorCycleImages[4] = {0, 8, 9, 8};
-inline const MultiDropBinSceneVoidNoArgFn &MultiDropBinScene::AdvanceTimerThenBlankBinTilesFunc() {
+inline MultiDropBinSceneVoidNoArgFn MultiDropBinScene::AdvanceTimerThenBlankBinTilesFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiDropBinScene::AdvanceTimerThenBlankBinTiles;
 }
 MultiDropBinSceneVoidNoArgFn gMultiGameStateAdvanceFuncs[6] = {&MultiDropBinScene::NopHandler,
@@ -119,7 +119,7 @@ MultiDropBinSceneIndexFn gMultiSpinnerStateAdvanceFuncs[4] = {
     &MultiDropBinScene::AdvanceSpinnerTimerThenFall, &MultiDropBinScene::AdvanceSpinnerFall};
 const s32 gMultiFallRowExtent[6] = {0x10, 0x10, 0x10, 0x18, 0x18, 0x18};
 s32 gMultiDropBinSceneArchiveSlots[2] = {0x2d, 0x2f};
-inline const MultiDropBinSceneIndexFn &MultiDropBinScene::AdvanceActorSequenceAndUnblockFunc() {
+inline MultiDropBinSceneIndexFn MultiDropBinScene::AdvanceActorSequenceAndUnblockFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiDropBinScene::AdvanceActorSequenceAndUnblock;
 }
 const u16 gMultiDropImageFrameCounts[8] = {4, 4, 4, 4, 4, 4, 4, 0};

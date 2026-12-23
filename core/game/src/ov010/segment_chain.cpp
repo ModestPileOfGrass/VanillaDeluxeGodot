@@ -815,19 +815,19 @@ BOOL TryFillPartQuadBarTextureParams(TextureParams *textureParams) {
     return TRUE;
 }
 
-static inline const PartQuadBarFn &DrawSingleHorizontalPtr() {
+static inline PartQuadBarFn DrawSingleHorizontalPtr() {  // PORT: by value, was a reference to a temporary
     return &PartQuadBar::DrawSingleHorizontal;
 }
 
-static inline const PartQuadBarFn &DrawSingleVerticalPtr() {
+static inline PartQuadBarFn DrawSingleVerticalPtr() {  // PORT: by value, was a reference to a temporary
     return &PartQuadBar::DrawSingleVertical;
 }
 
-static inline const PartQuadBarFn &DrawDoubleVerticalPtr() {
+static inline PartQuadBarFn DrawDoubleVerticalPtr() {  // PORT: by value, was a reference to a temporary
     return &PartQuadBar::DrawDoubleVertical;
 }
 
-static inline const PartQuadBarFn &DrawDoubleHorizontalPtr() {
+static inline PartQuadBarFn DrawDoubleHorizontalPtr() {  // PORT: by value, was a reference to a temporary
     return &PartQuadBar::DrawDoubleHorizontal;
 }
 

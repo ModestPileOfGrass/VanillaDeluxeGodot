@@ -6,6 +6,7 @@ extern "C" {
 void hw_g3_write(uint32_t, uint32_t) { ready(); }
 void hw_g3_write_block(uint32_t, const void *, uint32_t) { ready(); }
 void gfx3d_reset(void) { ready(); }
+void gfx3d_shutdown(void) {}
 void gfx3d_vblank(void) { ready(); }
 void gfx3d_render(uint32_t *out, int scale) { memset(out, 0, 256 * 192 * 4 * scale * scale); }
 }

@@ -627,10 +627,10 @@ void MultiRibbonCharacter::StartImpulseMoveWithEmitters() {
     AdvanceRisingMoveWithFrameSounds();
 }
 
-inline const MultiRibbonCharacterFn & MultiRibbonCharacter::ClearPosYFunc() {
+inline MultiRibbonCharacterFn MultiRibbonCharacter::ClearPosYFunc() {  // PORT: by value, was a reference to a temporary
     return &MultiRibbonCharacter::ClearPosY;
 }
-inline const MultiRibbonCharacterFn & MultiRibbonCharacter::ClearPosY2Func() {
+inline MultiRibbonCharacterFn MultiRibbonCharacter::ClearPosY2Func() {  // PORT: by value, was a reference to a temporary
     return &MultiRibbonCharacter::ClearPosY;
 }
 static s32 data_ov129_unused_06[2] = {1, 1}; // no code reads it; the link drops it
@@ -638,7 +638,7 @@ NNSG3dResFileHeader **gObjectAnimationRefs[3] = {&gObjectJumpAnmHeader, &gObject
 s32 gUnreadIsLaunchStarted;
 static s32 data_ov129_unused_13[2] = {1, 1}; // no code reads it; the link drops it
 const Vec3 gObjectDrawScale = {0x2000, 0x2000, 0x2000};
-inline const MultiRibbonCharacterFn & MultiRibbonCharacter::ClearPosY3Func() {
+inline MultiRibbonCharacterFn MultiRibbonCharacter::ClearPosY3Func() {  // PORT: by value, was a reference to a temporary
     return &MultiRibbonCharacter::ClearPosY;
 }
 void MultiRibbonCharacter::AdvanceRisingMoveWithFrameSounds() {
@@ -705,11 +705,11 @@ void MultiRibbonCharacter::AdvanceRisingMoveWithFrameSounds() {
     }
 }
 
- inline const MultiRibbonCharacterFn &MultiRibbonCharacter::HandlerFor(s32 use) {
+ inline MultiRibbonCharacterFn MultiRibbonCharacter::HandlerFor(s32 use) {  // PORT: by value, was a reference to a temporary
     return use == HANDLER_ADVANCE_TIMER_THEN_LAUNCH_AT_RANDOM_X ? &MultiRibbonCharacter::AdvanceTimerThenLaunchAtRandomX
            : &MultiRibbonCharacter::AdvanceFallingMove;
 }
-inline const MultiRibbonCharacterFn & MultiRibbonCharacter::HandlerForGroup1(s32 use) {
+inline MultiRibbonCharacterFn MultiRibbonCharacter::HandlerForGroup1(s32 use) {  // PORT: by value, was a reference to a temporary
     return use == HANDLER_ADVANCE_RISING_MOVE ? &MultiRibbonCharacter::AdvanceRisingMove
            : &MultiRibbonCharacter::AdvanceRisingMoveWithFrameSounds;
 }
