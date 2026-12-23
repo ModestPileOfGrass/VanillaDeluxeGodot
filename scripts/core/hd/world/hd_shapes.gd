@@ -183,6 +183,7 @@ func _pipe_body() -> ArrayMesh:
 # ---------------------------------------------------------------- plants
 
 ## Leaves on a group of balls: [centre, radius] each. Gives a node with the dark core and all leaves.
+## Keep these parameters: styles H, I and J have their own version of this function.
 func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, size := 0.0, per := 0.0) -> Node3D:
 	var node := Node3D.new()
 	var core := HdMesh.new()
