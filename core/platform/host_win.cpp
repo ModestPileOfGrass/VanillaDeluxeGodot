@@ -56,10 +56,115 @@ static LONG CALLBACK fix_division(EXCEPTION_POINTERS *e) {
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
+static LONG CALLBACK low_memory(EXCEPTION_POINTERS *e);
 extern "C" void host_install_division_fix(void) {
     static bool done;
-    if (!done) AddVectoredExceptionHandler(1, fix_division);
+    if (!done) AddVectoredExceptionHandler(1, fix_division), AddVectoredExceptionHandler(1, low_memory);
     done = true;
+}
+
+// ---------------------------------------------------------------- address 0
+// On the DS the first 32 MB show the 32 KB of fast memory again and again, so reading and writing through a null pointer
+// does no harm there, and the game does it in a few places. Here that faults. The handler lets the one instruction work
+// on hw_low_memory instead: it moves the register that holds the address, runs the instruction and moves it back.
+static struct {
+    bool active, moves;  // moves: a string instruction, which counts the register on
+    int reg;
+    DWORD before, after;
+} sLow;
+
+static DWORD *reg_of(CONTEXT *c, int n) {
+    DWORD *r[8] = {&c->Eax, &c->Ecx, &c->Edx, &c->Ebx, &c->Esp, &c->Ebp, &c->Esi, &c->Edi};
+    return r[n];
+}
+
+// The register of the instruction at p that holds the address, or -1.
+static int address_register(const BYTE *p, CONTEXT *c, DWORD address, bool *string) {
+    while (*p == 0x66 || *p == 0xf2 || *p == 0xf3 || *p == 0x2e || *p == 0x3e || *p == 0xf0) p++;
+    BYTE op = *p++;
+    *string = (op >= 0xa4 && op <= 0xa7) || (op >= 0xaa && op <= 0xaf);
+    if (*string) return c->Esi == address && op != 0xaa && op != 0xab ? 6 : c->Edi == address ? 7 : -1;
+    if (op >= 0xa0 && op <= 0xa3) return -1;
+    if (op == 0x0f) {
+        op = *p++;
+        if (op == 0x38 || op == 0x3a) p++;
+    }
+    int mod = p[0] >> 6, rm = p[0] & 7;
+    if (mod == 3) return -1;
+    if (rm != 4) return mod == 0 && rm == 5 ? -1 : rm;
+    int base = p[1] & 7, index = p[1] >> 3 & 7, scale = p[1] >> 6;
+    if (base == 4) return -1;
+    if (!(base == 5 && mod == 0)) return base;
+    return index != 4 && scale == 0 ? index : -1;
+}
+
+// An instruction with the address written in it: a copy with the other address runs in its place, then the program goes on.
+static bool run_copy(CONTEXT *c, DWORD address, DWORD wanted) {
+    static BYTE *room;
+    const BYTE *start = (const BYTE *) (UINT_PTR) c->Eip, *p = start;
+    bool half = false;
+    while (*p == 0x66 || *p == 0xf2 || *p == 0xf3 || *p == 0x2e || *p == 0x3e || *p == 0xf0) half |= *p++ == 0x66;
+    BYTE op = *p++;
+    int data = 0;  // bytes of a number behind the address
+    if (op < 0xa0 || op > 0xa3) {
+        bool two = op == 0x0f;
+        if (two) op = *p++;
+        if (two && (op == 0x38 || op == 0x3a)) data = op == 0x3a, p++;
+        else if (two) data = op == 0x70 || op == 0xa4 || op == 0xac || op == 0xba || op == 0xc2 || (op >= 0xc4 && op <= 0xc6);
+        else if (op == 0x80 || op == 0x83 || op == 0xc0 || op == 0xc1 || op == 0xc6 || op == 0x6b) data = 1;
+        else if (op == 0x81 || op == 0xc7 || op == 0x69) data = half ? 2 : 4;
+        else if ((op == 0xf6 || op == 0xf7) && (*p >> 3 & 7) < 2) data = op == 0xf6 ? 1 : half ? 2 : 4;
+        else if (op == 0xff && (*p >> 3 & 7) >= 2) return false;  // calls and jumps
+        if ((*p++ & 0xc7) != 5) return false;
+    }
+    DWORD written = *(const DWORD *) p;
+    if (address - written >= 16) return false;
+    if (!room) room = (BYTE *) VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    if (!room) return false;
+    int at = (int) (p - start), length = at + 4 + data;
+    memcpy(room, start, length);
+    *(DWORD *) (room + at) = wanted + written - address;
+    room[length] = 0xe9;  // jump
+    *(DWORD *) (room + length + 1) = (DWORD) (UINT_PTR) (start + length) - (DWORD) (UINT_PTR) (room + length + 5);
+    c->Eip = (DWORD) (UINT_PTR) room;
+    return true;
+}
+
+static LONG CALLBACK low_memory(EXCEPTION_POINTERS *e) {
+    const EXCEPTION_RECORD *r = e->ExceptionRecord;
+    CONTEXT *c = e->ContextRecord;
+    if (r->ExceptionCode == EXCEPTION_SINGLE_STEP && sLow.active) {
+        DWORD *reg = reg_of(c, sLow.reg);
+        sLow.active = false;
+        if (sLow.moves) *reg += sLow.before - sLow.after;
+        else if (*reg == sLow.after) *reg = sLow.before;  // else the instruction loaded this register
+        c->EFlags &= ~0x100u;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (r->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r->NumberParameters < 2 || r->ExceptionInformation[0] > 1)
+        return EXCEPTION_CONTINUE_SEARCH;
+    DWORD address = (DWORD) r->ExceptionInformation[1];
+    if (address >= 0x02000000 || sLow.active || !host_fiber_current()) return EXCEPTION_CONTINUE_SEARCH;
+    int reg = address_register((const BYTE *) (UINT_PTR) c->Eip, c, address, &sLow.moves);
+    const DWORD place = c->Eip, wanted = (DWORD) (UINT_PTR) hw_low_memory + (address & 0x7fff);
+    if (reg < 0 && !run_copy(c, address, wanted)) return EXCEPTION_CONTINUE_SEARCH;
+    static DWORD told[64];
+    for (DWORD &t : told) {
+        if (t == place) break;
+        if (t) continue;
+        t = place;
+        char name[600];
+        host_name_of((void *) (UINT_PTR) place, name, sizeof name);
+        hw_log("null pointer: %s 0x%x in %s", r->ExceptionInformation[0] ? "write to" : "read from", address, name);
+        break;
+    }
+    if (reg < 0) return EXCEPTION_CONTINUE_EXECUTION;
+    sLow.reg = reg;
+    sLow.before = *reg_of(c, reg);
+    sLow.after = *reg_of(c, reg) += wanted - address;
+    sLow.active = true;
+    c->EFlags |= 0x100;  // stop after this instruction
+    return EXCEPTION_CONTINUE_EXECUTION;
 }
 
 // ---------------------------------------------------------------- reports
@@ -77,7 +182,12 @@ extern "C" void host_name_of(const void *address, char *out, int size) {
     static bool ready;
     if (!ready) {
         SymSetOptions(SYMOPT_UNDNAME | SYMOPT_LOAD_LINES);
-        SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+        char folder[MAX_PATH] = "";  // the .pdb file lies next to the program
+        HMODULE self = nullptr;
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR) &host_name_of, &self);
+        GetModuleFileNameA(self, folder, MAX_PATH);
+        if (char *end = strrchr(folder, '\\')) *end = 0;
+        SymInitialize(GetCurrentProcess(), folder[0] ? folder : nullptr, TRUE);
         ready = true;
     }
     char buffer[sizeof(SYMBOL_INFO) + 512];
@@ -128,8 +238,12 @@ static void print_stack(CONTEXT c) {
 }
 
 extern "C" void host_print_stack(const char *reason) {
-    CONTEXT c;
-    RtlCaptureContext(&c);
+    // Not RtlCaptureContext: it wants a frame pointer, which the game's code does not keep.
+    CONTEXT c = {};
+    DWORD top;
+    __asm mov top, esp
+    c.Esp = top;
+    c.Eip = (DWORD) (UINT_PTR) __builtin_return_address(0);
     fprintf(stderr, "[core %u] %s\n", hw_frame, reason);
     print_stack(c);
 }

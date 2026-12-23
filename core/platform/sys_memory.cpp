@@ -10,6 +10,7 @@ alignas(64) uint8_t hw_pal[0x800];
 alignas(64) uint8_t hw_vram[0x8a4000];
 alignas(64) uint8_t hw_oam[0x800];
 alignas(64) uint8_t hw_shared[0x1000];
+alignas(64) uint8_t hw_low_memory[0x8040];
 const uint8_t *hw_rom;
 uint32_t hw_rom_size;
 
@@ -282,6 +283,7 @@ static void dma_on(u32 timing) {
 }
 void dma_on_hblank(void) { dma_on(2); }
 void dma_on_vblank(void) { dma_on(1); }
+void dma_reset(void) { __builtin_memset(sDma, 0, sizeof sDma); }
 
 void StartDmaTransfer(u32 ch, const void *src, u32 dst, u32 control) { dma_start(ch, (u32) src, dst, control); }
 void StartDmaTransferWithoutIrqDisable(u32 ch, u32 src, u32 dst, u32 control) { dma_start(ch, src, dst, control); }

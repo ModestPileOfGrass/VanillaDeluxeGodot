@@ -67,7 +67,8 @@ const s32 gGoremFixedHeadBoundsOffsetsY[5] = {0x3000, 0x14000, 0x24000, 0x34000,
 ProcessKindRecord gGoremRecord = {{CreateGorem, 0x103, 0x90}, LoadGoremFiles};
 AngleLineRecord gGoremAngleLineRecord = {0, 0, 0x18000, 0xc000, -0xc000, 0, 0};
 const ColliderParams gGoremColliderParams = {0, 0, 0, 0, 4, 0, 0x93, 0xfffe, 0, ResolveEnemyOrPlayerContact};
-const s32 gGoremTopBounds[2] = {0, 0};
+// PORT: two numbers in the original, but it is used as a TileBoundsRecord: the rest are those of gDropKindByIndex.
+const s32 gGoremTopBounds[7] = {0, 0, 0, 0, 1, 3, 0};
 inline GoremFn Gorem::HandlerFor(s32 use) {
     return use == HANDLER_ADVANCE_CROUCH_THEN_LEAP ? &Gorem::AdvanceCrouchThenLeap
            : use == HANDLER_ADVANCE_UNTIL_PLAYER_NEAR ? &Gorem::AdvanceUntilPlayerNear

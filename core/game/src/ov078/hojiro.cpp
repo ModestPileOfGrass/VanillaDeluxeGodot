@@ -536,8 +536,10 @@ const s32 gHojiroStartVelocityXKind1ByFacing[2] = {0x2000, -0x2000};
 const s32 gInitialVelocityXByFacing[2] = {0x800, -0x800};
 const s32 gAccelerateStartVelocityXOtherKind[2] = {0x1c00, -0x1c00};
 const s32 gAccelerateStartVelocityXKind0[2] = {0x1800, -0x2000};
-const s32 gAccelerateSpeedPerCallByKind[2] = {0x80, 0x80};
-const s32 gHojiroSpeedPerCallByMoveKind[2] = {0x80, 0x80};
+// PORT: as gHojiroSpeedPerCallByMoveKind: the third number is the first of gReverseMoveParams.
+const s32 gAccelerateSpeedPerCallByKind[3] = {0x80, 0x80, 0x1000};
+// PORT: two numbers in the original. The third move kind reads the one behind them, the first cap velocity.
+const s32 gHojiroSpeedPerCallByMoveKind[3] = {0x80, 0x80, 0x3000};
 const s32 gDefeatedVelocityXByOppositeFacing[2] = {0x800, -0x800};
 const s16 gAngleZLimitByMoveKind[4] = {0x600, 0x400, 0x400, 0};
 const s16 gAngleZPerCallByMoveKind[4] = {0x80, 0x100, 0x100, 0};

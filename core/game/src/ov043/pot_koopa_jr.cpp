@@ -417,7 +417,7 @@ BOOL PotKoopaJr::AdvanceUntilSignaled(s32 funcArgument) {
     if (step == FUNC_STEP_ENTER) {
         mKoopaJrModel.StartAnimation(4, 0x40000000, 0x800, 0);
         StartSoundId(SE_EMY_KPJR_LAUGH, &mPos);
-        s32 zoneRect[3];
+        s32 zoneRect[4];  // PORT: was 3, but the function writes 4 numbers
         FindZoneRectById(0, zoneRect);
         s32 rightEdge = zoneRect[0] + zoneRect[2];
         gTileMapView->StoreScrollLimit((zoneRect[0] << 4) >> 16, 1);

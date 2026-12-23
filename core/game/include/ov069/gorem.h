@@ -125,5 +125,5 @@ extern const s32 gDropKindByIndex[5];
 extern const s32 gGoremNodeHeadBoundsOffsetsY[5];
 extern const s32 gGoremFixedHeadBoundsOffsetsY[5];
 extern AngleLineRecord gGoremAngleLineRecord;
-extern const s32 gGoremTopBounds[2];
+extern const s32 gGoremTopBounds[7];
 extern const ColliderParams gGoremColliderParams;

@@ -424,7 +424,7 @@ extern const u8 gTileRankByKind[20];
 
 extern const u8 gSlopeClassByShape[20];
 
-extern const u8 gSlopeSideByShape[20];
+extern const u8 gSlopeSideByShape[256];
 
 extern const UndersideSlopeProfile gForcedUndersideProfiles[19];
 

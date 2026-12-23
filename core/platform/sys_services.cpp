@@ -241,6 +241,9 @@ static void sound_alarm(uint32_t data) {
 
 void services_reset(void) {
     sRead = sWrite = 0;
+    for (u32 i = 0; i < sizeof sQueue / sizeof sQueue[0]; i++) sQueue[i] = 0;
+    for (u32 i = 0; i < sizeof sCommand / sizeof sCommand[0]; i++) sCommand[i] = 0;
+    __builtin_memset(&sMic, 0, sizeof sMic);
     sBackup = NULL;
     sBackupPointerNext = FALSE;
     sTouchPerFrame = 0;

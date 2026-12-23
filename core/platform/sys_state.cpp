@@ -17,6 +17,13 @@
 #include "ov000/camera_process.h"
 #include "ov000/course_scene.h"
 #include "ov000/tile_contact_find.h"
+#include "ov000/sub_screen_panel.h"
+#include "ov000/tile_map_view_display_layers.h"
+#include "autoload_3/sleep_and_startup_state.h"
+#include "main/common.h"
+#include "main/remembered_game_state.h"
+#include "main/line_rider.h"
+#include "ov011/slot_player_state.h"
 
 extern "C" int snprintf(char *out, __SIZE_TYPE__ size, const char *format, ...);
 
@@ -111,6 +118,8 @@ int state_read(int *v) {
 
 }  // extern "C"
 
+extern "C" u8 hw_main_arena[0x24fe20];
+
 static const char *scene_name(void) {
     switch (gCurrentKind) {
         case 3: return "level";
@@ -123,18 +132,66 @@ static const char *scene_name(void) {
     return gCurrentKind >= 0x140 && gCurrentKind < 0x160 ? "minigame" : "other";
 }
 
+static s32 abs_of(s32 v) { return v < 0 ? -v : v; }
+
+// What the original's lower screen shows, see docs/ONE_SCREEN.md.
+static const char *sub_name(void) {
+    BOOL menu = gSelectionScreenState >= 1 && gSelectionScreenState <= 10;
+    switch (gCurrentKind) {
+        case 3: return menu ? "menu" : "panel";
+        case 4: return "menu";
+        case 7:
+        case 8:
+        case 9: return menu ? "menu" : "map";
+        case 12: return "touch";
+    }
+    return gCurrentKind >= 0x140 && gCurrentKind < 0x160 ? "touch" : "none";
+}
+
+// Values for that screen. The conditions are those of the game's own drawing (ov000/sub_screen_panel.cpp).
+static s32 write_panel(char *out, u32 size) {
+    BOOL level = gCurrentKind == 3;
+    u32 coins = 0;
+    for (u32 i = 0; i < 3; i++)
+        if ((gPendingCourseLowBits & 1 << i) != 0 || GetCurrentCourseLowBit(i) != 0) coins |= 1 << i;
+#define YES(x) ((x) ? "true" : "false")
+    s32 n = snprintf(out, size,
+                     "\"sub\":\"%s\",\"node\":%d,\"bonus\":%s,\"star_coins\":[%s,%s,%s],\"star_total\":%d,\"worlds\":[",
+                     sub_name(), gNodeKind, YES((gSceneStateFlags & 0x20) != 0), YES(coins & 1), YES(coins & 2),
+                     YES(coins & 4), ComputeTotalsDifference());
+    for (u32 i = 0; i < 8; i++)
+        n += snprintf(out + n, size - n, "%s%s", i != 0 ? "," : "",
+                      YES((gSaveCache.mWorldFlags.mWords[i] & WORLD_FLAG_MAP_ENTERED) != 0));
+    s32 progress = level && gSlotProgress[0] >= 0 ? gSlotProgress[0] * 10000 / 4096 : -10000;
+    s32 flag = IsRememberedCourseCurrent() ? (s32) gRememberedProgress * 10000 / 4096 : -10000;
+    // IsBoxActive uses nothing of its object, so any address will do.
+    SlotPlayer *p = player_of(0);
+    BOOL ready = p != NULL && ((SubScreenPanel *) hw_main_arena)->IsBoxActive(0) != 0 && p->AreActionsOpenForKind() != 0;
+    n += snprintf(out + n, size - n,
+                  "],\"progress\":%s%d.%04d,\"checkpoint\":%s%d.%04d,\"reserve_ready\":%s,\"wallpaper\":%u,"
+                  "\"challenge\":%s,\"paused\":%s,",
+                  progress < 0 ? "-" : "", abs_of(progress) / 10000, abs_of(progress) % 10000, flag < 0 ? "-" : "",
+                  abs_of(flag) / 10000, abs_of(flag) % 10000, YES(ready), gSaveCache.mUnk_38, YES(gStuckWatchMode != 0),
+                  YES(level && gMenuOpen != 0));
+#undef YES
+    return n;
+}
+
 extern "C" const char *hw_state_json(void) {
-    static char text[2048];
+    static char text[3072];
     s32 n = snprintf(text, sizeof text,
                      "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
-                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,\"players\":[",
+                     "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,",
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
                      gSaveCache.mCourseIndex, GetSlotLivesRemaining(0), GetCoinCount(0), GetScore(0), gTimeRemaining, core_left());
+    n += write_panel(text + n, sizeof text - n);
+    n += snprintf(text + n, sizeof text - n, "\"players\":[");
     for (u32 i = 0; i < 2; i++) {
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;
-        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d}",
-                      text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower);
+        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u}",
+                      text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
+                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex);
     }
     snprintf(text + n, sizeof text - n, "]}");
     return text;

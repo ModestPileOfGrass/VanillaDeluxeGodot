@@ -61,6 +61,13 @@ static BOOL load_program_data(void) {
     hw_rom_read(offset, image, size);
     u32 packedEnd = *(u32 *) (image + 0xb48 + 0x14);  // module parameters
     if (packedEnd != 0) MIi_UncompressBackward(image + (packedEnd - base));
+    // The first block of the list is the one for the fast memory at 0x01ff8000, which is also at 0.
+    u32 list = *(u32 *) (image + 0xb48), first = *(u32 *) (image + 0xb48 + 8);
+    memset(hw_low_memory, 0, sizeof hw_low_memory);
+    if (list - base + 12 <= 0x100000 && first - base < 0x100000) {
+        const u32 *block = (const u32 *) (image + (list - base));
+        for (u32 i = 0; block[0] == 0x01ff8000 && i < block[1] && i < 0x8000; i++) hw_low_memory[i] = image[first - base + i];
+    }
     for (u32 i = 0; i < sizeof gMenuCommonArchiveMemory; i++) gMenuCommonArchiveMemory[i] = image[0x26ce0 + i];
     for (u32 i = 0; i < sizeof gMessageCommonArchiveMemory; i++) gMessageCommonArchiveMemory[i] = image[0x3267c + i];
     for (u32 i = 0; i < sizeof gSoundArchiveMemory; i++) gSoundArchiveMemory[i] = image[0x37450 + i];
@@ -118,6 +125,8 @@ extern "C" int hw_boot(const uint8_t *rom, uint32_t rom_size) {
     memset(hw_pal, 0, sizeof hw_pal);
     memset(hw_vram, 0, sizeof hw_vram);
     vram_reset();
+    dma_reset();
+    hw_idle_yields = 0;
     memset(hw_shared, 0, sizeof hw_shared);
     memset(hw_main_arena, 0, sizeof hw_main_arena);
     for (u32 i = 0; i < sizeof hw_oam; i += 4) *(u32 *) (hw_oam + i) = 0x200;

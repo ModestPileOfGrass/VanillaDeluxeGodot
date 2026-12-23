@@ -45,7 +45,8 @@ const TileBoundsRecord gKabochanUndersideBounds = {0, 0, 0x10000};
 const TileBoundsRecord gKabochanSideBounds = {0, 0x8000, 0x8000};
 const ColliderParams gKabochanColliderParams = {0, 0x8000, 0x8000, 0x8000, 4,
                                                 0, 0xd3,   0xfffe, 0,      ResolveEnemyOrPlayerContact};
-const u16 gKabochanPaletteOffsetByIndex[] = {0, 0x20};
+// PORT: two numbers in the original. Higher indexes read the tables behind it: gKabochanAngleYPerCallByFacing, gKabochanAngleYTable.
+const u16 gKabochanPaletteOffsetByIndex[] = {0, 0x20, 0x200, 0xfe00, 0x2000, 0xe000};
 const s16 gKabochanAngleYPerCallByFacing[] = {0x200, -0x200};
 const s16 gKabochanAngleYTable[] = {0x2000, -0x2000};
 

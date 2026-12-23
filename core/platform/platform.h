@@ -20,7 +20,7 @@ void host_fiber_switch(HostFiber *fiber);                        // NULL = the h
 HostFiber *host_fiber_current(void);                             // NULL = the host
 void host_fibers_end(void);
 void host_reserve_hardware_range(void);
-void host_install_division_fix(void);
+void host_install_division_fix(void);                            // and the handler for address 0, see hw_low_memory
 void host_print_stack(const char *reason);
 void host_install_crash_reports(void);  // test programs only
 void hw_panic(const char *fmt, ...);                             // reports and ends the program
@@ -40,7 +40,9 @@ extern uint32_t hw_idle_yields;      // times the game gave control back
 // ---------------------------------------------------------------- sys_memory.cpp
 void dma_on_hblank(void);
 void dma_on_vblank(void);
+void dma_reset(void);
 void hw_rom_read(uint32_t offset, void *dst, uint32_t size);
+extern uint8_t hw_low_memory[0x8040];  // what the DS shows at address 0: its fast memory with the program part in it
 extern const uint8_t *hw_rom;
 extern uint32_t hw_rom_size;
 

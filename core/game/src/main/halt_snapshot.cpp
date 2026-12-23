@@ -23,7 +23,12 @@ void SendPxiWordWithRetry(s32 data, s32 waitArgument) {
     } while (PXI_SendWordByFifo(tagFourteen, data, zeroValue) != 0);
 }
 
+extern "C" void hw_panic(const char *text, ...);  // PORT
+
 void HaltWithSnapshot(u32 *registerSnapshot) {
+    // PORT: the original stops for good here, for example when memory runs out. Here that would freeze the whole program
+    // without a word, so it ends like a crash, with a report.
+    hw_panic("the game stopped itself");
     OS_DisableInterrupts();
     SendPxiWordWithRetry(1, 1);
     if (gHaltLatch == 0) {

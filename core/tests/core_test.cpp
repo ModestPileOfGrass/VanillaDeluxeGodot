@@ -42,6 +42,7 @@
 #include "platform.h"
 
 extern "C" uint8_t hw_main_arena[0x24fe20];
+extern "C" uint8_t hw_begin_data_own[], hw_end_data_own[], hw_begin_bss_own[], hw_end_bss_own[];
 
 struct Input {
     int from, to;
@@ -314,6 +315,8 @@ static void write_memory(const char *path) {
         snprintf(name, sizeof name, "bss %d", g.id);
         block(name, g.bss_begin, g.bss_end - g.bss_begin);
     }
+    block("data own", hw_begin_data_own, hw_end_data_own - hw_begin_data_own);
+    block("bss own", hw_begin_bss_own, hw_end_bss_own - hw_begin_bss_own);
     block("arena", hw_main_arena, 0x24fe20);
     block("io", hw_io, sizeof hw_io);
     block("palette", hw_pal, sizeof hw_pal);
