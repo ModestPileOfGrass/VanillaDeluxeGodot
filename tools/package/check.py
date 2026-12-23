@@ -4,6 +4,7 @@
 
 package.py runs the same check on every build. With a ROM it also compares every file with the files inside that ROM.
 """
+import hashlib
 import ctypes as C
 import getpass
 import os
@@ -17,6 +18,9 @@ from pathlib import Path
 
 EXPECTED = {"Vanilla Deluxe.exe", "nsmb_core.exe", "nsmb_core.windows.x86_64.dll", "nsmb_gfx.windows.x86_64.dll",
             "nsmb_vk_layer.dll", "Read me.txt"}
+# Files by NVIDIA that a package with DLSS holds: exactly these, signed by them, and nobody else's build of the same name
+NVIDIA = {"nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e",
+          "nvngx_dlssnr.dll": "2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f"}
 LICENSES = re.compile(r"Licenses/[\w ]+\.txt$")
 
 # Only these libraries may be needed. All of them are part of Windows 10 and 11, none is the Visual C++ runtime.
@@ -303,10 +307,11 @@ def packed_blocks(data):
 
 
 # ---------------------------------------------------------------- all together
-def folder(path, template, staged=None, rom=None, forbid=(), project=None, compare_with=(), yaz0=None):
+def folder(path, template, staged=None, rom=None, forbid=(), project=None, compare_with=(), yaz0=None, theirs=()):
     """(problems, open points, notes) of a finished folder. staged: names of the project files that may be in the pack.
     compare_with: folders with files of other games, yaz0: the library made of yaz0.c.
     project: their folder. Scripts are compressed in the pack, so their text is checked there.
+    theirs: names of the files for DLSS that belong in this package.
     Open points are game data that comes with the decompiled source in nsmb_core.exe. Only a test build may have them."""
     path, problems, open_points, notes = Path(path), [], [], []
     words = words_to_forbid(forbid)
@@ -316,12 +321,17 @@ def folder(path, template, staged=None, rom=None, forbid=(), project=None, compa
     compare = RomCompare(rom) if rom else None
     pieces = {}
     names = {f.relative_to(path).as_posix(): f for f in path.rglob("*") if f.is_file()}
-    for name in sorted(EXPECTED - set(names)):
+    for name in sorted((EXPECTED | set(theirs)) - set(names)):
         problems.append(f"{name} is missing")
     for name, file in names.items():
-        if name not in EXPECTED and not LICENSES.match(name):
+        if name not in EXPECTED and name not in theirs and not LICENSES.match(name):
             problems.append(f"{name} does not belong in the package")
         data = file.read_bytes()
+        if name in NVIDIA:
+            if hashlib.sha256(data).hexdigest() != NVIDIA[name]:
+                problems.append(f"{name} is not the file that NVIDIA published")
+            notes.append(f"{name}: NVIDIA's own file, {len(data) >> 20} MB")
+            continue  # their text, not ours
         if data[:2] == b"MZ":
             wrong = sorted(n for n in imports(data) - WINDOWS if not WINDOWS_PARTS.match(n))
             if wrong:

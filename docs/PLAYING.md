@@ -19,6 +19,14 @@ With your own dump of New Super Mario Bros. U, Deluxe graphics use its character
 
 It has to be an extracted dump (folders named `code`, `content`, `meta`). Encrypted `.wux`, `.wud` and `.app` files cannot be read. Online, each player sees their own look: it does not matter if only one of you has the files.
 
+## NVIDIA DLSS and DLSS 5 (optional)
+There are two downloads. They hold the same game and play together online.
+
+- **VanillaDeluxe-0.9.1.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Graphics.
+- **VanillaDeluxe-0.9.1-DLSS5.zip** also has NVIDIA's own DLSS 5 library. It is a bigger download. DLSS 5 is off until you turn it on.
+
+Without an RTX card, take the first one. Everything else works the same.
+
 ## Vanilla and Deluxe
 **Vanilla** is the original game. **Deluxe** is the same game with three more power-ups: the Ice Flower (freezes enemies), the Propeller Mushroom (press jump again in the air) and the Super Acorn (hold jump to glide, press run in the air for one push up). Each has its own files.
 
@@ -51,7 +59,7 @@ The game saves by itself when the original game saves. Your files are here, past
 
 A new version of the game uses the same folder, so your progress stays. Delete the folder to start from zero.
 
-## Good to know about version 0.9
+## Good to know about version 0.9.1
 - This is the first full version. Programs checked it against recordings of the DS, but nobody has played it from start to finish by hand yet.
 - Online was tested between two copies on one PC with made-up delay and loss, not between two homes yet.
 - Controllers were tested with simulated devices only.

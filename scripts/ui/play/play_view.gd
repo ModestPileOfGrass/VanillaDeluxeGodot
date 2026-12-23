@@ -237,7 +237,7 @@ func _touch(delta: float) -> Vector2i:
 		_taps.clear()
 		return GameSource.NO_TOUCH    # the action is on the lower screen, where the original has nothing to touch
 	if not _taps.is_empty():
-		_tap_t += delta
+		_tap_t += minf(delta, TAP * 0.5)    # one slow picture must not swallow the whole tap
 		var p := _taps[0]
 		if _tap_t > TAP * 1.5:      # a short pause after each tap, so the next one counts as new
 			_taps.pop_front()

@@ -14,6 +14,10 @@ Usage: py -3.12 tools/package/package.py [options]
   --jobs N          compile jobs at the same time (default 2)
   --no-zip          only the folder
   --keep-core       uses the native programs of the last run instead of compiling
+  --dlss FOLDER     adds DLSS. The folder is core/build/third_party after "core/ext/nv/fetch.py --accept-nvidia-licence": whoever
+                    uses it has accepted NVIDIA's RTX SDKs License. Their texts go into Licenses
+  --dlss5           also adds NVIDIA's DLSS 5 library (266 MB) from that folder. Only inside the whole game: their licence does
+                    not allow to hand it out alone
   --test-build      goes on although nsmb_core.exe holds small packed pictures that are part of the decompiled source.
                     For the project's own testers only. Without it the build stops there, see docs/BUILDING.md
 
@@ -52,6 +56,9 @@ GAME_EXE = "Vanilla Deluxe.exe"
 NATIVE = ("nsmb_core.exe", "nsmb_core.windows.x86_64.dll")
 # Low delay with Vulkan. The game starts and plays without them. The project loads the first one before Vulkan starts.
 GRAPHICS = ("nsmb_gfx.windows.x86_64.dll", "nsmb_vk_layer.dll")
+# NVIDIA's part, only with --dlss: our library with their start-up code, their DLSS, and their DLSS 5 with --dlss5
+NGX, DLSS, DLSS5 = "nsmb_ngx.windows.x86_64.dll", "nvngx_dlss.dll", "nvngx_dlssnr.dll"
+PLACES = {DLSS: "streamline/bin/" + DLSS, DLSS5: "neural/lib/Windows_x86_64/rel/" + DLSS5}
 GFX = "scripts/core/gfx/nsmb_gfx.gdextension"
 STARTS = {"menus": "res://scenes/ui/main.tscn", "simple": "res://package/start.tscn"}
 
@@ -114,7 +121,7 @@ def free_space(folder, need):
 
 
 # ---------------------------------------------------------------- native code
-def build_native(jobs):
+def build_native(jobs, dlss=None):
     """The same build scripts that developers use, in a folder of their own, with source paths left out of the result."""
     paths = f"-ffile-prefix-map={CORE}=core"
     core = load(CORE / "build.py", "core_build")
@@ -146,20 +153,21 @@ def build_native(jobs):
     except SystemExit as e:
         if e.code:
             raise Stop(f"The core process or the extension was not built ({e.code}).")
-    build_graphics(ext)
+    build_graphics(ext, dlss)
 
 
-def build_graphics(ext):
-    """core/ext/nv/build.py with the same compiler settings. It never gets NVIDIA's own SDK here, so nothing of that is in
-    the package."""
+def build_graphics(ext, dlss=None):
+    """core/ext/nv/build.py with the same compiler settings. It gets NVIDIA's own SDK only with --dlss."""
     headers = CORE / "build" / "third_party" / "vulkan-headers"
     if not (headers / "include").exists():
         p = subprocess.run([sys.executable, str(CORE / "ext" / "nv" / "fetch.py"), "vulkan-headers"], creationflags=QUIET, capture_output=True, text=True)
         if p.returncode:
             raise Stop("The Vulkan headers could not be fetched. Git and an internet connection are needed once.\n" + p.stderr[-500:])
     shutil.copytree(headers, ext.BUILD / "third_party" / "vulkan-headers", dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git"))
-    if (ext.BUILD / "third_party" / "ngx-sdk").exists():
-        raise Stop("NVIDIA's SDK must not be in the package's build folder.")
+    for part in ("ngx-sdk", "neural"):
+        shutil.rmtree(ext.BUILD / "third_party" / part, ignore_errors=True)
+        if dlss:
+            shutil.copytree(dlss / part, ext.BUILD / "third_party" / part, ignore=shutil.ignore_patterns(DLSS5))
     sys.modules["build"] = ext
     sys.argv = ["build.py"]
     try:
@@ -167,7 +175,7 @@ def build_graphics(ext):
     except SystemExit as e:
         if e.code:
             raise Stop(f"The graphics extension was not built ({e.code}).")
-    for name in GRAPHICS:
+    for name in GRAPHICS + ((NGX,) if dlss else ()):
         if not (ext.BUILD / name).exists():
             raise Stop(f"{name} was not built.")
 
@@ -414,6 +422,23 @@ def write_licenses(godot, folder):
         shutil.copyfile(f, folder / f"Font {f.parent.name}.txt")
 
 
+def add_dlss(new, dlss, with_five):
+    """NVIDIA's libraries beside the game, and everything their licence asks for."""
+    shutil.copyfile(WORK / "ext" / NGX, new / NGX)
+    shutil.copyfile(dlss / PLACES[DLSS], new / DLSS)
+    if with_five:
+        shutil.copyfile(dlss / PLACES[DLSS5], new / DLSS5)
+    (new / "Licenses" / "NVIDIA RTX.txt").write_text(
+        "NVIDIA RTX(TM). This game uses the NVIDIA DLSS SDK and the NVIDIA NGX SDK.\n"
+        "This software contains source code provided by NVIDIA Corporation.\n\n"
+        f"{DLSS}{' and ' + DLSS5 if with_five else ''}, and parts of {NGX}, are (c) NVIDIA Corporation and are used under the\n"
+        "licence below. The same terms count for you: these files belong to this game, for use with NVIDIA graphics cards. You may\n"
+        "not hand them out alone, change them or take them apart. The licence of the game's own code does not cover them.\n"
+        "NVIDIA, GeForce, RTX and DLSS are trademarks of NVIDIA Corporation. NVIDIA did not make or approve this game.\n\n"
+        + (dlss / "ngx-sdk" / "LICENSE.txt").read_text(encoding="utf-8", errors="replace") + "\n\n"
+        + (HERE / "nvidia-dlss-third-party.txt").read_text(encoding="utf-8"), encoding="utf-8")
+
+
 def write_zip(folder, path):
     path.unlink(missing_ok=True)
     now = datetime.datetime.now().timetuple()[:6]
@@ -452,8 +477,15 @@ def main():
     p.add_argument("--jobs", type=int, default=2)
     p.add_argument("--no-zip", action="store_true")
     p.add_argument("--keep-core", action="store_true")
+    p.add_argument("--dlss", type=Path)
+    p.add_argument("--dlss5", action="store_true")
     p.add_argument("--test-build", action="store_true")
     o = p.parse_args()
+    if o.dlss5 and not o.dlss:
+        raise Stop("--dlss5 needs --dlss FOLDER.")
+    for f in [PLACES[DLSS], "ngx-sdk/LICENSE.txt", "neural/include"] + ([PLACES[DLSS5]] if o.dlss5 else []):
+        if o.dlss and not (o.dlss / f).exists():
+            raise Stop(f"{o.dlss} has no {f}.")
     if o.rom and not o.rom.is_file():
         raise Stop(f"The ROM {o.rom} does not exist.")
     for folder in o.compare:
@@ -470,8 +502,8 @@ def main():
     godot, template = official.editor(), official.template()
 
     say("2/6 native code")
-    if not (o.keep_core and all((WORK / "ext" / f).exists() for f in NATIVE + GRAPHICS)):
-        build_native(o.jobs)
+    if not (o.keep_core and all((WORK / "ext" / f).exists() for f in NATIVE + GRAPHICS + ((NGX,) if o.dlss else ()))):
+        build_native(o.jobs, o.dlss)
 
     build, here = build_id(), commit()
     say(f"3/6 project, version {o.version}, build {build}")
@@ -494,9 +526,13 @@ def main():
         shutil.copyfile(WORK / "ext" / f, new / f)
     (new / "Read me.txt").write_text(read_me(o.version, build), encoding="utf-8-sig", newline="\r\n")
     write_licenses(godot, new / "Licenses")
+    theirs = ()
+    if o.dlss:
+        add_dlss(new, o.dlss, o.dlss5)
+        theirs = (NGX, DLSS, DLSS5) if o.dlss5 else (NGX, DLSS)
 
     say("5/6 check")
-    problems, open_points, notes = check.folder(new, template, names, o.rom, o.forbid, STAGE, o.compare, yaz0_library() if o.compare else None)
+    problems, open_points, notes = check.folder(new, template, names, o.rom, o.forbid, STAGE, o.compare, yaz0_library() if o.compare else None, theirs)
     for note in notes + open_points:
         say("  " + note)
     if not o.test_build:

@@ -682,6 +682,11 @@ func _play_flow() -> void:
 	await _hold_frames()
 	eq(game.touches, [HudView.ITEM_SPOT] as Array[Vector2i], "a mouse click on the item uses it")
 	game.touches.clear()
+	app.view.tap(HudView.ITEM_SPOT)
+	for n in 5:
+		app.view.step(0.5, true)
+	eq(game.touches, [HudView.ITEM_SPOT] as Array[Vector2i], "a tap arrives once, also when every picture takes half a second")
+	game.touches.clear()
 	click(app.view.place.main.get_center())
 	await _hold_frames(0.1)
 	ok(game.touches.is_empty(), "a click on the main picture does nothing")

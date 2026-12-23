@@ -65,11 +65,12 @@
     "date": "2026-10-23",
     "licence": "NVIDIA RTX SDKs License",
     "source": "published by NVIDIA with RTX Remix 1.6.1",
-    "needed_for": "building neural rendering: three headers only. The library nvngx_dlssnr.dll is left out on purpose, the player brings his own",
+    "needed_for": "DLSS 5: three headers, and the library that goes into the package made with --dlss5",
     "url": "https://d1oqksizpb0e3d.cloudfront.net/rtx-remix-ngx_sdk_dlnr@2.7z",
     "sha256": "4bb8651b3ac2180f23df1f39422c489810a13d445a94dc836c876c18c93ecefe",
     "seven_zip": [
       "include\\*dlssnr*",
+      "lib\\Windows_x86_64\\rel\\nvngx_dlssnr.dll",
       "LICENSE.txt"
     ]
   }
