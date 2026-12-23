@@ -7,6 +7,7 @@ extends RefCounted
 const PROTOCOL := 1
 
 var core: Object
+var maker := Callable()          ## makes the core at the first command, so opening a menu costs nothing. Returns it or null
 var _status := {}
 var _asked := -1
 
@@ -16,18 +17,40 @@ func _init(the_core: Object = null) -> void:
 
 
 func ready() -> bool:
-	return core != null and core.has_method(&"net_command")
+	return core != null and core.has_method(&"net_command") or core == null and maker.is_valid()
 
 
 ## true = done. The reason for false is in status().error.
 func command(line: String) -> bool:
 	_asked = -1
-	return ready() and core.net_command(line) == 0
+	if core == null and maker.is_valid() and line != "leave":
+		core = maker.call()
+	return core != null and core.has_method(&"net_command") and core.net_command(line) == 0
+
+
+## A running game program for online play: the player's ROM, no save file. Null when it is not possible.
+static func start_core(rom_path: String) -> RefCounted:
+	var rom := FileAccess.get_file_as_bytes(rom_path)
+	var made := CoreNative.new_core() if not rom.is_empty() else null
+	if made == null or not made.has_method(&"net_command") or not made.load_rom(rom):
+		return null
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA1)
+	h.update(rom)
+	made.net_command("rom " + h.finish().hex_encode())
+	return made
+
+
+## Ends the game program, when no game took it over.
+func close() -> void:
+	if core and maker.is_valid():
+		core.stop()
+		core = null
 
 
 ## Room, players, addresses and the running game, as net_status_json() describes them. Asked at most once per frame.
 func status() -> Dictionary:
-	if not ready():
+	if core == null or not core.has_method(&"net_status"):
 		return {}
 	if _asked != Engine.get_process_frames():
 		_asked = Engine.get_process_frames()
@@ -37,7 +60,7 @@ func status() -> Dictionary:
 
 
 func error() -> String:
-	return status().get("error", "") if ready() else "The game program of this version cannot play online yet."
+	return status().get("error", "") if core else "The game program of this version cannot play online yet."
 
 
 func build_id() -> String:
