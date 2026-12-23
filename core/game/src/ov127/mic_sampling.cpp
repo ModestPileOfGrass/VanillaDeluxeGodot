@@ -1,6 +1,7 @@
 #include "ov127/mic_sampling.h"
 #include "types.h"
 #include "main/file_slot.h"
+#include "main/input_repeat.h"
 #include "ov127/mic_sample_analysis.h"
 #include "main/frame_counter.h"
 #include "ov127/common.h"
@@ -13,8 +14,12 @@ void InitMicSampleAnalysisFromState() {
     (GetMicStateIfSetup())->InitMicSampleAnalysis();
 }
 
+// PORT: a PC has no microphone that everybody has. The minigames read no buttons, so holding X, Y, L or R is blowing: 48 is a
+// steady breath (the original gives 1 to 255). As a button it goes through run-ahead, saved states and recordings like all others.
 u8 ComputeMicLevel() {
-    return ComputeMicLevelFromSamples();
+    const u8 level = ComputeMicLevelFromSamples();
+    const u16 blow = DOWN_AND_PRESSED_BITS_X | DOWN_AND_PRESSED_BITS_Y | DOWN_AND_PRESSED_BITS_R_AND_L;
+    return level == 0 && (gParticipantInputBits[gOwnParticipantInputIndex & 3].mDownBits & blow) != 0 ? 48 : level;
 }
 
 void InitMicHardware() {

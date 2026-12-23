@@ -64,6 +64,9 @@ var _followed := -1.0             # monitor rate last given to the clock
 
 
 func _ready() -> void:
+	var hint: Control = preload("res://scripts/core/blow_hint.gd").new()
+	hint.player = self
+	add_child(hint)
 	pace = LowDelay.new()
 	add_child(pace)
 	CoreOptions.changed().connect(_on_option)

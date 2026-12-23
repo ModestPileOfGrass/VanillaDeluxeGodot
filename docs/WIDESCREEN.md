@@ -112,8 +112,10 @@ All are marked `PORT`. With the wide picture off they change nothing.
 | `core/platform/ahead.*`, `core/ext/host/host_ahead.cpp` | `ahead_to_go()`, which steps need lists |
 | `core/hw/gfx3d` | second list for the extra pass (`gfx3d_twin_begin`, `gfx3d_twin_end`), blending without the camera's motion (`still_x`, `still_y`, `shift_x`, `shift_y`) |
 
+## Enemies near the ends of a zone
+There the view shows up to 86 pixels on one side, but the game creates enemies only 48 pixels outside the DS picture. So the extra pass creates those between 48 and 86 pixels itself (`create_early` in `sys_wide.cpp`), lets them live for one step and draws them where they will stand. Then they are taken back like everything else in the pass, and the game creates the real ones when it always does. Their `WideObject.id` begins at 0x40000000. Not in co-op, in levels that are rings and while the camera zooms.
+
 ## Known gaps
-- At the left end of a zone the view shows up to 86 pixels to the right. Enemies between 48 and 86 pixels are not created yet and appear there. Idea: fade them in.
 - Haze and underwater light cover at least 320 pixels from the view's left border. At the start of a zone up to 22 pixels at the right may stay without it.
 - Particles that the game spreads over the DS picture (poison bubbles) are not spread wider.
 - While the camera zooms, objects can lie up to one output pixel beside the ground.

@@ -329,6 +329,7 @@ typedef struct gfx3d_source_calls {
     void (*model)(const gfx3d_source *s, gfx3d_source_info *out);
     void (*name)(const void *model, int is_material, int number, char out[17]);
 } gfx3d_source_calls;
+extern void (*gfx3d_wait_vblank)(void);  // called when the program must wait for the next vertical blank. NULL = never
 void gfx3d_set_source(const gfx3d_source_calls *calls);  // NULL = none. The struct must stay alive
 
 #ifdef __cplusplus

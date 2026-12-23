@@ -213,4 +213,5 @@ extern "C" void draw3d_connect(void) {
     __builtin_memset(sCache, 0, sizeof sCache);
     __builtin_memset(&sNow, 0, sizeof sNow);
     gfx3d_set_source(&kCalls);
+    gfx3d_wait_vblank = hw_wait_vblank;
 }

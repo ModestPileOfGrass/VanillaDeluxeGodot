@@ -9,6 +9,8 @@
 #include "gfx3d.h"
 #include "wide.h"
 #include "types.h"
+#include "coop.h"
+#include "main/remembered_game_state.h"
 #include "registers.h"
 #include "autoload_2/approach_target_values.h"
 #include "autoload_2/object_lists.h"
@@ -510,6 +512,59 @@ static void set_wipe(WideSide *side) {
     }
 }
 
+// The console creates an enemy when its place comes within 48 pixels of the picture. Near the ends of a zone the wide picture
+// shows more than that on one side, so an enemy would appear in plain sight. The pass creates such enemies itself, lets them
+// live for one step and draws them where they will stand. Then they are taken back like everything else in the pass, and the
+// game creates the real ones when it always does.
+#define EARLY 12
+#define EARLY_ID 0x40000000
+
+static void create_early(s32 left, s32 right) {
+    const s32 slot = gCurrentSlot;
+    if (gIsEntryObjectsSkipped != 0 || (gCourseSetupFlags & 3) != 0 || coop_mode != 0 || GetSlotCount() != 1 || (gExecuteBlockedMask & 4) != 0) return;
+    if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) || gZoom[slot] != 0x1000 || gZoom[slot] != gPrevZoom[slot]) return;
+    const s32 viewX = gViewLeft[slot] >> 12, viewY = gViewTop[slot] >> 12, width = gViewWidth[slot] >> 12, height = gViewHeight[slot] >> 12;
+    const s32 scanLeft = (viewX - 32) >> 4, scanRight = (width + 48 + viewX) >> 4;  // as in CreateEntryObjectsForSlotView
+    const s32 top = (viewY - 16) >> 4, bottom = (height + 32 + viewY) >> 4;
+    const s32 seenLeft = (viewX - left - 8) >> 4, seenRight = (viewX + width + right + 8) >> 4;
+    if (seenLeft >= scanLeft && seenRight <= scanRight) return;
+    const u8 rect = GetObjectBySlot(slot)->mContainingRectId;
+    const u32 count = gRectEntryCount[rect];
+    if (count == 0) return;
+    const s32 first = gRectFirstEntryIndex[rect];
+    const s32 camera[4] = {gViewLeft[slot], gViewTop[slot], gViewWidth[slot], gViewHeight[slot]};
+    const s32 loop = gLoopProcNumber;
+    ObjectLink *current = gCurrentObject;
+    ObjectEntry *entry = gRectFirstEntry[rect];
+    s32 early = 0;
+    for (u32 i = 0; i < count && early < EARLY; i++, entry++) {
+        u8 *flags = gEntryFlagTable + first + i;
+        if ((*flags & 1) != 0 || entry->mKindIndex < OBJECT_KIND_INDEX_FIRST_WITH_ROW_DATA) continue;
+        ObjectKindRow *row = &gKindIndexRows[entry->mKindIndex];
+        const s32 x0 = entry->mTileX + row->mRectOffsetX, y0 = entry->mTileY + row->mRectOffsetY;
+        const s32 x1 = x0 + row->mEndBoundsSizeX, y1 = y0 + row->mEndBoundsSizeY;
+        if (bottom < y0 || top > y1) continue;
+        if (!(x0 > scanRight && x0 <= seenRight) && !(x1 < scanLeft && x1 >= seenLeft)) continue;
+        gLoopProcNumber = 5;  // outside the game's step for all objects: it goes into the lists at once
+        Process *made = CreateObjectFromEntry(entry, row, flags, gEntryTimerTable + first + i, rect, slot);
+        if (made == NULL || made->mLifecycleState != PROCESS_LIFECYCLE_STATE_IN_EXECUTE_LIST) continue;
+        if (made->mCategory != 2 || ((WorldObject *) made)->mGroup != WORLD_OBJECT_GROUP_REACTIVE_OBJECT) {
+            gDrawList.Remove(&made->mLinks.mSecondPriorityLink);
+            continue;
+        }
+        early++;
+        gLoopProcNumber = 3;
+        made->mId = EARLY_ID + first + i;
+        ProcessS32NoArgFn step = gExecuteList.mHandlerFunc;
+        gCurrentObject = &made->mLinks.mFirstPriorityLink;
+        (made->*step)();
+        gViewLeft[slot] = camera[0], gViewTop[slot] = camera[1], gViewWidth[slot] = camera[2], gViewHeight[slot] = camera[3];
+        if (made->mEndRequested != 0 && made->mLifecycleState == PROCESS_LIFECYCLE_STATE_IN_EXECUTE_LIST) gDrawList.Remove(&made->mLinks.mSecondPriorityLink);
+    }
+    gLoopProcNumber = loop;
+    gCurrentObject = current;
+}
+
 extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
     if (wide_wanted < 256 || wide_skip_pass) return;
     if (sAreas == 0) find_areas();
@@ -576,6 +631,7 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
     memset(sKept.count, 0, sizeof sKept.count);
     s32 counts = 0;
     ProcessS32NoArgFn draw = gDrawList.mHandlerFunc;
+    if (level && left + right != 0) create_early(left, right);
     for (ObjectLink *link = gDrawList.mUnk_00; link != NULL;) {
         ObjectLink *next = link->mNextLink;
         Process *owner = link->mOwner;

@@ -3,6 +3,7 @@
 #include "ov010/slot_player.h"
 #include "platform.h"
 #include "types.h"
+#include "ov127/common.h"
 #include "autoload_2/approach_target_values.h"
 #include "autoload_2/object_lists.h"
 #include "autoload_2/process_create_delete.h"
@@ -203,6 +204,7 @@ extern "C" const char *hw_state_json(void) {
                      "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,\"character\":%u,",
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
                      gSaveCache.mCourseIndex, GetSlotLivesRemaining(own), GetCoinCount(own), GetScore(own), gTimeRemaining, core_left(), gCharacterIndex);
+    if (gCurrentKind == 385 && gMicState.mIsSampling != 0) n += snprintf(text + n, sizeof text - n, "\"blow\":true,");  // a minigame listens to the microphone
     n += write_panel(text + n, sizeof text - n);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
         n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());

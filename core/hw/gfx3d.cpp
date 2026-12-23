@@ -217,6 +217,8 @@ struct Geo {
     u32 irq_mode;        // GXSTAT bits 30-31
     u32 stat_shadow;     // what we last put in hw_io
 
+    u32 behind[2];       // FIFO entries written after each waiting swap (MAX_WAITING)
+
     // vertex state
     s16 cur[3];
     u8 color[3];
@@ -791,6 +793,7 @@ void swap_buffers(u32 p) {
     if (g_waiting == MAX_WAITING) g_waiting--;  // the DS would stop here until the next vertical blank
     g_build->twin = g_twin;
     g_twin = nullptr;
+    g.behind[g_waiting] = 0;
     g_wait[g_waiting++] = g_build;
     g_build = nullptr;
     g_build = free_list();
@@ -893,6 +896,7 @@ void exec_exact(u32 cmd, const u32 *p) {
 }
 
 void exec(u32 cmd, const u32 *p) {
+    if (g_waiting) g.behind[g_waiting - 1] += cmd < 128 && PARAMS[cmd] ? PARAMS[cmd] : 1;
     if (!g_track.wanted) {
         exec_exact(cmd, p);
         return;
@@ -958,7 +962,20 @@ void port_word(u32 cmd, u32 value) {
     exec(cmd, g.port_buf);
 }
 
+// The geometry engine stops at a swap until the vertical blank. The commands behind it wait in the FIFO (256 entries) and the
+// pipe (4). When both are full, the program itself has to wait. Without this, a scene that swaps twice in one turn would
+// show every later 3D picture one frame late, in games with 3D on both screens on the wrong screen.
+bool must_wait() {
+    if (!g_waiting || g_twin_from) return false;
+    u32 n = 0;
+    for (int i = 0; i < g_waiting; i++) n += g.behind[i];
+    return n > 260;
+}
+
 }  // namespace
+
+extern "C" void (*gfx3d_wait_vblank)(void);
+void (*gfx3d_wait_vblank)(void);
 
 extern "C" void hw_g3_write_block(uint32_t offset, const void *words, uint32_t count) {
     if (!g_build) gfx3d_reset();
@@ -980,6 +997,7 @@ extern "C" void hw_g3_write_block(uint32_t offset, const void *words, uint32_t c
     if (offset < 0x440) fifo_words((const u32 *) words, count);
     else for (u32 i = 0; i < count; i++) port_word(offset >> 2 & 0x7f, ((const u32 *) words)[i]);
     write_results();
+    if (gfx3d_wait_vblank && must_wait()) gfx3d_wait_vblank();
 }
 
 extern "C" void hw_g3_write(uint32_t offset, uint32_t value) { hw_g3_write_block(offset, &value, 1); }
@@ -1326,7 +1344,7 @@ extern "C" void gfx3d_vblank(void) {
             g_last = g_shown;
             g_shown = g_wait[0];
             g_waiting--;
-            for (int i = 0; i < g_waiting; i++) g_wait[i] = g_wait[i + 1];
+            for (int i = 0; i < g_waiting; i++) g_wait[i] = g_wait[i + 1], g.behind[i] = g.behind[i + 1];
         } else {
             g_last = g_shown;  // same picture again: nothing to blend
         }
