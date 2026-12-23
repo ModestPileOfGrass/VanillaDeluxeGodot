@@ -18,9 +18,52 @@ static var _mesh: ArrayMesh
 static func draws(kind: int) -> bool: return KINDS.has(kind)
 
 
+## Mummipokey brings a sheet of sand along that hides him while he comes out of the ground.
+const SAND_WORM := 0x80
+const SAND := preload("../world/shaders/sinking_sand.gdshader")
+var _sheet: MeshInstance3D
+var _sheet_at := [Vector3.ZERO, Vector3.ZERO]   # upper left corner now and one step ago
+
+static func is_sheet(b: PackedInt32Array, o: int, boxes: PackedFloat32Array) -> bool:
+	var i := o / HdFeed.Batch.SIZE * 8
+	return b[o + HdFeed.Batch.OBJECT_KIND] == SAND_WORM and b[o + HdFeed.Batch.VERTICES] == 4 and boxes[i + 3] - boxes[i + 1] > 256.0
+
+
+func _find_sheet(feed: HdFeed, b: PackedInt32Array, place: PackedByteArray) -> void:
+	var boxes: PackedFloat32Array = feed.lists.get("d3_batch_f", PackedFloat32Array())
+	for i in b.size() / HdFeed.Batch.SIZE:
+		var o := i * HdFeed.Batch.SIZE
+		if not is_sheet(b, o, boxes): continue
+		var box := AABB()
+		for v in 4:
+			var p := Vector3(place.decode_float(b[o] + v * 12), place.decode_float(b[o] + v * 12 + 4), 0)
+			box = AABB(p, Vector3.ZERO) if v == 0 else box.expand(p)
+		var corner := Vector3(box.position.x, box.end.y, 0) + feed.piece_offset(false)
+		if _sheet == null:
+			_sheet = MeshInstance3D.new()
+			var m := HdMesh.new()
+			for q in [[0, 0], [1, 0], [1, 1], [0, 1]]: m.vert(Vector3(q[0] * box.size.x, -q[1] * box.size.y, 0), Vector3.BACK, Vector2(q[0] * box.size.x, q[1] * box.size.y))
+			m.quad(0, 1, 2, 3)
+			_sheet.mesh = m.build()
+			var material := ShaderMaterial.new()
+			material.shader = SAND
+			material.set_shader_parameter("noise", HdTheme.noise())
+			_sheet.material_override = material
+			_sheet.layers = HdLight.SCENERY
+			_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(_sheet)
+			_sheet_at = [corner, corner]
+		_sheet_at = [corner, _sheet_at[0] if (_sheet_at[0] as Vector3).distance_to(corner) < 40.0 else corner]
+		return
+	if _sheet:
+		_sheet.queue_free()
+		_sheet = null
+
+
 func update(feed: HdFeed) -> void:
 	var b: PackedInt32Array = feed.lists.get("d3_batch", PackedInt32Array())
 	var place: PackedByteArray = feed.lists.get("d3_place", PackedByteArray())
+	_find_sheet(feed, b, place)
 	var seen := {}
 	for i in b.size() / HdFeed.Batch.SIZE:
 		var o := i * HdFeed.Batch.SIZE
@@ -52,6 +95,7 @@ func update(feed: HdFeed) -> void:
 func show_moment(feed: HdFeed, t: float, camera: Vector3) -> void:
 	for id in _nodes:
 		_nodes[id].position = Vector3(camera.x, lerpf(_at[id][1], _at[id][0], t), 12.0)
+	if _sheet: _sheet.position = (_sheet_at[1] as Vector3).lerp(_sheet_at[0], t) * Vector3(1, 1, 0)
 	for m: ShaderMaterial in _materials: m.set_shader_parameter("clock", lerpf(feed.last_time, feed.time, t))
 
 

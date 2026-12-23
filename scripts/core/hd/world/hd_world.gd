@@ -44,11 +44,12 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 		var boards := {}
 		for c: Vector2i in course.cells:
 			var id: int = course.cells[c]
-			if not things.knows(id) and not ground.solid.has(c):
+			if not things.knows(id) and not ground.solid.has(c) and not _sinking(id):
 				if HdGround.one_way(course.behaviour.get(id, 0)): boards[c] = id
 				else: rest[c] = id
 		for card in course.pictures.cards(rest, look, course.tileset): add_child(card)
 		for card in course.pictures.cards(boards, look, course.tileset, true): add_child(card)
+	_build_sand()
 	background = HdBackground.new()
 	add_child(background)
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
@@ -71,8 +72,35 @@ static func places(from: HdCourse) -> Array:
 	return names
 
 
+## Sand one sinks into. Like on the DS it lies before everybody, so what comes out of it is hidden until it is out.
+const SINKING := 0x1e000
+
+func _sinking(id: int) -> bool: return int(course.behaviour.get(id, 0)) & 0x1f000 == SINKING
+
+
+func _build_sand() -> void:
+	var m := HdMesh.new()
+	for c: Vector2i in course.cells:
+		if not _sinking(course.cells[c]): continue
+		var depth := 0
+		while _sinking(course.cells.get(c - Vector2i(0, depth + 1), 0)): depth += 1
+		var at := Vector3(c.x * 16.0, -c.y * 16.0, 10.0)
+		var f := m.v.size()
+		for q in [[0, 0], [16, 0], [16, 16], [0, 16]]: m.vert(at + Vector3(q[0], -q[1], 0), Vector3.BACK, Vector2(at.x + q[0], depth * 16.0 + q[1]))
+		m.quad(f, f + 1, f + 2, f + 3)
+		if depth == 0:
+			f = m.v.size()
+			for q in [[0, -24], [16, -24], [16, 0], [0, 0]]: m.vert(at + Vector3(q[0], 0, q[1]), Vector3.UP, Vector2(at.x + q[0], -1.0))
+			m.quad(f, f + 1, f + 2, f + 3)
+	if m.is_empty(): return
+	var node := MeshInstance3D.new()
+	node.mesh = m.build(null, look.material("sinking_sand"))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
 func is_ground(id: int) -> bool:
-	return id >= int(look.num("ground_first", 256)) and id <= int(look.num("ground_last", 1023))
+	return not _sinking(id) and id >= int(look.num("ground_first", 256)) and id <= int(look.num("ground_last", 1023))
 
 
 func set_tile(cell: Vector2i, id: int) -> void:

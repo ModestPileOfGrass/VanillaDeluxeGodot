@@ -26,6 +26,12 @@ func stop(_keep_save := true) -> void: pass
 ## Picture with the action: 256 x 192, or wider when the core draws more of the level. The other one is the "sub" picture.
 func main_picture() -> Texture2D: return null
 func sub_picture() -> Texture2D: return null
+## Its size in DS pixels. The texture may have more pixels than that.
+func main_size() -> Vector2:
+	var t := main_picture()
+	return t.get_size() if t else Vector2(256, 192)
+## Told by the UI: what a single picture may fill (ZERO: both are on show) and how large the main one is now, in pixels.
+func fit(_room: Vector2, _now: Vector2) -> void: pass
 ## False while the game shows its action on the lower screen (bonus rooms). One Screen always follows the action.
 func main_on_top() -> bool: return true
 func state() -> Dictionary: return {}

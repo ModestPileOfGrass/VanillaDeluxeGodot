@@ -78,7 +78,7 @@ func update(feed: HdFeed) -> void:
 		var vertices := b[o + HdFeed.Batch.VERTICES]
 		if vertices == 0 or kind > Kind.SOFT or hidden_objects.has(b[o + HdFeed.Batch.OBJECT]) and b[o + HdFeed.Batch.OBJECT] != 0:
 			continue
-		if hide_liquids and HdLiquids.draws(b[o + HdFeed.Batch.OBJECT_KIND]):
+		if hide_liquids and (HdLiquids.draws(b[o + HdFeed.Batch.OBJECT_KIND]) or HdLiquids.is_sheet(b, o, f)):
 			continue
 		if hide_blocks and _is_block(feed, b, f, i):
 			continue

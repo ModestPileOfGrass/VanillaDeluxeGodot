@@ -543,7 +543,8 @@ void host_lists_pack(LinkFrame *f, uint32_t want) {
     if (want & LINK_MASKS && scene_has_layers) pack_masks(f);
     if (want & LINK_CLASSIC) {
         uint32_t bytes = 0;
-        if (const void *block = classic_feed(0, &bytes))
+        // At the end of a zone all of the extra width is on one side, so both sides get all of it
+        if (const void *block = classic_feed(wide_wanted > 256 ? wide_wanted - 256 : 0, &bytes))
             if (void *o = host_array(f, "classic", LINK_U8, bytes)) memcpy(o, block, bytes);
     }
 }

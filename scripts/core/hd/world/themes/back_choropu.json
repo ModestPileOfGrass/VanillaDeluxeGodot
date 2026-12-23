@@ -1,0 +1,77 @@
+{
+	"title": "Castle wall with arches in front of the mountains",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#b8c4a4",
+		"light": {
+			"sun": "#ffd090",
+			"sun_power": 2.1,
+			"sky": "#8fb0b8",
+			"sky_power": 0.5,
+			"height": -32,
+			"side": -52
+		},
+		"colours": {
+			"rock_a": "#94877e",
+			"rock_b": "#d6c4ae",
+			"column": "#90a8b2",
+			"column_trim": "#a6bcc4",
+			"arch": "#748c98",
+			"gate": "#4a5450",
+			"gate_bar": "#7c8a84"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 16, "y": 296, "w": 93, "h": 22, "drift": 0.15, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 73, "y": 364, "w": 70, "h": 19, "drift": 0.11, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 146, "y": 302, "w": 71, "h": 20, "drift": 0.12, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 218, "y": 367, "w": 115, "h": 24, "drift": 0.17, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 295, "y": 348, "w": 90, "h": 28, "drift": 0.11, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 352, "y": 382, "w": 73, "h": 26, "drift": 0.19, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 412, "y": 394, "w": 119, "h": 18, "drift": 0.15, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 471, "y": 408, "w": 118, "h": 26, "drift": 0.16, "every": 512, "z": -40},
+				{"shape": "needle", "x": 22, "y": 478, "w": 23, "h": 60, "seed": 1, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 66, "y": 478, "w": 18, "h": 48, "seed": 2, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 120, "y": 478, "w": 29, "h": 78, "seed": 3, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 170, "y": 478, "w": 35, "h": 92, "seed": 4, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 214, "y": 478, "w": 21, "h": 56, "seed": 5, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 262, "y": 478, "w": 24, "h": 64, "seed": 6, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 316, "y": 478, "w": 34, "h": 90, "seed": 7, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 360, "y": 478, "w": 29, "h": 76, "seed": 8, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 404, "y": 478, "w": 20, "h": 52, "seed": 9, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 452, "y": 478, "w": 26, "h": 70, "seed": 10, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 490, "y": 478, "w": 22, "h": 58, "seed": 11, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "cloud", "x": 80, "y": 368, "w": 156, "h": 26, "drift": 0.1, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 140, "y": 336, "w": 107, "h": 36, "drift": 0.16, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 312, "y": 363, "w": 155, "h": 31, "drift": 0.1, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 455, "y": 375, "w": 140, "h": 31, "drift": 0.17, "every": 512, "z": -30},
+				{"shape": "needle", "x": 40, "y": 478, "w": 74, "h": 176, "seed": 1, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 136, "y": 478, "w": 39, "h": 92, "seed": 2, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 218, "y": 478, "w": 52, "h": 124, "seed": 3, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 298, "y": 478, "w": 71, "h": 170, "seed": 4, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 388, "y": 478, "w": 36, "h": 86, "seed": 5, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 474, "y": 478, "w": 50, "h": 120, "seed": 6, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "block_wall", "x": 0, "y": 352, "every": 256, "z": -22, "look": "back_stones", "w": 256, "h": 256, "seed": 12, "colours": ["#8ea6b0", "#829aa6", "#9ab0ba"], "high": [14, 20], "wide": [22, 44], "split": 0.3, "wear": 1.2, "depth": 1.6},
+				{"shape": "pane_wall", "x": 32, "y": 328, "w": 20, "h": 26, "look": "back_stones", "colour": "column_trim", "board": 20, "every": 128, "z": -14},
+				{"shape": "pane_wall", "x": 68, "y": 328, "w": 20, "h": 26, "look": "back_stones", "colour": "column_trim", "board": 20, "every": 128, "z": -14},
+				{"shape": "pane_wall", "x": 104, "y": 328, "w": 20, "h": 26, "look": "back_stones", "colour": "column_trim", "board": 20, "every": 128, "z": -14},
+				{"shape": "beam_stone", "x": 64, "y": 358, "every": 128, "z": -10},
+				{"shape": "arch", "x": 78, "y": 428, "every": 128, "z": -12},
+				{"shape": "pillar_tower", "x": 14, "y": 338, "every": 128, "z": -8},
+				{"shape": "pillar_tower", "x": 14, "y": 466, "every": 128, "z": -8},
+				{"shape": "ghost_window", "x": 82, "y": 466, "w": 26, "h": 50, "look": "near", "colour": "gate_bar", "colour2": "gate", "every": 256, "z": -12} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#1f6f7c", "middle": "#7fb8a4", "horizon": "#ffe2a0"},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.52},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.16},
+			"back_stones": {"haze": 0.04, "s_shade_min": 0.5},
+			"column": {"haze": 0.05, "s_shade_min": 0.5}
+		}
+	}
+}

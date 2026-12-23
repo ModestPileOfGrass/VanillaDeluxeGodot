@@ -748,6 +748,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe)
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]))
+				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") == 0)
 			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))

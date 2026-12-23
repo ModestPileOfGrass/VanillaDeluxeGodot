@@ -113,7 +113,7 @@ void put_layer(const WideFrame &f, int n, s32 out, int extra) {
     ClassicLayer o;
     memset(&o, 0, sizeof o);
     o.shown = b.shown, o.kind = b.kind, o.priority = b.priority, o.by_line = b.by_line, o.scroll_only = b.scroll_only;
-    o.wrap = b.wrap, o.is_level = b.is_level, o.version = (s32) b.version, o.mosaic = b.mosaic;
+    o.wrap = b.wrap, o.is_level = b.is_level, o.version = (s32) b.version, o.mosaic = b.mosaic, o.follow = b.follow;
     o.x = b.x, o.y = b.y, o.prev_x = b.prev_x, o.prev_y = b.prev_y, o.pic_w = b.w, o.pic_h = b.h;
     o.pa = b.pa, o.pb = b.pb, o.pc = b.pc, o.pd = b.pd;
     o.prev_pa = b.prev_pa, o.prev_pb = b.prev_pb, o.prev_pc = b.prev_pc, o.prev_pd = b.prev_pd;
@@ -408,6 +408,9 @@ extern "C" const void *classic_feed(int extra, uint32_t *size) {
     h.cam_x = f->camera.x, h.cam_y = f->camera.y, h.prev_cam_x = f->camera.prev_x, h.prev_cam_y = f->camera.prev_y;
     h.zoom = f->camera.zoom, h.prev_zoom = f->camera.prev_zoom;
     h.room_left = h.prev_room_left = f->camera.room_left, h.room_right = h.prev_room_right = f->camera.room_right;
+    h.free_left = f->camera.free_left, h.free_right = f->camera.free_right;
+    h.prev_free_left = f->camera.prev_free_left, h.prev_free_right = f->camera.prev_free_right;
+    h.cover = f->wipe.active && f->wipe.mode == 2;
     *size = (u32) blk.n;
     return blk.p;
 }

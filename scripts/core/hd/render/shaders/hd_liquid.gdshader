@@ -18,6 +18,8 @@ void vertex() {
 	x = (MODEL_MATRIX * vec4(VERTEX, 1.0)).x;
 	float slow = kind == 0 ? 1.0 : 0.6;
 	VERTEX.y += wave(x + VERTEX.z * 0.8, clock * slow) * smoothstep(12.0, 0.0, max(UV.y, 0.0));
+	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	if (UV.y > -0.5) POSITION.z = POSITION.w * 0.98;   // before every character, however deep his body is
 }
 
 void fragment() {

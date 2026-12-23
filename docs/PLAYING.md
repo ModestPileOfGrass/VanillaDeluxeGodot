@@ -51,6 +51,12 @@ The game saves by itself when the original game saves. Your files are here, past
 
 A new version of the game uses the same folder, so your progress stays. Delete the folder to start from zero.
 
+## Good to know about version 0.9
+- This is the first full version. Programs checked it against recordings of the DS, but nobody has played it from start to finish by hand yet.
+- Online was tested between two copies on one PC with made-up delay and loss, not between two homes yet.
+- Controllers were tested with simulated devices only.
+- The first start with Deluxe graphics takes longer, because the graphics driver prepares everything once.
+
 ## When something goes wrong
 In the folder above, open `reports`:
 

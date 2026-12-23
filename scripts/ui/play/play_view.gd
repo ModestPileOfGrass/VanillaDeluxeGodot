@@ -143,9 +143,8 @@ static func _fit(view: Vector2, size: Vector2, scaling: int) -> float:
 
 
 func arrange() -> void:
-	var a := game.main_picture() if game else null
 	var b := game.sub_picture() if game else null
-	var sa := a.get_size() if a else Vector2(256, 192)
+	var sa := game.main_size() if game else Vector2(256, 192)
 	var sb := b.get_size() if b else Vector2(256, 192)
 	var layout := UiSettings.num("layout")
 	var scaling := UiSettings.num("scale")
@@ -153,6 +152,8 @@ func arrange() -> void:
 	own = game != null and game.draws_itself() and layout == 0 and not wants_sub()
 	if game:
 		game.need_pictures(not own)
+		var swapped := layout != 0 and not game.main_on_top()
+		game.fit(size if layout == 0 and not wants_sub() else Vector2.ZERO, place.sub.size if swapped else place.main.size)
 	if own:
 		place.merge({"main": Rect2(Vector2.ZERO, size), "hud": "over", "area": Rect2(Vector2.ZERO, size), "gap": 0.0}, true)
 	for pair in [[top, place.main, sa], [bottom, place.sub, sb]]:
@@ -217,7 +218,7 @@ func refresh() -> void:
 	var follow := UiSettings.num("layout") == 0 or game.main_on_top()
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
-	var key := "%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, peek, size, top.texture.get_size() if top.texture else Vector2.ZERO, st.hud_in_picture]
+	var key := "%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top()]
 	if key != _key:
 		_key = key
 		arrange()

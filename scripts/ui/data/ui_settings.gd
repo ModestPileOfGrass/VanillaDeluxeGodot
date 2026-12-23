@@ -81,6 +81,7 @@ static func num(key: String) -> int:
 		"rays": return CoreOptions.rays()
 		"style": return maxi(0, MenuLook.styles().find(MenuLook.read(CoreOptions.deluxe_style())[""]))
 		"classic": return int((CoreOptions as GDScript).call("classic_look")) if classic_looks() else 0
+		"picture": return 0 if CoreOptions.classic_wide() else 1
 		"response": return CoreOptions.run_ahead()
 		"lowdelay": return CoreOptions.low_delay()
 	return int(values.get(key, 0))
@@ -115,6 +116,7 @@ static func put(key: String, v: Variant) -> void:
 		"rays": CoreOptions.set_rays(v)
 		"style": CoreOptions.set_deluxe_style(MenuLook.styles()[v])
 		"classic": (CoreOptions as GDScript).call("set_classic_look", v)
+		"picture": CoreOptions.set_classic_wide(v == 0)
 		"response": CoreOptions.set_run_ahead(v)
 		"lowdelay": CoreOptions.set_low_delay(v)
 		_: values[key] = v

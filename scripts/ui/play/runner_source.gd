@@ -207,7 +207,16 @@ func main_on_top() -> bool:
 
 
 func main_picture() -> Texture2D:
-	return _tex[0 if _main_on_top else 1]
+	var clean := player.view.clean_texture() if player else null
+	return clean if clean else _tex[0 if _main_on_top else 1]
+
+
+func main_size() -> Vector2:
+	return player.view.logical_size if player else CoreView.DS
+
+
+func fit(room: Vector2, now: Vector2) -> void:
+	if player: player.view.host(room, now)
 
 
 func sub_picture() -> Texture2D:
@@ -215,6 +224,9 @@ func sub_picture() -> Texture2D:
 
 
 func state() -> Dictionary:
+	# In the wide picture the counters stand at its borders, so the HUD has them
+	if player and player.view.logical_size.x > CoreView.DS.x: _state = _state.merged({"hud_in_picture": false}, true)
+	elif _state.has("hud_in_picture"): _state.erase("hud_in_picture")
 	return told(_state, _blank_since >= 0 and _seen - _blank_since >= BLANK_STEPS)
 
 

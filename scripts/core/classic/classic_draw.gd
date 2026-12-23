@@ -34,6 +34,7 @@ var sprite_edge := 0.5
 var antialias := 4            # samples per pixel for the 3D part: 1, 2, 4, 8
 var net_strength := 1.0       # Redrawn: 0 = like Smooth
 var max_scale := 12           # largest size the redrawn pictures are kept at: less memory when smaller
+var hide_counters := false    # without the game's coins and time
 var texture := Texture2DRD.new()
 var size := Vector2i.ZERO
 var rd: RenderingDevice
@@ -45,6 +46,9 @@ var _layers := PackedInt32Array()
 var _batches := PackedInt32Array()
 var _clear := Color()
 var _view := RID()
+var _exact := RID()
+var _has_exact := false
+var _edge := Vector2.ZERO      # DS columns that show something
 var _poly_view := RID()
 var _pic := []                # 4 backgrounds, then the atlas: {src, out, rules, dirty, list, size, scale, look, set..}
 var _blank := RID()
@@ -80,7 +84,8 @@ func _init(device: RenderingDevice = null) -> void:
 		_samplers.append(rd.sampler_create(st))
 	_blank = _make_texture(Vector2i(1, 1), RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT)
 	rd.texture_clear(_blank, Color(0, 0, 0, 0), 0, 1, 0, 1)
-	_view = rd.uniform_buffer_create(48 + 16 * 16 + 16)
+	_view = rd.uniform_buffer_create(48 + 16 * 16 + 48)
+	_exact = rd.storage_buffer_create(256 * 192 * 4)
 	_poly_view = rd.uniform_buffer_create(80 + 144 + 128)
 	_pic.resize(5)
 
@@ -90,7 +95,7 @@ func free_all() -> void:
 	_drop_size()
 	for p in _pic: _drop_picture(p)
 	_drop_net()
-	for r in [_block, _view, _poly_view, _blank]:
+	for r in [_block, _view, _exact, _poly_view, _blank]:
 		if r.is_valid(): rd.free_rid(r)
 	for r in _samplers: rd.free_rid(r)
 	for k in _shader: rd.free_rid(_shader[k])
@@ -122,6 +127,13 @@ func take(bytes: PackedByteArray) -> bool:
 	_fill_poly_view(bytes)
 	if size != Vector2i.ZERO: _redraw_pictures()
 	return true
+
+
+## Pixels look: the finished DS picture of the same frame (RGBA, 256 x 192). Where its alpha is 0 the parts are used, as
+## at the sides. Empty = parts everywhere.
+func use_exact(picture: PackedByteArray) -> void:
+	_has_exact = picture.size() == 256 * 192 * 4
+	if _has_exact: rd.buffer_update(_exact, 0, picture.size(), picture)
 
 
 func _fill_poly_view(bytes: PackedByteArray) -> void:
@@ -273,7 +285,7 @@ func draw(t: float, to: Vector2i) -> void:
 		if rd == RenderingServer.get_rendering_device(): texture.texture_rd_rid = _out
 		_redraw_pictures()
 	var k := to.y / 192.0
-	var origin := _origin(to.x / k)
+	var origin := _origin(to.x / k, t)
 	# Everything in the level moves by whole output pixels, by one and the same number: no shimmer, no drifting apart.
 	var cam := Vector2(lerpf(_head[18], _head[16], t), lerpf(_head[19], _head[17], t)) / 4096.0
 	var zoom := lerpf(_head[21], _head[20], t) / 4096.0
@@ -281,23 +293,29 @@ func draw(t: float, to: Vector2i) -> void:
 	var snap := Vector2.ZERO
 	if level:
 		var at := (cam - Vector2(origin, 0)) * k
-		snap = at - (at + Vector2(0.5, 0.5)).floor()
-	var drew_poly := _draw_poly(t, k, origin, snap)
+		snap = at - (at + (Vector2(0.001, 0.001) if look == Look.PIXELS else Vector2(0.5, 0.5))).floor()   # the DS cuts the fraction off
+	var drew_poly := _draw_poly(t, k, origin, Vector2.ZERO if look == Look.PIXELS else snap)
 	_draw_sprites(t, k, origin, snap, cam, zoom)
 	_compose(t, k, origin, snap, level, drew_poly)
 
 
-func _origin(width: float) -> float:
+## DS pixels left of the DS picture's corner, the rule of wide_origin() in core/hw/wide.h.
+func _origin(width: float, t: float) -> float:
 	var total := width - 256.0
-	var l := float(_head[22]); var r := float(_head[23])
+	_edge = Vector2(-1e6, 1e6)
 	if total <= 0.0: return total / 2.0
-	if l + r < total: return (total - l - r) / 2.0 + l
+	var l := lerpf(_head[46], _head[44], t) / 4096.0; var r := lerpf(_head[47], _head[45], t) / 4096.0
+	if look == Look.PIXELS: l = floorf(l); r = floorf(r)
+	if l + r < total:
+		_edge = Vector2(-l, 256.0 + r)
+		return floorf((total - l - r) / 2.0) + l
 	return clampf(total / 2.0, total - r, l)
 
 
 func _draw_poly(t: float, k: float, origin: float, snap: Vector2) -> bool:
 	if _head[32] == 0: return false
-	var samples: int = {1: RenderingDevice.TEXTURE_SAMPLES_1, 2: RenderingDevice.TEXTURE_SAMPLES_2, 4: RenderingDevice.TEXTURE_SAMPLES_4, 8: RenderingDevice.TEXTURE_SAMPLES_8}.get(antialias, RenderingDevice.TEXTURE_SAMPLES_4)
+	var smooth := 1 if look == Look.PIXELS else antialias
+	var samples: int = {1: RenderingDevice.TEXTURE_SAMPLES_1, 2: RenderingDevice.TEXTURE_SAMPLES_2, 4: RenderingDevice.TEXTURE_SAMPLES_4, 8: RenderingDevice.TEXTURE_SAMPLES_8}.get(smooth, RenderingDevice.TEXTURE_SAMPLES_4)
 	if _poly.is_empty() or _poly.samples != samples:
 		_drop_poly()
 		_poly = {samples = samples, pipes = {}}
@@ -395,7 +413,7 @@ func _draw_sprites(t: float, k: float, origin: float, snap: Vector2, cam: Vector
 		if not _sets.has("sprite"):
 			var atlas = _pic[4]
 			_sets.sprite = _uniforms("sprite", [[0, _block], [1, atlas.out if atlas.scale > 0 else atlas.src, LINEAR], [2, atlas.src, LINEAR]])
-		var pc := PackedFloat32Array([2.0 / size.x, 2.0 / size.y, k, t, cam.x, cam.y, zoom, origin, snap.x, snap.y, 0, 0, _head[12], _head[13], 1.0 if look == Look.PIXELS else 0.0, 0]).to_byte_array()
+		var pc := PackedFloat32Array([2.0 / size.x, 2.0 / size.y, k, t, cam.x, cam.y, zoom, origin, snap.x, snap.y, 0, 0, _head[12], _head[13], 1.0 if look == Look.PIXELS else 0.0, 1.0 if hide_counters else 0.0]).to_byte_array()
 		pc.encode_s32(40, _head[10] >> 2); pc.encode_s32(44, pick)
 		var l := rd.draw_list_begin(_sprites[pick].fb, RenderingDevice.DRAW_CLEAR_ALL, [Color(0, 0, 0, 0)])
 		rd.draw_list_bind_render_pipeline(l, _pipe.sprite)
@@ -406,25 +424,33 @@ func _draw_sprites(t: float, k: float, origin: float, snap: Vector2, cam: Vector
 
 
 func _compose(t: float, k: float, origin: float, snap: Vector2, level: bool, has_poly: bool) -> void:
-	var u := PackedByteArray(); u.resize(48 + 16 * 16 + 16)
-	var f := PackedFloat32Array([size.x, size.y, k, origin, t, 1.0 if look == Look.PIXELS else 0.0, 0, 0]).to_byte_array()
+	var u := PackedByteArray(); u.resize(48 + 16 * 16 + 48)
+	var f := PackedFloat32Array([size.x, size.y, k, origin, t, 1.0 if look == Look.PIXELS else 0.0, 1.0 if size.x <= 256.0 * k + 1.0 else 0.0, 0]).to_byte_array()
 	for i in f.size(): u[i] = f[i]
 	u.encode_s32(32, _head[11] >> 2); u.encode_u32(36, _head[4] & 0xffffffff)
+	var aside := origin - (size.x / k - 256.0) / 2.0
+	var exact := _has_exact and look == Look.PIXELS and absf(aside) < 0.01
+	for i in 4: u.encode_float(320 + i * 4, [_edge.x, _edge.y, _head[48], 1.0 if exact else 0.0][i])
 	for n in 4:
 		var o := n * LAYER_WORDS
 		var kind := 0
 		if _layers[o]: kind = 2 if _layers[o + 1] != 1 else (1 if has_poly else 0)
 		if kind == 2:
+			var slide := (1.0 - _layers[o + 29] / 4096.0) * aside if _head[3] & 1 else 0.0
+			if look == Look.PIXELS: slide = roundf(slide)
+			elif _layers[o + 4]: slide = roundf(slide * k) / k
+			u.encode_float(304 + n * 4, slide)
 			var pos := Vector2(lerpf(_layers[o + 18], _layers[o + 16], t), lerpf(_layers[o + 19], _layers[o + 17], t)) / 4096.0
 			if _layers[o + 4]:  # not turned or zoomed: whole output pixels
-				if level and _layers[o + 6]: pos -= snap / k
+				if look == Look.PIXELS: pos = (pos + Vector2(0.001, 0.001)).floor()
+				elif level and _layers[o + 6]: pos -= snap / k
 				else: pos = (((pos - Vector2(origin, 0)) * k + Vector2(0.5, 0.5)).floor()) / k + Vector2(origin, 0)
 			u.encode_float(48 + n * 16, pos.x); u.encode_float(52 + n * 16, pos.y)
 			u.encode_float(56 + n * 16, 1.0 / _layers[o + 8]); u.encode_float(60 + n * 16, 1.0 / _layers[o + 9])
 			for m in 4: u.encode_float(112 + n * 16 + m * 4, lerpf(_layers[o + 24 + m], _layers[o + 20 + m], t) / 256.0)
 		u.encode_s32(176 + n * 16, kind); u.encode_s32(180 + n * 16, _layers[o + 2]); u.encode_s32(184 + n * 16, _layers[o + 13] >> 2); u.encode_s32(188 + n * 16, _layers[o + 5])
 		u.encode_s32(240 + n * 16, _layers[o + 8]); u.encode_s32(244 + n * 16, _layers[o + 9]); u.encode_s32(248 + n * 16, _layers[o + 14]); u.encode_s32(252 + n * 16, _layers[o + 15])
-	u.encode_u32(304, _sprite_kinds)
+	u.encode_u32(336, _sprite_kinds)
 	rd.buffer_update(_view, 0, u.size(), u)
 	if not _sets.has("compose"):
 		var drawn := []; var source := []; var spr := []
@@ -432,7 +458,7 @@ func _compose(t: float, k: float, origin: float, snap: Vector2, level: bool, has
 			var p = _pic[n]
 			drawn.append(p.out if p and p.scale > 0 else _blank); source.append(p.src if p else _blank)
 		for n in 9: spr.append(_sprites[n].tex if _sprites.has(n) else _blank)
-		_sets.compose = _uniforms("compose", [[0, _block], [1, _view, -2], [2, drawn, REPEAT], [3, source, REPEAT], [4, _poly.flat if not _poly.is_empty() else _blank, POINT], [5, spr, POINT], [6, _out, -1]])
+		_sets.compose = _uniforms("compose", [[0, _block], [1, _view, -2], [2, drawn, REPEAT], [3, source, REPEAT], [4, _poly.flat if not _poly.is_empty() else _blank, POINT], [5, spr, POINT], [6, _out, -1], [7, _exact]])
 	var c := rd.compute_list_begin()
 	_dispatch(c, "compose", _sets.compose, PackedByteArray(), (size + Vector2i(7, 7)) / 8)
 	rd.compute_list_end()

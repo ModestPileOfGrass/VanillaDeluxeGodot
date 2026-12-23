@@ -79,6 +79,8 @@ const TABLES := {"en": {
 	"opt.mix": "Mix Parts", "opt.mix.help": "Choose the look with a preview, or take ground, plants, blocks, hills and sky from different styles.",
 	"opt.classic": "Classic Look", "opt.classic.help": "Original Pixels is the exact DS picture. The others draw the same picture in clean lines.",
 	"opt.classic.0": "Original Pixels", "opt.classic.1": "Smooth", "opt.classic.2": "Redrawn",
+	"opt.picture": "Classic Picture", "opt.picture.help": "Wide shows more of the level at the sides, in Classic graphics. DS (4:3) is the original picture.",
+	"opt.picture.0": "Wide", "opt.picture.1": "DS (4:3)",
 	"opt.quality": "Deluxe Quality", "opt.quality.help": "Shadows, smooth edges and lighting of the Deluxe graphics. Lower it if the picture stutters.",
 	"opt.quality.0": "Low", "opt.quality.1": "Medium", "opt.quality.2": "High", "opt.quality.3": "Ultra",
 	"opt.dlss": "NVIDIA DLSS", "opt.dlss.help": "DLAA smooths edges at full size. The others draw a smaller picture and enlarge it, for slow cards or 4K. No added delay.",

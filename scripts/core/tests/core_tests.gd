@@ -302,6 +302,7 @@ func test_clock() -> void:
 
 # ---------------------------------------------------------------- picture and stylus
 func test_view() -> void:
+	check([Vector2(1920, 1080), Vector2(1280, 800), Vector2(1024, 768), Vector2(3440, 1440), Vector2.ZERO].map(CoreView.width_for) == [342, 308, 256, 342, 256], "widths of the Classic picture")
 	var one := CoreView.rects_for(Vector2(1920, 1080), CoreOptions.Layout.MAIN, [0], true)
 	check(one == {0: Rect2(320, 60, 1280, 960)}, "one screen at 5x, %s" % one)
 	var full := CoreView.rects_for(Vector2(1920, 1080), CoreOptions.Layout.MAIN, [0], false)

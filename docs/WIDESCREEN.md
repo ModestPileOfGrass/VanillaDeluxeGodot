@@ -58,6 +58,13 @@ Files are under `core/game/src`. Pixels are DS pixels. L and R are the left and 
 
 The player still stops at the DS border where the game says so (auto-scroll). The host can shade the two outer strips there: the DS picture begins at `wide_origin()`.
 
+### Classic graphics in the game (Options > Video > Classic Picture)
+`core_view.gd` asks for 342 DS pixels at most and `classic_draw.gd` draws all three looks from the lists, in levels only. Title, maps, minigames and both-screens layouts keep the DS picture.
+- **Original Pixels**: one picture of 342 x 192. The finished DS picture is laid over its middle, so that part is exact; only the sides, and the corners where the game writes coins and time, come from the lists.
+- Near the end of a zone the DS picture is not in the middle. Scenery that follows the camera only in part is then moved a little against it, as in `wide_compose()`. Without that, hills would slide the wrong way for the first 43 pixels.
+- Coins and time of the game are left out, the HUD shows them at the borders.
+- Rooms narrower than the window: black beside the room.
+
 ## Smooth motion and input delay
 All numbers are compared with showing each finished game frame at once, 60 per second.
 

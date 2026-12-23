@@ -24,7 +24,7 @@ const FPS_MAX := 1000
 const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
-	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "upscale": 0, "rays": 0, "neural": 0,
+	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
 }
 
 
@@ -100,6 +100,9 @@ static func deluxe_styles() -> PackedStringArray:
 ## How Classic is drawn (ClassicDraw.Look): 0 the exact DS picture, 1 smooth, 2 redrawn.
 static func classic_look() -> int: return _read("classic_look")
 static func set_classic_look(value: int) -> void: _write("classic_look", clampi(value, 0, 2))
+## Classic: true = the level fills a 16:9 window, false = the DS picture (4:3).
+static func classic_wide() -> bool: return _read("classic_wide")
+static func set_classic_wide(on: bool) -> void: _write("classic_wide", on)
 ## NVIDIA DLSS for Deluxe: 0 off, 1 DLAA, 2 Quality, 3 Balanced, 4 Performance. Only shown where it works (GfxUpscale.why_not).
 static func upscale() -> int: return _read("upscale")
 static func set_upscale(value: int) -> void: _write("upscale", clampi(value, 0, 4))

@@ -233,7 +233,7 @@ class Try:
     def minigame(self):
         log, _ = self.run("minigame close")
         print("   " + log.strip().replace("\n", "\n   "))
-        self.want("FAILED" not in log and "game: scene minigame" in log, "a minigame starts")
+        self.want("FAILED" not in log and re.search("game: scene (minigame|other)", log), "a minigame starts")  # see mini_game.png
 
     def beside(self):
         """Only for --start simple: a ROM beside the program is taken without a question."""

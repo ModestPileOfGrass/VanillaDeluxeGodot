@@ -2,7 +2,7 @@
 #version 450
 // Sprites as squares, back to front, into a picture of the output's size.
 layout(set = 0, binding = 0, std430) readonly buffer Block { uint b[]; };
-layout(push_constant) uniform Push { vec2 to_clip; float k; float t; vec2 cam; float zoom; float origin; vec2 snap; int at; uint pick; vec2 atlas_size; float pixels; float pad; } p;
+layout(push_constant) uniform Push { vec2 to_clip; float k; float t; vec2 cam; float zoom; float origin; vec2 snap; int at; uint pick; vec2 atlas_size; float pixels; float no_counters; } p;
 layout(location = 0) out vec2 uv;
 layout(location = 1) flat out vec4 rect;
 layout(location = 2) flat out float alpha;
@@ -15,6 +15,8 @@ void main() {
 	if (p.pick == 8u ? !mask : mask || kind != p.pick) { gl_Position = vec4(2, 2, 0, 1); return; }
 	vec2 now = vec2(I(4), I(5)) / 4096., before = vec2(I(6), I(7)) / 4096., at = mix(before, now, p.t);
 	bool screen = (flags & 1u) != 0u;
+	// Coins and time of the game, when the player's own counters stand at the borders of the wide picture
+	if (p.no_counters > 0. && screen && now.y + float(I(9)) <= 24. && abs(now.x + float(I(8)) * .5 - 128.) > 32.) { gl_Position = vec4(2, 2, 0, 1); return; }
 	float zoom = screen ? 1. : p.zoom;
 	at = screen ? at : (at - p.cam) / p.zoom;
 	at.x += p.origin;

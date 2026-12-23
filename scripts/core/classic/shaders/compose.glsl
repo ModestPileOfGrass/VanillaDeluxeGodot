@@ -6,12 +6,14 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, std430) readonly buffer Block { uint b[]; };
 layout(set = 0, binding = 1, std140) uniform View {
 	vec4 screen;         // width, height, output pixels per DS pixel, origin (DS pixels left of the original corner)
-	vec4 time;           // moment, clean pixels
+	vec4 time;           // moment, clean pixels, 1 = not wider than the DS
 	ivec4 at;            // lines, backdrop colour
 	vec4 layer_pos[4];   // picture position at the original corner (already snapped), 1 / size
 	vec4 layer_mat[4];
 	ivec4 layer_info[4]; // 0 off, 1 3D, 2 picture; priority; line table; wrap
 	ivec4 layer_size[4]; // stored w, h, picture w, h
+	vec4 slide;          // per layer: scenery that follows the camera only in part moves less at the end of a zone
+	vec4 edge;           // first and last DS column that shows something, black cover of a screen change, exact DS picture
 	uvec4 have;          // bits: which sprite pictures exist (priority | see-through << 2), bit 8 mask
 } v;
 layout(set = 0, binding = 2) uniform sampler2D drawn[4];
@@ -19,6 +21,7 @@ layout(set = 0, binding = 3) uniform sampler2D source[4];
 layout(set = 0, binding = 4) uniform sampler2D poly;
 layout(set = 0, binding = 5) uniform sampler2D sprites[9];
 layout(set = 0, binding = 6, rgba8) uniform writeonly image2D result;
+layout(set = 0, binding = 7, std430) readonly buffer Exact { uint exact[]; };  // the DS picture, 256 x 192
 
 vec2 line_pos(int table, int l) {  // picture position at the left end of a DS line
 	int i = table + l * 4;
@@ -26,13 +29,16 @@ vec2 line_pos(int table, int l) {  // picture position at the left end of a DS l
 }
 
 vec4 background(int n, vec2 ds) {
+	ds.x += v.slide[n];
 	vec2 at;
 	vec4 m = v.layer_mat[n];
 	int table = v.layer_info[n].z;
 	if (table > 0) {
 		float y = clamp(ds.y, 0., 191.999);
 		int l = int(y);
-		at = line_pos(table, l) + vec2(m.x * ds.x, y - float(l) + m.z * ds.x);
+		at = line_pos(table, l);
+		if (v.time.y > 0. && m.x == 1.) at = floor(at + 1e-4);
+		at += vec2(m.x * ds.x, y - float(l) + m.z * ds.x);
 		if (v.time.y == 0.) {  // waves are smooth between two lines; bands that move at different speeds stay apart
 			int o = int(clamp(y - .5, 0., 190.));
 			vec2 p0 = line_pos(table, o), p1 = line_pos(table, o + 1);
@@ -58,7 +64,18 @@ void main() {
 	if (any(greaterThanEqual(vec2(q), v.screen.xy))) return;
 	vec2 ds = (vec2(q) + .5) / v.screen.z;
 	ds.x -= v.screen.w;
-	if (v.time.y == 0. && v.screen.w == 0.) ds.x = clamp(ds.x, .5, 255.5);  // the original width: nothing shines in from beyond
+	if (ds.x < v.edge.x || ds.x > v.edge.y) {  // beyond the end of the zone
+		imageStore(result, q, vec4(0, 0, 0, 1));
+		return;
+	}
+	if (v.edge.w > 0. && ds.x > 0. && ds.x < 256.) {
+		uint e = exact[int(ds.y) * 256 + int(ds.x)];
+		if (e >> 24 != 0u) {
+			imageStore(result, q, vec4(unpackUnorm4x8(e).rgb, 1.));
+			return;
+		}
+	}
+	if (v.time.y == 0. && v.time.z > 0.) ds.x = clamp(ds.x, .5, 255.5);  // the original width: nothing shines in from beyond
 	int line = v.at.x + int(clamp(ds.y, 0., 191.)) * 8;
 	uint shown = b[line] & 0xffu, windows = b[line] >> 8, targets = b[line + 6], weights = b[line + 7], allowed = 0x3fu;
 	if (windows != 0u) {
@@ -85,7 +102,13 @@ void main() {
 			if (v.layer_info[n].x == 0 || v.layer_info[n].y != prio) continue;
 			bit = 1u << n;
 			if ((shown & bit) == 0u) continue;
-			if (v.layer_info[n].x == 1) c = texelFetch(poly, q, 0), c.a = 1. - c.a;  // that picture stores how much shines through
+			if (v.layer_info[n].x == 1) {
+				c = texelFetch(poly, q, 0), c.a = 1. - c.a;  // that picture stores how much shines through
+				if (v.edge.z > 0. && (ds.x < 0. || ds.x > 256.)) {  // the cover is only as wide as the DS picture: it goes on
+					vec4 e = texelFetch(poly, ivec2((v.screen.w + (ds.x < 0. ? .5 : 255.5)) * v.screen.z, q.y), 0);
+					if (e.a < .01 && dot(e.rgb, vec3(1)) < .01) c = vec4(0, 0, 0, 1);
+				}
+			}
 			else c = background(n, ds);
 		} else {
 			int k = prio + (n == -2 ? 4 : 0);

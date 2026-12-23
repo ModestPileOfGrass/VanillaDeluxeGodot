@@ -32,7 +32,9 @@ typedef struct ClassicHead {
     int32_t batch_count, batch_at, first_soft, fog_at;   // 32  fog_at: 33 floats, then colour (4), start, width, alpha_only, depth_is_w
     int32_t toon_at, blend_on; float alpha_ref; int32_t clear_image;  // 36  toon_at: 32 colours
     float clear[4];                                      // 40
-    int32_t reserved[20];
+    int32_t free_left, free_right, prev_free_left, prev_free_right;  // 44  fx, free room beside the DS picture (WideCamera)
+    int32_t cover;                                       // 48  1: a screen change covers the picture with a black shape
+    int32_t reserved[15];
 } ClassicHead;
 
 typedef struct ClassicLayer {      // 32 numbers
@@ -43,7 +45,7 @@ typedef struct ClassicLayer {      // 32 numbers
     int32_t y0, line_at, pic_w, pic_h;                   // line_at: 192 x (x, y, prev_x, prev_y) floats, 0 = none
     int32_t x, y, prev_x, prev_y;                        // fx, picture position at the original picture's corner
     int32_t pa, pb, pc, pd, prev_pa, prev_pb, prev_pc, prev_pd;  // 256 = 1
-    int32_t mosaic, reserved[3];
+    int32_t mosaic, follow, reserved[2];                 // follow: WideLayer.follow
 } ClassicLayer;
 
 enum { CLASSIC_SPR_SCREEN = 1, CLASSIC_SPR_AFFINE = 2, CLASSIC_SPR_BLEND = 4, CLASSIC_SPR_WINDOW = 8 };

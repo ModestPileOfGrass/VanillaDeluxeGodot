@@ -216,10 +216,14 @@ void deluxe_hurt(int slot) {
     if (SlotPlayer *p = GetObjectBySlot(slot)) p->TryRequestPower(1);
 }
 
+static u32 half_way(u32 a, u32 b) {  // of two RGB colours with 5 bits each: the face must stay a face
+    return ((a & 0x7bde) >> 1) + ((b & 0x7bde) >> 1);
+}
+
 uint32_t deluxe_tint(int slot, int worn, int shade, uint32_t colour) {
     static const u16 kColours[2][EXTRA_KINDS] = {{0, 0x7f2c, 0x121f, 0x1e15}, {0, 0x45a7, 0x090f, 0x0d0b}};  // blue ice, orange, brown: in the light, in the shade
     const int power = deluxe_power(slot);
-    return power == EXTRA_NONE || worn != SLOT_PLAYER_STATE_POWER_PROJECTILE ? colour : kColours[shade][power];
+    return power == EXTRA_NONE || worn != SLOT_PLAYER_STATE_POWER_PROJECTILE ? colour : half_way(colour, kColours[shade][power]);
 }
 
 int deluxe_list(int32_t *out, int max) {
