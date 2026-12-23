@@ -1,0 +1,81 @@
+{
+	"title": "Anime sky: crisp cel shading and ink lines, towering summer clouds, sun rays, grass in the wind",
+	"world": "style_M_anime",
+	"ground": {
+		"grass": {"ground": "#2f9a3a", "tones": ["#12713c", "#1c8a3c", "#34a83c", "#5cc53e", "#8fdc48", "#c2ee62", "#e9f98e"],
+			"rows": [[0.06, 0.16, 3, 9.0, 1.5, 0, 2, 1], [0.14, 0.18, 3, 7.0, 1.4, 1, 2, 1], [0.24, 0.20, 3, 5.0, 1.4, 3, 2, 1], [0.36, 0.20, 3, 3.2, 1.3, 4, 3, 1],
+				[0.62, 0.17, 3, 8.5, 2.1, 0, 2, 0], [0.50, 0.19, 3, 6.6, 2.0, 2, 2, 0], [0.42, 0.20, 3, 4.6, 1.9, 4, 2, 0]]},
+		"materials": {
+			"cliff": {"shader": "style_M_earth", "light_tone": "#ffd083", "middle_tone": "#ee9d4c", "dark_tone": "#b8603c", "deep": "#5e2c3c"},
+			"turf": {"shader": "style_M_thing", "rim": 0.0},
+			"blade": {"shader": "style_M_blade"}
+		}
+	},
+	"plants": {
+		"bush": {"leaf": 4.6, "dense": 0.26, "near": ["#0c4f38", "#14693a", "#249040", "#4fb845", "#92da50", "#d8f47a"], "far": ["#1f7f78", "#2a9683", "#3fb08a", "#66c993", "#9be0a2"]},
+		"petals": {"count": 30, "tones": ["#ffd9e8", "#ffffff", "#ffc2d8", "#d8f58c"]},
+		"colours": {"wood": "#c98a52", "wood_light": "#e0a868", "wood_dark": "#8f5636", "nail": "#5c3a34", "stem": "#6fd048", "stem_dark": "#1f7d3c",
+			"blue": "#5cc8ff", "blue_dark": "#1c62dc", "pink": "#ff9ccb", "pink_dark": "#ec3f86", "toadstool": "#d6582c"},
+		"materials": {
+			"body": {"shader": "style_M_thing", "rim": 0.0},
+			"leaflet": {"shader": "style_M_blade", "wind": 0.7, "flash": 0.25, "root": 0.62},
+			"petals": {"shader": "style_M_petal"},
+			"petal": {"shader": "style_M_thing"},
+			"matte": {"shader": "style_M_thing"},
+			"wood": {"shader": "style_M_thing"}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 1.5, "frame": 1.6, "brick_gap": 0.6, "brick_round": 0.6},
+		"colours": {
+			"gold": "#ffc527", "gold_dark": "#e88a14", "mark": "#ffffff", "mark_side": "#a8480e",
+			"used": "#b56a42", "used_dark": "#7e4030", "brick": "#de6236", "mortar": "#6e2a30",
+			"block": "#f0c47c", "block_dark": "#b97a48", "coin": "#ffc91c", "coin_mark": "#fff6b8",
+			"pipe": "#22b84a", "pipe_dark": "#0c5a3c", "fort": "#cf7644", "fort_light": "#ec9c5a", "fort_dark": "#7c3e3a",
+			"wall": "#fffdf6", "wall_trim": "#bcd4f4", "roof": "#f04a48", "roof_trim": "#ffcb52", "window": "#3a6ad0", "door": "#b0643a", "flag": "#ff5a70"
+		},
+		"materials": {
+			"gold": {"shader": "style_M_thing", "gloss": 0.6},
+			"mark": {"shader": "style_M_thing", "rim": 0.0},
+			"used": {"shader": "style_M_thing"},
+			"brick": {"shader": "style_M_thing", "rim": 0.25},
+			"block": {"shader": "style_M_thing"},
+			"coin": {"shader": "style_M_thing", "spin": 1.0, "gloss": 1.0, "rim": 0.9},
+			"pipe": {"shader": "style_M_thing", "streak": 0.75, "gloss": 0.6},
+			"fort": {"shader": "style_M_thing", "joints": [12, 8]},
+			"pole": {"shader": "style_M_thing", "streak": 0.6}
+		}
+	},
+	"hills": {
+		"stage": {"far": -300, "near": -170, "sky": -470, "towers": -400, "depth": 0.6},
+		"colours": {"far_ground": "#2fa868"},
+		"materials": {
+			"far_body": {"shader": "style_M_thing", "rim": 0.0, "haze": 0.12},
+			"far_leaflet": {"shader": "style_M_blade", "wind": 0.6, "flash": 0.2, "root": 0.7, "haze": 0.12},
+			"far_ground": {"shader": "style_M_thing", "rim": 0.0, "haze": 0.1},
+			"hill": {"shader": "style_M_thing", "kind": 2, "colour": "#63cf4e", "second": "#ffe3a0", "haze": 0.08, "rim": 0.0},
+			"castle": {"shader": "style_M_thing", "haze": 0.10},
+			"dome_gold": {"shader": "style_M_thing", "kind": 1, "colour": "#ffd530", "second": "#ff8a2a", "haze": 0.05},
+			"dome_sand": {"shader": "style_M_thing", "kind": 1, "colour": "#ffe294", "second": "#ff9c6c", "haze": 0.16},
+			"dome_peach": {"shader": "style_M_thing", "kind": 1, "colour": "#ffd0a6", "second": "#f7847a", "haze": 0.22},
+			"dome_teal": {"shader": "style_M_thing", "kind": 1, "colour": "#9fe8dc", "second": "#5cb8d8", "haze": 0.42},
+			"dome_cream": {"shader": "style_M_thing", "kind": 1, "colour": "#e2f4cc", "second": "#b89ce0", "haze": 0.42},
+			"dome_pink": {"shader": "style_M_thing", "kind": 1, "colour": "#f6c4ec", "second": "#c488e6", "haze": 0.42},
+			"dome_blue": {"shader": "style_M_thing", "kind": 1, "colour": "#aecbff", "second": "#7f98ec", "haze": 0.46}
+		}
+	},
+	"sky": {
+		"sky": {"towers": [[0, 60, -44, 1.0], [1, 235, -40, 1.0], [2, 400, -44, 1.05], [1, 555, -40, -1.15]]},
+		"ink": {"line": ["gold", "used", "brick", "block", "coin", "pipe", "fort", "pole", "wood", "petal", "matte"]},
+		"light": {"sun": "#fff8e8", "sun_power": 1.0, "sky": "#ffffff", "sky_power": 0.0, "height": -48, "side": -40, "softness": 0, "shadow_blur": 1.0, "shadow_depth": 450,
+			"ao": 0.0, "glow": 0.55, "bloom": 0.05, "blur": 0.0},
+		"materials": {
+			"line": {"shader": "style_ink", "ink": "#2a1838", "own": 0.35, "width": 0.40, "hand": 0.15},
+			"sky": {"shader": "style_M_sky"},
+			"cloud": {"shader": "style_M_cloud", "melt": 0.10, "grain": 6.5, "foot": "#a9d6fb"},
+			"cloud_far": {"shader": "style_M_cloud", "melt": 0.10, "grain": 5.0, "foot": "#8ecbfa", "haze": 0.30},
+			"tower": {"shader": "style_M_cloud", "grain": 15.0, "half_tone": "#b9dcff", "shade": "#7fb8f2", "melt": 0.45, "foot": "#8fdcff", "haze": 0.10},
+			"finish": {"shader": "style_M_finish"}
+		}
+	}
+}
