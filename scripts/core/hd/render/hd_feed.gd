@@ -27,6 +27,7 @@ enum State { SCENE = 1, COURSE_FRAMES = 2, ZOOM = 12, LEFT = 13, TOP = 14, AREA 
 var lists := {}
 var step := 0
 var scene := 0
+var ring := 0                  # the level is a ring sideways: its width in tiles, 0 = it has ends
 var area_name := ""             # file name of the running area, for example "A01_1", "" = no level
 var camera := Vector2.ZERO      # level position of the DS picture's upper left corner, y down
 var last_camera := Vector2.ZERO
@@ -61,6 +62,7 @@ func update(core: RefCounted) -> void:
 		var c: PackedFloat64Array = lists.w_camera
 		scene = info[2]
 		area_name = _name(info[3], info[4], info[5])
+		ring = roundi((c[7] - c[6]) / 16.0) if info[1] & Flag.WRAP else 0
 		camera = Vector2(c[0], c[1])
 		last_camera = Vector2(c[2], c[3])
 		zoom = c[4]

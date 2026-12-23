@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	now += delta
 	if visible and how != "none" and st:
 		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
-			st.star_total, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
+			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
 			queue_redraw()
@@ -135,7 +135,9 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 		y += 46.0
 		d.icon("im_coin_01", Vector2(EDGE + 22, y - _pop(coin_at) * 7.0), 36)
 		d.text("x%02d" % st.coins, Vector2(EDGE + 52, y), 0.5, MenuDraw.WHITE2, 0, 1)
-	if _stars() > 0:
+	if not st.battle.is_empty():
+		_battle(d, y + 50.0)
+	elif _stars() > 0:
 		y += 48.0
 		for i in 3:
 			var got: bool = st.star_coins[i]
@@ -148,7 +150,7 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 		d.text(level_name(), Vector2(EDGE + 2, y), 0.32, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	var right := v.x - EDGE
 	y = top + 16.0
-	if counters:
+	if counters and st.battle.is_empty():
 		var hurry := st.time < 100 and st.scene == "level" and st.knows("time")
 		var tw := d.text("%03d" % st.time, Vector2(right, y), 0.5, [Color8(255, 190, 170), Color8(255, 84, 60)] if hurry and fmod(now, 0.8) < 0.4 else MenuDraw.WHITE2, 2, 1).x
 		d.icon("im_timer_00", Vector2(right - tw - 24, y), 36)
@@ -156,11 +158,22 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 	d.text("%08d" % st.score, Vector2(right, y), 0.4, MenuDraw.WHITE2, 2, 1, _room(d))
 	if st.has_course():
 		_course(d, Rect2(EDGE, v.y - EDGE - 62, 150 if how == "side" else 230, 62))
-	else:
+	elif st.battle.is_empty():
 		d.text(level_name(), Vector2(EDGE, v.y - EDGE - 14), 0.36, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	if st.challenge:
 		d.info(UiText.t("hud.challenge"), Rect2(EDGE, v.y - EDGE - 118, 150, 38), 0.3, MenuDraw.GOLD)
 	_item(d, Vector2(right - 46, v.y - EDGE - 48 - (40.0 if st.reserve_ready else 0.0)))
+
+
+## Mario vs. Luigi: who has how many Big Stars, a row of places for each.
+func _battle(d: MenuDraw, y: float) -> void:
+	var goal := clampi(int(st.battle[2]), 1, 10)
+	for who in 2:
+		var here := y + who * 46.0
+		d.icon(["im_marioIcon_01", "im_luijiIcon_01"][st.character ^ who], Vector2(EDGE + 22, here), 34)
+		for i in goal:
+			var got: bool = i < int(st.battle[who])
+			d.icon("im_star_02", Vector2(EDGE + 64 + i * (38 if goal <= 5 else 28), here), 34 if goal <= 5 else 26, Color.WHITE if got else Color(0.1, 0.12, 0.25, 0.55))
 
 
 func _face() -> String:

@@ -63,6 +63,29 @@ static func from_tiles(name: String, at: Vector2i, cols: int, ids: PackedInt32Ar
 	return c
 
 
+## A level that is a ring sideways: its ends are laid on again on the other side, as far as a wide picture can look.
+const BEYOND := 40
+var ring := 0
+
+func make_ring(width: int) -> void:
+	ring = width
+	for c: Vector2i in cells.keys():
+		if c.x < 0 or c.x >= width: continue
+		if c.x < BEYOND: cells[c + Vector2i(width, 0)] = cells[c]
+		if c.x >= width - BEYOND: cells[c - Vector2i(width, 0)] = cells[c]
+
+
+## The same change of a tile at every place that shows it.
+func all_around(changes: Dictionary) -> Dictionary:
+	if ring == 0: return changes
+	var out := {}
+	for c: Vector2i in changes:
+		var x := posmod(c.x, ring)
+		for at: int in [x, x + ring, x - ring]:
+			if at >= -BEYOND and at < ring + BEYOND: out[Vector2i(at, c.y)] = changes[c]
+	return out
+
+
 func _place(list: PackedByteArray) -> void:
 	for i in range(0, list.size() - 9, 10):
 		var type := list.decode_u16(i)

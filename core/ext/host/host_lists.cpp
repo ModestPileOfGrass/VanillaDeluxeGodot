@@ -209,8 +209,27 @@ static void find_depth(const gfx3d_list *l, bool flat) {
     }
 }
 
+// Some levels are rings sideways (Mario vs. Luigi). The game draws a figure one lap further when that is nearer to its own camera. Here
+// everything is put on the lap that the camera of the wide picture is on, like the objects and the sprites.
+static struct Ring {
+    float width, middle;       // 0 = no ring
+    void find(void) {
+        const WideFrame *w = wide_frame();
+        width = w && w->flags & WIDE_WRAP && space.level ? (w->camera.right - w->camera.left) / 4096.0f : 0;
+        middle = w ? w->camera.x / 4096.0f + 128.0f : 0;
+    }
+    float to(float goal, float x) const { return width > 0 ? roundf((goal - x) / width) * width : 0; }
+    // place: x axis, y axis, z axis, position; then the same one step ago
+    void move(float *place) const {
+        if (!(width > 0)) return;
+        place[9] += to(middle, place[9]);
+        place[21] += to(place[9], place[21]);
+    }
+} ring;
+
 static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     space.find(l);
+    ring.find();
     find_depth(l, !l->camera_count || l->camera[0].flat);
     // d3_info: frame, new list, batches, first soft batch, 1 = no perspective, vertices, 1 = level coordinates
     if (int32_t *o = ints(f, "d3_info", 7)) {
@@ -244,10 +263,14 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
         int lit = 0;
         float *pos = (float *) (place + place_at);
         uint32_t *nor = (uint32_t *) (place + place_at + (uint32_t) n * 12);
+        float turn = 0;
         for (int k = 0; k < n; k++) {
             const gfx3d_vertex &v = l->vertex[q.first_vertex + k];
             float before[3];
             space.place(l, q, v, pos + k * 3, before);
+            if (k == 0) turn = ring.to(ring.middle, q.model >= 0 ? l->model[q.model].base[9] : pos[0]);  // a figure stays in one piece
+            pos[k * 3] += turn;
+            before[0] += ring.to(pos[k * 3], before[0]);
             const float move = depth.shift(pos[k * 3 + 2]);
             pos[k * 3 + 2] += move;
             nor[k] = normal_code(v.normal);
@@ -309,6 +332,7 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
         mk[i] = (int64_t) q.key;
         memcpy(mf, q.base, 48);
         memcpy(mf + 12, q.prev_base, 48);
+        ring.move(mf);
         for (int k = 0; k < 6; k++, a += 4, af += 3) {
             memset(a, 0, 16), memset(af, 0, 12);
             if (k >= q.anim_count) continue;
@@ -322,6 +346,7 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     for (int i = 0; bone && bi && i < l->bone_count; i++, bone += 24, bi += 3) {
         memcpy(bone, l->bone[i].m, 48);
         memcpy(bone + 12, l->bone[i].prev_m, 48);
+        ring.move(bone);
         bi[0] = l->bone[i].parent, bi[1] = l->bone[i].valid, bi[2] = l->bone[i].visible;
     }
     static char names[1 << 16];

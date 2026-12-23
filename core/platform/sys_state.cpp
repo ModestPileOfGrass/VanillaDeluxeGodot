@@ -180,14 +180,18 @@ static s32 write_panel(char *out, u32 size) {
 
 extern "C" const char *hw_state_json(void) {
     static char text[3072];
+    const s32 own = gLinkSessionKind != 0 ? gCurrentSlot & 1 : 0;  // the player whose view this is
     s32 n = snprintf(text, sizeof text,
                      "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
                      "\"coins\":%u,\"score\":%u,\"time\":%d,\"left\":%d,",
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
-                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(0), GetCoinCount(0), GetScore(0), gTimeRemaining, core_left());
+                     gSaveCache.mCourseIndex, GetSlotLivesRemaining(own), GetCoinCount(own), GetScore(own), gTimeRemaining, core_left());
     n += write_panel(text + n, sizeof text - n);
+    if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
+        n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());
     n += snprintf(text + n, sizeof text - n, "\"players\":[");
-    for (u32 i = 0; i < 2; i++) {
+    for (u32 k = 0; k < 2; k++) {  // the own one first
+        const u32 i = k ^ own;
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;
         n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d}",

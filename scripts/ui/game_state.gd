@@ -20,6 +20,7 @@ var progress := 0.0
 var checkpoint := -1.0         # extra: 0..1, below 0 for none
 var character := 0             # extra: 0 Mario, 1 Luigi
 var reserve := 0               # 0 none, 1 mushroom, 2 fire flower, 3 shell, 4 mini, 5 mega
+var battle: Array = []         # Mario vs. Luigi: own Big Stars, those of the other one, how many win
 var reserve_kind := 0          # Deluxe mode, which flower: 0 fire, 1 ice, 2 propeller, 3 acorn
 var reserve_ready := false     # extra: a touch would use the item now
 var worlds: Array[bool] = [true, false, false, false, false, false, false, false]   # extra: worlds that can be touched
@@ -68,6 +69,7 @@ func update(d: Dictionary) -> Array[String]:
 		alive = bool(p.get("alive", alive))
 		character = clampi(_int(p, "character", character), 0, 1)
 	star_total = _int(d, "star_total", star_total)
+	battle = d.battle if d.get("battle") is Array and d.battle.size() == 3 else []
 	checkpoint = _num(d, "checkpoint", -1.0)
 	paused = bool(d.get("paused", false))
 	reserve_ready = bool(d.get("reserve_ready", scene == "level" and reserve > 0 and alive and not paused))
@@ -131,7 +133,7 @@ func a_touches() -> bool:
 
 ## The original shows no place markers in ghost houses, cannons and Toad Houses (DrawPanel in sub_screen_panel.cpp).
 func has_course() -> bool:
-	return not bonus and not node in [12, 16] and knows("progress")
+	return battle.is_empty() and not bonus and not node in [12, 16] and knows("progress")
 
 
 func _node(d: Dictionary) -> int:

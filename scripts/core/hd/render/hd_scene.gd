@@ -212,7 +212,7 @@ func step(core: RefCounted) -> void:
 	_choose_place(here and map.can_show)
 	if here:
 		return
-	feed.changes = feed.tiles_unlike(world.course.cells, world.course.behaviour) if world else {}
+	feed.changes = world.course.all_around(feed.tiles_unlike(world.course.cells, world.course.behaviour)) if world else {}
 	if not feed.changes.is_empty():
 		world.set_tiles(feed.changes)
 	pieces.hidden_objects = actors.step(feed) if actors else {}
@@ -341,10 +341,12 @@ func _build(area: String) -> void:
 		return   # _built looks at the style again when this one is ready
 	RomStore.level_table("unt", 0)   # reads its table now, so the thread only looks things up
 	var style := style_name
+	var ring := feed.ring
 	_tasks[area] = WorkerThreadPool.add_task(func() -> void:
 		var course := HdCourse.open(area, _rom.get_file, RomStore.level_table)
 		var w: HdWorld = null
 		if course:
+			if ring > 0: course.make_ring(ring)
 			w = StyleWorld.make(style.get_slice(",", 0).strip_edges())   # some looks have a builder of their own
 			w.open(course, style)
 		_built.call_deferred(area, w, style))
