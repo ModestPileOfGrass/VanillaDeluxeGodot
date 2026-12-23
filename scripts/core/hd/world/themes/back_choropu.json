@@ -6,10 +6,10 @@
 		"mist": 0,
 		"haze": "#b8c4a4",
 		"light": {
-			"sun": "#ffd090",
-			"sun_power": 2.1,
-			"sky": "#8fb0b8",
-			"sky_power": 0.5,
+			"sun": "#fff0e2",
+			"sun_power": 1.55,
+			"sky": "#a4b8e6",
+			"sky_power": 0.62,
 			"height": -32,
 			"side": -52
 		},

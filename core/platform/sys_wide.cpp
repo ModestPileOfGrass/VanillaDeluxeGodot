@@ -21,6 +21,7 @@
 #include "geometry_buffer_op_write.h"
 #include "geometry_flush_and_node_opcodes.h"
 #include "autoload_3/transition_view_and_toon_state.h"
+#include "main/course_table.h"
 #include "main/display_and_geometry_init.h"
 #include "main/main_oam_entries.h"
 #include "main/process_lists.h"
@@ -483,9 +484,9 @@ static void draw_wider(Process *owner, ProcessS32NoArgFn draw, s32 left, s32 rig
 static void set_scene(WideSide *side) {
     side->turn = gElapsedFrames;
     side->scene = gCurrentKind;
-    side->world = gSaveCache.mWorldIndex;
-    side->level = gSaveCache.mCourseIndex;
-    side->area = gCurrentSubgroup;
+    side->world = gCurrentGroup;             // the three numbers of the level's file, for example 0, 2, 1 = A02_2
+    side->level = gCurrentSubgroup + 1;
+    side->area = gCurrentKind == 3 ? gCurrentFlatItemIndex - (s32) ComputeFlatItemIndex(gCurrentGroup, gCurrentSubgroup, 0) : 0;
     side->zone = -1;
     side->tileset = -1;
     for (s32 n = 0; n < 4; n++) side->follow[n] = 0x1000, side->art[n] = side->art_palette[n] = -1;

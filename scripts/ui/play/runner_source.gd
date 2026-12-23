@@ -115,7 +115,7 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	host.add_child(player)
 	player.crashed.connect(_crashed)
 	if online and online.link and online.link.core:         # the room already runs in a core: the game goes on in that one
-		if player.has_method("start_online") and player.call("start_online", online.link.core):
+		if player.has_method("start_online") and player.call("start_online", online.link.core, FileAccess.get_file_as_bytes(rom_path)):
 			if online_file >= 0:
 				var keep := online_file
 				player.online_save = func(chip: PackedByteArray) -> void: SaveVault.take_file(mode, keep, chip)

@@ -198,6 +198,8 @@ func _play() -> void:
 	if what == "coop":
 		check(app.mode_now == files, "the mode is " + files)
 		await _together()
+		if role == "host" and OS.get_environment("VD_LOOK") == "deluxe" and DisplayServer.get_name() != "headless":
+			await until("Deluxe is on the screen", 60.0, func() -> bool: return app.view.game != null and app.view.game.player.deluxe != null and app.view.game.player.deluxe.visible and app.view.game.player.deluxe.world != null)
 		check(app.view.game.player.core.get_lists().has("deluxe") == (files == "deluxe"), "the core plays this mode")
 		_look()
 		await shot("4_coop")

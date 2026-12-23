@@ -52,6 +52,12 @@
 		"background_more": 0,
 		"materials": {
 
+		},
+		"light": {
+			"sun": "#fff0e2",
+			"sun_power": 1.55,
+			"sky": "#a4b8e6",
+			"sky_power": 0.62
 		}
 	}
 }

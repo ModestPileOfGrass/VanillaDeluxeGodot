@@ -21,6 +21,7 @@ extends Node3D
 const ACTORS := "res://scripts/core/hd/wii/actors.gd"
 
 static var early: HdScene       # warms up behind the menu, see begin_early
+static var warmed := false      # everything was prepared once since the program started: that is enough
 
 var feed := HdFeed.new()
 var camera := HdCamera.new()
@@ -110,7 +111,7 @@ func set_style(value: String) -> void:
 ## Behind the menu: the scene that the next game will use begins to warm up already. The menu covers it. Call it as often as you
 ## like, it does something only once. The game takes the scene with take_early, ready or not.
 static func begin_early(host: Node, style: String) -> void:
-	if early or DisplayServer.get_name() == "headless":
+	if early or warmed or DisplayServer.get_name() == "headless":
 		return
 	early = HdScene.new()
 	early.set_style(style)
@@ -152,9 +153,12 @@ func warm_up() -> bool:
 	if _warm == 0:
 		_samples = Node3D.new()
 		add_child(_samples)
-		_scenery_warm_up = HdWarmUp.start(style_name)
-		_scenery_warm_up.finished.connect(func() -> void: _scenery_warm_up = null)
-		add_child(_scenery_warm_up)
+		if not warmed:
+			_scenery_warm_up = HdWarmUp.start(style_name)
+			_scenery_warm_up.finished.connect(func() -> void:
+				_scenery_warm_up = null
+				warmed = true)
+			add_child(_scenery_warm_up)
 		camera.position = Vector3(0, 0, HdCamera.distance_for(192.0))
 		for shader in HdPieces.SHADERS + [HdSprites.SHADER, HdLiquids.SHADER] + HdMap.Pieces.MAP_SHADERS:
 			var m := MeshInstance3D.new()

@@ -129,8 +129,10 @@ func start_file(file: int, character := 0, new_game := false) -> bool:
 
 
 ## Takes over the core of a room (NetLink.core) whose online game begins. The save file is not read and not written.
-func start_online(from: RefCounted) -> bool:
+## rom: the scenery of Deluxe is built from it.
+func start_online(from: RefCounted, rom: PackedByteArray) -> bool:
 	stop()
+	_rom = rom
 	if from == null:
 		return _fail(tr("The online game could not be started."))
 	core = from
