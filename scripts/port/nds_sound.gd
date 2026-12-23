@@ -11,6 +11,9 @@ const SDAT := "/sound_data.sdat"
 const FRAME := 64.0 * 2728.0 / 33513982.0   # periodo del secuenciador del DS (≈ 5,2 ms)
 const VOICES := 24
 
+## "mario" or "luigi", for the voices. It is here and not in PortMarioView (which passes it on), because that class loads
+## the whole older port, more than a second at every start.
+static var character := OS.get_environment("PLAYER") if OS.get_environment("PLAYER") != "" else "mario"
 static var _d := PackedByteArray()
 static var _ok := false
 static var _seq_names := {}      # nombre -> índice
@@ -407,7 +410,7 @@ func stop_se(name: String) -> void:
 
 func play_se(name: String) -> void:
 	# voces: con Luigi, su versión (SE_VOC_MA_… → SE_VOC_LU_…) si existe
-	if PortMarioView.character == "luigi" and name.begins_with("SE_VOC_MA_") and ensure_loaded():
+	if character == "luigi" and name.begins_with("SE_VOC_MA_") and ensure_loaded():
 		var lu := "SE_VOC_LU_" + name.substr(10)
 		if _sar_names.has(lu):
 			name = lu

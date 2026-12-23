@@ -24,7 +24,9 @@ var _sprite := Sprite2D.new()
 var _pivot := Node3D.new()
 ## Personaje elegido en el menú ("mario" o "luigi"). En la DS, para un jugador, Luigi se maneja igual
 ## que Mario: cambian el modelo y las animaciones propias (pl_luigi: L_wait, L_walk, L_run).
-static var character := OS.get_environment("PLAYER") if OS.get_environment("PLAYER") != "" else "mario"
+static var character: String:
+	get: return PortSound.character
+	set(value): PortSound.character = value
 
 var _camera := Camera3D.new()
 var _models := {}             # Size -> {root, skel, rests, height, min_y}

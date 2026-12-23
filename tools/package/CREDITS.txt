@@ -1,0 +1,8 @@
+
+The licence above is for our own code: the port, the menus, the PC versions of the DS hardware and the tools.
+
+The game code in nsmb_core.exe is compiled from the decompilation https://github.com/tylzars/nsmbds by Tyler Zars, used
+with permission from its author. It is not covered by the licence above.
+
+New Super Mario Bros. is a game by Nintendo. This is a fan project. Nintendo did not make or approve it. No picture, sound,
+level or other file of the game is included: you need your own copy of it.

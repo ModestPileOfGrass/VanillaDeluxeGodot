@@ -280,7 +280,12 @@ func _process(delta: float) -> void:
 			if stack.is_empty():
 				view.game.set_paused(false)
 		view.step(delta, stack.is_empty() and not _wait_release)
-		if view.game.state().get("left", 0):      # quit on the map, game over or the end of the credits
+		var match_now: Dictionary = online_with.link.status().get("game", {}) if online_with else {}
+		if match_now.get("state", "") == "ended":  # the friend left or the connection is lost: say why, never just stop
+			var why: String = match_now.message
+			leave_game()
+			push(AskScreen.tell(why))
+		elif view.game.state().get("left", 0):      # quit on the map, game over or the end of the credits
 			leave_game()
 	if _toast_t > 0.0:
 		_toast_t -= delta
@@ -404,7 +409,7 @@ func _dropped(files: PackedStringArray) -> void:
 		return
 	var s := top()
 	if s is FirstStart:
-		s.take_path(files[0])
+		s.dropped(files)
 	elif s is MainMenu and files[0].get_extension().to_lower() == "sav":
 		s.import_path(files[0])
 
@@ -421,7 +426,7 @@ func pick_file(kind: String, done: Callable) -> void:
 	_dialog.use_native_dialog = true
 	_dialog.file_mode = {"save_out": FileDialog.FILE_MODE_SAVE_FILE, "wii": FileDialog.FILE_MODE_OPEN_DIR}.get(kind, FileDialog.FILE_MODE_OPEN_FILE)
 	if kind != "wii":
-		_dialog.filters = PackedStringArray(["*.nds,*.zip"] if kind == "rom" else ["*.sav"])
+		_dialog.filters = PackedStringArray([{"rom": "*.nds,*.zip", "zip": "*.zip"}.get(kind, "*.sav")])
 	if kind == "save_out":
 		_dialog.current_file = "New Super Mario Bros.sav"
 	_dialog.file_selected.connect(func(p: String): done.call(p))

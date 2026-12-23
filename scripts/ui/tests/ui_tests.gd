@@ -607,12 +607,14 @@ func _first_start_flow() -> void:
 	eq((app.top() as FirstStart).state, FirstStart.CHECK, "a dropped file is taken")
 	var t := Time.get_ticks_msec()
 	var worst := 0
-	while app.top() is FirstStart and Time.get_ticks_msec() - t < 60000:
+	while (app.top() as FirstStart).state == FirstStart.CHECK and Time.get_ticks_msec() - t < 60000:
 		var f := Time.get_ticks_msec()
 		await get_tree().process_frame
 		worst = maxi(worst, Time.get_ticks_msec() - f)
 	print("  first start took %d ms, longest frame %d ms" % [Time.get_ticks_msec() - t, worst])
-	ok(app.top() is MainMenu and _menu().state == MainMenu.S.TITLE, "after the right ROM the title opens")
+	eq(app.top().focused().id, "play", "after the right ROM the focus is on Play")
+	pad(JOY_BUTTON_A)
+	ok(app.top() is MainMenu and _menu().state == MainMenu.S.TITLE, "Play opens the title")
 	ok(RomCheck.remembered(), "the ROM is remembered")
 	app.make_source = func(): game = FakeGame.new(); return game
 	app.first_screen()
