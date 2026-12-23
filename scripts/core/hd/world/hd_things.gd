@@ -42,6 +42,10 @@ func build(cells: Dictionary, theme: HdTheme, from: HdShapes) -> void:
 	_build_pipes(cells)
 
 
+func knows(id: int) -> bool:
+	return kind_of.has(id) or _parts.has(id) or _pipe_ids().has(id) or id in look.list("hidden")
+
+
 ## The game changed a tile. The map given to build() must already hold the new id.
 func set_tile(cell: Vector2i, id: int) -> void:
 	var kind: String = kind_of.get(id, "")

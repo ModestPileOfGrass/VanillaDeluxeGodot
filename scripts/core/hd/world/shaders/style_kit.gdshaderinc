@@ -1,0 +1,46 @@
+// Small helpers shared by the shaders of the style worlds.
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;  // see HdTheme.noise(): r clouds, g cells, b grain
+uniform float spin = 0.0;        // 1: turns like a coin, 2: turns now and then like the mark on a block
+uniform float half_turn = 0.5333;  // seconds, as in the original
+
+float rnd1(float a) { return fract(sin(a * 12.9898) * 43758.5453); }
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 rnd2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+vec3 paint(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }  // vertex colours are written as sRGB
+
+// surface noise from three sides, size = pixels of one repeat
+vec4 around(vec3 p, vec3 n, float size) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= w.x + w.y + w.z;
+	return texture(noise, p.zy / size) * w.x + texture(noise, p.xz / size) * w.y + texture(noise, p.xy / size) * w.z;
+}
+
+void spin_thing(inout vec3 v, inout vec3 n, float time) {
+	float a = time / half_turn * 3.14159265;
+	if (spin > 1.5) {
+		float t = clamp((fract(time / half_turn / 2.0) - 0.55) / 0.45, 0.0, 1.0);
+		v.x *= max(abs(cos(smoothstep(0.0, 1.0, t) * 6.2831853)), 0.06);
+	} else if (spin > 0.5) {
+		mat2 r = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));
+		v.xz = r * v.xz;
+		n.xz = r * n.xz;
+	}
+}
+
+// Place on a thing in pixels, different for every copy.
+vec3 own_place(vec3 v, mat4 m) {
+	vec3 o = m[3].xyz;
+	return v * vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)) + fract(floor(o) * 0.0137) * 91.0;
+}
+
+// Joints of a wall of blocks at the place p (pixels): distance to the nearest joint, id = number of the block.
+float wall_joint(vec2 p, vec2 block, out vec2 id) {
+	p += (texture(noise, p / 70.0).rb - 0.5) * 0.9;
+	float row = floor(p.y / block.y);
+	float x = p.x + (mod(row, 2.0) * 0.5 + (rnd(vec2(row, 3.0)) - 0.5) * 0.3) * block.x;
+	float col = floor(x / block.x);
+	id = vec2(col, row);
+	vec2 f = vec2(x - col * block.x, p.y - row * block.y);
+	vec2 d = min(f, block - f);
+	return min(d.x, d.y);
+}

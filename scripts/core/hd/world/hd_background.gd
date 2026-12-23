@@ -14,12 +14,13 @@ var _layers := []  # [node, factor, vertical movement]
 var _sky: MeshInstance3D
 var far_shadows := false  ## castle and hills throw shadows (a second shadow range far away)
 var _home := 0.0
+var _high := 192.0
 var _mist := []    # [node, height on the screen]
 var _moving := []  # [node, first x, pixels per second, period]
 
 
 ## width: level width in pixels. home: height of the camera (y) for which the picture is as in the original.
-func build(theme: HdTheme, from: HdShapes, width: float, home: float) -> void:
+func build(theme: HdTheme, from: HdShapes, width: float, home: float, high := 192.0) -> void:
 	for c in get_children(): c.queue_free()
 	_layers.clear()
 	_moving.clear()
@@ -28,6 +29,7 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float) -> void:
 	look = theme
 	shapes = from
 	_home = home
+	_high = high
 	far_shadows = look.num("light.far_shadows") > 0.0
 	_sky = MeshInstance3D.new()
 	_sky.mesh = QuadMesh.new()
@@ -37,8 +39,8 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float) -> void:
 	add_child(_sky)
 	for l in look.get_at("background", []): _layer(l, width)
 	if look.get_at("outdoors", false):  # what an art direction adds in the open air
-		for l in look.get_at("background_more", []): _layer(l, width)
-		for m in look.get_at("mist", []):
+		for l in look.list("background_more"): _layer(l, width)
+		for m in look.list("mist"):
 			var sheet := MeshInstance3D.new()
 			sheet.mesh = QuadMesh.new()
 			var deep := 1.0 - float(m.z) / 700.0
@@ -72,23 +74,26 @@ func _layer(l: Dictionary, width: float) -> void:
 	var to := width * k + 330.0
 	for item in l.items:
 		var every: float = item.get("every", 0.0)
+		var down: float = item.get("every_y", 0.0)
+		var rows := maxi(1, ceili((_high * k + 260.0) / down)) if down else 1
 		var n := ceili((from - item.x) / every) if every else 0
 		while true:
 			var x: float = item.x + n * every
 			if every and x > to: break
 			var gap: Array = item.get("skip", [1e9, 1e9])  # nothing between these two
-			if x < gap[0] or x > gap[1]: _place(node, item, x, l)
+			if x < gap[0] or x > gap[1]:
+				for r in rows: _place(node, item, x, float(item.y) - r * down, l)
 			n += 1
 			if not every: break
 
 
-func _place(parent: Node3D, item: Dictionary, x: float, l: Dictionary) -> void:
+func _place(parent: Node3D, item: Dictionary, x: float, y: float, l: Dictionary) -> void:
 	var made := _make(item, l)
 	if made == null: return
 	# z only sorts things inside a layer. Size and height are corrected for it, so they stay as in the original picture.
 	var deep := (CAMERA - float(item.get("z", 0))) / CAMERA
 	made.scale *= deep
-	made.position = Vector3(x + float(l.get("shift", 0)) - 128.0, (TOP_ROW + 96.0 - float(item.y)) * deep, float(item.get("z", 0)))
+	made.position = Vector3(x + float(l.get("shift", 0)) - 128.0, (TOP_ROW + 96.0 - y) * deep, float(item.get("z", 0)))
 	for c in [made] + made.get_children():
 		if c is GeometryInstance3D and far_shadows and item.shape != "cloud": continue
 		if c is GeometryInstance3D: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -150,6 +155,29 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 			b.add_round_box(Vector3(item.w, item.h, 4), 1, 1)
 			m.mesh = b.build()
 			m.material_override = look.material(item.look)
+		"wall":  # x, y = upper left corner
+			m.mesh = HdHalls.wall(item.w, item.h)
+			m.material_override = look.material(item.look)
+		"glow":  # flame, beam or ball: x, y = middle of the upper edge
+			m.mesh = HdHalls.pane(item.w, item.h, item.get("slant", 0.0), item.get("wider", 1.0))
+			m.material_override = look.material(item.look)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"light":
+			var o := OmniLight3D.new()
+			o.light_color = look.colour("colours." + item.colour)
+			o.light_energy = item.power
+			o.omni_range = float(item.range) / float(l.factor)
+			o.omni_attenuation = 0.9
+			return o
+		"rock_column":
+			var key := str("rock", item.r, item.h, item.get("seed", 1))
+			if not _kept.has(key): _kept[key] = shapes.halls.rock_column(item.r, item.h, int(item.get("seed", 1)), item.look)
+			m.mesh = _kept[key]
+		"spike", "coral":
+			var key := str(item.shape, item.get("r", 0), item.get("h", 0), item.get("seed", 1), item.look)
+			if not _kept.has(key):
+				_kept[key] = shapes.halls.spike(item.r, item.h, int(item.get("seed", 1)), item.look) if item.shape == "spike" else shapes.halls.coral(item.h, int(item.get("seed", 1)), item.look)
+			m.mesh = _kept[key]
 		"tree":  # x, y = foot
 			var key := "tree%s" % item.get("seed", 1)
 			if not _kept.has(key): _kept[key] = shapes.tree(int(item.get("seed", 1)), item.look)

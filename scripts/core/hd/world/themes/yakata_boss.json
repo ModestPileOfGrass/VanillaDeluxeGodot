@@ -1,0 +1,6 @@
+{
+	"title": "Castle, room of the boss",
+	"from": "yakata",
+	"after": { "colours": { "column": "#6f9488", "column_trim": "#c9a24a", "arch": "#3a5a62" },
+		"materials": { "earth": { "colour": "#7fae92", "colour_b": "#6f9d84", "joint_colour": "#26443a", "trim_colour": "#c8ccd0" }, "back_wall": { "colour": "#2c4650", "colour_b": "#263c48" } } }
+}

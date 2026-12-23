@@ -15,6 +15,7 @@ var tileset := ""        ## name of the ground tileset, "nohara" for grassland
 var views: Array[Rect2i] = []  ## camera areas in level pixels
 var back := -1           ## picture numbers of the two backgrounds
 var front := -1
+var pictures: HdPictures  ## for tiles without an own shape
 var _objects := []
 
 
@@ -28,7 +29,7 @@ static func open(area: String, files: Callable, tables: Callable) -> HdCourse:
 	var ground: PackedByteArray = block.call(3)
 	var number := ground.decode_u16(4)
 	var unit: String = tables.call("unt", number)
-	c.tileset = unit.get_file().get_basename().substr(4)
+	c.tileset = unit.get_file().get_basename().get_slice("_M_", 1)
 	var sets := [COMMON, [unit, tables.call("unt_hd", number), tables.call("chk", number)], EXTRA]
 	for i in 3:
 		c._objects.append(_read_objects(NdsRom.lz77(files.call(sets[i][0])), NdsRom.lz77(files.call(sets[i][1]))))
@@ -37,6 +38,7 @@ static func open(area: String, files: Callable, tables: Callable) -> HdCourse:
 		for k in values.size() / 4:
 			var x := values.decode_u32(k * 4)
 			if x: c.behaviour[FIRST_ID[i] + k] = x
+	c.pictures = HdPictures.new(files, HdPictures.SETS.map(func(k): return tables.call(k, number)))
 	c.back = (block.call(2) as PackedByteArray).decode_u16(2)
 	c.front = (block.call(4) as PackedByteArray).decode_u16(2)
 	var view: PackedByteArray = block.call(7)

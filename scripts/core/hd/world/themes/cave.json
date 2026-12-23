@@ -1,0 +1,33 @@
+{
+	"title": "Underground: cool blue rock, warm lamps",
+	"ground_first": 256, "ground_last": 1023,
+	"grass": { "cover": 0 },
+	"after": {
+		"ground": { "round": 5 },
+		"rim": { "every": 5.0, "size": [2.2, 4.6], "colours": ["#c9bda8", "#a89e94", "#8f8a92", "#d9ceb4", "#7f7c8c"] },
+		"lamps": { "every": 13, "colour": "#ffa552", "power": 5.0, "range": 150 },
+		"colours": { "brick": "#4f86c6", "mortar": "#1d3356", "gold": "#58a6ee", "gold_dark": "#2c62ae", "mark_side": "#1d3c78" },
+		"haze": "#1c2138", "haze_of": 0,
+		"light": { "sun": "#c9b8d8", "sun_power": 0.75, "sky": "#7f8cc8", "sky_power": 0.55, "height": -50, "side": -30, "far_shadows": 0, "blur": 0.05, "glow": 0.6, "shadow_opacity": 0.7 },
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -500, "w": 3200, "h": 1200, "z": -30 },
+				{ "shape": "glow", "look": "halo", "x": 60, "y": 330, "w": 150, "h": 130, "every": 256, "every_y": 170, "z": -14 },
+				{ "shape": "light", "colour": "warm", "x": 60, "y": 395, "power": 5.0, "range": 95, "every": 256, "every_y": 170, "z": 14 },
+				{ "shape": "lamp", "x": 60, "y": 395, "every": 256, "every_y": 170, "z": -6 },
+				{ "shape": "glow", "look": "halo", "x": 190, "y": 260, "w": 120, "h": 110, "every": 256, "every_y": 170, "z": -14 },
+				{ "shape": "light", "colour": "warm", "x": 190, "y": 315, "power": 4.0, "range": 80, "every": 256, "every_y": 170, "z": 14 },
+				{ "shape": "lamp", "x": 190, "y": 315, "every": 256, "every_y": 170, "z": -6 } ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{ "shape": "rock_column", "look": "cave_rock", "x": 30, "y": 270, "r": 52, "h": 240, "seed": 1, "every": 340, "every_y": 240, "z": -20 },
+				{ "shape": "rock_column", "look": "cave_rock", "x": 214, "y": 390, "r": 34, "h": 240, "seed": 4, "every": 340, "every_y": 240, "z": -30 } ] }
+		],
+		"materials": {
+			"brick": { "s_rim": 0.15, "fill": 0.08 }, "gold": { "s_rim": 0.3 },
+			"earth": { "shader": "wall", "kind": 0, "inside": 0.45, "colour": "#5d638c", "colour_b": "#484e74", "joint_colour": "#171a2c", "facet": 26.0, "relief": 1.0, "grain": 0.35, "vary": 0.25, "blotch": 0.3, "rough": 0.8, "gloss": 0.35 },
+			"back_wall": { "colour": "#2a2d4a", "colour_b": "#1f223c", "joint_colour": "#0a0b16", "facet": 40.0, "relief": 0.7, "haze": 0.35 },
+			"cave_rock": { "colour": "#23263f", "colour_b": "#1a1d33", "joint_colour": "#0c0e1a", "facet": 20.0, "haze": 0.12 },
+			"finish": { "shafts": 0.0, "contrast": 1.12, "vignette": 0.30 }
+		}
+	}
+}

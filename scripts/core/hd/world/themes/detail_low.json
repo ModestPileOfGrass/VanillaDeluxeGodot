@@ -1,0 +1,9 @@
+{
+	"title": "Lighter setting for weak graphics cards, on top of any style",
+	"grass": { "rows": 4, "top_rows": 3 },
+	"leaf": { "density": 0.12, "size": 5.0 },
+	"scatter": 0,
+	"mist": 0,
+	"light": { "far_shadows": 0, "blur": 0, "ao": 0 },
+	"materials": { "finish": { "shafts": 0.0, "tilt": 0.0 }, "cloud": { "balls": 8 } }
+}

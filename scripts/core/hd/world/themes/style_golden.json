@@ -22,10 +22,10 @@
 		}
 	},
 	"hills": {
-		"colours": { "far_leaf_core": "#3f6a50" },
+		"colours": { "far_leaf_core": "#2c6a48" },
 		"materials": {
 			"hill": { "light": "#86b454", "dark": "#47884c", "haze": 0.24, "s_shade_min": 0.6, "s_rim": 0.1 },
-			"far_leaf": { "light": "#8cb45c", "mid": "#3f7a50", "dark": "#2f5a58", "haze": 0.30, "s_shade_min": 0.6, "s_rim": 0.1 },
+			"far_leaf": { "light": "#66b656", "mid": "#2c8248", "dark": "#1d5a50", "haze": 0.24, "s_shade_min": 0.6, "s_rim": 0.1 },
 			"castle": { "s_shade_min": 0.5, "haze": 0.26, "s_rim": 0.2 },
 			"dome_gold": { "s_shade_min": 0.75, "colour": "#f3cf8c", "colour_low": "#e8b87c", "band": "#cf8f74", "haze": 0.46, "shade": 0.35, "s_rim": 0.1, "fill": 0.18 },
 			"dome_sand": { "s_shade_min": 0.75, "colour": "#f0d0ac", "colour_low": "#e6b99c", "band": "#cc9690", "haze": 0.54, "shade": 0.35, "s_rim": 0.1, "fill": 0.18 },
@@ -34,7 +34,7 @@
 		}
 	},
 	"sky": {
-		"haze": "#dfa196", "haze_of": 0,
+		"haze": "#dfa196", "haze_of": { "far_leaf": "#a8a890", "far_leaf_core": "#a8a890", "hill": "#a8a890" },
 		"surface": { "wrap": 0.45, "shine": 1.2, "shadow": "#1a0f2c", "rim": 0.45, "rim_colour": "#ffb060" },
 		"light": { "sun": "#ffb878", "sun_power": 2.35, "sky": "#a898d4", "sky_power": 0.52, "height": -26, "side": -58, "blur": 0.05, "far_shadows": 1, "shadow_opacity": 0.55, "softness": 3.0, "shadow_blur": 3.0, "glow": 0.5, "bloom": 0.03 },
 		"materials": {

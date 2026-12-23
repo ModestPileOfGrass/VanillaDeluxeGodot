@@ -11,6 +11,7 @@ const SHADERS := "res://scripts/core/hd/world/shaders/"
 
 var data := {}
 var _materials := {}
+static var low_detail := false  ## themes/detail_low.json on top of everything. Set it before a level is opened
 static var _shared := {}
 
 
@@ -22,7 +23,13 @@ const DEFAULT := "golden"  # owner, 2026-12-22. First alternative: "natural"
 ## A style may start from another one: "from" in its file.
 static func open(names: Array, style := DEFAULT) -> HdTheme:
 	var t := HdTheme.new()
-	for n in names: _mix(t.data, _read(n))
+	for n in names:
+		var chain := []
+		while n != "":  # a tileset may start from another one
+			var d := _read(n)
+			chain.push_front(d)
+			n = d.get("from", "")
+		for d in chain: _mix(t.data, d)
 	var chosen := {}
 	for word in style.split(",", false):
 		var w := word.strip_edges().split("=")
@@ -35,6 +42,13 @@ static func open(names: Array, style := DEFAULT) -> HdTheme:
 			chain.push_front(d.get(p, {}))
 			n = d.get("from", "")
 		for d in chain: _mix(t.data, d)
+	# places under a roof or under water have their own light and air: "after", and "after_<sky style>" on top
+	for k in ["after", "after_" + chosen.get("sky", DEFAULT)]:
+		if t.data.get(k) is Dictionary: _mix(t.data, t.data[k])
+	if low_detail:
+		var had_finish: bool = t.get_at("materials.finish") != null
+		_mix(t.data, _read("detail_low"))
+		if not had_finish: t.data.materials.erase("finish")
 	return t
 
 
@@ -65,6 +79,12 @@ func get_at(path: String, otherwise = null) -> Variant:
 		if not d is Dictionary or not d.has(k): return otherwise
 		d = d[k]
 	return d
+
+
+## A list, empty when there is none or a style switched it off with 0.
+func list(path: String) -> Array:
+	var x = get_at(path)
+	return x if x is Array else []
 
 
 func num(path: String, otherwise := 0.0) -> float:

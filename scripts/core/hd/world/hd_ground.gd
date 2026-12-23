@@ -15,11 +15,15 @@ const FRONT_HEIGHT := 1.7  # pixels
 const PIECE := 256  # grass is built in pieces of this length
 
 var solid := {}   # Vector2i -> [left, right] surface height inside the cell
+var under := {}   # Vector2i -> the same for the lower side, only for slanted ceilings
 var top_at := {}  # Vector2i -> pixels of earth above the top of this cell
 var look: HdTheme
 var shapes: HdShapes
 
 
+var _job := -1     # task that builds changed pieces
+var _waiting := {}
+var _helper := false
 var _chunks := {}  # number -> node with the earth of 24 columns
 var _lines := {}   # a stretch of grass (its points) -> its nodes
 
@@ -31,6 +35,7 @@ func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme:
 	_chunks.clear()
 	_lines.clear()
 	solid.clear()
+	under.clear()
 	for c: Vector2i in cells:
 		if is_ground.call(cells[c]): _set_solid(c, behaviour.get(cells[c], 0))
 	_measure_depth(solid.keys())
@@ -39,10 +44,15 @@ func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme:
 	_earth_chunks(numbers)
 	_grass()
 	_scatter()
+	_hang_lamps()
 
 
 func _set_solid(c: Vector2i, value: int) -> void:
-	if value & 0x200000: solid[c] = SLOPES.get(value & 0xff, FULL)
+	under.erase(c)
+	if value & 0x400000 and SLOPES.has(value & 0xff):  # ceiling: the same slope, upside down
+		solid[c] = FULL
+		under[c] = [CELL - SLOPES[value & 0xff][0], CELL - SLOPES[value & 0xff][1]]
+	elif value & 0x200000: solid[c] = SLOPES.get(value & 0xff, FULL)
 	elif value: solid[c] = FULL
 	else: solid.erase(c)
 
@@ -65,20 +75,62 @@ func _earth_chunks(numbers: Dictionary) -> void:
 	for k in numbers:
 		if _chunks.has(k): _chunks[k].queue_free()
 		_chunks.erase(k)
-		if parts.has(k): _chunks[k] = _show(parts[k].build(), look.material("earth"))
+		if parts.has(k):
+			_chunks[k] = _show(parts[k].build(), look.material("earth"))
+			_rim(k)
 
 
-## The game changed some ground: cells -> tile value (0 = nothing there any more).
+## The game changed some ground: cells -> tile value (0 = nothing there any more). The new pieces are built on a worker
+## thread, the old ones stay until then.
 func change(values: Dictionary) -> void:
+	_waiting.merge(values, true)
+	if _job < 0: _begin()
+
+
+func _begin() -> void:
 	var numbers := {}
 	var columns := {}
-	for c: Vector2i in values:
-		_set_solid(c, values[c])
+	for c: Vector2i in _waiting:
+		_set_solid(c, _waiting[c])
 		for x in [c.x - 1, c.x, c.x + 1]: numbers[floori(float(x) / CHUNK)] = true
 		columns[c.x] = true
-	_measure_depth(solid.keys().filter(func(q): return columns.has(q.x)))
-	_earth_chunks(numbers)
-	_grass()
+	_waiting = {}
+	var w := HdGround.new()  # does the work outside the scene
+	w.look = look
+	w.shapes = shapes
+	w.solid = solid.duplicate()
+	w.top_at = top_at.duplicate()
+	w.under = under.duplicate()
+	w._lines = _lines.duplicate()
+	w._helper = true
+	_job = WorkerThreadPool.add_task(func() -> void:
+		w._measure_depth(w.solid.keys().filter(func(q): return columns.has(q.x)))
+		w._earth_chunks(numbers)
+		w._grass()
+		_take.call_deferred(w, numbers))
+
+
+func _take(w: HdGround, numbers: Dictionary) -> void:
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+	for k in numbers:
+		if _chunks.has(k): _chunks[k].queue_free()
+		_chunks.erase(k)
+	_chunks.merge(w._chunks)
+	for t in _lines:
+		if not w._lines.has(t):
+			for n in _lines[t]: n.queue_free()
+	_lines = w._lines
+	top_at = w.top_at
+	for n in w.get_children():
+		w.remove_child(n)
+		add_child(n)
+	w.free()
+	if not _waiting.is_empty(): _begin()
+
+
+func _exit_tree() -> void:
+	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)
 
 
 func _show(mesh: Mesh, material: Material) -> MeshInstance3D:
@@ -104,23 +156,32 @@ func _borders(c: Vector2i) -> Array:
 	return out
 
 
+func _side(q: Vector2i, right: int) -> Array:  # from where to where the cell is solid at its left or right border
+	return [solid[q][right], under[q][right] if under.has(q) else CELL]
+
+
 func _own_borders(q: Vector2i) -> Array:
 	var out := []
 	var o := Vector2(q) * CELL
 	var s: Array = solid[q]
-	if not solid.has(q + Vector2i.UP) or s != FULL:
+	if not solid.has(q + Vector2i.UP) or s != FULL or under.has(q + Vector2i.UP):
 		var a := o + Vector2(0, s[0])
 		var b := o + Vector2(CELL, s[1])
 		var d := (b - a).normalized()
 		out.append([a, b, Vector2(d.y, -d.x)])
-	if not solid.has(q + Vector2i.DOWN):
-		out.append([o + Vector2(0, CELL), o + Vector2(CELL, CELL), Vector2.DOWN])
+	if not solid.has(q + Vector2i.DOWN) or under.has(q) or solid[q + Vector2i.DOWN] != FULL:
+		var a := o + Vector2(0, _side(q, 0)[1])
+		var b := o + Vector2(CELL, _side(q, 1)[1])
+		var d := (b - a).normalized()
+		out.append([a, b, Vector2(-d.y, d.x)])
 	for side in 2:
 		var x := CELL * side
 		var next := q + Vector2i(1 if side else -1, 0)
-		var from: float = s[side]
-		var to: float = solid[next][1 - side] if solid.has(next) else CELL
-		if to > from: out.append([o + Vector2(x, from), o + Vector2(x, to), Vector2(1 if side else -1, 0)])
+		var own := _side(q, side)
+		var other := _side(next, 1 - side) if solid.has(next) else [CELL, CELL]
+		var n := Vector2(1 if side else -1, 0)
+		if own[0] < other[0]: out.append([o + Vector2(x, own[0]), o + Vector2(x, minf(own[1], other[0])), n])
+		if own[1] > other[1] and other[1] > other[0]: out.append([o + Vector2(x, maxf(own[0], other[1])), o + Vector2(x, own[1]), n])
 	return out
 
 
@@ -131,6 +192,7 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 	var r: float = look.num("ground.round")
 	var o := Vector2(c) * CELL
 	var near := _borders(c)
+	var covered := look.num("grass.cover", 1.0) > 0.0
 	var steps := 1 if near.is_empty() else 8
 	var first := m.v.size()
 	var above: float = top_at[c]
@@ -138,7 +200,7 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 		for i in steps + 1:
 			var x := CELL * i / steps
 			var top := _surface(c, x)
-			var p := o + Vector2(x, lerpf(top, CELL, float(j) / steps))
+			var p := o + Vector2(x, lerpf(top, lerpf(_side(c, 0)[1], _side(c, 1)[1], x / CELL), float(j) / steps))
 			var d := 99.0
 			var side := Vector2.ZERO
 			for b in near:
@@ -155,7 +217,7 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 				Color(minf(under / 128.0, 1.0), minf(d / 16.0, 1.0), 0))
 	m.grid(first, steps + 1, steps + 1)
 	for b in _own_borders(c):
-		if b[2].y < -0.5: continue  # under the grass
+		if b[2].y < -0.5 and covered: continue  # under the grass
 		var nor := Vector3(b[2].x, -b[2].y, 0)
 		var a: Vector2 = b[0]
 		var e: Vector2 = b[1]
@@ -165,7 +227,7 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 		m.vert(Vector3(e.x, -e.y, front - r), nor, Vector2(e.x + front, e.y), Color(u1, 0, 0))
 		m.vert(Vector3(e.x, -e.y, back), nor, Vector2(e.x + back, e.y), Color(u1, 0, 1))
 		m.vert(Vector3(a.x, -a.y, back), nor, Vector2(a.x + back, a.y), Color(u0, 0, 1))
-		if (b[2].y < 0) or b[2].x < 0: m.quad(i0 + 3, i0 + 2, i0 + 1, i0)
+		if b[2].y < -0.3 or (b[2].y < 0.3 and b[2].x < 0): m.quad(i0 + 3, i0 + 2, i0 + 1, i0)
 		else: m.quad(i0, i0 + 1, i0 + 2, i0 + 3)
 
 
@@ -226,6 +288,7 @@ static func _rnd(a: float, b: float) -> float:
 
 
 func _grass() -> void:
+	if look.num("grass.cover", 1.0) <= 0.0: return
 	var front: float = look.num("ground.front")
 	var back: float = look.num("ground.back")
 	var drop: float = look.num("grass.drop")
@@ -286,7 +349,7 @@ func _grass() -> void:
 		_plant(blades, cell_rows, rows, roundf(line[0].x + from))
 		kept[t] = [_show(mesh.build(), look.material("grass"))] + _show_blades(blades)
 	for t in _lines:
-		if not kept.has(t):
+		if not kept.has(t) and not _helper:
 			for n in _lines[t]: n.queue_free()
 	_lines = kept
 
@@ -411,7 +474,7 @@ func _plant(blades: Dictionary, cols: Array, rows: int, y0: float) -> void:  # y
 
 ## Small plants and stones that an art direction puts on the ground: behind the play plane, low, never in the way.
 func _scatter() -> void:
-	for kind in look.get_at("scatter", []):
+	for kind in look.list("scatter"):
 		var places := []
 		var salt := float(hash(kind.shape) % 1000)
 		for t in _tops():
@@ -432,4 +495,71 @@ func _scatter() -> void:
 		for i in places.size(): mm.set_instance_transform(i, places[i])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
+		add_child(node)
+
+
+## Stones along all borders of rock ground. They stick out less than one pixel, so the outline stays true.
+func _rim(k: int) -> void:
+	var rim = look.get_at("rim")
+	if not rim is Dictionary: return
+	var places := []
+	var colours := []
+	for c: Vector2i in solid:
+		if floori(float(c.x) / CHUNK) != k: continue
+		for b in _own_borders(c):
+			var a: Vector2 = b[0]
+			var e: Vector2 = b[1]
+			var count := maxi(1, roundi(a.distance_to(e) / float(rim.every)))
+			for i in count:
+				var salt := a.x * 3.1 + a.y * 7.7 + i * 13.3
+				var r := lerpf(rim.size[0], rim.size[1], pow(_rnd(salt, 1.0), 1.5))
+				var at: Vector2 = a.lerp(e, (i + 0.2 + 0.6 * _rnd(salt, 2.0)) / count) - b[2] * (r - 0.7)
+				var turn := Basis(Vector3(_rnd(salt, 3.0) - 0.5, _rnd(salt, 4.0) - 0.5, _rnd(salt, 5.0)).normalized(), TAU * _rnd(salt, 6.0))
+				var size := Vector3(r * lerpf(1.0, 1.35, _rnd(salt, 7.0)), r, r)
+				if absf(b[2].x) > 0.5: size = Vector3(r, size.x, r)
+				places.append(Transform3D(Basis.from_scale(size) * turn, Vector3(at.x, -at.y, look.num("ground.front") - r * 0.25 - 1.5 * _rnd(salt, 8.0))))
+				colours.append(Color.html(rim.colours[int(_rnd(salt, 9.0) * 0.999 * rim.colours.size())]))
+	if places.is_empty(): return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = shapes.mesh("lump")
+	mm.instance_count = places.size()
+	mm.buffer = pack(places, colours)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	_chunks[k].add_child(node)
+
+
+## Lamps under ceilings with enough room below, behind the play plane. Real light, with a glow.
+func _hang_lamps() -> void:
+	var lamp = look.get_at("lamps")
+	if not lamp is Dictionary: return
+	var every := int(lamp.every)
+	var last := {}  # one lamp per stretch and height
+	for c: Vector2i in solid:
+		if solid.has(c + Vector2i.DOWN) or posmod(c.x * 7 + c.y * 3, 5) != 0: continue
+		var free := 1
+		while free < 8 and not solid.has(c + Vector2i(0, free)): free += 1
+		var key := Vector2i(floori(float(c.x) / every), floori(c.y / 9.0))
+		if free < 5 or last.has(key): continue
+		last[key] = true
+		var node := Node3D.new()
+		node.position = Vector3(c.x * CELL + 8, -(c.y + 1) * CELL - 22, -12)
+		var body := MeshInstance3D.new()
+		body.mesh = shapes.mesh("lamp")
+		body.scale = Vector3.ONE * 0.9
+		node.add_child(body)
+		var glow := MeshInstance3D.new()
+		glow.mesh = HdHalls.pane(120, 120)
+		glow.position = Vector3(0, 60, 2)
+		glow.material_override = look.material("lamp_glow")
+		node.add_child(glow)
+		var light := OmniLight3D.new()
+		light.light_color = Color.html(lamp.colour)
+		light.light_energy = lamp.power
+		light.omni_range = lamp.range
+		light.omni_attenuation = 0.9
+		light.position = Vector3(0, 0, 26)
+		node.add_child(light)
 		add_child(node)

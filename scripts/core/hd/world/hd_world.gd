@@ -26,7 +26,8 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	for c in get_children(): c.queue_free()
 	course = from
 	var names := ["base"]
-	if FileAccess.file_exists(HdTheme.DIR + course.tileset.trim_prefix("I_M_") + ".json"): names.append(course.tileset.trim_prefix("I_M_"))
+	var place := course.tileset.get_slice("_M_", 1) if "_M_" in course.tileset else course.tileset
+	names.append(place if FileAccess.file_exists(HdTheme.DIR + place + ".json") else "unknown")
 	look = HdTheme.open(names, style)
 	var shapes := HdShapes.new(look)
 	ground = HdGround.new()
@@ -36,10 +37,16 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	things = HdThings.new()
 	add_child(things)
 	things.build(course.cells, look, shapes)
+	if course.pictures:  # what nobody has built yet
+		var rest := {}
+		for c: Vector2i in course.cells:
+			var id: int = course.cells[c]
+			if not things.knows(id) and not ground.solid.has(c): rest[c] = id
+		for card in course.pictures.cards(rest, look, course.tileset): add_child(card)
 	background = HdBackground.new()
 	add_child(background)
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
-	background.build(look, shapes, view.end.x, -view.end.y + 96.0)
+	background.build(look, shapes, view.end.x, -view.end.y + 96.0, view.size.y)
 
 
 func is_ground(id: int) -> bool:

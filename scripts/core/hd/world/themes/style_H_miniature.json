@@ -1,0 +1,79 @@
+{
+	"title": "Miniature: a model railway layout with painted parts, static grass, a warm lamp and a macro lens",
+	"world": "style_H_miniature",
+	"ground": {
+		"fibres": {"per_pixel": 34, "length": 3.6,
+			"tones": ["#46662a", "#5d7f30", "#749a38", "#8fb044", "#a9b957", "#c4bd6c"],
+			"blossoms": ["#f4efe2", "#f2cf3a", "#d9482f", "#c879c0"]},
+		"materials": {
+			"rock": {"shader": "style_H_rock", "light": "#dcaf6c", "band": "#c0683a", "wash": "#3a1d0f", "dry": "#fff0cc"},
+			"mat": {"shader": "style_H_turf", "kind": 2, "colour": "#5d6f2c", "crumbs": 1.4},
+			"fibre": {"shader": "style_H_flock"}
+		}
+	},
+	"plants": {
+		"foam": {"core": "#1f3a16", "crumbs": 0.9, "size": 1.05,
+			"near": ["#274d1c", "#35682a", "#478236", "#62994a", "#86b45c"],
+			"far": ["#2f5a34", "#3f7343", "#568c52", "#74a566", "#97bb7d"]},
+		"colours": {"wood": "#a8764a", "wood_light": "#c39363", "wood_dark": "#77502f", "nail": "#4c4a48"},
+		"materials": {
+			"crumb": {"shader": "style_H_flock", "root": 0.9, "up_light": 0.25},
+			"foam_core": {"shader": "style_H_paint", "rough": 1.0, "gloss": 0.0, "dust": 0.0},
+			"petal": {"shader": "style_H_paint", "rough": 0.6, "brush": 0.6, "dust": 0.0, "wash": 0.15},
+			"matte": {"shader": "style_H_paint", "rough": 0.6, "dust": 0.1},
+			"wood": {"shader": "style_H_paint", "rough": 0.85, "gloss": 0.2, "grain_along": 1.0, "wash": 0.5, "edges": 0.5, "dust": 0.15}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 1.1, "frame": 1.5, "brick_gap": 0.7, "brick_round": 0.45},
+		"colours": {
+			"gold": "#eeb02a", "gold_dark": "#b5730f", "mark": "#fffaf0", "mark_side": "#8a4a0c",
+			"used": "#8f5836", "used_dark": "#5e3720", "brick": "#b4552f", "mortar": "#a08a6c",
+			"block": "#c9ab74", "block_dark": "#8d7044", "coin": "#ffc93a", "coin_mark": "#ffe9a0",
+			"pipe": "#2c8f3c", "pipe_dark": "#123f1c",
+			"fort": "#a8603a", "fort_light": "#c48250", "fort_dark": "#5e3020"
+		},
+		"materials": {
+			"gold": {"shader": "style_H_paint", "rough": 0.38, "varnish": 0.35, "edges": 0.7, "chips": 0.9, "primer": "#7b5a3a", "dust": 0.15, "wash": 0.3},
+			"mark": {"shader": "style_H_paint", "spin": 2.0, "rough": 0.45, "dust": 0.0, "wash": 0.1, "brush": 0.6},
+			"used": {"shader": "style_H_paint", "rough": 0.6, "edges": 0.8, "chips": 1.0},
+			"brick": {"shader": "style_H_paint", "rough": 0.9, "gloss": 0.2, "edges": 0.6, "wash": 0.55, "dust": 0.35},
+			"block": {"shader": "style_H_paint", "rough": 0.85, "gloss": 0.2, "edges": 0.8, "wash": 0.5},
+			"coin": {"shader": "style_H_paint", "spin": 1.0, "rough": 0.3, "metal": 0.35, "brush": 0.15, "dust": 0.0, "wash": 0.12, "varnish": 0.6},
+			"pipe": {"shader": "style_H_paint", "rough": 0.32, "varnish": 0.55, "streaks": 0.35, "wash": 0.25, "dust": 0.3, "turn_dark": 0.4},
+			"fort": {"shader": "style_H_paint", "rough": 0.9, "gloss": 0.2, "joints": [12, 8], "wash": 0.5},
+			"pole": {"shader": "style_H_paint", "rough": 0.35, "varnish": 0.4, "dust": 0.1}
+		}
+	},
+	"hills": {
+		"stage": {"far": -330, "near": -190, "sky": -520, "track": -125, "depth": 0.7},
+		"track": {"y": -83, "train_x": 40, "speed": -9, "bed": "#8f877c", "wood": "#5b4331", "rail": "#b9a892", "wheel": "#2b2a2c",
+			"engine": "#1f5b46", "brass": "#e0ae45", "glass": "#ffdf9a", "car_a": "#9c2f2b", "car_b": "#2d5689", "cream": "#ecdcb6", "roof": "#57524e"},
+		"colours": {"far_ground": "#5d7d3c", "wall": "#efe6d4", "wall_trim": "#c3bcae", "roof": "#c2442f", "roof_trim": "#d9a63f", "window": "#3c5fa8"},
+		"materials": {
+			"far_ground": {"shader": "style_H_turf", "kind": 1, "colour": "#66873f", "second": "#66873f"},
+			"hill": {"shader": "style_H_turf", "kind": 1, "colour": "#7fa04a", "second": "#d9c08d"},
+			"castle": {"shader": "style_H_paint", "rough": 0.7, "wash": 0.35, "dust": 0.1, "brush": 0.6, "lit_from": "#3c5fa8", "lit": "#ffb04a", "lit_power": 1.6},
+			"track": {"shader": "style_H_paint", "rough": 0.8, "wash": 0.5},
+			"train": {"shader": "style_H_paint", "rough": 0.35, "varnish": 0.4, "edges": 0.5, "dust": 0.1, "lit_from": "#ffdf9a", "lit": "#ffc061", "lit_power": 1.3},
+			"dome_gold": {"shader": "style_H_turf", "colour": "#e0b13c", "colour_low": "#e0b13c", "second": "#c2622a"},
+			"dome_sand": {"shader": "style_H_turf", "colour": "#dcc27c", "second": "#bf7f55"},
+			"dome_peach": {"shader": "style_H_turf", "colour": "#d8b98c", "second": "#b87463"},
+			"dome_teal": {"shader": "style_H_turf", "colour": "#93bfa8", "second": "#5f94a0", "haze": 0.28},
+			"dome_cream": {"shader": "style_H_turf", "colour": "#c5cfa0", "second": "#a98aa6", "haze": 0.28},
+			"dome_pink": {"shader": "style_H_turf", "colour": "#cfa9bb", "second": "#a56f97", "haze": 0.28},
+			"dome_blue": {"shader": "style_H_turf", "colour": "#9db3cd", "second": "#7485b5", "haze": 0.28}
+		}
+	},
+	"sky": {
+		"light": {"sun": "#ffe3bd", "sun_power": 3.0, "sky": "#a9bfdc", "sky_power": 0.5, "height": -46, "side": -34, "softness": 3.0, "shadow_depth": 600, "shadow_blur": 2.0,
+			"tonemap": 1, "exposure": 1.28, "white": 3.0, "ao": 3.0, "ao_radius": 9.0, "ao_direct": 0.25, "glow": 0.5, "bloom": 0.04,
+			"blur": 0.10, "blur_from": 745, "blur_over": 260, "blur_near": 0},
+		"materials": {
+			"board": {"shader": "style_H_sky"},
+			"cloud": {"shader": "style_H_cotton", "light": "#fffdf4", "shade": "#a9b2c4"},
+			"thread": {"shader": "style_H_paint", "brush": 0.0, "dust": 0.0},
+			"finish": {"shader": "style_H_finish"}
+		}
+	}
+}

@@ -1,0 +1,69 @@
+{
+	"title": "Handmade clay: rolled, pressed and pinched modelling clay with finger prints, filmed like stop motion",
+	"world": "style_I_clay",
+	"ground": {
+		"grass": {"top": "#7fcc33", "tones": ["#349a2e", "#43a92f", "#57b92f", "#74cb35", "#8fd640", "#a6df50"]},
+		"materials": {
+			"earth": {"shader": "style_I_earth", "tone_a": "#f3b04a", "tone_b": "#e5803a", "tone_c": "#c25a30", "pebble": "#f7dfae"},
+			"clay": {"shader": "style_I_mass", "lumps": 0.0, "dents": 1.6},
+			"clay_leaf": {"shader": "style_I_mass", "lumps": 0.0, "prints": 0.6, "dents": 0.5, "rough": 0.5}
+		}
+	},
+	"plants": {
+		"bush": {"leaf": 6.2, "near": ["#1f6b2c", "#2c8a34", "#3da23a", "#57b944", "#7bcb55"], "far": ["#2f8a5c", "#3b9a66", "#4fad74", "#66bd82", "#84cd95"]},
+		"colours": {"wood": "#c98a50", "wood_light": "#dba066", "wood_dark": "#9a6034", "nail": "#7a5238", "stem": "#6ccf3c", "stem_dark": "#2f8d2f",
+			"blue": "#4fbcf5", "blue_dark": "#1d66d6", "pink": "#ff9fcb", "pink_dark": "#e8569a", "toadstool": "#c4662c"},
+		"materials": {
+			"petal": {"shader": "style_I_mass", "lumps": 0.15, "dents": 0.6},
+			"matte": {"shader": "style_I_mass", "lumps": 0.2},
+			"wood": {"shader": "style_I_mass", "lumps": 0.45, "marble": 1.2}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 3.6, "frame": 2.0, "brick_gap": 0.35, "brick_round": 1.8},
+		"colours": {
+			"gold": "#ffc52e", "gold_dark": "#e0901c", "mark": "#fffaf0", "mark_side": "#c0751a",
+			"used": "#b06a42", "used_dark": "#824526", "brick": "#d9683a", "mortar": "#9c4f30",
+			"block": "#e2b774", "block_dark": "#b88548", "coin": "#ffc928", "coin_mark": "#fff0a6",
+			"pipe": "#3fb83a", "pipe_dark": "#1d6a22", "fort": "#cc7444", "fort_light": "#e29455", "fort_dark": "#8d4528",
+			"wall": "#fbf3e6", "wall_trim": "#cfd8e8", "roof": "#e8503f", "roof_trim": "#f7c04a", "window": "#4a78c8", "door": "#b06a3a", "flag": "#f2606e"
+		},
+		"materials": {
+			"gold": {"shader": "style_I_mass", "lumps": 0.22, "rough": 0.45},
+			"mark": {"shader": "style_I_mass", "spin": 2.0, "lumps": 0.12, "dents": 0.6, "prints": 0.4},
+			"used": {"shader": "style_I_mass", "lumps": 0.3},
+			"brick": {"shader": "style_I_mass", "lumps": 0.25},
+			"block": {"shader": "style_I_mass", "lumps": 0.25},
+			"coin": {"shader": "style_I_mass", "spin": 1.0, "lumps": 0.12, "rough": 0.4, "shine": 0.8, "dents": 0.6},
+			"pipe": {"shader": "style_I_mass", "lumps": 0.18, "coils": 4.0, "rough": 0.45},
+			"fort": {"shader": "style_I_mass", "lumps": 0.4},
+			"pole": {"shader": "style_I_mass", "lumps": 0.15}
+		}
+	},
+	"hills": {
+		"stage": {"far": -300, "near": -170, "sky": -420, "depth": 0.8},
+		"colours": {"far_ground": "#3f9d5c"},
+		"materials": {
+			"far_clay": {"shader": "style_I_mass", "lumps": 0.4, "haze": 0.08},
+			"far_leaf_clay": {"shader": "style_I_mass", "lumps": 0.0, "dents": 0.6, "haze": 0.08},
+			"far_ground": {"shader": "style_I_mass", "lumps": 0.0},
+			"hill": {"shader": "style_I_mass", "kind": 2, "lumps": 1.0, "colour": "#62bf50", "second": "#f6d692", "haze": 0.05},
+			"castle": {"shader": "style_I_mass", "lumps": 0.22, "prints": 0.6},
+			"dome_gold": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#ffd23c", "second": "#ef7a34"},
+			"dome_sand": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#fbdc90", "second": "#ef9468", "haze": 0.06},
+			"dome_peach": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#fbd3a4", "second": "#e98474", "haze": 0.1},
+			"dome_teal": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#a4e3d2", "second": "#62b4c8", "haze": 0.22},
+			"dome_cream": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#e2f0c4", "second": "#c795c4", "haze": 0.22},
+			"dome_pink": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#f6c8e2", "second": "#d486cc", "haze": 0.22},
+			"dome_blue": {"shader": "style_I_mass", "kind": 1, "lumps": 0.7, "colour": "#b4ccf6", "second": "#8a9ae0", "haze": 0.22}
+		}
+	},
+	"sky": {
+		"light": {"sun": "#fff0dc", "sun_power": 1.12, "sky": "#b4c8f0", "sky_power": 0.36, "height": -44, "side": -36, "softness": 3.0, "shadow_depth": 500, "shadow_offset": 4.0, "shadow_blur": 2.5,
+			"ao": 2.6, "ao_radius": 9.0, "ao_direct": 0.2, "glow": 0.25, "bloom": 0.02, "blur": 0.045, "blur_from": 780, "blur_over": 500, "blur_near": 0},
+		"materials": {
+			"sky": {"shader": "style_I_sky"},
+			"cloud": {"shader": "style_I_cloud"}
+		}
+	}
+}

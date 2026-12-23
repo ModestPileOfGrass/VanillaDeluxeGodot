@@ -88,7 +88,7 @@ void light() {
 	float lit = clamp((n + s_wrap) / (1.0 + s_wrap), 0.0, 1.0);
 	float cut = smoothstep(0.42 - s_edge, 0.42 + s_edge, lit * shade) * 0.78 + smoothstep(0.80 - s_edge, 0.80 + s_edge, lit * shade) * 0.22;
 	lit = mix(lit * shade, cut, s_cel);
-	DIFFUSE_LIGHT += mix(s_shadow.rgb, vec3(1.0), lit) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (LIGHT_IS_DIRECTIONAL ? mix(s_shadow.rgb, vec3(1.0), lit) : vec3(clamp((n + s_wrap) / (1.0 + s_wrap), 0.0, 1.0) * ATTENUATION)) * LIGHT_COLOR / PI;
 	DIFFUSE_LIGHT += BACKLIGHT * clamp(-n * 0.6 + 0.4, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
 	float a = max(ROUGHNESS * ROUGHNESS, 0.004);

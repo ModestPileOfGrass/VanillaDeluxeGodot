@@ -5,16 +5,23 @@ extends RefCounted
 ##   mesh(name) gives an ArrayMesh with its materials. It is built once.
 
 var look: HdTheme
+var halls: HdHalls  ## shapes for places under a roof and under water
 var _made := {}
 
 
 func _init(theme: HdTheme) -> void:
 	look = theme
+	halls = HdHalls.new(self)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and halls: halls.s = null
 
 
 func mesh(name: String) -> ArrayMesh:
 	if not _made.has(name):
-		_made[name] = call("_" + name) if has_method("_" + name) else null
+		var from: Object = self if has_method("_" + name) else halls
+		_made[name] = from.call("_" + name) if from.has_method("_" + name) else null
 		if _made[name] == null: push_error("no shape " + name)
 	return _made[name]
 
@@ -707,3 +714,36 @@ func _pebble() -> ArrayMesh:
 		m.xf.origin = Vector3(f[0], f[2] * 0.4, 0)
 		m.add_blob(Vector3(f[1], f[2], f[1]), 14, 0.12, int(f[0] * 7))
 	return m.build(null, look.material("stone"))
+
+
+## Rough stone for the rims of rock ground, 2 wide, scaled by whoever places it.
+func _lump() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.add_blob(Vector3.ONE, 12, 0.30, 3)
+	return m.build(null, look.material("rim_stone"))
+
+
+## Half high ledge of two stones in the upper half of a tile.
+func _ledge() -> ArrayMesh:
+	var m := HdMesh.new()
+	for i in 2:
+		m.tint = _c("ledge") if i else _c("ledge").darkened(0.12)
+		m.xf.origin = Vector3(-4.0 + i * 8.0, 4.2, 0)
+		m.add_round_box(Vector3(7.7, 7.6, 14), 1.2, 3)
+	return m.build(null, look.material("block"))
+
+
+## Block with a pyramid on its front.
+func _pyramid() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.tint = _c("pyramid").darkened(0.35)
+	m.add_round_box(Vector3(16, 16, 14), 0.8, 2)
+	for i in 4:
+		var a := Vector2.from_angle(PI / 2 * i + PI / 4) * 10.6
+		var b := Vector2.from_angle(PI / 2 * i + PI * 0.75) * 10.6
+		var n := Vector3((a + b).x, (a + b).y, 16).normalized()
+		var f := m.vert(Vector3(0, 0, 11.5), n, Vector2.ZERO, _c("pyramid"))
+		m.vert(Vector3(a.x, a.y, 7), n, Vector2.ZERO, _c("pyramid"))
+		m.vert(Vector3(b.x, b.y, 7), n, Vector2.ZERO, _c("pyramid"))
+		m.idx.append_array([f, f + 2, f + 1])
+	return m.build(null, look.material("block"))

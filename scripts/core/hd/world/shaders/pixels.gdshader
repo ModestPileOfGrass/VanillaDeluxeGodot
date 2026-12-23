@@ -1,0 +1,42 @@
+shader_type spatial;
+// Fallback for tiles without an own shape: the original small picture with smooth, clean edges instead of steps.
+render_mode cull_disabled, diffuse_lambert_wrap;
+#include "style.gdshaderinc"
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+uniform sampler2D picture : source_color, filter_nearest, repeat_disable;
+uniform float crisp = 0.22;   // half width of an edge, in pixels
+uniform float fill = 0.25;
+
+void fragment() {
+	vec2 size = vec2(textureSize(picture, 0));
+	vec2 p = UV * size - 0.5;
+	vec2 b = floor(p);
+	vec2 f = p - b;
+	vec3 sum = vec3(0.0), low = vec3(9.0), high = vec3(-9.0);
+	float weight = 0.0, cover = 0.0, all = 0.0;
+	for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) {
+		vec4 t = texelFetch(picture, ivec2(clamp(b + vec2(float(x), float(y)), vec2(0.0), size - 1.0)), 0);
+		vec2 d = vec2(float(x), float(y)) - f;
+		float w = exp(-dot(d, d) * 1.15);
+		all += w;
+		cover += w * t.a;
+		if (t.a > 0.5) {
+			sum += t.rgb * w;
+			weight += w;
+			if (dot(d, d) < 1.7) { low = min(low, t.rgb); high = max(high, t.rgb); }
+		}
+	}
+	float a = cover / all;
+	if (a < 0.40 || weight <= 0.0) discard;
+	vec3 c = sum / weight;
+	low = min(low, c);
+	high = max(high, c);
+	vec3 k = (c - low) / max(high - low, vec3(0.004));  // the blur, pulled back to the two colours of the edge
+	c = mix(low, high, smoothstep(0.5 - crisp * 1.6, 0.5 + crisp * 1.6, k));
+	ALBEDO = mix(sum / weight, c, 0.75);
+	ROUGHNESS = 0.7;
+	SPECULAR = 0.2;
+	EMISSION = ALBEDO * fill;
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
+	STYLE(ALBEDO)
+}

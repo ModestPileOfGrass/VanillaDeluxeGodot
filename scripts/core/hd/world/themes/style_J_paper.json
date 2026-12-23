@@ -1,0 +1,69 @@
+{
+	"title": "Papercraft: a stage of cut, folded and glued card with real layers and shadows",
+	"world": "style_J_paper",
+	"ground": {
+		"fringe": {"tones": ["#2e8a44", "#52b14a", "#9ad457"]},
+		"materials": {
+			"sheets": {"shader": "style_J_layers", "tone_a": "#f3b75c", "tone_b": "#e6874a", "tone_c": "#f8d79a", "tone_d": "#cf6a42", "core": "#c9a071"},
+			"card": {"shader": "style_J_paper"}
+		}
+	},
+	"plants": {
+		"bush": {"leaf": 7.6, "near": ["#1f6438", "#2f7f3f", "#469a45", "#67b54c", "#93cf5c"], "far": ["#4d9f76", "#6cb887", "#93cf9c"]},
+		"colours": {"wood": "#c79060", "wood_light": "#dcaa78", "wood_dark": "#96643c", "nail": "#f2e2c4", "stem": "#74c04c", "stem_dark": "#2f8040",
+			"blue": "#6cc3f0", "blue_dark": "#2b6fcf", "pink": "#ffb3d2", "pink_dark": "#e4648f", "toadstool": "#c9703c"},
+		"materials": {
+			"card_leaf": {"shader": "style_J_paper", "fibre": 0.6, "through": 0.6},
+			"petal": {"shader": "style_J_paper", "through": 0.7},
+			"matte": {"shader": "style_J_paper"},
+			"wood": {"shader": "style_J_paper", "folds": 0.5}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 0.45, "frame": 1.7, "brick_gap": 0.8, "brick_round": 0.25},
+		"colours": {
+			"gold": "#ffc83f", "gold_dark": "#e39a2a", "mark": "#fffdf6", "mark_side": "#b8661c",
+			"used": "#b98058", "used_dark": "#8c5a3a", "brick": "#d9653f", "mortar": "#f1d9b4",
+			"block": "#e4c28a", "block_dark": "#b98d54", "coin": "#ffc62e", "coin_mark": "#fff3c0",
+			"pipe": "#3fae49", "pipe_dark": "#1f6330", "fort": "#c97a4c", "fort_light": "#e09d62", "fort_dark": "#8f4f30",
+			"wall": "#fbf6ea", "wall_trim": "#c5d3e6", "roof": "#e2584a", "roof_trim": "#f4c65c", "window": "#5279b8", "door": "#a8693e", "flag": "#ef6a72"
+		},
+		"materials": {
+			"gold": {"shader": "style_J_paper", "folds": 0.7},
+			"mark": {"shader": "style_J_paper", "spin": 2.0, "folds": 0.2},
+			"used": {"shader": "style_J_paper", "folds": 0.7},
+			"brick": {"shader": "style_J_paper", "folds": 0.7},
+			"block": {"shader": "style_J_paper", "folds": 0.7},
+			"coin": {"shader": "style_J_paper", "spin": 1.0, "foil": 1.0, "fibre": 0.0},
+			"pipe": {"shader": "style_J_paper", "ribs": 2.6},
+			"fort": {"shader": "style_J_paper", "joints": [12, 8]},
+			"pole": {"shader": "style_J_paper", "folds": 0.3}
+		}
+	},
+	"hills": {
+		"stage": {"far": -170, "near": -135, "sky": -173, "depth": 0.18},
+		"colours": {"far_ground": "#4aa564"},
+		"materials": {
+			"card_far": {"shader": "style_J_paper", "fibre": 0.7, "through": 0.1},
+			"far_ground": {"shader": "style_J_paper"},
+			"hill": {"shader": "style_J_paper", "kind": 2, "colour": "#7cc664", "second": "#f7dca0"},
+			"castle": {"shader": "style_J_paper", "fibre": 0.6, "folds": 0.2},
+			"dome_gold": {"shader": "style_J_paper", "kind": 1, "colour": "#ffd257", "second": "#ee8440"},
+			"dome_sand": {"shader": "style_J_paper", "kind": 1, "colour": "#fbe0a4", "second": "#ee9f78"},
+			"dome_peach": {"shader": "style_J_paper", "kind": 1, "colour": "#fbd6b4", "second": "#e58c80"},
+			"dome_teal": {"shader": "style_J_paper", "kind": 1, "colour": "#b4e6da", "second": "#7cc0cc"},
+			"dome_cream": {"shader": "style_J_paper", "kind": 1, "colour": "#e8f2d2", "second": "#cfa8d0"},
+			"dome_pink": {"shader": "style_J_paper", "kind": 1, "colour": "#f7d5e6", "second": "#dc9fd2"},
+			"dome_blue": {"shader": "style_J_paper", "kind": 1, "colour": "#c4d8f7", "second": "#9fb0e8"}
+		}
+	},
+	"sky": {
+		"sky": {"gap": 2.4, "tones": ["#2f78c4", "#4a94d8", "#6cb0e6", "#92caf0", "#b9e0f6", "#e3f3f7"]},
+		"cloud": {"near": ["#cfe2f4", "#ffffff"], "far": ["#8fc2ea", "#c3def4"]},
+		"light": {"sun": "#fff3e2", "sun_power": 2.0, "sky": "#b8cbea", "sky_power": 0.42, "height": -44, "side": -32, "softness": 2.2, "shadow_blur": 2.0, "shadow_offset": 1.5, "shadow_opacity": 0.72, "shadow_depth": 300,
+			"ao": 2.4, "ao_radius": 8.0, "ao_direct": 0.2, "glow": 0.15, "bloom": 0.0, "blur": 0.0},
+		"materials": {
+			"card_sky": {"shader": "style_J_paper", "fibre": 0.8, "through": 0.0}
+		}
+	}
+}
