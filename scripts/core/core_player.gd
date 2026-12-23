@@ -28,6 +28,7 @@ static var save_file := "user://core/save.bin" if CoreNative.test_core() == "" e
 
 const SAVE_CHECK_STEPS := 60
 const START_BIT := 8              # PADB_START
+const CLASSIC := 16               # the Classic picture in parts
 const PICTURES := 1               # NsmbCore.set_output
 const LISTS := 6
 const WIDE := 512                 # DS pixels to prepare for wide windows
@@ -38,6 +39,8 @@ const RESERVE_USEC := 6000        # late_input: time kept free for drawing
 @onready var audio: CoreAudio = %Audio
 @onready var message: Label = %Message
 
+var rays: HdRtx                    # ray traced light, made when it is switched on
+var upscale: GfxUpscale           # NVIDIA DLSS, made when it is switched on
 var deluxe: HdScene               # the Deluxe picture, made when it is first needed
 var core: RefCounted
 var clock := CoreStepClock.new()
@@ -228,7 +231,7 @@ func _process(_delta: float) -> void:
 		if not step():
 			return
 	if view.visible:
-		view.show_screens(core)
+		view.show_screens(core, deluxe.feed.lists if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE else {})
 	_slowest = maxf(_slowest * 0.98, Time.get_ticks_usec() - from)
 	_show_deluxe()
 
@@ -247,9 +250,10 @@ func _draw_ahead() -> void:
 	if ahead.fresh:
 		if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 			deluxe.step(core)
+			if rays: rays.step()
 			_choose_picture()
 		if view.visible:
-			view.show_screens(core)
+			view.show_screens(core, deluxe.feed.lists if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE else {})
 		if core.get_info().left:
 			_left = true
 			ahead.end()
@@ -286,6 +290,7 @@ func step() -> bool:
 	steps_done += 1
 	if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 		deluxe.step(core)
+		if rays: rays.step()
 		_choose_picture()
 	_engine_actions(input)
 	if steps_done % SAVE_CHECK_STEPS == 0:
@@ -327,8 +332,40 @@ func _choose_picture() -> void:
 	if deluxe:
 		deluxe.visible = ready or _warming
 		get_viewport().disable_3d = not deluxe.visible
+		_choose_rays(ready)
+		_choose_upscale(ready)
 	if core:
-		core.set_output((LISTS if wanted and deluxe else 0) | (0 if ready else PICTURES), WIDE if wanted else 0)
+		var parts := not ready and CoreOptions.classic_look() > 0 and ClassicDraw.available()
+		core.set_output((LISTS if wanted and deluxe else 0) | (0 if ready else PICTURES) | (CLASSIC if parts else 0), WIDE if wanted else 256 if parts else 0)
+
+
+## Ray traced light in Deluxe, docs/RTX.md. It looks after areas, styles and characters by itself.
+func _choose_rays(ready: bool) -> void:
+	var preset := CoreOptions.rays() if ready and HdRtx.possible() else 0
+	if preset == 0 and rays == null: return
+	if rays == null:
+		rays = HdRtx.new()
+		add_child(rays)
+	rays.scene = deluxe
+	if rays.preset != preset: rays.preset = preset as HdRtx.Preset
+
+
+## DLSS in Deluxe. Off, or on a PC that cannot do it, nothing here touches the viewport.
+func _choose_upscale(ready: bool) -> void:
+	var mode := CoreOptions.upscale() if ready else 0
+	if mode == 0 and upscale == null or mode > 0 and GfxUpscale.why_not() != "":
+		return
+	if upscale == null:
+		upscale = GfxUpscale.new()
+		get_viewport().size_changed.connect(func() -> void: if upscale: upscale.fit())
+	upscale.neural = CoreOptions.neural() if CoreOptions.neural() > 0 and GfxUpscale.neural_why_not() == "" else 0
+	var quality: int = [-1, GfxUpscale.Quality.DLAA, GfxUpscale.Quality.QUALITY, GfxUpscale.Quality.BALANCED, GfxUpscale.Quality.PERFORMANCE][mode]
+	if mode == 0:
+		if upscale.enabled: upscale.stop()
+	elif not upscale.enabled or upscale.quality != quality:
+		upscale.use(get_viewport(), deluxe.camera, quality as GfxUpscale.Quality)
+	elif get_viewport().msaa_3d != Viewport.MSAA_DISABLED:
+		upscale.keep_msaa(get_viewport().msaa_3d)   # the quality option was changed meanwhile
 
 
 func _hold() -> void:
@@ -356,6 +393,7 @@ func _warm_up() -> void:
 func _show_deluxe() -> void:
 	if deluxe and deluxe.visible and not _warming:
 		deluxe.show_moment(ahead.share if ahead.active else clock.alpha, size)
+		if rays: rays.show_moment(ahead.share if ahead.active else clock.alpha)
 
 
 func _close_deluxe() -> void:

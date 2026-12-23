@@ -287,7 +287,7 @@ void core_moment(void *, const void *const *args, Var &ret) {
 // what: 1 = Classic pictures, 2 = 3D list, 4 = level lists, 8 = test masks, added together. width: DS pixels to prepare, 0 = 256.
 void core_set_output(void *, const void *const *args, Var &) {
     const LinkWish before = game.wish;
-    game.wish.want = (uint32_t) gd::to_int(args[0]) & 15;
+    game.wish.want = (uint32_t) gd::to_int(args[0]) & 31;
     game.wish.wide_width = (int32_t) gd::to_int(args[1]);
     if (game.run != LINK_RUN_OFF && (before.want != game.wish.want || before.wide_width != game.wish.wide_width))
         link_run(game.run, game.show, &game.wish);

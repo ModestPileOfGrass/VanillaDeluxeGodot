@@ -145,7 +145,7 @@ func _build_things(cells: Dictionary) -> void:
 			_pipe_ids()
 			for q in [Vector2i(-1, 0), Vector2i(2, 0), Vector2i(0, -1), Vector2i(0, 2)]:
 				var tone: String = _family.get(cells.get(origin + q, -1), "")
-				if tone != "": thing = {"shape": "pipe_joint@" + tone}
+				if tone != "" and tone != "small": thing = {"shape": "pipe_joint@" + tone}
 		var node := _thing(thing, at, hash(origin))
 		add_child(node)
 		for y in rows.size():

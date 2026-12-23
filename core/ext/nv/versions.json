@@ -1,5 +1,5 @@
 {
-  "comment": "Every file from outside, in one place. To update one: change version, date, url, sha256 and files here, run fetch.py, test, and correct the table in docs/GRAPHICS.md. Nothing of this is ever committed.",
+  "comment": "Every file from outside, in one place. To update one: change version, date, url, sha256 and files here, run fetch.py, test. Nothing of this is ever committed.",
   "vulkan-headers": {
     "version": "1.4.357",
     "date": "2026",
@@ -59,5 +59,18 @@
       "include/nvsdk_ngx_helpers_cuda.h": "f2851a76107bdf4fbcb7b261f3c35573c312d8ecb4bc18fb02d9e2cec7705042",
       "include/nvsdk_ngx_helpers_dlssd_cuda.h": "7e35cde214d905346a487b9a28c05d35e1c55b480e237fe3de69580a7e332730"
     }
+  },
+  "neural": {
+    "version": "310.9.16",
+    "date": "2026-10-23",
+    "licence": "NVIDIA RTX SDKs License",
+    "source": "published by NVIDIA with RTX Remix 1.6.1",
+    "needed_for": "building neural rendering: three headers only. The library nvngx_dlssnr.dll is left out on purpose, the player brings his own",
+    "url": "https://d1oqksizpb0e3d.cloudfront.net/rtx-remix-ngx_sdk_dlnr@2.7z",
+    "sha256": "4bb8651b3ac2180f23df1f39422c489810a13d445a94dc836c876c18c93ecefe",
+    "seven_zip": [
+      "include\\*dlssnr*",
+      "LICENSE.txt"
+    ]
   }
 }

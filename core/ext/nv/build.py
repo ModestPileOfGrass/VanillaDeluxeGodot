@@ -40,7 +40,7 @@ if headers.exists():
             lib = ngx / "lib" / "Windows_x86_64" / "x64" / "nvsdk_ngx_s.lib"
             ext.build(out / "nsmb_ngx.windows.x86_64.dll", ext.DISPLAY, [*sources, *common],
                       ("advapi32", "user32", "shell32", "shlwapi", "version", "ole32"),
-                      [*vulkan, f"-I{ngx / 'include'}", f"-I{HERE}", "-Wno-unused-function", "-Wno-unused-parameter", str(lib)])
+                      [*vulkan, f"-I{ngx / 'include'}", f"-I{third / 'neural' / 'include'}", f"-I{HERE}", "-Wno-unused-function", "-Wno-unused-parameter", str(lib)])
     else:
         print("no NGX SDK: DLSS was not built")
 else:

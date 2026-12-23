@@ -8,6 +8,7 @@
 #include "../../deluxe/deluxe.h"
 #include "../../platform/platform.h"
 #include "../../platform/state.h"
+#include "classic_feed.h"
 #include "gfx2d.h"
 #include "gfx3d.h"
 #include "host.h"
@@ -53,6 +54,8 @@ int link_zero_width;
 #pragma comment(linker, "/alternatename:_wide_layer_pixels=_link_no_layer")
 #pragma comment(linker, "/alternatename:_wide_sprite_pixels=_link_no_sprite")
 #pragma comment(linker, "/alternatename:_wide_wanted=_link_zero_width")
+extern "C" const void *link_no_classic(int, uint32_t *) { return nullptr; }
+#pragma comment(linker, "/alternatename:_classic_feed=_link_no_classic")
 #pragma comment(linker, "/alternatename:_state_read=_link_no_state")
 #pragma comment(linker, "/alternatename:_level_tiles=_link_no_level")
 #pragma comment(linker, "/alternatename:_state_column_count=_link_zero")
@@ -467,13 +470,13 @@ static void pack_masks(LinkFrame *f) {
 static const bool scene_has_layers = state_column_count > 0;  // false in the test picture core
 void host_lists_want(const LinkCommand *c) {
     static int on = -1;
-    const int want = (c->want & LINK_LIST_3D) != 0;
+    const int want = (c->want & (LINK_LIST_3D | LINK_CLASSIC)) != 0;
     if (want != on) {
         gfx3d_list_enable(on = want);
         memset(&textures, 0, sizeof textures);  // whoever reads the lists from now on may be new
         memset(&sprite_pictures, 0, sizeof sprite_pictures);
     }
-    wide_wanted = c->want & LINK_LIST_WIDE ? c->wide_width : 0;
+    wide_wanted = c->want & (LINK_LIST_WIDE | LINK_CLASSIC) ? c->wide_width : 0;
 }
 
 // coop_carry: who lifts whom. Per player his object and the numbers of coop_carry_list. Missing = nobody does.
@@ -533,6 +536,11 @@ void host_lists_pack(LinkFrame *f, uint32_t want) {
     if (want & LINK_LIST_3D)
         if (const gfx3d_list *l = gfx3d_draw_list()) pack_3d(f, l);
     if (want & LINK_MASKS && scene_has_layers) pack_masks(f);
+    if (want & LINK_CLASSIC) {
+        uint32_t bytes = 0;
+        if (const void *block = classic_feed(0, &bytes))
+            if (void *o = host_array(f, "classic", LINK_U8, bytes)) memcpy(o, block, bytes);
+    }
 }
 
 int host_query(const LinkCommand *c) {

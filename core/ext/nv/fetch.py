@@ -3,7 +3,7 @@
 
 Usage: fetch.py [--accept-nvidia-licence] [--from FILE] [name ...]
   names: the entries of versions.json, default all
-  --accept-nvidia-licence   you have read and accept NVIDIA's RTX SDKs License (docs/GRAPHICS.md links it)
+  --accept-nvidia-licence   you have read and accept NVIDIA's RTX SDKs License (https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt)
   --from FILE               use this already downloaded archive (its checksum is tested all the same)
 
 Everything goes to core/build/third_party/, which git ignores. Nothing of it may be committed.
@@ -41,6 +41,12 @@ def by_zip(entry, folder, local):
     if digest.hexdigest() != entry["sha256"]:
         sys.exit(f"{archive.name}: wrong checksum {digest.hexdigest()}, nothing was installed")
     shutil.rmtree(folder, ignore_errors=True)
+    if "seven_zip" in entry:
+        program = shutil.which("7z") or r"C:\Program Files\7-Zip\7z.exe"
+        subprocess.run([program, "x", "-y", f"-o{folder}", str(archive), *entry["seven_zip"]], check=True, stdout=subprocess.DEVNULL)
+        if not local:
+            archive.unlink()
+        return
     with zipfile.ZipFile(archive) as z:
         for name in z.namelist():
             if name.endswith("/") or ".." in name:

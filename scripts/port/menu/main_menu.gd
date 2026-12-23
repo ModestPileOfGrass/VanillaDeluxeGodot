@@ -739,8 +739,15 @@ func _rows_of(c: int) -> Array[Dictionary]:
 				out[-1].words[out[-1].value] = MenuLook.word(CoreOptions.deluxe_style())
 			add_row.call("mix", [UiText.t("opt.open")], deluxe, func(): _go(S.LOOK, 0))
 			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), UiSettings.num("graphics") == 1)
-			var classic := UiSettings.classic_looks()
-			add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]), classic, Callable(), "" if classic else UiText.t("opt.missing"))
+			# Only what this PC can really do. Nothing is said about features the card or the build does not have.
+			if GfxUpscale.why_not() == "":
+				add_row.call("dlss", t.call(["off", "opt.dlss.1", "opt.dlss.2", "opt.dlss.3", "opt.dlss.4"]), deluxe)
+			if GfxUpscale.neural_why_not() == "":
+				add_row.call("neural", t.call(["off", "opt.neural.1", "opt.neural.2", "opt.neural.3"]), deluxe and CoreOptions.upscale() > 0)
+			if HdRtx.possible():
+				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe)
+			if UiSettings.classic_looks():
+				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]))
 			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))

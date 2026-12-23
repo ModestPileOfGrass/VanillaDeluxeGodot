@@ -76,6 +76,9 @@ static func num(key: String) -> int:
 		"adapter": return 0 if CoreOptions.adapter() else 1
 		"graphics": return CoreOptions.graphics()
 		"quality": return CoreOptions.deluxe_quality()
+		"dlss": return CoreOptions.upscale()
+		"neural": return CoreOptions.neural()
+		"rays": return CoreOptions.rays()
 		"style": return maxi(0, MenuLook.styles().find(MenuLook.read(CoreOptions.deluxe_style())[""]))
 		"classic": return int((CoreOptions as GDScript).call("classic_look")) if classic_looks() else 0
 		"response": return CoreOptions.run_ahead()
@@ -107,6 +110,9 @@ static func put(key: String, v: Variant) -> void:
 		"adapter": CoreOptions.set_adapter(v == 0)
 		"graphics": CoreOptions.set_graphics(v)
 		"quality": CoreOptions.set_deluxe_quality(v)
+		"dlss": CoreOptions.set_upscale(v)
+		"neural": CoreOptions.set_neural(v)
+		"rays": CoreOptions.set_rays(v)
 		"style": CoreOptions.set_deluxe_style(MenuLook.styles()[v])
 		"classic": (CoreOptions as GDScript).call("set_classic_look", v)
 		"response": CoreOptions.set_run_ahead(v)
@@ -167,5 +173,5 @@ const SPLIT_SOUND := false
 ## True when the game can draw the Classic picture in other looks: scripts/core/classic is there and CoreOptions has
 ## classic_look() and set_classic_look(), 0 original pixels, 1 smooth, 2 redrawn (ClassicDraw.Look).
 static func classic_looks() -> bool:
-	return ResourceLoader.exists("res://scripts/core/classic/classic_draw.gd") \
+	return ClassicDraw.available() and ResourceLoader.exists("res://scripts/core/classic/classic_draw.gd") \
 		and (CoreOptions as GDScript).get_script_method_list().any(func(f: Dictionary) -> bool: return f.name == "set_classic_look")

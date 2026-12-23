@@ -51,6 +51,7 @@ enum : uint32_t {            // want
     LINK_PICTURES = 1,       // the two Classic pictures
     LINK_LIST_3D = 2,        // core/hw/gfx3d.h
     LINK_LIST_WIDE = 4,      // core/hw/wide.h
+    LINK_CLASSIC = 16,       // the Classic picture in parts, host/classic_feed.h (list "classic")
     LINK_MASKS = 8,          // for tests: which pixels of the DS picture show 3D models and which show sprites
 };
 typedef struct LinkCommand {

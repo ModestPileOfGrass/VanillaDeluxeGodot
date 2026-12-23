@@ -145,6 +145,9 @@ func show_moment(feed, t0: float) -> void:
 		var c: Character = p.character
 		c.transform = p.last.interpolate_with(p.now, t) * (library.fit(p.key) if p.more == 0.0 else Transform3D(Basis.from_scale(Vector3.ONE * p.more), Vector3.ZERO))
 		c.position += move
+		if Library.Table.PLACED.has(p.get("name", "")):
+			var by: Array = Library.Table.PLACED[p.name]
+			c.transform *= Transform3D(Basis(Vector3.UP, deg_to_rad(by[0])), Vector3.ZERO) * Transform3D(Basis.IDENTITY, by[1])
 		c.pose("", 0.0); c.blend("", 0.0, 0.0)
 		for i in mini(p.clips.size(), 2):
 			var k: Array = p.clips[i]             # clip, last frame, frame, frames of the DS animation, share

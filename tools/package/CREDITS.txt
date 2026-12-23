@@ -6,3 +6,19 @@ with permission from its author. It is not covered by the licence above.
 
 New Super Mario Bros. is a game by Nintendo. This is a fan project. Nintendo did not make or approve it. No picture, sound,
 level or other file of the game is included: you need your own copy of it.
+
+The Classic looks use parts of two free works, both under the MIT licence:
+- Redrawn: the network ArtCNN C4F16 DN, https://github.com/Artoriuz/ArtCNN, Copyright (c) 2024 Joao Chrisostomo, Kacper Michajlow
+- Smooth: the rules of xBR level 2, Copyright (c) 2011-2022 Hyllian
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

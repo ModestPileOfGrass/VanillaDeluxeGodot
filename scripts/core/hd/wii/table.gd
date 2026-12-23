@@ -364,12 +364,14 @@ const SAME_BONES := {
 ## draws, 0 = as tall as the DS model.
 const BY_CLIPS := {
 	"koopa": 0.89, "koopa_jr": 1.36, "met_body": 1.0, "met_shell": 0.0, "wanwan": 1.0, "dossun": 0.0, "killer": 1.0, "bilikyu": 0.68, "hammer_bros": 0.82,
-	"jugem_body": 1.0, "jugem_cloud": 1.0, "keronpa": 0.0, "bakubaku": 0.0, "sanbo_head": 0.0, "sanbo_body": 0.0,
+	"jugem_body": 1.0, "jugem_cloud": 1.0, "keronpa": 1.0, "bakubaku": 0.0, "sanbo_head": 0.0, "sanbo_body": 0.0,
 	"toge_met_body": 1.0, "wait_model": 0.0, "basabasa": 0.0, "mega_bros": 0.74, "m_hammer": 0.6, "I_hanmmer": 0.75, "boomerang": 0.0,
 	"big_pukupuku": 0.0, "head": 0.0, "body01": 0.0, "body02": 0.0, "body03": 0.0, "body04": 0.0,
 }
 ## Colours of these by the class of the game's object: {class number: {material: picture}}.
 const BY_KIND := {"hammer_bros": {0x58: {"mat_bros_all": "bros_all.1"}, 0x59: {"mat_bros_all": "bros_all.2"}}}
+## Built around another point or another way round than the DS model: [turn around the upright axis in degrees, shift].
+const PLACED := {"I_hanmmer": [90.0, Vector3(0, -7, 0)], "boomerang": [0.0, Vector3(0, 10, -6)]}
 ## These hop while they walk, on the DS one foot stays on the ground: the lower one of these bones is kept there.
 const FEET := {"hammer_bros": ["ankle_l1", "ankle_r1"], "mega_bros": ["ankle_l1", "ankle_r1"]}
 ## Not "gabon": the Spike of the snow levels has another shape in the DS game.

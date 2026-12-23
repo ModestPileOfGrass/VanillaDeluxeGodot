@@ -1,0 +1,29 @@
+// Shared by the tracer, the cleaner and the last step. Same layout as HdRtxEffect._settings().
+layout(set = 0, binding = 0, std140) uniform Settings {
+	mat4 to_view;           // from the screen (-1..1, y down, z = value of the depth picture) to the camera
+	mat4 to_screen;
+	mat4 camera;            // camera to level
+	mat4 from_level;        // level to camera
+	vec4 sun_to;            // direction to the sun, w = cosine of its half size
+	vec4 sun;               // colour times strength, 1 = a white surface looks white
+	vec4 sky_high;          // w = strength of the sky light
+	vec4 sky_middle;
+	vec4 sky_horizon;
+	vec4 sky_sun;           // glow around the sun, w = its size
+	vec4 below;             // light from below the horizon
+	ivec4 size;             // w h, frame number, pictures to add up at most
+	ivec4 how;              // paths per pixel, bounces, 1 = reflections, view mode
+	vec4 more;              // light through leaves, readable minimum, light of the haze, soft front light on figures
+	mat4 old_screen;        // level to screen of the last picture
+	ivec4 extra;            // lamps, 1 = under a roof, spare, spare
+} s;
+
+vec3 view_place(vec2 uv, float depth) {     // depth: 1 near .. 0 far
+	vec4 p = s.to_view * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	return p.xyz / p.w;
+}
+vec4 unpack_normal_rough(vec4 t) {
+	float r = t.a > 0.5 ? 1.0 - t.a : t.a;
+	return vec4(normalize(mat3(s.camera) * (t.xyz * 2.0 - 1.0)), r / (127.0 / 255.0));
+}
+float bright(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }

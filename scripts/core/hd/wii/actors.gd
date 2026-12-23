@@ -19,6 +19,7 @@ const Frozen := preload("frozen.gd")
 const ITEMS := {0: ["x:mushroom", 16.0], 1: ["x:star", 16.0], 2: ["x:flower", 16.0], 20: ["x:mushroom_mini", 9.0]}
 ## Deluxe mode: what a flower really is, by ExtraPower (core/deluxe/deluxe.h).
 const EXTRAS := {1: ["x:flower_ice", 16.0], 2: ["x:propeller", 17.0], 3: ["x:acorn", 16.0]}
+const GOOMBA_WINGS := Vector3(0, 3, -1)
 const WING_PLACE := Vector3(0, 9.0, -2.5)
 const FIRST := ["kuribo_model", "nokonoko", "shell_green_b", "noko_shell_red"]
 const PLAYERS := ["small_model", "small_head_cap", "mario_model", "mario_head_cap", "s_luigi_model", "s_luigi_head_c", "luigi_model", "luigi_head_cap"]
@@ -170,8 +171,12 @@ func _pictures(feed, done: Dictionary) -> void:
 		if not feed.has_level_lists: p += Vector2(feed.camera.x, -feed.camera.y)
 		for r in _flat.values():
 			if r.seen and r.character != null and Vector2(r.place.x, r.place.y).distance_to(p) < 48.0:
+				var part: int = _reader.what(keys[e[0]])[1]
+				if r.name == "goomba" and part <= -27:           # wings of the flying one: the DS ones stay if there are no better
+					if r.character.model.data.source != "wiiu" or library._models.get("x:wing") == null: continue
+					r.flown = _step; r.flap = (-27 - part) / 8.0
 				hidden_sprites[e[0]] = true
-				if r.wings: r.flap = clampf((-30 - _reader.what(keys[e[0]])[1]) / 8.0, 0.0, 0.875)      # wings up or down, for the next step
+				if r.wings and r.name == "koopa": r.flap = clampf((-30 - _reader.what(keys[e[0]])[1]) / 8.0, 0.0, 0.875)      # wings up or down, for the next step
 	for i in hidden_sprites: s[i * 24 + 4] |= 128            # HdSprites leaves masks out
 	if not hidden_sprites.is_empty(): feed.lists.w_sprite = s
 	for id in _flat.keys():
@@ -225,6 +230,7 @@ func _pose(r: Dictionary) -> bool:
 	match r.name:
 		"goomba":
 			figure = "kuribo_model"; tall = 19.0
+			r.wings = _step - int(r.get("flown", -99)) <= 4
 			r.clip = "walk"
 			r.phase = (n % 8) / 8.0 if n < 8 or n >= 26 else 0.0
 			if n == 8: r.squash = Vector3(1.2, 0.5, 1.1)
@@ -299,9 +305,9 @@ func _wings(r: Dictionary, on: bool) -> void:
 		if had == null: return
 		had.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		c.add_child(had)
-		had.position = WING_PLACE
+		had.position = WING_PLACE if r.name == "koopa" else GOOMBA_WINGS
 		c.set_meta("wings", had)
-	if had: had.visible = on; had.pose("wing_pata", r.get("flap", 0.0) * 23.0)
+	if had: had.visible = on; had.pose("wing_kuri" if r.name == "goomba" else "wing_pata", r.get("flap", 0.0) * 23.0)
 
 
 # Frames of one pair of steps: a clip can hold several, so that the face can blink now and then.

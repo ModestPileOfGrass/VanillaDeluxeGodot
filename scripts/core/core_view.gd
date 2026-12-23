@@ -15,6 +15,7 @@ var sharp := true
 var other_screen := false       # one-screen layout: show the screen without the action
 var top_is_main := true
 var _textures: Array[ImageTexture] = [null, null]
+var _clean: ClassicView         # the Smooth and Redrawn looks, made when first needed
 var _touch := Vector2i(-1, -1)
 var _touching := false
 var _touch_used := true         # false: this press was not part of a game step yet
@@ -28,7 +29,9 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------- picture
-func show_screens(core: RefCounted) -> void:
+## lists: the core's lists of this step when somebody has read them already. The core sends every texture only until lists with it
+## were read, so whoever reads them a second time takes textures away from the Deluxe scene.
+func show_screens(core: RefCounted, lists := {}) -> void:
 	top_is_main = core.get_info().top_is_main
 	for screen: int in screens_shown():
 		var bytes: PackedByteArray = core.get_screen(screen)
@@ -39,7 +42,22 @@ func show_screens(core: RefCounted) -> void:
 			_textures[screen] = ImageTexture.create_from_image(image)
 		else:
 			_textures[screen].update(image)
+	_show_clean(core, lists)
 	queue_redraw()
+
+
+## Smooth and Redrawn: the main picture again, from its parts. Where that is not possible the DS picture below stays.
+func _show_clean(core: RefCounted, lists: Dictionary) -> void:
+	var look := CoreOptions.classic_look()
+	var on_show := look > 0 and ClassicDraw.available()
+	if on_show and _clean == null:
+		_clean = ClassicView.new()
+		add_child(_clean)
+	if _clean:
+		var main := 0 if top_is_main else 1
+		var rects := rects_for(size, layout, screens_shown(), sharp, logical_size)
+		if not on_show: _clean.rest()
+		_clean.visible = on_show and rects.has(main) and _clean.show_frame(lists if not lists.is_empty() else core.get_lists(), look, rects[main])
 
 
 ## Which screens are on show: 0 = top, 1 = bottom.

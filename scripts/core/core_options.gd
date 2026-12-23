@@ -24,7 +24,7 @@ const FPS_MAX := 1000
 const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
-	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden",
+	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "upscale": 0, "rays": 0, "neural": 0,
 }
 
 
@@ -96,6 +96,19 @@ static func deluxe_styles() -> PackedStringArray:
 		if not name in out:
 			out.append(name)
 	return out
+
+## How Classic is drawn (ClassicDraw.Look): 0 the exact DS picture, 1 smooth, 2 redrawn.
+static func classic_look() -> int: return _read("classic_look")
+static func set_classic_look(value: int) -> void: _write("classic_look", clampi(value, 0, 2))
+## NVIDIA DLSS for Deluxe: 0 off, 1 DLAA, 2 Quality, 3 Balanced, 4 Performance. Only shown where it works (GfxUpscale.why_not).
+static func upscale() -> int: return _read("upscale")
+static func set_upscale(value: int) -> void: _write("upscale", clampi(value, 0, 4))
+## NVIDIA's neural rendering after DLSS: 0 off, 1..3 = style A, B, C. Needs DLSS, an RTX 50 and the player's own file.
+static func neural() -> int: return _read("neural")
+static func set_neural(value: int) -> void: _write("neural", clampi(value, 0, 3))
+## Ray traced light for Deluxe (HdRtx.Preset): 0 off, 1 ray traced, 2 path traced, 3 maximum. docs/RTX.md
+static func rays() -> int: return _read("rays")
+static func set_rays(value: int) -> void: _write("rays", clampi(value, 0, 3))
 
 
 # ---------------------------------------------------------------- screen
