@@ -11,6 +11,11 @@ enum Fps { UNLIMITED, MONITOR, CAP }
 ## MAIN: one picture, the one with the action. BOTH_VERTICAL and BOTH_SIDE: the two DS screens. TOP, BOTTOM: only that one.
 enum Layout { MAIN, BOTH_VERTICAL, BOTH_SIDE, TOP, BOTTOM }
 
+## CLASSIC: the exact DS picture. DELUXE: the same game as a modern 3D scene. It never changes the game itself.
+enum Graphics { CLASSIC, DELUXE }
+const GRAPHICS_NAMES: Array[String] = ["Classic", "Deluxe"]
+const QUALITY_NAMES: Array[String] = ["Low", "Medium", "High", "Ultra"]
+
 const FPS_NAMES: Array[String] = ["Unlimited", "Monitor", "Limit"]
 const LAYOUT_NAMES: Array[String] = ["One screen", "Both, stacked", "Both, side by side", "Top screen", "Bottom screen"]
 const FPS_MIN := 60
@@ -19,6 +24,7 @@ const FPS_MAX := 1000
 const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0,
 	"late_input": false, "share_adapter": true, "adapter": true, "rom_path": "",
+	"graphics": Graphics.DELUXE, "deluxe_quality": 2,
 }
 
 
@@ -67,6 +73,14 @@ static func apply_frame_options() -> void:
 	Engine.max_fps = 0 if follow else max_fps_for(fps_mode(), fps_cap(), monitor_rate())
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync() else DisplayServer.VSYNC_DISABLED)
+
+
+# ---------------------------------------------------------------- graphics
+static func graphics() -> int: return _read("graphics")
+static func set_graphics(value: int) -> void: _write("graphics", clampi(value, 0, Graphics.size() - 1))
+## 0 low (integrated graphics) .. 3 ultra. Shadows, edge smoothing, ambient occlusion.
+static func deluxe_quality() -> int: return _read("deluxe_quality")
+static func set_deluxe_quality(value: int) -> void: _write("deluxe_quality", clampi(value, 0, QUALITY_NAMES.size() - 1))
 
 
 # ---------------------------------------------------------------- screen
@@ -128,6 +142,8 @@ static func read_file() -> void:
 			_values[key] = v
 	_values.fps_mode = clampi(_values.fps_mode, 0, Fps.size() - 1)
 	_values.layout = clampi(_values.layout, 0, Layout.size() - 1)
+	_values.graphics = clampi(_values.graphics, 0, Graphics.size() - 1)
+	_values.deluxe_quality = clampi(_values.deluxe_quality, 0, QUALITY_NAMES.size() - 1)
 	_values.fps_cap = clampi(_values.fps_cap, FPS_MIN, FPS_MAX)
 	_values.volume = clampf(_values.volume, 0.0, 1.0)
 

@@ -1,0 +1,122 @@
+class_name HdFeed
+extends RefCounted
+## What the game does right now, for the Deluxe scene. Filled once per game step from NsmbCore.get_lists().
+## Column numbers follow core/ext/host/host_lists.cpp.
+##
+## Space of the Deluxe scene: 1 unit = 1 DS pixel. x = level x, y = -level y, z = 0 is the plane the game plays on,
+## z grows towards the camera. Everything has a value for this step and one for the step before (last_...). A moment t
+## (0..1) between two steps is last + (now - last) * t.
+
+const LEVEL := 3                # scene number of a running level
+const PLAY_Z := 256.0           # the game's own z of the player. Its camera stands at 1024
+const EYE_Z := 1024.0
+const JUMP := 64.0              # a camera that moves farther than this in one step has jumped
+
+enum Flag { LEVEL = 1, WIDEN = 2, CUT = 4, PLAIN = 8, FROZEN = 16, WRAP = 32, EXACT = 64 }
+enum Obj { ID, KIND, ORDER, PARAM, FLAGS, X, Y, Z, LAST_X, LAST_Y, LAST_Z, VX, VY, ROT_X, ROT_Y, ROT_Z, LAST_ROT_X, LAST_ROT_Y, LAST_ROT_Z,
+	SCALE_X, SCALE_Y, SCALE_Z, FACING, SLOT, POWER, BEHAVIOUR, STEP, ACTION, HALF_W, HALF_H, MODEL, ANIMATION, FRAME, FIRST_SPRITE, SPRITES, SPARE, SIZE }
+enum Batch { PLACE, LOOK, INDEX, VERTICES, INDICES, TEXTURE, KIND, MODE, WRAP_S, WRAP_T, MODEL, CAMERA, OBJECT, OBJECT_KIND, ID, DEPTH_WRITE,
+	DEPTH_EQUAL, FLAGS, ORDER, LIT, SIZE }
+## Columns of the "state" list (core/platform/sys_state.cpp), used while the level lists are not there.
+enum State { SCENE = 1, ZOOM = 12, LEFT = 13, TOP = 14, AREA = 17, X = 18, Y = 19 }
+
+var lists := {}
+var step := 0
+var scene := 0
+var area_name := ""             # file name of the running area, for example "A01_1", "" = no level
+var camera := Vector2.ZERO      # level position of the DS picture's upper left corner, y down
+var last_camera := Vector2.ZERO
+var zoom := 1.0
+var last_zoom := 1.0
+var room := Vector2(1e6, 1e6)   # DS pixels that may be shown left and right of the DS picture
+var cut := true                 # another place than one step ago
+var has_level_lists := false
+var geometry_is_new := false
+var objects := PackedInt32Array()
+var changes := PackedInt32Array()   # cell x, y, from, to
+var _area := -1
+var _next_camera := Vector2.ZERO
+
+
+func update(core: RefCounted) -> void:
+	lists = core.get_lists()
+	step += 1
+	var state: PackedInt32Array = lists.get("state", PackedInt32Array())
+	var info: PackedInt32Array = lists.get("w_info", PackedInt32Array())
+	var was := area_name
+	var before := camera
+	var zoom_before := zoom
+	has_level_lists = info.size() >= 17 and info[1] & Flag.LEVEL != 0
+	if has_level_lists:
+		var c: PackedFloat64Array = lists.w_camera
+		scene = info[2]
+		area_name = _name(info[3], info[4], info[5])
+		camera = Vector2(c[0], c[1])
+		last_camera = Vector2(c[2], c[3])
+		zoom = c[4]
+		last_zoom = c[5]
+		room = Vector2(c[10], c[11])
+		cut = info[1] & Flag.CUT != 0
+		objects = lists.get("w_object", PackedInt32Array())
+		changes = lists.get("w_change", PackedInt32Array())
+	elif state.size() > State.Y:
+		scene = state[State.SCENE]
+		if scene != LEVEL:
+			area_name = ""
+		elif area_name == "" or state[State.AREA] != _area:
+			var s: Dictionary = core.get_state()   # slow, only when the place changes
+			area_name = _name(int(s.get("world", 0)), int(s.get("level", 0)), state[State.AREA])
+		_area = state[State.AREA]
+		# The picture shows the step before: the DS needs one more frame until its 3D picture is on the screen.
+		camera = _next_camera
+		_next_camera = Vector2(state[State.LEFT], state[State.TOP]) / 4096.0
+		zoom = maxf(state[State.ZOOM] / 4096.0, 0.1)
+		room = Vector2(maxf(camera.x, 0.0), 1e6)
+		if area_name != was:
+			camera = _next_camera
+		cut = area_name != was or camera.distance_to(before) > JUMP
+		last_camera = camera if cut else before
+		last_zoom = zoom if cut else zoom_before
+		objects = PackedInt32Array()
+		changes = PackedInt32Array()
+	var d3: PackedInt32Array = lists.get("d3_info", PackedInt32Array())
+	geometry_is_new = d3.size() > 1 and d3[1] != 0
+
+
+func in_level() -> bool:
+	return area_name != ""
+
+
+static func _name(world: int, level: int, area: int) -> String:
+	return "%s%02d_%d" % [char(65 + world), level, area + 1]
+
+
+# ---------------------------------------------------------------- objects
+func object_count() -> int:
+	return objects.size() / Obj.SIZE
+
+
+func object(row: int, column: Obj) -> int:
+	return objects[row * Obj.SIZE + column]
+
+
+func object_place(row: int, t: float) -> Vector3:
+	var o := row * Obj.SIZE
+	var now := Vector3(objects[o + Obj.X], -objects[o + Obj.Y], objects[o + Obj.Z]) / 4096.0
+	var last := Vector3(objects[o + Obj.LAST_X], -objects[o + Obj.LAST_Y], objects[o + Obj.LAST_Z]) / 4096.0
+	var p := last.lerp(now, t)
+	return Vector3(p.x, p.y, depth(p.z))
+
+
+## The game puts things far behind each other (up to hundreds of pixels) only to sort them. The Deluxe camera has real
+## perspective, so that distance is pressed together. The same rule as find_depth() in core/ext/host/host_lists.cpp.
+static func depth(game_z: float) -> float:
+	var d := game_z - PLAY_Z
+	return 5.0 + (-1.0 if d < 0.0 else 1.0) * 7.0 * (1.0 - exp(-absf(d) / 110.0))
+
+
+# ---------------------------------------------------------------- 3D pieces
+## Added to the positions of the 3D pieces: they come as the DS camera sees them.
+func piece_offset(last: bool) -> Vector3:
+	var c := last_camera if last else camera
+	return Vector3(c.x, -c.y - 192.0, EYE_Z - PLAY_Z)

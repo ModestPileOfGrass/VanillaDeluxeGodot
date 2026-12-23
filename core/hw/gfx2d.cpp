@@ -832,6 +832,29 @@ extern "C" void gfx2d_frame_begin(void) {
     }
 }
 
+struct Kept {
+    bool win_v[2], win_h[2], capture, line192_done;
+};
+static Kept kept[32][2];
+
+extern "C" void gfx2d_state_save(int slot) {
+    for (int e = 0; e < 2; e++) {
+        const Engine &g = engines[e];
+        kept[slot][e] = {{g.win_v[0], g.win_v[1]}, {g.win_h[0], g.win_h[1]}, g.capture, g.line192_done};
+    }
+}
+
+extern "C" void gfx2d_state_load(int slot) {
+    for (int e = 0; e < 2; e++) {
+        Engine &g = engines[e];
+        const Kept &k = kept[slot][e];
+        for (int w = 0; w < 2; w++) g.win_v[w] = k.win_v[w], g.win_h[w] = k.win_h[w];
+        g.capture = k.capture, g.line192_done = k.line192_done;
+    }
+}
+
+extern "C" void gfx2d_state_drop(int) {}
+
 static void white_line(u32 *out) { memset(out, 0xff, 256 * 4); }
 
 extern "C" void gfx2d_line(int e, int y, const uint32_t *line3d, uint32_t *out) {

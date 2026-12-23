@@ -68,7 +68,7 @@ struct Vtx {
     s32 group;
 };
 
-enum { PF_SHOWN = 1, PF_FRONT = 2 };  // inside the DS picture; front side
+enum { PF_SHOWN = 1, PF_FRONT = 2, PF_EXTRA = 4 };  // inside the DS picture; front side; too many for the DS, draw list only
 
 struct Poly {
     s32 v[4];      // indices into the vertex list
@@ -90,20 +90,30 @@ struct Group {
     u8 same_tex;
 };
 
+#include "gfx3d_track.inl"
+
 struct List {
+    Track t;                 // for the draw list, only filled when it is switched on
     Buf<Vtx> v;
     Buf<Poly> p;
     Buf<Group> g;
     int hw_polys, hw_verts;  // as counted by the DS
     bool manual_sort, wbuffer, overflow;
-    bool linked;             // prev fields are filled
+    u32 linked;              // number of the list that the prev fields belong to, 0 = none
+    u32 number;              // of this list, never used twice
+    int pins;                // saved states that need it
+    bool empty() const { return !(v.n | p.n | g.n | t.cam.n | t.mtl.n | t.model.n); }
     void clear(u32 mode) {
+        static u32 numbers;
+        number = ++numbers;
+        linked = 0;
         v.n = p.n = g.n = hw_polys = hw_verts = 0;
         // GUESS: the sort bit counts for the list after the swap, as GBATEK says. melonDS uses it for the list before it.
         // Only the first frame after a scene change could show a difference: the game keeps the bits during a scene.
         manual_sort = mode & 1;
         wbuffer = (mode >> 1) & 1;
-        overflow = linked = false;
+        overflow = false;
+        t.clear(g_track.wanted);
     }
 };
 
@@ -131,9 +141,11 @@ struct Locked {
 };
 #endif
 
-// Lists: one being built, up to two waiting for a vertical blank, the shown one and the one before it.
-enum { LISTS = 6, MAX_WAITING = 2 };
-List g_list[LISTS];
+// Lists: one being built, up to two waiting for a vertical blank, the shown one and the one before it. A finished list
+// never changes (except its links to the one before it, which are always the same), so a saved state only has to pin it.
+enum { SLOTS = 32, MAX_WAITING = 2, MAX_LISTS = 6 + SLOTS * (2 + MAX_WAITING) };
+List *g_list[MAX_LISTS];
+int g_list_count;
 List *g_build, *g_shown, *g_last, *g_wait[MAX_WAITING];
 int g_waiting;
 bool g_new_frame;
@@ -142,12 +154,16 @@ int g_extra;
 int g_blended_groups;
 
 List *free_list() {
-    for (List &l : g_list) {
-        bool used = &l == g_build || &l == g_shown || &l == g_last;
-        for (int i = 0; i < g_waiting; i++) used |= &l == g_wait[i];
-        if (!used) return &l;
+    for (int k = 0; k < g_list_count; k++) {
+        List *l = g_list[k];
+        bool used = l->pins || l == g_build || l == g_shown || l == g_last;
+        for (int i = 0; i < g_waiting; i++) used |= l == g_wait[i];
+        if (!used) return l;
     }
-    abort();
+    if (g_list_count == MAX_LISTS) abort();
+    List *l = (List *) calloc(1, sizeof(List));  // zero = empty buffers
+    if (!l) abort();
+    return g_list[g_list_count++] = l;
 }
 
 // ---------------------------------------------------------------- geometry state
@@ -556,12 +572,14 @@ void add_polygon(const s32 *vi, int n) {
         int add = left == n ? left - shared : left;
         if (l.hw_polys >= MAX_POLYS || l.hw_verts + add > MAX_VERTS) {
             l.overflow = true;
-            return;
+            if (!l.t.on) return;
+            flags |= PF_EXTRA;
+        } else {
+            l.hw_polys++;
+            l.hw_verts += add;
+            flags |= PF_SHOWN;
         }
-        l.hw_polys++;
-        l.hw_verts += add;
-        flags |= PF_SHOWN;
-        if (g.prim >= 2 && left == n) {
+        if (g.prim >= 2 && left == n && !(flags & PF_EXTRA)) {
             // vertices the next polygon of the strip starts with
             int a = g.prim == 3 ? 3 : strip_n & 1 ? 2 : 0, b = g.prim == 3 ? 2 : strip_n & 1 ? 1 : 2;
             if (!c[a].cut && !c[b].cut) g.strip_shared = 2;
@@ -764,7 +782,7 @@ void set_attr32(u32 &d, u32 v) {
     }
 }
 
-void exec(u32 cmd, const u32 *p) {
+void exec_exact(u32 cmd, const u32 *p) {
     s32 m[16];
     switch (cmd) {
         case 0x10: g.mode = p[0] & 3; break;
@@ -847,6 +865,16 @@ void exec(u32 cmd, const u32 *p) {
         case 0x72: vec_test(p[0]); break;
         default: break;
     }
+}
+
+void exec(u32 cmd, const u32 *p) {
+    if (!g_track.wanted) {
+        exec_exact(cmd, p);
+        return;
+    }
+    track_before(cmd);
+    exec_exact(cmd, p);
+    track_after(cmd, p);
 }
 
 // Runs packed commands without parameters until one needs a word
@@ -1012,18 +1040,12 @@ int float_cmp(const void *a, const void *b) {
 }
 
 struct Item { u32 key, key2; s32 index; };
-int item_cmp(const void *a, const void *b) {
-    const Item *x = (const Item *) a, *y = (const Item *) b;
-    if (x->key != y->key) return x->key < y->key ? -1 : 1;
-    if (x->key2 != y->key2) return x->key2 < y->key2 ? -1 : 1;
-    return x->index - y->index;
-}
 
 // Pairs a[0..na) with b[0..nb), both in draw order, keeping the order and moving everything as little as possible.
 void pair_up(List &last, List &now, const Item *a, int na, const Item *b, int nb, float limit, bool same_tex) {
     enum { MAX_DP = 256 };
     static float cost[MAX_DP + 1][MAX_DP + 1];
-    if (na > MAX_DP || nb > MAX_DP) {
+    if ((na == 1 && nb == 1) || na > MAX_DP || nb > MAX_DP) {
         if (na != nb) return;
         for (int i = 0; i < na; i++)
             link(last, now, a[i].index, b[i].index, move_cost(last.g[a[i].index], now.g[b[i].index]), limit, same_tex);
@@ -1065,43 +1087,64 @@ void pair_up(List &last, List &now, const Item *a, int na, const Item *b, int nb
 // Three rounds: same vertices and texture, same vertices with another texture (animation), then same texture and
 // vertex count with other vertices (sprites and particles built by the game).
 void link_frames(List &last, List &now) {
-    static Buf<Item> a, b;
+    struct Kind { u32 key, key2; s32 count[2], start[2]; };
+    static Buf<Kind> kind;
+    static Buf<s32> table;       // hash table of kinds, -1 = free
+    static Buf<Item> all[2];     // what is left to link: last frame, this frame
+    static Buf<Item> sorted[2];  // the same by kind, in draw order
+    static Buf<s32> kind_of[2];
     static Buf<u8> used;
-    now.linked = true;
+    now.linked = last.number;
     g_blended_groups = 0;
     find_screen_pos(last);
     find_screen_pos(now);
     for (int i = 0; i < now.g.n; i++) now.g[i].prev = -1;
     used.reserve(last.g.n + 1);
     memset(used.p, 0, (size_t) last.g.n);
+    int slots = 64;
+    while (slots < (last.g.n + now.g.n) * 2) slots *= 2;
+    table.reserve(slots);
     for (int round = 0; round < 3; round++) {
-        a.n = b.n = 0;
+        kind.n = 0;
+        for (int i = 0; i < slots; i++) table[i] = -1;
         for (int k = 0; k < 2; k++) {
             List &l = k ? now : last;
+            all[k].n = kind_of[k].n = 0;
             for (int i = 0; i < l.g.n; i++) {
                 const Group &x = l.g[i];
                 if (k ? x.prev >= 0 : used[i] != 0) continue;
-                Item &t = (k ? b : a).add();
+                Item t;
                 t.index = i;
                 t.key = round == 0 ? x.h_full : round == 1 ? x.h_geo : mix(x.tex, x.pal);
                 t.key2 = round == 2 ? mix(x.attr & ATTR_KIND, (u32) x.count) : (u32) x.count;
+                u32 at = mix(t.key, t.key2) & (u32) (slots - 1);
+                while (table[(int) at] >= 0 && (kind[table[(int) at]].key != t.key || kind[table[(int) at]].key2 != t.key2)) at = (at + 1) & (u32) (slots - 1);
+                if (table[(int) at] < 0) {
+                    if (k) continue;     // nothing like it in the last frame
+                    table[(int) at] = kind.n;
+                    Kind &n = kind.add();
+                    memset((void *) &n, 0, sizeof n);
+                    n.key = t.key;
+                    n.key2 = t.key2;
+                }
+                kind[table[(int) at]].count[k]++;
+                all[k].add() = t;
+                kind_of[k].add() = table[(int) at];
             }
         }
-        qsort(a.p, (size_t) a.n, sizeof(Item), item_cmp);
-        qsort(b.p, (size_t) b.n, sizeof(Item), item_cmp);
-        for (int i = 0, j = 0; i < a.n && j < b.n;) {
-            const Item &x = a[i], &y = b[j];
-            if (x.key != y.key || x.key2 != y.key2) {
-                if (x.key < y.key || (x.key == y.key && x.key2 < y.key2)) i++;
-                else j++;
-                continue;
+        if (!all[1].n) continue;
+        for (int k = 0; k < 2; k++) {
+            int at = 0;
+            for (int i = 0; i < kind.n; i++) {
+                kind[i].start[k] = at;
+                at += kind[i].count[k];
             }
-            int ie = i, je = j;
-            while (ie < a.n && a[ie].key == x.key && a[ie].key2 == x.key2) ie++;
-            while (je < b.n && b[je].key == x.key && b[je].key2 == x.key2) je++;
-            pair_up(last, now, &a[i], ie - i, &b[j], je - j, round == 1 ? JUMP_OTHER_TEX : JUMP, round != 1);
-            i = ie;
-            j = je;
+            sorted[k].reserve(at + 1);
+            for (int i = 0; i < all[k].n; i++) sorted[k][kind[kind_of[k][i]].start[k]++] = all[k][i];
+        }
+        for (int i = 0; i < kind.n; i++) {
+            const Kind &n = kind[i];
+            if (n.count[1]) pair_up(last, now, &sorted[0][n.start[0] - n.count[0]], n.count[0], &sorted[1][n.start[1] - n.count[1]], n.count[1], round == 1 ? JUMP_OTHER_TEX : JUMP, round != 1);
         }
         for (int i = 0; i < now.g.n; i++)
             if (now.g[i].prev >= 0) used[now.g[i].prev] = 1;
@@ -1112,6 +1155,113 @@ void link_frames(List &last, List &now) {
 }  // namespace
 
 #include "gfx3d_raster.inl"
+#include "gfx3d_list.inl"
+
+// ---------------------------------------------------------------- saved states
+namespace {
+
+struct Slot {
+    bool used, new_frame, tracked, has_part;
+    u8 mode;                     // sort and depth flags of the list that is being built
+    int waiting;
+    List *shown, *last, *wait[MAX_WAITING];
+    Geo geo;
+    Regs regs;
+    TrackState track;
+    List part;                   // copy of a list that was only partly built
+} g_slot[SLOTS];
+
+template <typename T> void copy_buf(Buf<T> &to, const Buf<T> &from) {
+    to.reserve(from.n);
+    if (from.n) memcpy((void *) to.p, (const void *) from.p, sizeof(T) * (size_t) from.n);
+    to.n = from.n;
+}
+
+void copy_list(List &to, const List &from) {
+    copy_buf(to.v, from.v);
+    copy_buf(to.p, from.p);
+    copy_buf(to.g, from.g);
+    copy_buf(to.t.v, from.t.v);
+    copy_buf(to.t.g, from.t.g);
+    copy_buf(to.t.cam, from.t.cam);
+    copy_buf(to.t.mtl, from.t.mtl);
+    copy_buf(to.t.model, from.t.model);
+    copy_buf(to.t.bone, from.t.bone);
+    to.t.on = from.t.on;
+    to.hw_polys = from.hw_polys;
+    to.hw_verts = from.hw_verts;
+    to.manual_sort = from.manual_sort;
+    to.wbuffer = from.wbuffer;
+    to.overflow = from.overflow;
+}
+
+void pin(const Slot &s, int by) {
+    s.shown->pins += by;
+    s.last->pins += by;
+    for (int i = 0; i < s.waiting; i++) s.wait[i]->pins += by;
+}
+
+void drop_state(Slot &s) {
+    if (s.used) pin(s, -1);
+    s.used = false;
+}
+
+void drop_states() {
+    for (Slot &s : g_slot) drop_state(s);
+}
+
+}  // namespace
+
+extern "C" void gfx3d_state_save(int slot) {
+    if (slot < 0 || slot >= SLOTS) return;
+    if (!g_build) gfx3d_reset();
+    Locked lock;
+    Slot &s = g_slot[slot];
+    drop_state(s);
+    s.used = true;
+    s.new_frame = g_new_frame;
+    s.waiting = g_waiting;
+    s.shown = g_shown;
+    s.last = g_last;
+    for (int i = 0; i < g_waiting; i++) s.wait[i] = g_wait[i];
+    pin(s, 1);
+    s.geo = g;
+    s.regs = g_regs;
+    s.tracked = g_track.wanted;
+    if (s.tracked) s.track = g_track;
+    s.mode = (u8) (g_build->manual_sort | g_build->wbuffer << 1);
+    s.has_part = !g_build->empty();
+    if (s.has_part) copy_list(s.part, *g_build);
+}
+
+extern "C" void gfx3d_state_load(int slot) {
+    if (slot < 0 || slot >= SLOTS || !g_slot[slot].used) return;
+    Locked lock;
+    const Slot &s = g_slot[slot];
+    g = s.geo;
+    g_regs = s.regs;
+    g_new_frame = s.new_frame;
+    g_shown = s.shown;
+    g_last = s.last;
+    g_waiting = s.waiting;
+    for (int i = 0; i < g_waiting; i++) g_wait[i] = s.wait[i];
+    const bool wanted = g_track.wanted;  // a setting of the host, not a part of the state
+    const gfx3d_source_calls *calls = g_track.calls;
+    if (s.tracked) g_track = s.track;
+    else if (wanted) track_reset();      // switched on since then: go on from the rounded values
+    g_track.wanted = wanted;
+    g_track.calls = calls;
+    g_build = nullptr;
+    g_build = free_list();
+    g_build->clear(s.mode);
+    if (s.has_part) copy_list(*g_build, s.part);
+}
+
+extern "C" void gfx3d_state_drop(int slot) {
+    if (slot < 0 || slot >= SLOTS) return;
+    Locked lock;
+    drop_state(g_slot[slot]);
+}
 
 extern "C" void gfx3d_reset(void) {
     {
@@ -1124,14 +1274,18 @@ extern "C" void gfx3d_reset(void) {
         g.results_dirty = true;
         g_waiting = 0;
         g_new_frame = false;
-        g_build = &g_list[0];
-        g_shown = &g_list[1];
-        g_last = &g_list[2];
-        for (int i = 0; i < 3; i++) g_list[i].clear(0);
+        drop_states();
+        g_build = g_shown = g_last = nullptr;
+        List **const three[3] = {&g_build, &g_shown, &g_last};
+        for (List **l : three) {
+            *l = free_list();
+            (*l)->clear(0);
+        }
         u16 pow = io16(0x304) | 0xc;  // 3D on until the game says otherwise
         memcpy(hw_io + 0x304, &pow, 2);
         copy_regs();
         textures_reset();
+        track_reset();
     }
     write_results();
 }
@@ -1172,7 +1326,7 @@ extern "C" void gfx3d_render_view(uint32_t *out, const gfx3d_view *view) {
     if (!(v.blend >= 0)) v.blend = 0;
     if (v.blend > 1 || !g_new_frame) v.blend = 1;
     if (!v.stride) v.stride = (256 + 2 * v.extra) * v.scale;
-    if (v.blend < 1 && !g_shown->linked) link_frames(*g_last, *g_shown);
+    if (v.blend < 1 && g_shown->linked != g_last->number) link_frames(*g_last, *g_shown);
     render(out, v);
 }
 
@@ -1188,7 +1342,7 @@ extern "C" void gfx3d_get_stats(gfx3d_stats *s) {
     s->polygons = g_shown->hw_polys;
     s->vertices = g_shown->hw_verts;
     s->vertex_groups = g_shown->g.n;
-    s->blended_groups = g_shown->linked ? g_blended_groups : 0;
+    s->blended_groups = g_shown->linked == g_last->number ? g_blended_groups : 0;
     s->textures = textures_count();
     s->uses_simd = simd_width();
 }

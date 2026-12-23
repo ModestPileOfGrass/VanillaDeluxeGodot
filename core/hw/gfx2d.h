@@ -20,6 +20,12 @@ void gfx2d_frame_end(void);
 // The DS numbers are not documented, see the GUESS in gfx2d.cpp.
 extern int gfx2d_obj_time_limit;
 
+// Save and restore between two frames, for core/platform/state.h. slot: 0..31. What a frame leaves for the next one is
+// very little (windows that are still open, a running capture); everything else is read again from the registers.
+void gfx2d_state_save(int slot);
+void gfx2d_state_load(int slot);
+void gfx2d_state_drop(int slot);
+
 // ---------------------------------------------------------------- 2. layers
 enum {
     GFX2D_BG_OFF,       // not shown in this mode

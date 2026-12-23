@@ -8,7 +8,7 @@ class_name CoreNames
 
 ## Order = bit in the DS button word for the first 12 (PADB_ in core/hw/hw.h). The rest are for the engine side.
 const ACTIONS: Array[String] = ["a", "b", "select", "start", "right", "left", "up", "down", "r", "l", "x", "y",
-	"use_item", "swap_screens", "menu"]
+	"use_item", "swap_screens", "menu", "graphics"]
 const DS_ACTIONS := 12
 const DS_MASK := (1 << DS_ACTIONS) - 1
 
@@ -17,10 +17,11 @@ const ACTION_NAMES := {
 	"a": "A (jump, OK)", "b": "B (jump, back)", "x": "X (run)", "y": "Y (run)",
 	"l": "L", "r": "R", "start": "Start (pause)", "select": "Select",
 	"use_item": "Use stored item", "swap_screens": "Other screen", "menu": "Options menu",
+	"graphics": "Classic / Deluxe picture",
 }
 ## The order in which a settings screen lists them.
 const LIST_ORDER: Array[String] = ["up", "down", "left", "right", "a", "b", "x", "y", "l", "r", "start", "select",
-	"use_item", "swap_screens", "menu"]
+	"use_item", "swap_screens", "menu", "graphics"]
 
 const KEYBOARD := "keyboard"
 const ADAPTER := "gamecube"          # a port of a GameCube adapter that our own module reads
@@ -104,18 +105,18 @@ static func default_bindings(kind: String) -> Dictionary:
 			return {"up": _keys(KEY_UP, KEY_W), "down": _keys(KEY_DOWN, KEY_S), "left": _keys(KEY_LEFT, KEY_A),
 				"right": _keys(KEY_RIGHT, KEY_D), "b": _keys(KEY_SPACE, KEY_Z), "y": _keys(KEY_SHIFT, KEY_X), "a": _keys(KEY_C),
 				"x": _keys(KEY_V), "l": _keys(KEY_COMMA), "r": _keys(KEY_PERIOD), "start": _keys(KEY_ENTER),
-				"select": _keys(KEY_BACKSPACE), "use_item": _keys(KEY_Q), "swap_screens": _keys(KEY_TAB), "menu": _keys(KEY_ESCAPE)}
+				"select": _keys(KEY_BACKSPACE), "use_item": _keys(KEY_Q), "swap_screens": _keys(KEY_TAB), "menu": _keys(KEY_ESCAPE), "graphics": _keys(KEY_G)}
 		ADAPTER:
 			return {"up": ["b7", "a1-"], "down": ["b6", "a1+"], "left": ["b4", "a0-"], "right": ["b5", "a0+"], "a": ["b0", ""],
 				"y": ["b1", ""], "b": ["b2", ""], "x": ["b3", ""], "l": ["a4+", "b11"], "r": ["a5+", "b10"], "start": ["b8", ""],
-				"select": ["b9", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""]}
+				"select": ["b9", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""], "graphics": ["", ""]}
 		GC_PAD:
 			return {"up": ["b11", "a1-"], "down": ["b12", "a1+"], "left": ["b13", "a0-"], "right": ["b14", "a0+"], "a": ["b0", ""],
 				"y": ["b2", ""], "b": ["b1", ""], "x": ["b3", ""], "l": ["a4+", ""], "r": ["a5+", ""], "start": ["b6", ""],
-				"select": ["b10", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""]}
+				"select": ["b10", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""], "graphics": ["", ""]}
 	return {"up": ["b11", "a1-"], "down": ["b12", "a1+"], "left": ["b13", "a0-"], "right": ["b14", "a0+"], "a": ["b1", ""],
 		"b": ["b0", ""], "x": ["b3", ""], "y": ["b2", ""], "l": ["b9", "a4+"], "r": ["b10", "a5+"], "start": ["b6", ""],
-		"select": ["b4", ""], "use_item": ["b8", "a3-"], "swap_screens": ["b7", "a3+"], "menu": ["", ""]}
+		"select": ["b4", ""], "use_item": ["b8", "a3-"], "swap_screens": ["b7", "a3+"], "menu": ["", ""], "graphics": ["", ""]}
 
 
 static func _keys(first: Key, second := KEY_NONE) -> Array:

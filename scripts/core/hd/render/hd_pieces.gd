@@ -1,0 +1,113 @@
+class_name HdPieces
+extends MeshInstance3D
+## The 3D models of the DS game itself, with smooth light, real shadows and motion between two steps.
+## Used for everything that nobody replaces with a better model. New data arrives once per game step; in between only two
+## numbers per drawn frame change, the graphics card does the rest.
+
+const SHADERS := [preload("shaders/hd_piece_solid.gdshader"), preload("shaders/hd_piece_cut.gdshader"), preload("shaders/hd_piece_soft.gdshader")]
+enum Kind { SOLID, CUTOUT, SOFT, SHADOW_MASK, SHADOW_DRAW }
+const TILE := 16.0
+
+var hidden_objects := {}        # object id -> true: another module draws this object
+var hide_blocks := false        # the scenery draws ? blocks, bricks and coins itself
+var pieces := 0                 # drawn now, for tests
+
+var _format: int
+var _pictures := {}             # texture key -> ImageTexture
+var _materials := {}
+
+
+func _init() -> void:
+	mesh = ArrayMesh.new()
+	custom_aabb = AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))   # never culled as a whole
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	_format = Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV \
+		| Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_FORMAT_INDEX \
+		| RenderingServer.ARRAY_FLAG_FORMAT_CURRENT_VERSION
+
+
+func update(feed: HdFeed) -> void:
+	var l := feed.lists
+	if not l.has("d3_batch"):
+		return
+	_take_pictures(l)
+	var rid := mesh.get_rid()
+	RenderingServer.mesh_clear(rid)
+	pieces = 0
+	var b: PackedInt32Array = l.d3_batch
+	var f: PackedFloat32Array = l.d3_batch_f
+	for i in b.size() / HdFeed.Batch.SIZE:
+		var o := i * HdFeed.Batch.SIZE
+		var kind := b[o + HdFeed.Batch.KIND]
+		var vertices := b[o + HdFeed.Batch.VERTICES]
+		if vertices == 0 or kind > Kind.SOFT or hidden_objects.has(b[o + HdFeed.Batch.OBJECT]) and b[o + HdFeed.Batch.OBJECT] != 0:
+			continue
+		if hide_blocks and _is_block(feed, b, f, i):
+			continue
+		var place := b[o + HdFeed.Batch.PLACE]
+		var look := b[o + HdFeed.Batch.LOOK]
+		var index := b[o + HdFeed.Batch.INDEX]
+		var indices := b[o + HdFeed.Batch.INDICES]
+		RenderingServer.mesh_add_surface(rid, {
+			"primitive": Mesh.PRIMITIVE_TRIANGLES, "format": _format, "vertex_count": vertices, "index_count": indices,
+			"vertex_data": l.d3_place.slice(place, place + vertices * 16),
+			"attribute_data": l.d3_look.slice(look, look + vertices * 24),
+			"index_data": l.d3_index.slice(index, index + indices * 2),
+			"aabb": custom_aabb, "material": _material(l, b, o).get_rid()})
+		pieces += 1
+
+
+## Every drawn frame. t: moment between the last step (0) and this one (1).
+func show_moment(feed: HdFeed, t: float) -> void:
+	var now := feed.piece_offset(false)
+	var last := feed.piece_offset(true)
+	set_instance_shader_parameter("now_place", Vector4(now.x, now.y, now.z, t))
+	set_instance_shader_parameter("last_place", Vector4(last.x, last.y, last.z, 0.0))
+
+
+## A square of one tile that lies on the tile grid: the game draws ? blocks, bricks and coins like this.
+func _is_block(feed: HdFeed, b: PackedInt32Array, f: PackedFloat32Array, i: int) -> bool:
+	var o := i * HdFeed.Batch.SIZE
+	if b[o + HdFeed.Batch.MODEL] >= 0 or b[o + HdFeed.Batch.FLAGS] & 1 == 0:
+		return false
+	var left := f[i * 8 + 1] + feed.camera.x
+	var top := f[i * 8 + 2] + feed.camera.y
+	return absf(left - roundf(left / TILE) * TILE) < 0.6 and absf(top - roundf(top / TILE) * TILE) < 0.6
+
+
+func _take_pictures(l: Dictionary) -> void:
+	var info: PackedInt32Array = l.d3_tex_i
+	for i in info.size() / 5:
+		var at := info[i * 5 + 4]
+		if at < 0:
+			continue
+		var w := info[i * 5]
+		var h := info[i * 5 + 1]
+		var image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, l.d3_pixels.slice(at, at + w * h * 4))
+		image.generate_mipmaps()
+		_pictures[l.d3_tex[i * 3]] = ImageTexture.create_from_image(image)
+
+
+func _material(l: Dictionary, b: PackedInt32Array, o: int) -> ShaderMaterial:
+	var t := b[o + HdFeed.Batch.TEXTURE]
+	var key: int = l.d3_tex[t * 3] if t >= 0 else 0
+	var kind := b[o + HdFeed.Batch.KIND]
+	var wrap_s := b[o + HdFeed.Batch.WRAP_S]
+	var wrap_t := b[o + HdFeed.Batch.WRAP_T]
+	var lit := b[o + HdFeed.Batch.LIT]
+	var name := [key, kind, wrap_s, wrap_t, lit]
+	if _materials.has(name):
+		return _materials[name]
+	var m := ShaderMaterial.new()
+	m.shader = SHADERS[kind]
+	m.set_shader_parameter("picture", _pictures.get(key))
+	m.set_shader_parameter("wrap", Vector4(wrap_s, wrap_t, 1.0 if _pictures.has(key) else 0.0, 0.0))
+	m.set_shader_parameter("lit", float(lit))
+	_materials[name] = m
+	return m
+
+
+func forget() -> void:
+	mesh.clear_surfaces()
+	_pictures.clear()
+	_materials.clear()

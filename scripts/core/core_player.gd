@@ -27,6 +27,9 @@ static var save_file := "user://core/save.bin" if CoreNative.test_core() == "" e
 
 const SAVE_CHECK_STEPS := 60
 const START_BIT := 8              # PADB_START
+const PICTURES := 1               # NsmbCore.set_output
+const LISTS := 6
+const WIDE := 512                 # DS pixels to prepare for wide windows
 const RESERVE_USEC := 6000        # late_input: time kept free for drawing
 
 @export var autostart := true
@@ -34,11 +37,13 @@ const RESERVE_USEC := 6000        # late_input: time kept free for drawing
 @onready var audio: CoreAudio = %Audio
 @onready var message: Label = %Message
 
+var deluxe: HdScene               # the Deluxe picture, made when it is first needed
 var core: RefCounted
 var clock := CoreStepClock.new()
 var steps_done := 0
 var paused := false: set = set_paused
 var _running := false
+var _warming := false
 var _rom := PackedByteArray()
 var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
 var _saved_hash := 0
@@ -77,6 +82,8 @@ func start(rom: PackedByteArray) -> bool:
 		var why: String = core.get_info().error
 		return _fail(why if why != "" else tr("This file is not New Super Mario Bros. (USA)."))
 	_rom = rom
+	_close_deluxe()
+	_choose_picture()
 	message.hide()
 	audio.begin(core)
 	clock.reset()
@@ -135,13 +142,16 @@ func _process(_delta: float) -> void:
 		_wait_for_late_input()
 	var due := clock.advance(Time.get_ticks_usec())
 	if due == 0:
+		_show_deluxe()
 		return
 	var from := Time.get_ticks_usec()
 	for i in due:
 		if not step():
 			return
-	view.show_screens(core)
+	if view.visible:
+		view.show_screens(core)
 	_slowest = maxf(_slowest * 0.98, Time.get_ticks_usec() - from)
+	_show_deluxe()
 
 
 ## One game step with the input of this moment. False when the game has stopped.
@@ -154,6 +164,11 @@ func step() -> bool:
 		return false
 	audio.feed(core)
 	steps_done += 1
+	if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
+		deluxe.step(core)
+		_choose_picture()
+	if input.is_front_pressed("graphics"):
+		CoreOptions.set_graphics(1 - CoreOptions.graphics())
 	if input.is_front_pressed("swap_screens"):
 		view.other_screen = not view.other_screen
 	if input.is_front_pressed("use_item"):
@@ -164,6 +179,38 @@ func step() -> bool:
 		_write_save()
 		_check_monitor()
 	return true
+
+
+# ---------------------------------------------------------------- Classic or Deluxe
+## Deluxe is a 3D scene behind this control. Where it has nothing to show yet (title, map, minigames) the exact DS
+## picture is shown, so there is always a picture.
+func _choose_picture() -> void:
+	var wanted := CoreOptions.graphics() == CoreOptions.Graphics.DELUXE
+	if wanted and deluxe == null and DisplayServer.get_name() != "headless":
+		deluxe = HdScene.new()
+		add_child(deluxe)
+		deluxe.open(_rom)
+		deluxe.start()
+		_warming = true
+	var ready := wanted and deluxe != null and deluxe.can_show()
+	view.visible = not ready
+	if deluxe:
+		_warming = _warming and deluxe.warm_up()
+		deluxe.visible = ready or _warming
+		get_viewport().disable_3d = not deluxe.visible
+	if core:
+		core.set_output((LISTS if wanted and deluxe else 0) | (0 if ready else PICTURES), WIDE if wanted else 0)
+
+
+func _show_deluxe() -> void:
+	if deluxe and deluxe.visible and not _warming:
+		deluxe.show_moment(clock.alpha, size)
+
+
+func _close_deluxe() -> void:
+	if deluxe:
+		deluxe.queue_free()
+		deluxe = null
 
 
 func _wait_for_late_input() -> void:
@@ -208,6 +255,10 @@ func _check_monitor() -> void:
 func _apply_view_options() -> void:
 	view.layout = CoreOptions.layout() as CoreOptions.Layout
 	view.sharp = CoreOptions.sharp()
+	if core:
+		_choose_picture()
+		if deluxe:
+			deluxe.set_quality(CoreOptions.deluxe_quality())
 	view.queue_redraw()
 	audio.volume_linear = CoreOptions.volume()
 

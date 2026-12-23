@@ -95,7 +95,11 @@ void Pool::run(Fn f, void *c, int n) {
         ReleaseSemaphore(wake, helpers, nullptr);
     }
     work(0);
-    if (helpers > 0) WaitForSingleObject(done, INFINITE);
+    if (helpers <= 0) return;
+    // All work is taken. Helpers that did not wake up yet (busy PC) are not needed any more: only wait for the others.
+    while (WaitForSingleObject(wake, 0) == WAIT_OBJECT_0)
+        if (!InterlockedDecrement(&busy)) return;
+    WaitForSingleObject(done, INFINITE);
 }
 #else
 int g_thread_ids;
@@ -150,6 +154,8 @@ void Pool::run(Fn f, void *c, int n) {
     work(0);
     if (helpers > 0) {
         pthread_mutex_lock(&m);
+        busy -= tickets;  // helpers that did not wake up yet are not needed any more
+        tickets = 0;
         while (busy) pthread_cond_wait(&done, &m);
         pthread_mutex_unlock(&m);
     }
@@ -163,6 +169,7 @@ enum { TEX_SIZE = 0x80000, PAL_SIZE = 0x20000, BLOCK = 1024 };
 u8 g_texmem[TEX_SIZE], g_palmem[PAL_SIZE];
 u32 g_tex_change[TEX_SIZE / BLOCK], g_pal_change[PAL_SIZE / BLOCK];
 u32 g_render_no;
+u32 g_list_render = 0xffffffff;  // number of the last draw list: its textures must stay
 
 bool block_differs(const u8 *a, const u8 *b) {
     typedef u64 V __attribute__((vector_size(16), aligned(1)));
@@ -238,6 +245,12 @@ struct Texture {
     u32 *px;
     u32 made, used;    // render numbers
     Texture *next;
+    // for the draw list, see gfx3d_list.inl
+    u32 *rgba;
+    u32 rgba_made;
+    u64 key, shape, palette;
+    u8 alpha;
+    s32 list_no;
 };
 enum { TEX_KEY_MASK = 0x3ff0ffff, TEX_HASH = 512, TEX_KEEP_BYTES = 48 << 20 };
 Texture *g_tex_hash[TEX_HASH];
@@ -255,9 +268,10 @@ void textures_drop(u32 older_than) {
                 continue;
             }
             *p = t->next;
-            g_tex_bytes -= (size_t) t->w * (size_t) t->h * 4;
+            g_tex_bytes -= (size_t) t->w * (size_t) t->h * (t->rgba ? 8 : 4);
             g_tex_count--;
             free(t->px);
+            free(t->rgba);
             free(t);
         }
 }
@@ -667,6 +681,7 @@ void load_precise(FVtx &r, const List &now, const List &last, const Vtx &v, int 
 }
 
 bool setup_precise(const List &l, const List &last, const Poly &p, double blend) {
+    if (p.flags & PF_EXTRA) return false;
     FVtx c[10];
     for (int i = 0; i < p.n; i++) load_precise(c[i], l, last, l.v[p.v[i]], p.v[i], p.tex, blend);
     bool front = p.flags & PF_FRONT;
@@ -1474,7 +1489,7 @@ void render(u32 *out, const gfx3d_view &view) {
     prepare_workers();
     if (g_to_decode.n) g_pool.run(decode_job, nullptr, g_to_decode.n);
     g_pool.run(band_job, nullptr, bands);
-    if (g_tex_bytes > TEX_KEEP_BYTES) textures_drop(g_render_no - 1);
+    if (g_tex_bytes > TEX_KEEP_BYTES) textures_drop(g_list_render < g_render_no - 1 ? g_list_render : g_render_no - 1);
 }
 
 }  // namespace

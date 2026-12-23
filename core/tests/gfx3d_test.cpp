@@ -3,6 +3,8 @@
 //   gfx3d_test                     built-in scenes and register checks
 //   gfx3d_test <fixture>...        replays recorded frames and compares geometry and picture
 //   gfx3d_test --bench <fixture>   time per picture at scale 1, 2, 4, 8
+//   gfx3d_test --list <fixture>    draws the draw list with a plain triangle rasteriser (as a graphics card would) and
+//                                  compares it with gfx3d_render at scale 4
 //   gfx3d_test --blend <fixture>   moves the camera by 8 pixels and checks the picture half way
 //   gfx3d_test --paths <fixture>   compares the vector code with the plain code, and the scaled path with the exact one
 //   --out <folder>                 writes pictures (.bmp), also of the differences
@@ -18,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #ifdef _WIN32
@@ -328,6 +331,326 @@ static void check_blend(const std::string &dir) {
            differ(want, still, 2), t);
 }
 
+// ---------------------------------------------------------------- the draw list, drawn like a graphics card does
+struct Canvas {
+    int w, h, scale;
+    bool smooth;        // filtered textures
+    bool light;         // light per pixel from normals and materials instead of the vertex colours
+    float t;            // 0 = last frame, 1 = this frame
+    std::vector<float> depth;
+    std::vector<float> rgba;  // premultiplied
+    std::vector<uint8_t> stencil;
+};
+struct Corner { float c[4], uv[2], col[3], base[3], n[3]; };
+
+static float mixf(float a, float b, float t) { return a + (b - a) * t; }
+
+static Corner corner_of(const gfx3d_list &l, const gfx3d_vertex &v, float t) {
+    Corner r;
+    (void) l;
+    for (int i = 0; i < 4; i++) r.c[i] = mixf(v.prev_clip[i], v.clip[i], t);
+    for (int i = 0; i < 2; i++) r.uv[i] = mixf(v.prev_uv[i], v.uv[i], t);
+    for (int i = 0; i < 3; i++) {
+        r.col[i] = mixf((float) (v.prev_color >> (i * 8) & 255), (float) (v.color >> (i * 8) & 255), t) / 255;
+        r.base[i] = (float) (v.base >> (i * 8) & 255) / 255;
+        r.n[i] = mixf(v.prev_normal[i], v.normal[i], t);
+    }
+    return r;
+}
+
+static int wrap_index(int v, int size, int mode) {
+    if (mode == GFX3D_CLAMP) return v < 0 ? 0 : v >= size ? size - 1 : v;
+    if (mode == GFX3D_MIRROR && (v & size)) v = ~v;
+    return v & (size - 1);
+}
+
+static void sample(const gfx3d_texture &x, const gfx3d_batch &b, const float *rect, float u, float v, bool smooth, float *out) {
+    auto texel = [&](int s, int t) { return x.pixels[wrap_index(t, x.h, b.wrap_t) * x.w + wrap_index(s, x.w, b.wrap_s)]; };
+    if (!smooth) {
+        uint32_t p = texel((int) floorf(u), (int) floorf(v));
+        for (int i = 0; i < 4; i++) out[i] = (float) (p >> (i * 8) & 255) / 255;
+        return;
+    }
+    if (b.rect) {
+        u = fminf(fmaxf(u, rect[0] + 0.5f), rect[2] - 0.5f);
+        v = fminf(fmaxf(v, rect[1] + 0.5f), rect[3] - 0.5f);
+    }
+    u -= 0.5f;
+    v -= 0.5f;
+    const float fu = floorf(u), fv = floorf(v), a = u - fu, c = v - fv;
+    for (int i = 0; i < 4; i++) out[i] = 0;
+    for (int k = 0; k < 4; k++) {
+        const uint32_t p = texel((int) fu + (k & 1), (int) fv + (k >> 1));
+        const float w = (k & 1 ? a : 1 - a) * (k >> 1 ? c : 1 - c);
+        for (int i = 0; i < 4; i++) out[i] += (float) (p >> (i * 8) & 255) / 255 * w;
+    }
+}
+
+static void light_pixel(const gfx3d_list &l, const gfx3d_batch &b, const float *normal, float *col) {
+    const gfx3d_material &m = l.material[b.material];
+    const float *view = l.camera[b.camera].view;
+    float len = sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+    if (len <= 0) return;
+    const float n[3] = {normal[0] / len, normal[1] / len, normal[2] / len};
+    auto toward_viewer = [&](const float *d) { return d[0] * view[2] + d[1] * view[6] + d[2] * view[10]; };
+    for (int c = 0; c < 3; c++) col[c] = m.emission[c];
+    for (int i = 0; i < 4; i++) {
+        if (!m.light_on[i]) continue;
+        const float *d = m.light_dir[i];
+        float dot = n[0] * d[0] + n[1] * d[1] + n[2] * d[2], level = 0;
+        if (dot > 0) {
+            const float h = dot + toward_viewer(n);
+            level = fminf(fmaxf(h * h / fmaxf(1 + toward_viewer(d), 1e-6f) - 1, 0), 1);
+        } else {
+            dot = 0;
+        }
+        if (m.shine_on) level = m.shine[(int) (level * 127)];
+        for (int c = 0; c < 3; c++) col[c] += m.light_color[i][c] * (m.ambient[c] + m.diffuse[c] * dot + m.specular[c] * level);
+    }
+    for (int c = 0; c < 3; c++) col[c] = fminf(col[c], 1);
+}
+
+static void draw_triangle(Canvas &k, const gfx3d_list &l, const gfx3d_batch &b, const Corner *in, const float *rect) {
+    // cut at the near plane
+    Corner poly[4];
+    int n = 0;
+    for (int i = 0; i < 3; i++) {
+        const Corner &a = in[i], &c = in[(i + 1) % 3];
+        const float da = fminf(a.c[2], a.c[3] - 1e-5f), dc = fminf(c.c[2], c.c[3] - 1e-5f);
+        if (da >= 0) poly[n++] = a;
+        if ((da >= 0) != (dc >= 0)) {
+            const float t = da / (da - dc);
+            const float *x = (const float *) &a, *y = (const float *) &c;
+            for (size_t j = 0; j < sizeof(Corner) / 4; j++) ((float *) &poly[n])[j] = mixf(x[j], y[j], t);
+            n++;
+        }
+    }
+    const gfx3d_texture *tex = b.texture >= 0 ? &l.texture[b.texture] : nullptr;
+    for (int f = 1; f + 1 < n; f++) {
+        const Corner *v[3] = {&poly[0], &poly[f], &poly[f + 1]};
+        double x[3], y[3];
+        for (int i = 0; i < 3; i++) {
+            x[i] = (v[i]->c[0] / v[i]->c[3] + 1) * 0.5 * k.w;
+            y[i] = (1 - v[i]->c[1] / v[i]->c[3]) * 0.5 * k.h;
+        }
+        double area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        if (area == 0) continue;
+        if (area < 0) {
+            std::swap(v[1], v[2]);
+            std::swap(x[1], x[2]);
+            std::swap(y[1], y[2]);
+            area = -area;
+        }
+        const int x0 = (int) fmax(0, floor(fmin(x[0], fmin(x[1], x[2])))), x1 = (int) fmin(k.w - 1, ceil(fmax(x[0], fmax(x[1], x[2]))));
+        const int y0 = (int) fmax(0, floor(fmin(y[0], fmin(y[1], y[2])))), y1 = (int) fmin(k.h - 1, ceil(fmax(y[0], fmax(y[1], y[2]))));
+        for (int py = y0; py <= y1; py++)
+            for (int px = x0; px <= x1; px++) {
+                double w[3];
+                bool in_it = true;
+                for (int i = 0; i < 3 && in_it; i++) {
+                    const int a = (i + 1) % 3, c = (i + 2) % 3;
+                    w[i] = (x[c] - x[a]) * (py + 0.5 - y[a]) - (px + 0.5 - x[a]) * (y[c] - y[a]);
+                    const bool edge = y[a] == y[c] ? x[c] > x[a] : y[c] < y[a];  // top or left
+                    in_it = w[i] > 0 || (w[i] == 0 && edge);
+                }
+                if (!in_it) continue;
+                const size_t at = (size_t) (py * k.w + px);
+                float z = 0, inv = 0, g[3];
+                for (int i = 0; i < 3; i++) {
+                    w[i] /= area;
+                    z += (float) w[i] * v[i]->c[2] / v[i]->c[3];
+                    g[i] = (float) w[i] / v[i]->c[3];
+                    inv += g[i];
+                }
+                if (b.depth_equal ? z > k.depth[at] : z >= k.depth[at]) continue;
+                float col[3] = {0, 0, 0}, uv[2] = {0, 0}, normal[3] = {0, 0, 0};
+                for (int i = 0; i < 3; i++) {
+                    g[i] /= inv;
+                    for (int j = 0; j < 3; j++) col[j] += g[i] * v[i]->col[j], normal[j] += g[i] * v[i]->n[j];
+                    for (int j = 0; j < 2; j++) uv[j] += g[i] * v[i]->uv[j];
+                }
+                if (k.light && b.material >= 0) light_pixel(l, b, normal, col);
+                float a = b.alpha;
+                if (tex) {
+                    float s[4];
+                    sample(*tex, b, rect, uv[0], uv[1], k.smooth && !b.pixel_exact, s);
+                    if (k.smooth && b.kind == GFX3D_CUTOUT) s[3] = s[3] >= 0.5f;
+                    if (b.mode == GFX3D_DECAL) {
+                        for (int j = 0; j < 3; j++) col[j] = mixf(col[j], s[j], s[3]);
+                    } else {
+                        for (int j = 0; j < 3; j++) col[j] *= s[j];
+                        a *= s[3];
+                    }
+                }
+                if (a <= l.alpha_ref) continue;
+                if (b.kind == GFX3D_SOFT) {
+                    if (k.stencil[at] == b.id + 1) continue;
+                    k.stencil[at] = (uint8_t) (b.id + 1);
+                }
+                float *d = &k.rgba[at * 4];
+                for (int j = 0; j < 3; j++) d[j] = col[j] * a + d[j] * (1 - a);
+                d[3] = a + d[3] * (1 - a);
+                if (b.depth_write) k.depth[at] = z;
+            }
+    }
+}
+
+static void draw_list(Canvas &k, const gfx3d_list &l, Words &out) {
+    k.w = 256 * k.scale;
+    k.h = 192 * k.scale;
+    const size_t n = (size_t) (k.w * k.h);
+    k.depth.assign(n, 1);
+    k.stencil.assign(n, 0);
+    k.rgba.resize(n * 4);
+    for (size_t i = 0; i < n * 4; i++) k.rgba[i] = l.clear_color[i & 3] * ((i & 3) == 3 ? 1 : l.clear_color[3]);
+    for (int i = 0; i < l.batch_count; i++) {
+        const gfx3d_batch &b = l.batch[i];
+        for (int j = 0; j < b.index_count; j += 3) {
+            const gfx3d_vertex *v[3];
+            Corner c[3];
+            for (int m = 0; m < 3; m++) {
+                v[m] = &l.vertex[l.index[b.first_index + j + m]];
+                c[m] = corner_of(l, *v[m], k.t);
+            }
+            draw_triangle(k, l, b, c, v[0]->uv_rect);
+        }
+    }
+    out.resize(n);
+    for (size_t i = 0; i < n; i++) {
+        const float a = k.rgba[i * 4 + 3];
+        uint32_t p = 0;
+        for (int j = 0; j < 3; j++) p |= (uint32_t) (fminf(a > 0 ? k.rgba[i * 4 + (size_t) j] / a : 0, 1) * 255 + 0.5f) << (j * 8);
+        out[i] = p | (uint32_t) (fminf(a, 1) * 255 + 0.5f) << 24;
+    }
+}
+
+// How different two pictures look over the same grey: average per channel (0..255) and the part of clearly wrong pixels.
+// loose: a pixel counts as right if any of its neighbours in the other picture has nearly the same colour (edges that
+// moved by less than one pixel).
+static void compare_look(const Words &a, const Words &b, int w, int h, double *average, double *wrong, double *covered) {
+    auto over = [](uint32_t p, int *c) {
+        const int al = (int) (p >> 24);
+        for (int i = 0; i < 3; i++) c[i] = ((int) (p >> (i * 8) & 255) * al + 0x50 * (255 - al)) / 255;
+    };
+    double sum = 0;
+    int bad = 0, some = 0;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            int p[3], q[3];
+            const uint32_t pa = a[(size_t) (y * w + x)], pb = b[(size_t) (y * w + x)];
+            if (!(pa >> 24) && !(pb >> 24)) continue;
+            some++;
+            over(pa, p);
+            over(pb, q);
+            for (int i = 0; i < 3; i++) sum += abs(p[i] - q[i]);
+            bool ok = false;
+            for (int dy = -1; dy <= 1 && !ok; dy++)
+                for (int dx = -1; dx <= 1 && !ok; dx++) {
+                    const int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                    over(b[(size_t) (ny * w + nx)], q);
+                    ok = abs(p[0] - q[0]) < 24 && abs(p[1] - q[1]) < 24 && abs(p[2] - q[2]) < 24;
+                }
+            bad += !ok;
+        }
+    *average = some ? sum / some / 3 : 0;
+    *wrong = some ? 100.0 * bad / some : 0;
+    *covered = 100.0 * some / (w * h);
+}
+
+static void check_list(const std::string &dir) {
+    Fixture f;
+    if (!read_fixture(dir, f)) return;
+    const int S = 4;
+    gfx3d_list_enable(1);
+    show_fixture(f);
+    const std::string name = dir.substr(dir.find_last_of("/\\") + 1);
+    double t = now_ms();
+    const gfx3d_list *l = gfx3d_draw_list();
+    t = now_ms() - t;
+    if (!l) {
+        printf("%-30s no list\n", name.c_str());
+        g_failed++;
+        return;
+    }
+    double t2 = now_ms();
+    l = gfx3d_draw_list();
+    t2 = now_ms() - t2;
+    Words exact((size_t) (256 * S * 192 * S)), plain, smooth;
+    gfx3d_render(exact.data(), S);
+    Canvas k = {0, 0, S, false, false, 1, {}, {}, {}};
+    draw_list(k, *l, plain);
+    double avg, wrong, cover, avg2, wrong2;
+    compare_look(exact, plain, k.w, k.h, &avg, &wrong, &cover);
+    k.light = true;
+    k.smooth = true;
+    draw_list(k, *l, smooth);
+    Words lit;
+    k.smooth = false;
+    draw_list(k, *l, lit);
+    compare_look(plain, lit, k.w, k.h, &avg2, &wrong2, &cover);
+    printf("%-30s %4d batches (%d soft) %5d vertices %5d triangles %2d textures %2d materials | average %.2f wrong %.2f%% of %.0f%% | light per pixel %.2f %.2f%% | first %.2f ms, next %.2f ms | welded %d\n",
+           name.c_str(), l->batch_count, l->batch_count - l->first_soft, l->vertex_count, l->index_count / 3, l->texture_count,
+           l->material_count, avg, wrong, cover, avg2, wrong2, t, t2, l->welded);
+    // Shapes that only have colours get normals: every one of them must have length 1 and look at the viewer
+    const gfx3d_list_options with = {1, 0.02f, 1, 0.5f, 1};
+    gfx3d_set_list_options(&with);
+    const int bare = l->vertex_count;
+    double t3 = now_ms();
+    l = gfx3d_draw_list();
+    t3 = now_ms() - t3;
+    int bad = 0;
+    for (int i = 0; i < l->batch_count; i++)
+        for (int m = 0; m < l->batch[i].vertex_count; m++) {
+            const gfx3d_vertex &v = l->vertex[l->batch[i].first_vertex + m];
+            if (!(v.flags & GFX3D_V_SMOOTH)) continue;
+            bad += fabsf(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2] - 1) > 0.01f;
+        }
+    if (l->smoothed) printf("    worked out normals: %d of %d vertices (%d before), %d wrong, %.2f ms\n", l->smoothed, l->vertex_count, bare, bad, t3);
+    check(!bad, "worked out normals have length 1");
+    if (!g_out.empty() && l->smoothed) {   // normals as colours
+        std::vector<gfx3d_vertex> nv(l->vertex, l->vertex + l->vertex_count);
+        gfx3d_list n = *l;
+        for (gfx3d_vertex &v : nv) {
+            v.color = 0x40000000;
+            for (int c = 0; c < 3; c++) v.color |= (uint32_t) ((v.normal[c] * 0.5f + 0.5f) * 255) << (c * 8);
+            v.prev_color = v.color;
+        }
+        std::vector<gfx3d_batch> nb(l->batch, l->batch + l->batch_count);
+        for (gfx3d_batch &b : nb) b.texture = -1;
+        n.vertex = nv.data();
+        n.batch = nb.data();
+        Words picture;
+        k.light = k.smooth = false;
+        draw_list(k, n, picture);
+        bmp(g_out + "/" + name + "_normals4.bmp", picture.data(), k.w, k.h);
+    }
+    gfx3d_set_list_options(nullptr);
+
+    // Half way between two frames whose camera is 8 pixels apart = the frame with the camera at 4
+    Canvas h = {0, 0, 2, false, false, 1, {}, {}, {}};
+    Words middle, half;
+    g_shift = 4;
+    show_fixture(f);
+    if ((l = gfx3d_draw_list())) draw_list(h, *l, middle);
+    g_shift = 0;
+    show_fixture(f);
+    g_shift = 8;
+    replay(f.pro);
+    replay(f.cmds);
+    gfx3d_vblank();
+    g_shift = 0;
+    h.t = 0.5f;
+    if ((l = gfx3d_draw_list())) draw_list(h, *l, half);
+    const int off = differ(middle, half, 2);
+    if (off) printf("    half way: %d pixels differ\n", off);
+    check(off < 40, "list half way between two frames");
+    if (g_out.empty()) return;
+    bmp(g_out + "/" + name + "_exact4.bmp", exact.data(), k.w, k.h);
+    bmp(g_out + "/" + name + "_list4.bmp", plain.data(), k.w, k.h);
+    bmp(g_out + "/" + name + "_hd4.bmp", smooth.data(), k.w, k.h);
+}
+
 // ---------------------------------------------------------------- built-in scenes
 static void begin_scene() {
     memset(hw_io, 0, sizeof hw_io);
@@ -614,6 +937,141 @@ static void test_views() {
     check(!at(17, 30) && at(18, 30) == WHITE, "no blending when no new frame came");
 }
 
+// ---------------------------------------------------------------- saved states
+struct ListCopy {
+    Bytes vertex, index, batch, texture, camera, model, bone;
+    uint32_t frame;
+};
+static ListCopy copy_draw_list() {
+    ListCopy c;
+    const gfx3d_list *l = gfx3d_draw_list();
+    auto put = [](Bytes &b, const void *p, size_t n) { b.assign((const uint8_t *) p, (const uint8_t *) p + n); };
+    if (!l) return c;
+    put(c.vertex, l->vertex, sizeof(gfx3d_vertex) * (size_t) l->vertex_count);
+    put(c.index, l->index, 4 * (size_t) l->index_count);
+    put(c.batch, l->batch, sizeof(gfx3d_batch) * (size_t) l->batch_count);
+    put(c.camera, l->camera, sizeof(gfx3d_camera) * (size_t) l->camera_count);
+    put(c.model, l->model, sizeof(gfx3d_model) * (size_t) l->model_count);
+    put(c.bone, l->bone, sizeof(gfx3d_bone) * (size_t) l->bone_count);
+    for (int i = 0; i < l->texture_count; i++) c.texture.insert(c.texture.end(), (const uint8_t *) &l->texture[i].key, (const uint8_t *) (&l->texture[i].key + 1));
+    c.frame = l->frame;
+    return c;
+}
+static bool same_list(const ListCopy &a, const ListCopy &b) {
+    return a.vertex == b.vertex && a.index == b.index && a.batch == b.batch && a.texture == b.texture && a.camera == b.camera &&
+           a.model == b.model && a.bone == b.bone;
+}
+
+// One frame that depends on everything before it: matrices, lights and the current vertex are carried on, and the last
+// part of the drawing comes only after the swap, so the list being built is not empty between two frames.
+static void state_step(int n, int input) {
+    gfx3d_vblank();
+    auto shapes = [&](int first, int count) {
+        for (int i = first; i < first + count; i++) {
+            cmd(0x10, 2);
+            // turning by a small angle adds up over the frames
+            cmd(0x1a, 4095, 40 + input * 16, 0, -40 - input * 16, 4095, 0, 0, 0, 4096);
+            cmd(0x13, i & 31);
+            cmd(0x29, 0x1f00c1u | (uint32_t) i << 24);
+            cmd(0x2a, 4u << 26 | 1u << 16);
+            cmd(0x40, i & 3);
+            for (int k = 0; k < 12; k++) {
+                static const int step[4][2] = {{0, -300}, {300, 0}, {0, 300}, {-260, 10}};
+                cmd(0x21, (uint32_t) (k * 77 + i * 31 + n) & 0x3fffffffu);
+                cmd(0x22, (uint32_t) (k * 160) | (uint32_t) (i * 16) << 16);
+                cmd(0x28, (uint32_t) (step[k & 3][0] & 1023) | (uint32_t) (step[k & 3][1] & 1023) << 10);
+            }
+            cmd(0x26, (uint32_t) (i * 150 - 2000) & 0xffffu);   // the current vertex goes on from frame to frame too
+            cmd(0x41);
+        }
+    };
+    shapes(0, 20);
+    cmd(0x50, 0);
+    if (n % 2) shapes(20, 5);
+}
+
+struct Saved { Bytes io; };
+static void save_all(int slot, std::vector<Saved> &s) {
+    s[(size_t) slot].io.assign(hw_io, hw_io + sizeof hw_io);  // the platform does this for the DS memory
+    gfx3d_state_save(slot);
+}
+static void load_all(int slot, const std::vector<Saved> &s) {
+    memcpy(hw_io, s[(size_t) slot].io.data(), sizeof hw_io);
+    gfx3d_state_load(slot);
+}
+
+static void test_states() {
+    std::vector<Saved> saved(32);
+    for (int on = 1; on >= 0; on--) {
+        begin_scene();
+        gfx3d_list_enable(on);
+        cmd(0x32, 0x2ff00000u);
+        cmd(0x33, 0x7fffu);
+        cmd(0x30, 0x7fffu);
+        for (int i = 1; i <= 5; i++) state_step(i, 0);
+        for (int start = 5; start <= 6; start++) {  // 5: with a partly built list, 6: without
+            if (start == 6) state_step(6, 0);
+            Words a(512 * 384), b(512 * 384), c(512 * 384);
+            const gfx3d_view v = {2, 0, 0.5f, 0};
+            save_all(0, saved);
+            const ListCopy before = copy_draw_list();
+            ListCopy want[3], other;
+            Bytes io[3];
+            for (int k = 0; k < 3; k++) {
+                state_step(start + 1 + k, 0);
+                want[k] = copy_draw_list();
+                io[k].assign(hw_io, hw_io + sizeof hw_io);
+                if (k == 0) gfx3d_render_view(a.data(), &v);
+            }
+            bool same = true, differs = false, registers = true, pictures = true;
+            for (int round = 0; round < 3; round++) {
+                load_all(0, saved);
+                same &= same_list(before, copy_draw_list());
+                for (int k = 0; k < 7; k++) state_step(start + 1 + k, 3 + round);  // something else, thrown away
+                other = copy_draw_list();
+                differs |= !same_list(other, want[2]);
+                load_all(0, saved);
+                for (int k = 0; k < 3; k++) {
+                    state_step(start + 1 + k, 0);
+                    same &= same_list(want[k], copy_draw_list());
+                    registers &= !memcmp(io[k].data(), hw_io, sizeof hw_io);
+                    if (k == 0) {
+                        gfx3d_render_view(b.data(), &v);
+                        pictures &= a == b;
+                    }
+                }
+            }
+            check(same, "the same list again after going back");
+            check(!on || differs, "another input gives another list");
+            check(registers, "the same registers again after going back");
+            check(pictures, "the same picture between two frames after going back");
+            check(!on || !before.vertex.empty(), "the list is not empty");
+        }
+        // many slots in a ring, going back a different way each time
+        gfx3d_state_drop(0);
+        std::vector<ListCopy> at(32);
+        int step = 20;
+        bool good = true;
+        for (int i = 0; i < 400; i++, step++) {
+            state_step(step, i % 4);
+            const int slot = i % 32;
+            save_all(slot, saved);
+            at[(size_t) slot] = copy_draw_list();
+            if (i > 40 && i % 7 == 0) {
+                const int back = (slot - 1 - i % 29 + 64) % 32;
+                load_all(back, saved);
+                good &= same_list(at[(size_t) back], copy_draw_list());
+            }
+        }
+        check(good, "every slot keeps its frame");
+        for (int i = 0; i < 32; i++) gfx3d_state_drop(i);
+        double t = now_ms();
+        for (int i = 0; i < 1000; i++) gfx3d_state_save(i % 12), gfx3d_state_load(i % 12);
+        printf("save and load: %.4f ms (draw list %s)\n", (now_ms() - t) / 1000, on ? "on" : "off");
+        for (int i = 0; i < 32; i++) gfx3d_state_drop(i);
+    }
+}
+
 static void own_tests() {
     test_registers();
     test_fill();
@@ -622,16 +1080,19 @@ static void own_tests() {
     test_textures();
     test_limits();
     test_views();
+    test_states();
     printf("built-in: %d checks, %d failed\n", g_checks, g_failed);
 }
 
 int main(int argc, char **argv) {
     std::vector<std::string> dirs;
-    bool do_bench = false, do_paths = false, do_blend = false;
+    bool do_bench = false, do_paths = false, do_blend = false, do_list = false;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--bench") {
             do_bench = true;
+        } else if (a == "--list") {
+            do_list = true;
         } else if (a == "--blend") {
             do_blend = true;
         } else if (a == "--paths") {
@@ -654,9 +1115,10 @@ int main(int argc, char **argv) {
         if (do_bench) bench(d);
         else if (do_paths) compare_paths(d);
         else if (do_blend) check_blend(d);
+        else if (do_list) check_list(d);
         else total += run_fixture(d) != 0;
     }
-    if (!dirs.empty() && !do_bench && !do_paths && !do_blend) printf("%d of %d fixtures differ\n", total, (int) dirs.size());
+    if (!dirs.empty() && !do_bench && !do_paths && !do_blend && !do_list) printf("%d of %d fixtures differ\n", total, (int) dirs.size());
     gfx3d_shutdown();
     return g_failed || total ? 1 : 0;
 }

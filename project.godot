@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Vanilla Deluxe Godot Port"
 run/main_scene="res://scenes/port/rom_loader.tscn"
-config/features=PackedStringArray("4.8", "GL Compatibility")
+config/features=PackedStringArray("4.8", "Forward Plus")
 run/max_fps=60
 
 [autoload]
@@ -68,8 +68,10 @@ tail_attack={
 
 default_clear_color=Color(0, 0, 0, 1)
 textures/canvas_textures/default_texture_filter=0
-renderer/rendering_method="gl_compatibility"
+renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.web="gl_compatibility"
+rendering_device/fallback_to_opengl3=true
 
 [physics]
 

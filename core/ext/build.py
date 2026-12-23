@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Builds the engine extension (64-bit) and the game's own process (32-bit). Output goes to core/build/.
 
-Usage: build.py [--test] [--copy-to FOLDER] [--core-lib FILE]
+Usage: build.py [--test] [--copy-to FOLDER] [--core-lib FILE] [--fresh]
   nsmb_core.windows.x86_64.dll   the extension: NsmbCore and NsmbAdapter
   nsmb_core.exe                  the real game, from core/build/core.lib ("core/build.py core.lib" makes it)
   fake_core.exe                  test picture instead of the game, no ROM data needed
+  --fresh                        compiles core/hw/gfx*.cpp and wide.cpp anew instead of taking them from core.lib
   --copy-to FOLDER               copies the two files an exported game needs beside its program
   --test                         also builds and runs the tests (adapter with a fake device, link with the fake core)
 
@@ -77,12 +78,30 @@ QUIET = ["-Wl,/subsystem:windows", "-Wl,/entry:mainCRTStartup"]  # a program tha
 def build_game(lib):
     """Links the objects listed in core.lib one by one, with the same settings and in the same order as core_test.exe in
     core/build.py. The game finds its modules by their place between marker objects, and a linker that takes the files
-    out of a library changes that order."""
-    names = subprocess.run([tool("lld-link"), "/lib", "/list", str(lib)], creationflags=PRIORITY, capture_output=True,
-                           text=True, check=True).stdout.split("\n")
-    listing = BUILD / "nsmb_core.rsp"
-    listing.write_text("\n".join(f'"{BUILD / n.strip()}"' for n in names if n.strip()))
-    build(BUILD / "nsmb_core.exe", GAME, HOST, ("dbghelp", "oldnames"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
+    straight out of a library uses another order."""
+    folder = BUILD / "link" / "objects"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    # Taken out of the library, because the loose files in core/build/obj may belong to another build by now.
+    archive = tool("llvm-ar")
+    names = subprocess.run([archive, "t", str(lib)], creationflags=PRIORITY, capture_output=True, text=True, check=True).stdout.split()
+    names = [Path(n.replace("\\", "/")).name for n in names]
+    if len(set(names)) != len(names):
+        sys.exit("core.lib has two objects with the same name")
+    # Libraries in this format list their objects backwards. The marker objects tell which way is right.
+    first, last = "mark_main_BEGIN.obj", "mark_main_END.obj"
+    if first not in names or last not in names:
+        sys.exit("core.lib has no marker objects")
+    if names.index(first) > names.index(last):
+        names.reverse()
+    subprocess.run([archive, "x", str(lib)], cwd=folder, creationflags=PRIORITY, check=True)
+    fresh = []
+    if "--fresh" in sys.argv:
+        fresh = [CORE / "hw" / f for f in ("gfx2d.cpp", "gfx3d.cpp", "wide.cpp")]
+        names = [n for n in names if Path(n).stem not in ("gfx2d", "gfx3d", "wide")]
+    listing = BUILD / "link" / "nsmb_core.rsp"
+    listing.write_text("\n".join(f'"{folder / n}"' for n in names))
+    build(BUILD / "nsmb_core.exe", GAME, [*HOST, *fresh], ("dbghelp", "oldnames"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
           "-Wl,/base:0x10000000", "-Wl,/dynamicbase:no", "-Wl,/largeaddressaware:no", "-Wl,/safeseh:no", "-Wl,/opt:noref",
           "-Wl,/opt:noicf"])
 
