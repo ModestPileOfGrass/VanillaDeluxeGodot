@@ -269,6 +269,7 @@ const uint8_t *hw_save_get(uint32_t *size) {
 int hw_save_set(const uint8_t *data, uint32_t size) {
     if (size > sizeof hw_save) return 1;
     for (u32 i = 0; i < sizeof hw_save; i++) hw_save[i] = i < size ? data[i] : 0xff;
+    hw_save_ready = 1;
     return 0;
 }
 
