@@ -160,15 +160,35 @@ func _pipe_colour(dark := false) -> Color:
 	return (c.darkened(0.65) if _tone != "" else _c("pipe_dark")) if dark else c
 
 
-## Where two pipes meet. 32 x 32, origin = middle of the lower edge.
+## Where pipes are joined: a riveted steel box. 32 x 32, origin = middle of the lower edge.
 func _pipe_joint() -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = _pipe_colour()
+	var steel := look.colour("colours.pipe_box", Color("#a4b3ad"))
+	m.tint = steel.darkened(0.28)
 	m.xf.origin = Vector3(0, 16, 0)
-	m.add_blob(Vector3.ONE * 15.6, 32)
-	for turn in 2:
-		m.xf = Transform3D(Basis(Vector3.BACK, PI / 2 * turn), Vector3(0, 16, 0))
-		m.add_lathe(PackedVector2Array([Vector2(15.2, 16), Vector2(15.9, 15.2), Vector2(15.9, 12), Vector2(15.2, 11), Vector2(15.2, -11), Vector2(15.9, -12), Vector2(15.9, -15.2), Vector2(15.2, -16)]), 40)
+	m.add_round_box(Vector3(31.4, 31.4, 31.4), 2.0, 3)
+	m.tint = steel
+	m.xf.origin = Vector3(0, 16, 1.0)
+	m.add_round_box(Vector3(26.0, 26.0, 32.4), 2.4, 3)
+	m.tint = steel.lightened(0.35)
+	for x in [-9.4, 9.4]: for y in [6.6, 25.4]:
+		m.xf.origin = Vector3(x, y, 17.2)
+		m.add_blob(Vector3(1.9, 1.9, 1.5), 14)
+	return m.build(null, look.material("iron"))
+
+
+## Two pipes that cross. The one in front goes on, the other one passes behind it.
+func _pipe_cross_up() -> ArrayMesh: return _cross(0.0)
+func _pipe_cross_lying() -> ArrayMesh: return _cross(PI / 2)
+
+func _cross(turn: float) -> ArrayMesh:
+	var m := HdMesh.new()
+	m.tint = _pipe_colour()
+	m.xf = Transform3D(Basis(Vector3.BACK, turn), Vector3(0, 16, 0))
+	m.add_lathe(PackedVector2Array([Vector2(15.2, 16), Vector2(15.2, -16)]), 48)
+	m.tint = _pipe_colour().darkened(0.12)
+	m.xf = Transform3D(Basis(Vector3.BACK, turn + PI / 2), Vector3(0, 16, -3.0))
+	m.add_lathe(PackedVector2Array([Vector2(15.1, 16), Vector2(15.1, -16)]), 48)
 	return m.build(null, look.material("pipe"))
 
 

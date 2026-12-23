@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov096/barrel.h"
 #include "main/sound_requests.h"
 #include "ov000/reactive_object.h"
@@ -237,7 +238,7 @@ BOOL Barrel::AdvanceSinkWithRiderState(s32 funcArgument) {
                     mLine.mLineFlags = mLine.mLineFlags & ~POINT_LINE_FLAG_Y_NOT_CARRIED;
                 } else {
                     mLine.mLineFlags = mLine.mLineFlags | POINT_LINE_FLAG_Y_NOT_CARRIED;
-                    GetObjectBySlot(0)->TryJumpWithSpeed(0x1000, 0, 0, 1, 0);
+                    ((SlotPlayer *) coop_near_player())->TryJumpWithSpeed(0x1000, 0, 0, 1, 0);  // PORT: coop, was GetObjectBySlot(0)
                     SetCurrentFunc(&Barrel::AdvanceTwoFramesThenSecondSpin, 0);
                 }
             }

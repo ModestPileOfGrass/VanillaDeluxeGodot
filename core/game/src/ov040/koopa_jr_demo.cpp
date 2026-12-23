@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov040/koopa_jr_demo.h"
 #include "main/save_blocks.h"
 #include "autoload_2/process_create_delete.h"
@@ -703,7 +704,7 @@ BOOL KoopaJrDemo::AdvanceFlagSequence() {
                     gCourseEndFlags |= 0x800000;
                     mStateCounter = 60;
                     if (gSaveCache.mWorldIndex == 1 || gSaveCache.mWorldIndex == 4) {
-                        if (GetObjectBySlot(0)->mPower == SLOT_PLAYER_STATE_POWER_TINY) {
+                        if (((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPower == SLOT_PLAYER_STATE_POWER_TINY) {  // PORT: coop, was GetObjectBySlot(0)
                             mStateCounter = 90;
                         }
                     }

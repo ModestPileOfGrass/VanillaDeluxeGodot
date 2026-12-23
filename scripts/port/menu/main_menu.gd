@@ -20,7 +20,7 @@ const CATS := [["video", Color8(40, 120, 220)], ["audio", Color8(220, 120, 40)],
 	["game", Color8(170, 60, 160)], ["save", Color8(90, 90, 100)]]
 const GAMES := ["vanilla", "deluxe"]
 const DELUXE_READY := true             # the Deluxe game mode (extra power-ups), not the Deluxe graphics
-const SKINS := ["classic", "fire", "retro", "gold"]     # only the first exists so far
+const SKINS := ["classic"]     # the choice shows itself as soon as there is a second one
 const ROWS := 6                         # rows of a list on screen
 const DIRS := [Vector2.ZERO, Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, -1)]
 const LEAVE := 0.2
@@ -674,7 +674,7 @@ func _build_player() -> void:
 		var name: String = ["Mario", "Luigi", UiText.t("menu.both")][i]
 		if on:
 			_p(Rect2(cx - 165, 512, 330, 70), 3, "pop", _draw_plate.bind(name), Callable(), Callable(), "plate%d_%d" % [i, skin])
-			if i < 2: _skins(i, cx + 215)
+			if i < 2 and SKINS.size() > 1: _skins(i, cx + 215)
 			_p(Rect2(cx - 40, 193, 80, 46), 4, "tag", func(d: MenuDraw):
 				d.bar(Rect2(0, 0, 80, 46), Color8(220, 40, 40))
 				d.text("1P" if i < 2 else "2P", Vector2(40, 23), 0.5, MenuDraw.ORANGE, 1, 1))
@@ -682,7 +682,7 @@ func _build_player() -> void:
 			_p(Rect2(cx - 130, 520, 260, 56), 3, "", func(d: MenuDraw): d.info(name, Rect2(0, 0, 260, 56), 0.55), Callable(), _hover.bind(i))
 	if sel == 2:
 		_p(Rect2(V.x / 2.0 - 420, 592, 840, 52), 2, "", func(d: MenuDraw): d.info(UiText.t("menu.both.info"), Rect2(0, 0, 840, 52)))
-	_hints = [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
+	_hints = [["sides", "menu.char"], ["accept", "menu.start"]] if SKINS.size() < 2 else [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
 
 
 func _glow(d: MenuDraw, at: Vector2) -> void:
@@ -713,7 +713,7 @@ func _skins(who: int, cx: float) -> void:
 
 
 func _step_skin(d: int) -> void:
-	_set_skin(posmod(skin + d, 4))
+	_set_skin(posmod(skin + d, SKINS.size()))
 
 
 func _set_skin(i: int) -> void:
@@ -780,7 +780,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("late", t.call(["off", "on"]), UiSettings.num("vsync") == 0)
 			add_row.call("adapter", t.call(["on", "off"]))
 		"game":
-			add_row.call("wall", t.call(["opt.wall.scene", "opt.wall.black"]))
+			add_row.call("wall", t.call(["opt.wall.paper", "opt.wall.black", "opt.wall.scene"]))
 			add_row.call("touch", t.call(["opt.touch.big", "opt.touch.even", "opt.touch.stack"]))
 			add_row.call("boot", t.call(["opt.boot.title", "opt.boot.last"]))
 			add_row.call("lang", [UiText.t("opt.lang.en")])

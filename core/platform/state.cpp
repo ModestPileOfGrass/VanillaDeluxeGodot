@@ -28,6 +28,8 @@ void gfx2d_state_drop(int slot);
 void wide_state_save(int slot);
 void wide_state_load(int slot);
 void wide_state_drop(int slot);
+void wide_state_skip(void);
+void __cdecl state_no_skip(void) {}
 void __cdecl state_no_module(int slot) { (void) slot; }
 }
 #pragma comment(linker, "/alternatename:_gfx3d_state_save=_state_no_module")
@@ -39,6 +41,7 @@ void __cdecl state_no_module(int slot) { (void) slot; }
 #pragma comment(linker, "/alternatename:_wide_state_save=_state_no_module")
 #pragma comment(linker, "/alternatename:_wide_state_load=_state_no_module")
 #pragma comment(linker, "/alternatename:_wide_state_drop=_state_no_module")
+#pragma comment(linker, "/alternatename:_wide_state_skip=_state_no_skip")
 
 namespace {
 
@@ -413,6 +416,7 @@ int state_open(int saves) {
     // Addresses of the host's own memory. They never change, but are others on another PC
     state_skip(&hw_rom, sizeof hw_rom);
     state_skip(&hw_overlay_initial, sizeof hw_overlay_initial);
+    wide_state_skip();
 
     static Range range[MAX_RANGES * 2];
     const int count = final_ranges(range, MAX_RANGES * 2);
@@ -583,6 +587,52 @@ int state_load(uint32_t step) {
     sStats.restored = count;
     sStats.load_us = now_us() - t;
     return 0;
+}
+
+// ---------------------------------------------------------------- try something and take it back
+// A protected page is what its shadow says (that is what "protected" means here), so only the warm ones need a copy.
+static uint8_t *sTry;
+static StateTry *sTryList;
+static int sTryRoom, sTryCount;
+static uint8_t *sTryEdge;     // pages of which only a part belongs to the state
+
+int state_try_begin(void) {
+    if (!sOpen) return 0;
+    if (sTryRoom < sWarmCount) {
+        if (sTry) VirtualFree(sTry, 0, MEM_RELEASE);
+        sTryRoom = sWarmCount + 256;
+        sTry = (uint8_t *) need(VirtualAlloc(nullptr, (size_t) sTryRoom * PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    }
+    sTryCount = sWarmCount;
+    for (int i = 0; i < sTryCount; i++) copy_page(sTry + (size_t) i * PAGE, (const void *) sPage[sWarm[i]].address);
+    return 1;
+}
+
+int state_try_pages(const StateTry **list) {
+    static int room;
+    const int count = sWarmCount;   // pages that woke up meanwhile were added at the end
+    if (room < count) {
+        room = count + 256;
+        sTryList = (StateTry *) need(realloc(sTryList, (size_t) room * sizeof(StateTry)));
+    }
+    int edges = 0;
+    for (int i = 0; i < count; i++) {
+        const Page &p = sPage[sWarm[i]];
+        sTryList[i].address = p.address;
+        sTryList[i].before = i < sTryCount ? sTry + (size_t) i * PAGE : p.shadow;
+        if (i < sTryCount || p.whole) continue;
+        if (!sTryEdge) sTryEdge = (uint8_t *) need(VirtualAlloc(nullptr, MAX_RANGES * 4 * PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        if (edges >= (int) MAX_RANGES * 4) hw_panic("too many state edges");
+        uint8_t *copy = sTryEdge + (size_t) edges++ * PAGE;   // the shadow knows nothing about the other parts
+        copy_page(copy, (const void *) p.address);
+        for (int k = 0; k < p.pieces; k++) {
+            const Piece &e = sPiece[p.first + k];
+            memcpy(copy + (e.address - p.address), p.shadow + (e.address - p.address), e.size);
+        }
+        sTryList[i].before = copy;
+    }
+    *list = sTryList;
+    return count;
 }
 
 void state_drop_before(uint32_t step) {

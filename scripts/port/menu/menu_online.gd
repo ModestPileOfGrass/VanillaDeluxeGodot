@@ -17,7 +17,7 @@ var net: NetPlay
 var list: Array[NetProvider] = []
 var p: NetProvider
 var page := Page.HOME
-var game := 0
+var game := 1                 # co-op first
 var file := 0                 # co-op: the file of the host that is played, 0 to 2
 var deluxe := false           # co-op: the Deluxe mode with its own files
 var typed := ""

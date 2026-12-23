@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov046/bakubaku.h"
 #include "fixed12.h"
 #include "main/sound_requests.h"
@@ -125,6 +126,7 @@ void Bakubaku::ReactToProjectile() {
     if (mIsPlayerAtNode != 0) {
         return;
     }
+    if (mHasCaughtPlayer != 0) coop_let_out(mContactSlot);  // PORT: coop, the other one hit it
     mModel.StartAnimation(0, 0, 0x800, 0);
     mSecondCollider.RemoveFromColliderList();
     ReactiveObject::ReactToProjectile();
@@ -411,6 +413,7 @@ BOOL Bakubaku::AdvanceSuckThenBite() {
         mModel.StartAnimation(1, 0x40000000, 0x800, zero);
         mPos.z = 0x100000;
         mApproachSpeed = 0xc00;
+        if (coop_campaign()) mHasCaughtPlayer = 0;  // PORT: coop, the level goes on after a meal
         mHasSecondColliderContact = zero;
         mIsPlayerAtNode = zero;
         mAnimationHoldTimer = zero;
@@ -449,7 +452,7 @@ BOOL Bakubaku::AdvanceSuckThenBite() {
         AdvanceRotateYawIfFlipped();
         if (frame >= 0x12000 && frame <= 0x2c000) {
             mIsPlayerContactIgnored = 1;
-            if (IsSecondColliderInContact()) {
+            if (IsSecondColliderInContact() && (!coop_campaign() || mHasCaughtPlayer == 0)) {  // PORT: coop, not another one
                 mContactSlot = mSecondCollider.mContactSlot;
                 mHasSecondColliderContact = 1;
             }
@@ -668,6 +671,7 @@ void Bakubaku::RefreshNodePositionsAfterDraw() {
 }
 
 s32 Bakubaku::Release() {
+    if (mHasCaughtPlayer != 0) coop_let_out(mContactSlot);  // PORT: coop
     mSecondCollider.RemoveFromColliderList();
     return TRUE;
 }

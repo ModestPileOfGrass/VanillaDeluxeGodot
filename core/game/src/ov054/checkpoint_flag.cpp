@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov054/checkpoint_flag.h"
 #include "main/sound_requests.h"
 #include "ov010/slot_player.h"
@@ -62,7 +63,7 @@ CheckpointFlagFlight::CheckpointFlagFlight() {
 }
 
 BOOL CheckpointFlagFlight::AdvanceFlight() {
-    SlotPlayer *player = GetObjectBySlot(0);
+    SlotPlayer *player = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     Vector target;
     mModel->mFrameIndexCounter.AdvanceFrame();
     if (mFollowTimer != 0) {
@@ -133,7 +134,7 @@ BOOL CheckpointFlag::TryCreateModelsOrLocateTexture() {
 }
 
 BOOL CheckpointFlag::IsPlayerOnOtherSide() {
-    BOOL isDeathKind = GetObjectBySlot(0)->mKind == SLOT_PLAYER_KIND_DEATH;
+    BOOL isDeathKind = ((SlotPlayer *) coop_near_player())->mKind == SLOT_PLAYER_KIND_DEATH;  // PORT: coop, was GetObjectBySlot(0)
     if (isDeathKind != 0) {
         return FALSE;
     }
@@ -177,7 +178,7 @@ s32 CheckpointFlag::TryInitOnCreate() {
 BOOL CheckpointFlag::AdvanceNormalState() {
     if (mIsReached == 0) {
         if (IsPlayerOnOtherSide() != 0) {
-            SlotPlayer *slotPlayer = GetObjectBySlot(0);
+            SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
             SetRememberedCourseAndLowBits();
             mPathProgressTracker.RefreshProgressFromPosition();
             mFlight.mIsVisible = 1;

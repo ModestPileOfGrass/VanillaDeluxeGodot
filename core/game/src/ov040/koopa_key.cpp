@@ -109,7 +109,7 @@ BOOL KoopaKey::EnterCarriedStateOnContact() {
         mCollider.RemoveFromColliderList();
         SetCurrentFunc(&gKoopaKeyCarriedFuncEntry);
         SlotPlayer *slotPlayer;
-        if (coop_rules_slots() == 1) {
+        if (coop_rules_slots() == 1 && !coop_campaign()) {  // PORT: coop, the one who touched it
             slotPlayer = GetCurrentSlotObject();
         } else {
             slotPlayer = GetObjectBySlot(gSharedSlotIndex);

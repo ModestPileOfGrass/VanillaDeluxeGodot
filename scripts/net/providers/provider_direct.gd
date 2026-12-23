@@ -25,7 +25,8 @@ func why_not() -> String:
 	return "" if link and link.ready() else "The game program of this version cannot play online yet."
 
 
-func _open() -> bool:
+## as_name: who this player is in the game, shown to the other one as long as nobody chose a name
+func _open(as_name: String) -> bool:
 	leave()
 	error = ""
 	if why_not() != "":
@@ -34,7 +35,7 @@ func _open() -> bool:
 	if not link.command("open"):
 		_fail(link.error())
 		return false
-	link.command("name " + NetLink.clean(player_name))
+	link.command("name " + NetLink.clean(as_name if player_name == "Player" else player_name))
 	for server in Config.stun():
 		link.command("stun " + server)
 	if Config.upnp():
@@ -47,7 +48,7 @@ func _open() -> bool:
 
 
 func create_room(values := {}, _public := false) -> void:
-	if not _open():
+	if not _open("Mario"):
 		return
 	_host = true
 	settings = values
@@ -63,7 +64,7 @@ func create_room(values := {}, _public := false) -> void:
 ## A code of 12 letters, or an invitation that begins with VD1
 func join(text: String) -> void:
 	text = text.strip_edges()
-	if not _open():
+	if not _open("Luigi"):
 		return
 	_host = false
 	var by_text := text.begins_with("VD1")

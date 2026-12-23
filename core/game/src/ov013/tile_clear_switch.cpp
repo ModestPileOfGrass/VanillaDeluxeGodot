@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov013/tile_clear_switch.h"
 #include "main/sound_requests.h"
 #include "ov000/reactive_object.h"
@@ -251,7 +252,7 @@ BOOL TileClearSwitch::AdvanceClearTilesAndCameraByStep(s32 handlerArg) {
                     } else {
                         StartZoomChange(0xc00, 30, 0, 0);
                     }
-                    GetObjectBySlot(0)->mStatusFlags |= PLAYER_FLAG_START_BOSS_KEY_GET;
+                    ((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mStatusFlags |= PLAYER_FLAG_START_BOSS_KEY_GET;  // PORT: coop
                     mTimer = 80;
                     mStep = TILE_CLEAR_SWITCH_BRANCH_ON_END_FLAG;
                 }

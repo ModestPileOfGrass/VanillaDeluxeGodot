@@ -173,7 +173,7 @@ func _pictures(feed, done: Dictionary) -> void:
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
 		if _pose(r):
 			hidden_sprites[i] = true
-			if s[k + 1] != 0: done[s[k + 1]] = true
+			if s[k + 1] != 0 and r.name != "coin": done[s[k + 1]] = true   # a coin can come with a bubble around it
 		else: _drop(r)                                   # the DS picture is shown, so nothing else at the same place
 	for e in extra:                                       # loose parts belong to the figure they touch
 		var p := Vector2(s[e[1] + 5], -s[e[1] + 6]) / 4096.0

@@ -134,6 +134,14 @@ func _all(size: Vector2i) -> void:
 			if _want(n):
 				_fresh(size, scene, wide)
 				await _shot(n)
+	for i in range(1, 5):
+		if _want("paper"):
+			for scene in ["level", "map", "minigame"]:
+				_fresh(size, scene)
+				(app.view.game as FakeGame).d.wallpaper = i
+				if scene == "map":
+					app.view.pick(true)
+				await _shot("paper%d_%s" % [i, scene], 0.5)
 	if _want("pick"):
 		_fresh(size, "map", true)
 		app.view.pick(true)

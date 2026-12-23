@@ -144,11 +144,11 @@ func _build_things(cells: Dictionary) -> void:
 		for r in rows: wide = maxi(wide, r.size())
 		var at := Vector3((origin.x + wide * 0.5) * CELL, -(origin.y + rows.size()) * CELL, float(part[0].get("z", 0)))
 		var thing: Dictionary = part[0]
-		if thing.shape == "pipe_joint":  # in the colour of the pipes it joins
+		if thing.shape.begins_with("pipe_cross"):  # in the colour of the pipes there
 			_pipe_ids()
 			for q in [Vector2i(-1, 0), Vector2i(2, 0), Vector2i(0, -1), Vector2i(0, 2)]:
 				var tone: String = _family.get(cells.get(origin + q, -1), "")
-				if tone != "" and tone != "small": thing = {"shape": "pipe_joint@" + tone}
+				if tone != "" and tone != "small": thing = {"shape": part[0].shape + "@" + tone}
 		var node := _thing(thing, at, hash(origin))
 		add_child(node)
 		for y in rows.size():

@@ -104,6 +104,9 @@ func update(feed: HdFeed) -> void:
 		if t.seen:
 			t.now = feed.piece_offset(false)
 			t.last = feed.piece_offset(true)
+			if feed.inside.has(id):
+				t.now += HdFeed.INTO
+				t.last += HdFeed.INTO
 			t.known = feed.others.has(id)
 			t.place = feed.others.get(id, Vector3.ZERO)
 		elif not (t.known and feed.held.has(id)):   # gone for sure

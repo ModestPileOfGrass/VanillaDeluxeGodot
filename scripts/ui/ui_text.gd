@@ -38,9 +38,9 @@ const TABLES := {"en": {
 	# Title
 	"title.press": "Press any button",
 	# Main menu
-	"menu.game": "Select a Game", "menu.story": "Mario Game", "menu.mvl": "Mario Vs. Luigi", "menu.mini": "Minigames", "menu.options": "Options",
+	"menu.game": "Select a Game", "menu.story": "Mario Game", "menu.mvl": "Play a Friend", "menu.mini": "Minigames", "menu.options": "Options",
 	"menu.files": "Select a File", "menu.player": "Choose a Player", "menu.both": "Mario & Luigi", "menu.both.info": "Play together: pick each other up with the run button, let go to throw.", "menu.remap": "Controls", "menu.sound": "Sound Test",
-	"menu.story.info": "Play through 8 worlds!", "menu.mvl.info": "Race a friend to the Big Stars!",
+	"menu.story.info": "Play through 8 worlds!", "menu.mvl.info": "Online: co-op through all 8 worlds, or Mario Vs. Luigi.",
 	"menu.mini.info": "Opens the game's own menu.", "menu.options.info": "Video, audio, controls and more.",
 	"menu.file": "File", "menu.start": "Start", "menu.which": "Game", "menu.erase": "Erase", "menu.copy": "Copy",
 	"menu.char": "Character", "menu.skin": "Skin", "menu.ready": "Ready!", "menu.setting": "Setting", "menu.song": "Song",
@@ -53,7 +53,7 @@ const TABLES := {"en": {
 	# Online
 	"online.title": "Play a Friend", "online.create": "Create a Room", "online.join": "Join a Room", "online.versus": "Mario Vs. Luigi", "online.coop": "Co-op",
 	"online.game": "Game", "online.service": "Service",
-	"online.create.help": "Opens a private room. Send the code to your friend.", "online.join.help": "Type the code that your friend sent you.",
+	"online.create.help": "Opens a private room. You get an invitation to send to your friend.", "online.join.help": "Paste the invitation that your friend sent you.",
 	"online.versus.help": "Race a friend to the Big Stars!", "online.coop.help": "Play the adventure together.",
 	"online.service.help": "The service that brings you together.",
 	"online.working": "Connecting...", "online.code": "Room Code", "online.code.empty": "Type or paste the code", "online.code.help": "You can also type on the keyboard, or paste a whole invitation.",
@@ -119,8 +119,8 @@ const TABLES := {"en": {
 	"opt.lowdelay": "Low Delay", "opt.lowdelay.help": "The graphics driver's low delay mode. Boost also keeps the graphics card at full speed.", "opt.lowdelay.boost": "Boost",
 	"opt.late": "Fast Input", "opt.late.help": "Reads the controller at the last moment. Only with V-Sync. Turn it off if the game stutters.",
 	"opt.adapter": "GameCube Adapter", "opt.adapter.help": "Read GameCube controllers directly from a USB adapter.",
-	"opt.wall": "Side Picture", "opt.wall.help": "What is shown beside a picture that does not fill the screen.",
-	"opt.wall.scene": "Scenery", "opt.wall.black": "Black",
+	"opt.wall": "Side Picture", "opt.wall.help": "Beside a picture that does not fill the screen. Wallpaper: the one you got for Star Coins, the scenery until then.",
+	"opt.wall.paper": "Wallpaper", "opt.wall.scene": "Scenery", "opt.wall.black": "Black",
 	"opt.touch": "Touch Parts", "opt.touch.help": "How both screens are shown in minigames and other touch parts.",
 	"opt.touch.big": "Large Bottom", "opt.touch.even": "Same Size", "opt.touch.stack": "Stacked",
 	"opt.boot": "On Start", "opt.boot.help": "Begin with the title screen, or go straight into the last file.",

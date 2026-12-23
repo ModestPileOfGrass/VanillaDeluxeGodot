@@ -86,6 +86,7 @@ func _row(r: Array, n: int, air: Color) -> void:
 			m.position = Vector3(x, r[3] + (r[4][1] * size if top else 0.0), r[2])
 		x += float(r[1]) * (1.0 if r[0] == "ridge" else lerpf(0.8, 1.25, HdGround._rnd(i, n + 7.0)))
 		i += 1
+	for v in made.values(): if v is Node: v.free()          # only its copies are in the scene. Left over it breaks the program's end
 
 
 # Heap of soft balls, light above and violet below, w wide and h high.

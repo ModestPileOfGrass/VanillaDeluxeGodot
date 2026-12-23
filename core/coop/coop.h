@@ -101,6 +101,12 @@ void coop_views_shared(void);
 int coop_player_plays(void *player);    // alive and in control of the level's rules, not floating back
 int coop_player_returns(void *player);  // floating back
 int coop_player_carried(void *player);  // held up by another player
+// Scenes with a boss are written for one player, often for the first one. The player who is in the scene: this one, or the
+// other one when he is not in the level now.
+void *coop_scene_player(void *player);
+void *coop_near_player(void);           // the first player in the original, the nearest one in the campaign for several
+int coop_scene_over(void *player);      // the scene is over: all who waited go on. 0 = not the campaign for several
+void coop_let_out(int slot);            // what held him still has gone away
 int coop_arms_up(void *player);         // holds another player over the head
 // How the two stand to each other, for the picture: 6 numbers per player. 0 role (1 lifts or throws, 2 is held), 1 steps since he
 // was picked up, 2 steps since the throw began or -1, 3 on the ground, 4 speed (4096 = 1 pixel per step), 5 ducks
@@ -113,10 +119,14 @@ void coop_travel(void *player);   // through a pipe or door to another place of 
 int coop_contact(void *first, void *second);
 uint32_t coop_bot(int player);     // buttons of a simple test player, coop_bot.cpp
 uint32_t coop_bot_grab(int player, uint32_t seed);  // one who picks up and throws the other all the time
-typedef struct CoopGrabCount { int32_t picked, released, walls, x, y, frame; } CoopGrabCount;
+// held, nobody, clock: longest time in steps that a player was held still, that nobody played, that the level's clock stood
+typedef struct CoopGrabCount { int32_t picked, released, walls, x, y, frame, held, nobody, clock; } CoopGrabCount;
 uint32_t coop_bot_memory(void *memory);   // needs so many bytes, set to 0, before the first bot. Starts with nothing of the game
 const CoopGrabCount *coop_bot_count(void);
 void coop_bot_check(void);
+int coop_bot_area(void);                // tests: number of the area in the level, -1 = none
+int coop_bot_go(int area, int entry);  // tests: through a door to another area of the same level, by the game's own way
+void coop_bot_power(int power);         // tests: what both wear when the next level starts
 
 #ifdef __cplusplus
 }

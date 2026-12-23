@@ -35,6 +35,16 @@ func _meadow() -> bool:
 var inside := false
 
 
+## Sky, clouds and soil of such a style are made for its own shapes. On the shared ones they would be plain rectangles or black.
+func theme(style: String) -> HdTheme:
+	var t := super.theme(style)
+	var plain := super.theme("natural")
+	for name in ["sky", "cloud", "earth"]:
+		var d = plain.get_at("materials." + name)
+		if d != null: t.data.materials[name] = d
+	return t
+
+
 func open(from: HdCourse, style := "H_miniature") -> void:
 	for c in get_children(): c.queue_free()
 	_pieces.clear()
@@ -47,7 +57,7 @@ func open(from: HdCourse, style := "H_miniature") -> void:
 	for name in ["gold", "mark"]: look.material(name).set_shader_parameter("shine", look.num("blocks.shine", 0.55))
 	if inside: return
 	shapes = new_shapes()
-	_others = HdProps.not_ground(course.behaviour)
+	_others = HdProps.not_ground(course.behaviour, course.tileset)
 	course.behaviour = _soil()
 	_ground_again()
 	things = HdThings.new()

@@ -55,7 +55,7 @@ func happened(events: Array[String], old_item: int) -> void:
 func _process(delta: float) -> void:
 	now += delta
 	if visible and how != "none" and st:
-		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.second, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
@@ -335,6 +335,10 @@ func _worlds(d: MenuDraw, v: Vector2) -> void:
 	d.alpha = e
 	d.card(box, 28)
 	d.fill(box.grow(-7), 22, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
+	if st.wallpaper > 0:                       # the wallpaper of the lower screen, as behind the buttons on the DS
+		var inner := box.grow(-7)
+		var dot := inner.size.y / 112.0        # units per dot, the lower 112 lines
+		d.photo(MenuWall.strip(st.wallpaper), inner, 22, Rect2(0, 80.0 / 192.0, inner.size.x / dot / 1024.0, 112.0 / 192.0))
 	d.text(UiText.t("hud.map"), Vector2(box.get_center().x, box.position.y + 32), 0.4, MenuDraw.ORANGE, 1, 1)
 	for i in 8:
 		var r := Rect2(box.position.x + 22 + i * step, box.position.y + 62, size.x, size.y)

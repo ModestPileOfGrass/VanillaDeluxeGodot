@@ -47,6 +47,9 @@ static func open(area: String, files: Callable, tables: Callable) -> HdCourse:
 	for k in range(0, view.size() - 15, 16):
 		c.views.append(Rect2i(view.decode_u16(k), view.decode_u16(k + 2), view.decode_u16(k + 4), view.decode_u16(k + 6)))
 	c._place(files.call("/course/%s_bgdat.bin" % area))
+	if c.tileset == "obakeyasiki":   # steps that only a switch brings: the game takes them away at the start
+		for at: Vector2i in c.cells.keys():
+			if c.cells[at] in [436, 447]: c.cells.erase(at)
 	return c
 
 
@@ -90,92 +93,120 @@ func _place(list: PackedByteArray) -> void:
 	for i in range(0, list.size() - 9, 10):
 		var type := list.decode_u16(i)
 		if type == 0xffff: break
-		var at := Vector2i(list.decode_u16(i + 2), list.decode_u16(i + 4))
+		if type == 0x1fff: continue
+		var at := Vector2i(list.decode_s16(i + 2), list.decode_s16(i + 4))   # may begin left of the level or above it
 		var size := Vector2i(list.decode_u16(i + 6), list.decode_u16(i + 8))
-		if at.x >= 0x8000 or at.y >= 0x8000 or size.x >= 0x1000 or size.y >= 0x1000: continue  # the game skips these
-		var kind := type >> 12 & 3
+		if size.x >= 0x1000 or size.y >= 0x1000: continue
+		var kind := mini(type >> 12, 2)
 		if type & 0xfff >= _objects[kind].size(): continue
-		var rows: Array = _objects[kind][type & 0xfff]
-		if rows.any(func(r): return not r.is_empty() and r[0] is int):
-			_put_slope(rows, at, size)
-		else:
-			_put_block(rows, at, size)
+		var o: Dictionary = _objects[kind][type & 0xfff]
+		if o.head: _put_slope(o, Rect2i(at, size))
+		else: _put_block(o.rows[0], Rect2i(at, size))
 
 
-# An object is a list of rows. A row holds [flags, id] pairs. Flag 1: repeat sideways, 2: repeat downwards.
-# A single number at the start of a row begins a slope part.
+# An object is a list of rows, a row a list of [flags, id]. Flag 1: this part repeats sideways, 2: this row repeats downwards,
+# 4: stands once. head 0x80 to 0x83 is a slope: rows[0] are its steps, rows[1] what lies on one side of a step, rows[2] on the other.
 static func _read_objects(data: PackedByteArray, starts: PackedByteArray) -> Array:
 	var out := []
 	for o in starts.size() / 4:
 		var i := starts.decode_u16(o * 4)
-		var rows := []
+		var head := data[i] if i < data.size() and data[i] >= 0x80 and data[i] < 0x84 else 0
+		var rows := [[], [], []]
+		var part := 0
 		var row := []
 		while i < data.size() and data[i] != 0xff:
 			if data[i] == 0xfe:
-				rows.append(row)
+				rows[part].append(row)
 				row = []
 				i += 1
 			elif data[i] & 0x80:
-				row.append(data[i])
+				part = {0x84: 1, 0x85: 2}.get(data[i], 0)
+				rows[part] = []
+				row = []
 				i += 1
 			else:
 				row.append([data[i], data[i + 1] | data[i + 2] << 8])
 				i += 3
-		if not row.is_empty(): rows.append(row)
-		out.append(rows)
+		out.append({"head": head, "rows": rows})
 	return out
 
 
-## Start, repeated middle and end of a list, stretched to count entries.
-static func _stretch(items: Array, count: int, flag: Callable) -> Array:
-	var from := -1
-	var to := -1
-	for i in items.size():
-		if flag.call(items[i]):
-			if from < 0: from = i
-			to = i
-	var out := []
+func _put(at: Vector2i, id: int) -> void:
+	if at.x < 0 or at.y < 0 or at.x >= 0x200 or at.y >= 0x100: return
+	if id >= 1 and id <= 6: return   # only marks the place, the tile stays
+	cells[at] = id
+
+
+# One row, count tiles wide from x on. from_right: what stands once is counted from the right end.
+func _put_row(row: Array, x: int, y: int, count: int, from_right := false) -> void:
+	var n := row.size()
+	if n == 0: return
+	var first := 0
+	while first < n and row[first][0] & 1 == 0: first += 1
+	if first < n:   # a repeating part, with a start and an end
+		var last := first
+		while last < n and row[last][0] & 1: last += 1
+		for k in count:
+			var t: int
+			if k < first: t = k
+			elif k < count - (n - last) or last == n: t = first + (k - first) % (last - first)
+			else: t = last + (k - maxi(first, count - (n - last))) % (n - last)
+			_put(Vector2i(x + k, y), row[t][1])
+		return
+	var tiles := row.duplicate()
+	if from_right: tiles.reverse()
+	var start := 0
+	while start < n and tiles[start][0] == 4: start += 1
+	var end := start   # tiles between start and end repeat
+	while end < n and tiles[end][0] != 4: end += 1
+	var stop := count - (n - end)
 	for k in count:
-		if from < 0: out.append(items[k % items.size()])
-		elif k < from: out.append(items[k])
-		elif k >= count - (items.size() - 1 - to): out.append(items[items.size() - (count - k)])
-		else: out.append(items[from + (k - from) % (to - from + 1)])
-	return out
+		var t := k
+		if k >= start:
+			if start == n: break
+			t = start + (k - start) % (end - start) if end == n or k < stop else end + k - maxi(start, stop)
+		if t >= n: break
+		_put(Vector2i(x + (count - 1 - k if from_right else k), y), tiles[t][1])
 
 
-func _put_block(rows: Array, at: Vector2i, size: Vector2i) -> void:
-	rows = rows.filter(func(r): return not r.is_empty())
-	if rows.is_empty(): return
-	var lines := _stretch(rows, size.y, func(r): return r.any(func(t): return t[0] & 2))
-	for y in size.y:
-		var line := _stretch(lines[y], size.x, func(t): return t[0] & 1)
-		for x in size.x:
-			cells[at + Vector2i(x, y)] = line[x][1]
+func _put_block(rows: Array, box: Rect2i) -> void:
+	var n := rows.size()
+	var again := func(r: Array) -> bool: return r.is_empty() or r[0][0] & 2 != 0
+	var first := 0
+	while first < n and not again.call(rows[first]): first += 1
+	var last := first
+	while last < n and again.call(rows[last]): last += 1
+	for y in box.size.y:
+		var r := y % maxi(n, 1)
+		if first < n:
+			if y < first: r = y
+			elif y < box.size.y - (n - last): r = first + (y - first) % (last - first)
+			else: r = last + y - maxi(first, box.size.y - (n - last))
+		if r < n: _put_row(rows[r], box.position.x, box.position.y + y, box.size.x)
 
 
-func _put_slope(rows: Array, at: Vector2i, size: Vector2i) -> void:
-	var parts := []
-	for r in rows:
-		if not r.is_empty() and r[0] is int: parts.append([r[0], []])
-		if not parts.is_empty(): parts[-1][1].append(r.filter(func(t): return t is Array))
-	var head: Array = parts[0][1]
-	var fill: Array = parts[1][1] if parts.size() > 1 else []
-	var high := head.size()
-	var wide := 1
-	for r in head: wide = maxi(wide, r.size())
-	var falls: bool = parts[0][0] & 1
-	var ceiling: bool = parts[0][0] & 2
-	for s in maxi(1, (size.x + wide - 1) / wide):
-		var x0 := s * wide
-		var y0 := s * high if falls != ceiling else size.y - high - s * high
-		for y in high:
-			for x in head[y].size():
-				var c := Vector2i(x0 + x, y0 + y)
-				if Rect2i(Vector2i.ZERO, size).has_point(c): cells[at + c] = head[y][x][1]
-		if fill.is_empty(): continue
-		var from := 0 if ceiling else y0 + high
-		var to := y0 if ceiling else size.y
-		for y in range(from, to):
-			var r: Array = fill[(y - from) % fill.size()]
-			for x in r.size():
-				if x0 + x < size.x: cells[at + Vector2i(x0 + x, y)] = r[x][1]
+# head 0x80: climbs from the lower left, 0x81 from the lower right, 0x82 falls from the upper left, 0x83 from the upper right.
+func _put_slope(o: Dictionary, box: Rect2i) -> void:
+	var step: Array = o.rows[0]
+	if step.is_empty() or step[-1].is_empty(): return
+	var wide: int = step[-1].size()
+	var up: bool = o.head < 0x82
+	var from_right: bool = o.head & 1
+	var x := box.size.x - wide if from_right else 0
+	var done := 0
+	while done < box.size.y:
+		for i in step.size():   # counted from the end the slope starts at
+			var y := box.size.y - 1 - done - i if up else done + i
+			if y < 0 or y >= box.size.y: break
+			var row: Array = step[step.size() - 1 - i if up else i]
+			for k in row.size():
+				if x + k >= 0 and x + k < box.size.x: _put(box.position + Vector2i(x + k, y), row[k][1])
+			for side in 2:   # 1: where the slope began, 2: ahead of it
+				var rows: Array = o.rows[side + 1]
+				if rows.is_empty(): continue
+				var fill: Array = rows[posmod(-1 - i, rows.size()) if up else i % rows.size()]
+				var left := (side == 1) == from_right
+				var count := x if left else box.size.x - x - wide
+				if count > 0: _put_row(fill, box.position.x if left else box.position.x + maxi(x + wide, 0), box.position.y + y, mini(count, box.size.x), side == 1 and from_right)
+		x += -wide if from_right else wide
+		done += step.size()

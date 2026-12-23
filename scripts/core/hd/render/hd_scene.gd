@@ -41,6 +41,8 @@ var quality := HdLight.Quality.HIGH
 var _rom: NdsRom
 var _area := ""
 var _worlds := {}               # area -> HdWorld, null = there is none
+var _made := {}                 # area -> HdWorld that a thread has finished and _built has not taken yet
+var _made_lock := Mutex.new()
 var _hurry := {}                # area -> true: somebody waits for it
 var _tasks := {}                # area -> number of the thread task that builds it
 var style_name := ""            # see CoreOptions.deluxe_style
@@ -185,6 +187,9 @@ func warm_up_progress() -> float:
 ## False where Deluxe has nothing to show yet: outside of levels, or without scenery for this one.
 func can_show() -> bool:
 	return feed.in_level() and world != null or _on_map
+
+
+func camera_now() -> Camera3D: return map.camera if _on_map else camera
 
 
 ## Level or world map: each has its camera, light and air.
@@ -361,6 +366,9 @@ func _build(area: String, patient := false) -> void:
 			if ring > 0: course.make_ring(ring)
 			w = StyleWorld.make(style.get_slice(",", 0).strip_edges())   # some looks have a builder of their own
 			w.open(course, style)
+		_made_lock.lock()
+		_made[area] = w
+		_made_lock.unlock()
 		if patient: HdMesh.set_patient()
 		_built.call_deferred(area, w, style))
 
@@ -368,6 +376,9 @@ func _build(area: String, patient := false) -> void:
 func _built(area: String, w: HdWorld, style: String) -> void:
 	WorkerThreadPool.wait_for_task_completion(_tasks[area])
 	_tasks.erase(area)
+	_made_lock.lock()
+	_made.erase(area)
+	_made_lock.unlock()
 	if w == null:
 		push_warning("Deluxe: no level file %s" % area)
 	if area != _area and not _same_level(area, _area):   # built ahead for a level that is over
@@ -441,8 +452,13 @@ func _forget_worlds() -> void:
 
 
 func _exit_tree() -> void:
+	for area: String in _tasks: _hurry[area] = true
 	for area: String in _tasks:
 		WorkerThreadPool.wait_for_task_completion(_tasks[area])
+	_tasks.clear()
+	for w: HdWorld in _made.values():      # finished, but _built will not come any more
+		if w: w.free()
+	_made.clear()
 	if world:
 		remove_child(world)
 		world = null

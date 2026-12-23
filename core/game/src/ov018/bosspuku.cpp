@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov018/bosspuku.h"
 #include "fixed12.h"
 #include "ov050/common.h"
@@ -339,7 +340,7 @@ BOOL Bosspuku::AdvanceUntilBitSet(s32 funcArgument) {
         mCurrentFuncStep++;
     } else if (mCurrentFuncStep != FUNC_STEP_EXIT) {
         if ((mFlagMask & gFlags) != 0) {
-            StartDefaultActionWithGroundMove(GetObjectBySlot(0));
+            StartDefaultActionWithGroundMove((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
             mViewLeftX = gViewLeft[0];
             mViewRightX = mViewLeftX + 0x100000;
             gCourseGateFlags &= ~1;
@@ -549,7 +550,7 @@ BOOL Bosspuku::AdvanceJumpArc(s32 funcArgument) {
 
 BOOL Bosspuku::AdvanceDefeatSquash(s32 funcArgument) {
     if (mCurrentFuncStep == FUNC_STEP_ENTER) {
-        GetObjectBySlot(0)->mStompChainCount = 0;
+        ((SlotPlayer *) coop_near_player())->mStompChainCount = 0;  // PORT: coop, was GetObjectBySlot(0)
         gSharedSlotIndex = 0;
         gCourseEndFlags |= COURSE_END_SLOT0_BIT;
         StopSeqAndClearRequest(FRAMES_PER_SECOND);
@@ -579,7 +580,7 @@ BOOL Bosspuku::AdvanceDefeatSquash(s32 funcArgument) {
         mDrawScale.z = MUL_FIXED12_ROUNDED(clampedSquashScale.z, mScale.z);
         mSquashFrames++;
         if (mSquashFrames == 7) {
-            GetObjectBySlot(0)->TryJumpWithSpeed(0x6480, 0, 1, 1, 0);
+            ((SlotPlayer *) coop_near_player())->TryJumpWithSpeed(0x6480, 0, 1, 1, 0);  // PORT: coop, was GetObjectBySlot(0)
         }
         if (mSquashFrames >= 16) {
             mDrawScale.x = mScale.x;
@@ -597,7 +598,7 @@ const u8 gBosspukuActionOrders[8][4] = {{0, 2, 1, 3}, {1, 3, 2, 0}, {3, 2, 1, 0}
 const s32 gBosspukuFogStartAdjustments[11] = {-0x14, -0x14, -0x14, -0x14, -0xa, 0, 5, 0xa, 0xf, 0x14, 0x32};
 
 inline void Bosspuku::StartDefeatFog() {
-    GetObjectBySlot(0)->mStompChainCount = 0;
+    ((SlotPlayer *) coop_near_player())->mStompChainCount = 0;  // PORT: coop, was GetObjectBySlot(0)
     gSharedSlotIndex = 0;
     gCourseEndFlags |= COURSE_END_SLOT0_BIT;
     StopSeqAndClearRequest(FRAMES_PER_SECOND);

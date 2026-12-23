@@ -7,6 +7,7 @@
 // are given for a step and taken back a moment later. So steps run ahead with the wrong buttons and must be corrected,
 // others were right and become real without running again. core_test compares the steps that became real with the original.
 //   --partner N    player 1 is a partner whose buttons arrive N steps late, in the middle of a step's time
+//   --cost US, --cost-shown US   a slow PC: how long a step takes on the made-up clock, and one that makes a picture
 //   --rate FPS     also displays FPS pictures per second and checks where every object is shown: it must be on the line
 //                  between its places in two real steps. Reports the evenness of the motion
 //   --plain        runs the game directly, step by step, as a reference
@@ -26,6 +27,9 @@
 
 static const int64_t RATE = 10000000;  // counts of the made-up clock per second
 static int sShow = 2, sPartner, sFps, sEvents;
+static double sCostShown = 0;          // the same for a step with a picture, 0 = like the others
+static bool sRanShown;
+static double sBehindMost = 0;         // how far the game was behind its clock at most, steps
 static double sCost = 0;               // microseconds the made-up clock moves on for each run of a step, 0 = none
 static FILE *sReadHashes, *sWriteHashes;
 static int sPlain;
@@ -49,7 +53,8 @@ struct Seen {
 static Seen sSeen[KEEP];
 static Seen *sNow = &sSeen[0];
 
-static void after_step(uint32_t step, int) {
+static void after_step(uint32_t step, int shown) {
+    sRanShown = shown != 0;
     Seen &s = sSeen[step % KEEP];
     s.frame = hw_frame;
     s.turn = state_turn();
@@ -90,7 +95,7 @@ static double sNextPicture;
 static std::vector<Shown> sShown;       // waiting until both real steps are known
 static std::map<uint32_t, std::vector<Place>> sReal;
 static double sWorst;
-static int sPictures, sOff, sPlaces, sMissing;
+static int sDrawnPictures, sOff, sPlaces, sMissing;
 static std::vector<double> sDeviation;
 static std::map<uint32_t, std::vector<std::pair<double, double>>> sPath;  // object -> (time, x) for the evenness
 
@@ -127,7 +132,7 @@ static void draw(int64_t now) {
         s.places.push_back(r);
     }
     sShown.push_back(std::move(s));
-    sPictures++;
+    sDrawnPictures++;
 }
 
 static double off_line(const Place &p, const Place &a, const Place &b) {  // distance to the line from a to b, pixels
@@ -175,8 +180,11 @@ static bool sPenBefore;
 
 static void work(void) {
     for (int i = 0; i < 200; i++) {
-        if (!ahead_work(sTime)) return;
-        sTime += (int64_t) (sCost * RATE / 1e6);
+        sRanShown = false;
+        const int did = ahead_work(sTime);
+        if (!did) return;
+        if (did & AHEAD_DID_RUN) sTime += (int64_t) ((sRanShown && sCostShown > 0 ? sCostShown : sCost) * RATE / 1e6);
+        sBehindMost = std::max(sBehindMost, (double) (int32_t) (ahead_due_step(sTime) - ahead_live_step()));
     }
     printf("the scheduler does not come to an end at step %u\n", ahead_live_step());
     exit(7);
@@ -330,6 +338,7 @@ static void report(void) {
     ahead_get_stats(&s);
     printf("show %d: %u real steps, %u runs, %u corrections, %u steps run again, %u late, %u too old; %d wrong stamps\n", sShow,
            s.steps, s.runs, s.corrections, s.steps_again, s.late, s.too_old, sWrongInput);
+    if (sCost > 0) printf("  slow PC: %.0f us for a step, %.0f with a picture; at most %.0f steps behind the clock\n", sCost, sCostShown > 0 ? sCostShown : sCost, sBehindMost);
     if (s.restarts) printf("  %u resets of the console by the game\n", s.restarts);
     printf("  a step takes %.0f us, a press is in the picture after %.0f us of work\n", s.run_us, s.react_us);
     uint64_t h = 1469598103934665603ull;
@@ -337,7 +346,7 @@ static void report(void) {
     printf("  sound: %zu frames, sum %016llx\n", sSoundOut.size() / 2, (unsigned long long) h);
     if (sReadHashes) printf("  memory compared with the plain game: %d times, %d different\n", sCompared, sDifferent);
     if (sFps) {
-        printf("  %d pictures at %d per second, %d without a finished step, %d places checked\n", sPictures, sFps, sMissing, sPlaces);
+        printf("  %d pictures at %d per second, %d without a finished step, %d places checked\n", sDrawnPictures, sFps, sMissing, sPlaces);
         std::sort(sDeviation.begin(), sDeviation.end());
         if (!sDeviation.empty())
             printf("  away from the line between two real steps: %d places (%.3f %%), 99.9%% within %.3f, most %.2f pixels\n", sOff,
@@ -382,6 +391,7 @@ int main(int argc, char **argv) {
         else if (a == "--seed") sRandom = (unsigned) number();
         else if (a == "--rate") sFps = number();
         else if (a == "--cost") sCost = number();
+        else if (a == "--cost-shown") sCostShown = number();
         else if (a == "--events") sEvents = 1;
         else if (a == "--plain") sPlain = 1;
         else if (a == "--write-hashes" && i + 1 < argc) sWriteHashes = fopen(argv[++i], "wb");

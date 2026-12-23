@@ -99,6 +99,40 @@ func update(core: RefCounted) -> void:
 	var d3: PackedInt32Array = lists.get("d3_info", PackedInt32Array())
 	geometry_is_new = d3.size() > 1 and d3[1] != 0
 	_pieces_in_level = d3.size() > 6 and d3[6] != 0
+	_find_inside()
+
+
+## Things that stand behind the level: Mario in a pipe, a plant that comes out of one. The DS then draws the tiles in front of them once
+## more as 3D squares. Here they really go into the pipe: id -> true, see INTO.
+const LEVEL_MAP := 0x12f        # class of the object that draws those squares
+const INTO := Vector3(0, 0, -15)
+var inside := {}
+
+func _find_inside() -> void:
+	inside.clear()
+	if objects.is_empty() or not lists.has("d3_batch_f"):
+		return
+	var b: PackedInt32Array = lists.d3_batch
+	var f: PackedFloat32Array = lists.d3_batch_f
+	var squares: Array[Rect2] = []
+	var boxes := {}
+	for i in b.size() / Batch.SIZE:
+		var o := i * Batch.SIZE
+		var box := Rect2(f[i * 8 + 1], f[i * 8 + 2], f[i * 8 + 3] - f[i * 8 + 1], f[i * 8 + 4] - f[i * 8 + 2])
+		if b[o + Batch.OBJECT_KIND] == LEVEL_MAP:
+			squares.append(box.grow(-2.0))
+		elif b[o + Batch.OBJECT] != 0 and b[o + Batch.VERTICES] > 0:
+			var id := b[o + Batch.OBJECT]
+			boxes[id] = boxes[id].merge(box) if boxes.has(id) else box
+	if squares.is_empty():
+		return
+	for row in object_count():
+		var id := object(row, Obj.ID)
+		if object(row, Obj.Z) < 0 and boxes.has(id):
+			for s in squares:
+				if s.intersects(boxes[id]):
+					inside[id] = true
+					break
 
 
 func in_level() -> bool:

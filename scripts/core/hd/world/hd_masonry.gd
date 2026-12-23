@@ -11,27 +11,30 @@ extends RefCounted
 
 const HdRock := preload("hd_rock.gd")
 const SLIPPERY := 0x11000  # kind of ground in the game's tile value
+const ONLY_ICE := {"auto": true, "out": 7.0, "wear": 10, "gap": 0.3, "depth": 1.4, "vary": 0.1, "sets": {"plain": ["#9adcff"]}}
 const NUMBERS := 4  # different stones of each size
 
 static func on_ground(ground: HdGround, k: int) -> Array:
 	var look := ground.look
 	var w = load("res://scripts/core/hd/world/hd_masonry.gd").new()
 	w.g = ground
-	w.d = look.get_at("masonry")
+	w.d = look.get_at("masonry", ONLY_ICE)
 	w.front = look.num("ground.front") + float(w.d.get("out", 4.0))
 	w._read()
 	var some: bool = w.d.has("only")
+	var ice := not look.get_at("masonry") is Dictionary   # rock with blocks of ice in it
 	for c: Vector2i in ground.solid:
-		if floori(float(c.x) / HdGround.CHUNK) != k or some and not ground._is_bare(c): continue
+		if floori(float(c.x) / HdGround.CHUNK) != k or some and not ground._is_bare(c) or ice and not w._icy(c): continue
 		if ground.cut.has(c): w._slope(c)
 		else: w._cell(c)
-	return HdRock.nodes(w.places, look.material("stones"), false) + HdRock.nodes(w.rails, look.material("rail"), false)
+	return HdRock.nodes(w.places, look.material("stones"), false) + HdRock.nodes(w.ices, look.material("ice"), false) + HdRock.nodes(w.rails, look.material("rail"), false)
 
 
 var g: HdGround
 var d: Dictionary
 var front := 10.0
 var places := {}
+var ices := {}   # the same for stones of ice
 var rails := {}
 var _joint := {}  # id -> text
 var _set := {}    # id -> name
@@ -53,9 +56,9 @@ func _read() -> void:
 	# Blocks of ice stand in castles, too: their pictures are light and blue
 	if g.pictures:
 		for id: int in g.values:
-			if int(g.values[id]) & 0x1f000 != SLIPPERY or (_set.get(id, "") as String).begins_with("auto") or id < 256 or id > 1023: continue
+			if int(g.values[id]) & 0x1f000 != SLIPPERY or id < 256 or id > 1023: continue
 			var c: Array = _look_at_tile(id)
-			if not c.is_empty() and c[1].v > 0.7 and c[1].b > c[1].r * 1.25: _set[id] = "ice"
+			if not c.is_empty() and c[1].v > 0.6 and c[1].b > c[1].r * 1.12: _set[id] = "ice"
 	_colours["ice"] = [Color("#8fd4ff"), Color("#78c6f8"), Color("#a8e0ff"), Color("#84ccf6")]
 
 
@@ -79,7 +82,6 @@ func _look_at_tiles() -> void:
 		var c: Color = known[id][1]
 		var boost := float(d.get("bright", 1.12))
 		c = Color.from_hsv(c.h, minf(c.s * float(d.get("vivid", 0.95)), 1.0), clampf(c.v * boost, 0.0, 1.0))
-		if int(g.values.get(id, 0)) & 0x1f000 == SLIPPERY: c = Color.from_hsv(0.55, clampf(c.s * 1.6, 0.34, 0.6), minf(c.v, 1.0) * 0.86)   # ice, also in the evening sun
 		var name := "auto%02d%02d%02d" % [int(c.r * 7), int(c.g * 7), int(c.b * 7)]
 		_colours[name] = [c, c.darkened(0.10), c.lightened(0.07)]
 		_set[id] = name
@@ -124,6 +126,10 @@ func _look_at_tile(id: int) -> Array:
 	var sum := Color(0, 0, 0)
 	for i in range(110, 200): sum += all[i][1]
 	return [j, sum / 90.0, cuts.slice(0, 1)]
+
+
+## One slips on this tile, and its picture is light and blue.
+func _icy(c: Vector2i) -> bool: return int(g.values.get(g.ids.get(c, 0), 0)) & 0x1f000 == SLIPPERY and _set.get(g.ids.get(c, 0), "") == "ice"
 
 
 func _id(c: Vector2i) -> int:
@@ -173,7 +179,7 @@ func _slope(c: Vector2i) -> void:
 	var set_: String = _set.get(g.ids.get(c, 0), d.sets.keys()[0])
 	var list: Array = _colours[set_]
 	var kind := "slope:%d:%d:%d:%d" % [int(top[0]), int(top[1]), int(low[0]), int(low[1])]
-	HdRock._put(places, kind, 0, Transform3D(Basis.IDENTITY, Vector3(c.x * 16.0, -c.y * 16.0, front - 1.0)), Color(list[0], 0.0))
+	HdRock._put(ices if set_ == "ice" else places, kind, 0, Transform3D(Basis.IDENTITY, Vector3(c.x * 16.0, -c.y * 16.0, front - 1.0)), Color(list[0], 0.0))
 
 
 func _brickwork(c: Vector2i, r: Rect2) -> void:
@@ -210,7 +216,7 @@ func _stone(r: Rect2, set_: String, out: float) -> void:
 	var inside := smoothstep(6.0, 52.0, HdRock.room(g, mid)) * float(d.get("inside", 0.0))
 	c = c.lerp(Color.html(d.get("deep", "#20202c")), inside)
 	var z := front - 12.0 + out + (HdRock.rnd(salt, 3.0) - 0.5) * float(d.get("depth", 2.4))
-	HdRock._put(places, kind, int(HdRock.rnd(salt, 4.0) * 0.999 * NUMBERS), Transform3D(Basis.from_scale(Vector3((b.x - a.x) / roundi(r.size.x), (b.y - a.y) / roundi(r.size.y), 1)), Vector3(mid.x, -mid.y, z)), Color(c, 0.0))
+	HdRock._put(ices if set_ == "ice" else places, kind, int(HdRock.rnd(salt, 4.0) * 0.999 * NUMBERS), Transform3D(Basis.from_scale(Vector3((b.x - a.x) / roundi(r.size.x), (b.y - a.y) / roundi(r.size.y), 1)), Vector3(mid.x, -mid.y, z)), Color(c, 0.0))
 
 
 func _rail(o: Vector2, p: Array) -> void:

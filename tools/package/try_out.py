@@ -126,7 +126,7 @@ class Try:
                     VD_ROBOT=robot, VD_ROBOT_ROM=str(self.rom), VD_ROBOT_OUT=str(self.out), VD_MUTE="1", VD_NO_USB="1",
                     SDL_JOYSTICK_HIDAPI="0", **more)
 
-    def run(self, robot, picture=True, watch=None, timeout=240, more=()):
+    def run(self, robot, picture=True, watch=None, timeout=240, more=(), kills=False):
         """Runs the game with a robot plan. watch(self, processes) is called about 5 times per second."""
         (self.out / "robot.log").unlink(missing_ok=True)
         cmd = [str(self.game / EXE), "--audio-driver", "Dummy", *more]
@@ -163,8 +163,10 @@ class Try:
         self.text = "".join(text)
         told = re.findall(r"^\[hidden\].* exit (\d+)", self.text, re.M)     # the runner's own code is only the last byte
         code = (int(told[-1]) if told else p.returncode or 0) & 0xffffffff
-        if code >= 0x80000000:      # Windows ended it. The game's own log may still say that all went well
-            self.bad(f"the program crashed at its end, code {code:08X}")
+        if "TIMED OUT" in self.text:
+            self.bad("the program did not end by itself")
+        elif code and not kills:      # The game's own log may still say that all went well
+            self.bad(f"the program {'crashed at its end' if code >= 0x80000000 else 'ended with an error'}, code {code:08X}")
         log = self.out / "robot.log"
         self.log = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         return self.log, most
@@ -262,14 +264,18 @@ class Try:
 
     def memory(self):
         """One minute in 1-1. The numbers must not grow all the time."""
-        rows = []
+        rows, sizes = [], []
 
         def write_down(_, now):
             if now and (not rows or time.time() - rows[-1] >= 10):
                 rows.append(time.time())
+                sizes.append(sum(used for _, used, _ in now.values()))
                 print(f"   {rows[-1] - rows[0]:4.0f} s  " + "  ".join(f"{exe} {used} MB" for exe, used, _ in now.values()), flush=True)
         log, _ = self.run("level wait=60 close", watch=write_down)
         print("   " + log.strip().replace("\n", "\n   "))
+        half = sizes[len(sizes) // 2:]
+        self.want(len(half) > 2 and max(half) - min(half) < 200, f"the memory stays the same in the second half (between {min(half, default=0)} and {max(half, default=0)} MB)")
+        self.want(sizes and max(sizes) < 3500, f"less than 3500 MB are used ({max(sizes, default=0)} MB)")
 
     def crash(self):
         def end_core(_, now):
@@ -298,7 +304,7 @@ class Try:
             names = {exe: pid for pid, (exe, *_) in now.items()}
             if "game runs" in ((self.out / "robot.log").read_text(errors="replace") if (self.out / "robot.log").exists() else "") and len(names) == 2:
                 end_process(names[EXE])
-        self.run("level wait=20 close", picture=False, watch=end_game)  # run() reports a process that stays
+        self.run("level wait=20 close", picture=False, watch=end_game, kills=True)  # run() reports a process that stays
         self.run("close", picture=False)
         self.note("the note about a session that did not close")
 
@@ -346,6 +352,9 @@ class Try:
             subprocess.run(["icacls", str(self.game), "/remove:d", "*S-1-1-0"], capture_output=True, creationflags=0x08000000)
 
 
+PARTS = ("first", "again", "save", "sound", "keys", "minigame", "deluxe", "bare", "beside", "opengl", "memory", "crash", "kill", "quick", "broken")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("package", type=Path)
@@ -355,6 +364,9 @@ def main():
     p.add_argument("--only")
     p.add_argument("--headless", action="store_true")
     o = p.parse_args()
+    unknown = set((o.only or "first").split(",")) - set(PARTS)
+    if unknown:
+        p.error("There is no part called " + ", ".join(sorted(unknown)))
     if not o.runner and not o.headless:
         p.error("Give --runner COMMAND for tests with a picture, or --headless for tests without one. The game's window is never opened on your screen.")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -363,7 +375,7 @@ def main():
     t = Try(o)
     files = [f for f in t.game.rglob("*") if f.is_file()]
     print(f"folder: {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
-    for name in ("first", "again", "save", "sound", "keys", "minigame", "deluxe", "bare", "beside", "opengl", "memory", "crash", "kill", "quick", "broken"):
+    for name in PARTS:
         if not o.only or name in o.only.split(",") or name == "first":
             print(name + ":", flush=True)
             getattr(t, name)()

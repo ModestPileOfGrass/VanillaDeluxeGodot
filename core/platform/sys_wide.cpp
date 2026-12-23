@@ -6,6 +6,7 @@
 // drawing code changes on the way.
 #include "ov010/slot_player.h"
 #include "platform.h"
+#include "state.h"
 #include "gfx3d.h"
 #include "wide.h"
 #include "types.h"
@@ -98,6 +99,11 @@ static Area sArea[2 * 160 + 24];
 static s32 sAreas;
 static u32 sTotal;
 static u8 *sCopy;
+static BOOL sTracked;  // the platform knows which pages are written
+// Not part of the state: going back to a step before the first pass must not forget them.
+extern "C" void wide_state_skip(void) {
+    state_skip(sArea, sizeof sArea), state_skip(&sAreas, sizeof sAreas), state_skip(&sTotal, sizeof sTotal), state_skip(&sCopy, sizeof sCopy), state_skip(&sTracked, sizeof sTracked);
+}
 
 // Not put back: what the pass prepares, finished pictures, and video memory. If drawing writes to video memory at all, the
 // game writes the same again a moment later. The one exception, new columns of the level's map, is taken back by hand.
@@ -136,11 +142,19 @@ static void find_areas(void) {
         for (s32 i = 0; i < sAreas; i++) known |= blocks[k] >= sArea[i].p && blocks[k] < sArea[i].p + sArea[i].size;
         if (!known) add_area(blocks[k], blocks[k] + sizes[k]);
     }
+    for (s32 i = 1; i < sAreas; i++) {  // by address
+        const Area a = sArea[i];
+        s32 k = i;
+        for (; k > 0 && sArea[k - 1].p > a.p; k--) sArea[k] = sArea[k - 1];
+        sArea[k] = a;
+    }
     sCopy = (u8 *) malloc(sTotal);
     hw_log("wide: %u KB of game memory in %d pieces", sTotal >> 10, sAreas);
 }
 
 static void save_memory(void) {
+    sTracked = state_try_begin();
+    if (sTracked) return;
     u8 *to = sCopy;
     for (s32 i = 0; i < sAreas; i++) wide_copy_changed(to, sArea[i].p, sArea[i].size), to += sArea[i].size;
 }
@@ -148,6 +162,24 @@ static void save_memory(void) {
 // Writes only blocks that the pass has changed. The platform protects pages that stay the same (state.h): writing equal
 // bytes over them would wake them all.
 static void restore_memory(void) {
+    if (sTracked) {
+        const StateTry *list;
+        const s32 count = state_try_pages(&list);
+        for (s32 i = 0; i < count; i++) {
+            const u32 page = list[i].address;
+            s32 lo = 0, hi = sAreas;  // the first area that ends behind the start of the page
+            while (lo < hi) {
+                const s32 mid = (lo + hi) / 2;
+                if ((u32) sArea[mid].p + sArea[mid].size <= page) lo = mid + 1;
+                else hi = mid;
+            }
+            for (; lo < sAreas && (u32) sArea[lo].p < page + 4096; lo++) {
+                const u32 a = (u32) sArea[lo].p, from = a > page ? a - page : 0, end = a + sArea[lo].size - page;
+                wide_copy_changed((u8 *) page + from, list[i].before + from, (end < 4096 ? end : 4096) - from);
+            }
+        }
+        return;
+    }
     const u8 *from = sCopy;
     for (s32 i = 0; i < sAreas; i++) wide_copy_changed(sArea[i].p, from, sArea[i].size), from += sArea[i].size;
 }

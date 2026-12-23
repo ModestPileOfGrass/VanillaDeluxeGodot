@@ -66,6 +66,19 @@ size_t state_export(void *out, size_t room);
 // cannot be placed on this PC. When it is not 0 nothing was changed.
 int state_import(const void *in, size_t size);
 
+// ---------------------------------------------------------------- try something and take it back
+// For work between two saves that must leave no trace (the extra drawing pass of sys_wide.cpp). Looks only at the pages that
+// can have changed, a few hundred KB instead of all of the game's memory.
+//   state_try_begin()                  0 = no saves are kept: the caller has to do it himself
+//   ... anything that writes to the game's memory ...
+//   state_try_pages(&list)             every page that may be different now, and what it was. The caller writes back what he wants
+typedef struct StateTry {
+    uint32_t address;                // of a whole page, 4096 bytes. Parts of it may belong to somebody else
+    const uint8_t *before;           // same offsets
+} StateTry;
+int state_try_begin(void);
+int state_try_pages(const StateTry **list);
+
 // ---------------------------------------------------------------- memory that a part of the core adds
 // Memory at a fixed address that counts as game state. Call before state_open (or from StateModule.open).
 void state_add(void *begin, size_t size);

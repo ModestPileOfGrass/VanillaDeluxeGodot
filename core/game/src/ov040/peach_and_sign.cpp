@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov040/peach_and_sign.h"
 #include "main/save_blocks.h"
 #include "autoload_2/process_create_delete.h"
@@ -138,7 +139,7 @@ BOOL PeachAndSign::AdvanceOhCryThenFlipSign(s32 argument) {
                 break;
             case PEACH_AND_SIGN_OH_CRY_STEP_FLIP_SIGN:
                 if (gSaveCache.mWorldIndex == 1 || gSaveCache.mWorldIndex == 4) {
-                    if (GetObjectBySlot(0)->mPower == SLOT_PLAYER_STATE_POWER_TINY) {
+                    if (((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPower == SLOT_PLAYER_STATE_POWER_TINY) {  // PORT: coop, was GetObjectBySlot(0)
                         if (mUnk_564 == 0) {
                             if (*(u16 *) &mW3SignOrW6SignRotation.mAngleY != ANGLE_HALF_TURN) {
                                 mW3SignOrW6SignRotation.mAngleY = mW3SignOrW6SignRotation.mAngleY + 0x800;
@@ -206,7 +207,7 @@ BOOL PeachAndSign::AdvanceOhCryFallThankYouAndKiss(s32 argument) {
                     mAdvanceRequested = 0;
                     mStep = PEACH_AND_SIGN_FALL_DECREASE_ANGLE_Y;
                 } else {
-                    Vector *slotZeroObjectPos = &GetObjectBySlot(0)->mPos;
+                    Vector *slotZeroObjectPos = &((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPos;  // PORT: coop, was GetObjectBySlot(0)
                     Vector argument;
                     argument.x = slotZeroObjectPos->x;
                     argument.y = slotZeroObjectPos->y;
@@ -234,7 +235,7 @@ BOOL PeachAndSign::AdvanceOhCryFallThankYouAndKiss(s32 argument) {
             case PEACH_AND_SIGN_FALL_ANIMATION_THEN_FALL:
                 if (mPeachNsbmdAndNsbca.mFrameIndexCounter.IsAtEnd() != 0) {
                     mPeachNsbmdAndNsbca.StartAnimation(7, 0, 0x1000, 0);
-                    Vector *slotZeroObjectPos = &GetObjectBySlot(0)->mPos;
+                    Vector *slotZeroObjectPos = &((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPos;  // PORT: coop, was GetObjectBySlot(0)
                     Vector argument;
                     argument.x = slotZeroObjectPos->x;
                     argument.y = slotZeroObjectPos->y;
@@ -319,7 +320,7 @@ BOOL PeachAndSign::AdvanceOhCryFallThankYouAndKiss(s32 argument) {
                 mUnk_564 = mUnk_564 - 1;
                 if (mUnk_564 == 0) {
                     gScreenTransitionHolder.mScreenTransition.mSkipLevelStep = 1;
-                    if (GetObjectBySlot(0)->mPower == 0) {
+                    if (((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPower == 0) {  // PORT: coop, was GetObjectBySlot(0)
                         mPeachNsbmdAndNsbca.StartAnimation(11, 0x40000000, 0x1000, 0);
                     } else {
                         mPeachNsbmdAndNsbca.StartAnimation(10, 0x40000000, 0x1000, 0);
@@ -380,7 +381,7 @@ BOOL PeachAndSign::AdvanceFlipSignAfterRequest(s32 argument) {
                 break;
             case PEACH_AND_SIGN_FLIP_STEP_FLIP_SIGN:
                 if (gSaveCache.mWorldIndex == 1 || gSaveCache.mWorldIndex == 4) {
-                    if (GetObjectBySlot(0)->mPower == SLOT_PLAYER_STATE_POWER_TINY) {
+                    if (((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPower == SLOT_PLAYER_STATE_POWER_TINY) {  // PORT: coop, was GetObjectBySlot(0)
                         if (mUnk_564 == 0) {
                             if (*(u16 *) &mW3SignOrW6SignRotation.mAngleY != ANGLE_HALF_TURN) {
                                 mW3SignOrW6SignRotation.mAngleY = mW3SignOrW6SignRotation.mAngleY + 0x800;

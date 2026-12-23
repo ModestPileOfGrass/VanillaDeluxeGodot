@@ -26,14 +26,17 @@ var _fill := {}       # soil without a value in the game
 var _zone := Rect2i()  # camera zone the view is in
 
 
+func theme(style: String) -> HdTheme: return HdTheme.open(places(course), style)
+
+
 func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	for c in get_children(): c.queue_free()
 	course = from
-	look = HdTheme.open(places(course), style)
+	look = theme(style)
 	var shapes := HdShapes.new(look)
 	shapes.files = course.files
 	for name in look.list("prepare"): shapes.mesh(name)  # takes long and is needed soon, for example in the next room
-	_others = HdProps.not_ground(course.behaviour)
+	_others = HdProps.not_ground(course.behaviour, course.tileset)
 	ground = HdGround.new()
 	ground.shapes = shapes
 	ground.ids = course.cells
@@ -60,7 +63,7 @@ func _soil() -> Dictionary:
 	_fill.clear()
 	for id in look.list("ground_fill"):
 		_fill[int(id)] = true
-		if values.get(int(id), 0) == 0:
+		if values.get(int(id), 0) == 0 or HdGround.one_way(values[int(id)]):   # or it can be jumped through from below
 			values = values.duplicate()
 			values[int(id)] = 0x10000
 	return values

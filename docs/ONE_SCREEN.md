@@ -11,7 +11,7 @@ What the original bottom screen shows and accepts in each situation, and where t
 | Score, 8 digits | `DrawScoreDigits` | Top right |
 | 3 Star Coins | A new one pulses 4 times in 20 frames each. Not in Toad Houses | Top left, below the lives. Same pulses |
 | Stored item in a ring, or "No Item" | Wobbles now and then, with "Touch!" for 60 frames | Bottom right in a round frame. Same movements |
-| Wallpaper, 5 kinds | Chosen by the save | Not shown. Beside a 4:3 picture there is the scenery of the menu out of focus, or black (Options, Side Picture) |
+| Wallpaper, 5 kinds | Chosen by the save | Beside a 4:3 picture and around two pictures, and behind the world list of the map. Options, Side Picture: Wallpaper (the scenery of the menu until one is chosen in the game), Black, Scenery. Read from the ROM by scripts/port/menu/menu_wall.gd. A picture that fills the window has no room for it, and Mario vs. Luigi has none on the DS, too |
 | Challenge mode arrow | Shown when Challenge mode is on | Above the course strip |
 | Coins and time | Not on the bottom screen: `CourseScene::DrawCounters` draws them on top | Stay in the picture. The HUD draws them (top left and top right) when the core leaves them out (`hud_in_picture = false`) and with Deluxe graphics |
 

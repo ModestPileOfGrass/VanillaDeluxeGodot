@@ -559,10 +559,20 @@ func _scatter() -> void:
 
 
 ## Stones along all borders of rock ground. They stick out less than one pixel, so the outline stays true.
+var _ice := -1   # not known yet
+
+func _has_ice() -> bool:
+	if _ice < 0:
+		_ice = 0
+		for c in solid:
+			if int(values.get(ids.get(c, 0), 0)) & 0x1f000 == HdMasonry.SLIPPERY: _ice = 1
+	return _ice == 1
+
+
 func _rim(k: int) -> void:
 	if look.get_at("rock") is Dictionary:
 		for n in HdRock.on_ground(self, k): _chunks[k].add_child(n)
-	if look.get_at("masonry") is Dictionary:
+	if look.get_at("masonry") is Dictionary or _has_ice():
 		for n in HdMasonry.on_ground(self, k): _chunks[k].add_child(n)
 	var rim = look.get_at("rim")
 	if not rim is Dictionary: return

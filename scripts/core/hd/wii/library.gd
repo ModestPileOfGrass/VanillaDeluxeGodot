@@ -162,7 +162,7 @@ func find(key) -> Dictionary:
 
 ## Starts reading in the background. Harmless to call again.
 func prepare(key) -> void:
-	if _models.has(key) or _tasks.has(key): return
+	if _models.has(key) or _tasks.has(key) or _builds_while_drawing(): return
 	_ds_warm(key)
 	_tasks[key] = WorkerThreadPool.add_task(_read.bind(key), false, "hd model")
 
@@ -170,7 +170,51 @@ func prepare(key) -> void:
 ## True as soon as character() will give something.
 func is_ready(key) -> bool:
 	_finish(key)
-	return _models.has(key)
+	return _models.has(key) and not _is_waiting(key)
+
+
+# Every model has shaders of its own. Drawn at once, the picture would stop until the driver has built them (2 s and more with
+# a model it has never seen). So the model first lies behind the camera: the engine builds them on its threads, and whoever
+# asks draws the DS model until then.
+const BEHIND := Vector3(0, 0, 200000)
+var _waiting := {}                    # key -> [node, task, first picture]
+
+
+# The old renderer (OpenGL, for PCs without Vulkan) cannot prepare anything on the side: every new model stopped the picture for
+# seconds in the middle of a jump. There the DS models stay, they all share a few shaders.
+static func _builds_while_drawing() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+func _show_card(key, mesh: Mesh) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if mesh == null or tree == null or DisplayServer.get_name() == "headless": return
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = BEHIND
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tree.root.add_child(node)
+	# Low priority: it runs when the engine's threads have taken everything that was there before
+	_waiting[key] = [node, WorkerThreadPool.add_group_task(func(_i: int) -> void: pass, OS.get_processor_count() * 2, -1, false), Engine.get_frames_drawn()]
+
+
+func _is_waiting(key) -> bool:
+	if not _waiting.has(key): return false
+	var w: Array = _waiting[key]
+	if Engine.get_frames_drawn() < w[2] + 4 or not WorkerThreadPool.is_group_task_completed(w[1]): return true
+	_end_wait(key)
+	return false
+
+
+func _end_wait(key) -> void:
+	WorkerThreadPool.wait_for_group_task_completion(_waiting[key][1])
+	if is_instance_valid(_waiting[key][0]): _waiting[key][0].queue_free()
+	_waiting.erase(key)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for key in _waiting.keys(): _end_wait(key)
 
 
 ## A new character, or null while it is not read yet (wait = true waits for it).
@@ -206,6 +250,7 @@ func _done(key) -> void:
 	for r in got[1]: m.add_clips(r)
 	m.build()
 	_models[key] = m
+	_show_card(key, m.mesh)
 
 
 func _read(key) -> void:

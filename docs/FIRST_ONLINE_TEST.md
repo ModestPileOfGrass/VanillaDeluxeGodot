@@ -8,7 +8,7 @@ About 20 minutes. Talk to each other while doing it. No router setup is needed.
 - When Windows asks, allow Vanilla Deluxe in private **and** public networks.
 
 ## 1. Test (each alone)
-Select a Game, Mario Vs. Luigi, press the button for **Test My Connection**. Whoever gets "Very good" is the host. "Difficult" on both sides: one of you uses a phone's hotspot.
+Select a Game, Play a Friend, press the button for **Test My Connection**. Whoever gets "Very good" is the host. "Difficult" on both sides: one of you uses a phone's hotspot.
 
 ## 2. Connect
 1. Host: Create a Room, **Copy**, send the text. It contains your internet address, so send it only to your friend.

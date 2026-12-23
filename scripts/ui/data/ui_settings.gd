@@ -13,14 +13,14 @@ const DEFAULTS := {
 	"smooth": 0,        # with Fill: 1 blends the pixels
 	"music": 10, "effects": 10, "mute": 0,
 	"confirm": 0, "pics": 0, "pointer": 5,
-	"wall": 0,          # beside the picture: 0 scenery, 1 black
+	"wall": 0,          # beside the picture: 0 the wallpaper bought in the game, 1 black, 2 scenery
 	"touch": 0,         # 0 large bottom screen, 1 same size, 2 stacked
 	"boot": 0,          # 0 title screen, 1 straight into the last file
 	"file": 0, "who": 0,      # last file, last player (0 Mario, 1 Luigi, 2 both)
 	"mode": "",         # last game played: vanilla or deluxe
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 1, "touch": 2, "boot": 1, "file": 2, "who": 2}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 2}
 
 static var values := {}
 static var listeners: Array[Callable] = []

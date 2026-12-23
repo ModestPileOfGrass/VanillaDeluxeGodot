@@ -33,6 +33,7 @@ var pointer_down := false
 var mouse_down := false
 var mouse_at := Vector2(-1, -1)    # on the bottom screen
 var place := {}
+var paper := Control.new()         # the wallpaper of the lower screen, behind everything
 var own := false                   # the game draws the whole window itself (Deluxe graphics)
 var now := 0.0
 var stick := Vector2.ZERO          # set by UiApp every frame
@@ -53,6 +54,16 @@ func _init() -> void:
 		m.shader.code = SHARP
 		t.material = m
 		add_child(t)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.show_behind_parent = true
+	paper.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var pm := ShaderMaterial.new()
+	pm.shader = Shader.new()
+	pm.shader.code = SHARP
+	paper.material = pm
+	paper.draw.connect(_draw_paper)
+	add_child(paper)
 	hud.st = st
 	add_child(hud)
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -174,6 +185,8 @@ func arrange() -> void:
 	hud.taken = 18.0 * place.main.size.y / maxf(1.0, sa.y) if st.hud_in_picture and not own else 0.0
 	hud.counters = own or not st.hud_in_picture
 	hud._drawn = []
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper.queue_redraw()
 	queue_redraw()
 
 
@@ -220,7 +233,7 @@ func refresh() -> void:
 	var follow := UiSettings.num("layout") == 0 or game.main_on_top()
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
-	var key := "%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top()]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
 	if key != _key:
 		_key = key
 		arrange()
@@ -361,7 +374,22 @@ func click(px: Vector2, down: bool) -> void:
 
 # --- Drawing ------------------------------------------------------------------------------------
 
-## Beside the pictures: the scene of the menu out of focus and dark, or black.
+## The wallpaper beside the pictures, -1 when something else is shown there. A match of Mario vs. Luigi has none on the DS.
+func side_paper() -> int:
+	return st.wallpaper if UiSettings.num("wall") == 0 and st.wallpaper > 0 and st.battle.is_empty() and MenuWall.image(st.wallpaper) else -1
+
+
+func _draw_paper() -> void:
+	var which := side_paper()
+	if own or which < 0 or place.is_empty():
+		return
+	var list := MenuWall.pieces(which, size, place.main, 0.0 if place.sub.has_area() else place.main.position.x)
+	(paper.material as ShaderMaterial).set_shader_parameter("zoom", maxf(1.0, list[0][0].size.x / list[0][1].size.x))
+	for one: Array in list:
+		paper.draw_texture_rect_region(MenuWall.texture(which), one[0], one[1], Color.WHITE, false, false)
+
+
+## Beside the pictures: the wallpaper, the scene of the menu out of focus and dark, or black.
 func _draw() -> void:
 	var over_all: bool = place.get("hud", "none") == "over" and place.main.size.x >= size.x - 2.0 and place.main.size.y >= size.y - 2.0
 	if over_all or own:
@@ -370,8 +398,9 @@ func _draw() -> void:
 	if UiSettings.num("wall") == 1:
 		d.rect(Rect2(Vector2.ZERO, size / d.k), Color.BLACK)
 		return
-	MenuBack.prepare(d.k)
-	MenuBack.draw_side(d, size / d.k, now)
+	if side_paper() < 0:
+		MenuBack.prepare(d.k)
+		MenuBack.draw_side(d, size / d.k, now)
 	for r: Rect2 in [place.get("main", Rect2()), place.get("sub", Rect2())]:
 		if r.has_area():
 			var u := Rect2(r.position / d.k, r.size / d.k)

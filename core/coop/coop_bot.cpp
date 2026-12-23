@@ -6,6 +6,9 @@
 #include "main/display_and_geometry_init.h"
 #include "main/process_lists.h"
 #include "main/save_blocks.h"
+#include "main/remembered_game_state.h"
+#include "main/course_entries.h"
+#include "main/course_table.h"
 #include "main/set_next_and_loaded_object_id.h"
 #include "main/slot_players.h"
 #include "ov000/course_scene.h"
@@ -19,6 +22,7 @@ struct BotMemory {
     struct { s32 hold, rest, wall, was; } grab[COOP_MAX_PLAYERS];
     CoopGrabCount count;
     u32 seen;
+    s32 held[COOP_MAX_PLAYERS], nobody, clock, time;
 };
 static BotMemory *sMemory;
 extern "C" uint32_t coop_bot_memory(void *memory) {
@@ -109,6 +113,19 @@ extern "C" void coop_bot_check(void) {
     const BOOL runs = gCurrentKind == 3 && gCourseFrames >= 60 && gCourseFrames != seen;
     seen = gCourseFrames;
     if (!runs) return;
+    BOOL any = FALSE;
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        const BOOL plays = p != NULL && coop_player_plays(p);
+        any |= plays;
+        sMemory->held[i] = plays && p->mActionsBlocked ? sMemory->held[i] + 1 : 0;
+        if (sMemory->held[i] > coop_grabs.held) coop_grabs.held = sMemory->held[i];
+    }
+    sMemory->nobody = any ? 0 : sMemory->nobody + 1;
+    if (sMemory->nobody > coop_grabs.nobody) coop_grabs.nobody = sMemory->nobody;
+    sMemory->clock = sMemory->time == gTimeRemaining ? sMemory->clock + 1 : 0;
+    sMemory->time = gTimeRemaining;
+    if (sMemory->clock > coop_grabs.clock) coop_grabs.clock = sMemory->clock;
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *p = GetObjectBySlot(i);
         if (p == NULL) continue;
@@ -121,6 +138,23 @@ extern "C" void coop_bot_check(void) {
         g.wall = in ? g.wall + 1 : 0;
         if (g.wall == 30) coop_grabs.walls++, coop_grabs.x = p->mPos.x >> 12, coop_grabs.y = p->mPos.y >> 12, coop_grabs.frame = gCourseFrames;
     }
+}
+
+void SetFlatItemIndexAndEntryId(u8 entryId, s32 itemHandle);
+u32 StopSeqAndRequestEntryFadeOut(void);
+extern "C" int coop_bot_area(void) {
+    s32 item = -1;
+    return gCurrentKind == 3 && SplitFlatItemIndex(gCurrentFlatItemIndex, NULL, NULL, &item) ? item : -1;
+}
+extern "C" int coop_bot_go(int area, int entry) {
+    if (coop_bot_area() == area) return 0;  // no door loads the area it is in: the game's tables are gone by then
+    SetFlatItemIndexAndEntryId((u8) entry, area + 1);
+    StopSeqAndRequestEntryFadeOut();
+    return 1;
+}
+extern "C" void coop_bot_power(int power) {
+    gSaveCache.mPower = power;
+    for (s32 i = 0; i < coop_players; i++) SetSlotPower(i, (s8) power);
 }
 
 extern "C" const CoopGrabCount *coop_bot_count(void) { return &coop_grabs; }

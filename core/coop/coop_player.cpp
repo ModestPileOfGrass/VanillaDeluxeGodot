@@ -96,6 +96,7 @@ enum {
     RETURN_MAX = 300,        // then he falls by himself
     RETURN_SAFE = 120,       // invulnerable steps after it
     AWAY_LIMIT = 45,         // steps outside the shared picture
+    HELD_LIMIT = 1800,       // steps held still while the level runs: whatever held him is gone
     DROP_KEYS = 0xc03,       // A B X Y
     GRAB_REACH = 22 * PIXEL, // distance between the two when one picks up the other
     GRAB_LEVEL = 10 * PIXEL, // and how much higher or lower the other may stand
@@ -109,6 +110,7 @@ enum {
 };
 
 static struct {
+    s32 held;
     s32 frames;
     s32 away;
     s32 grab_key;    // steps left of a press of the run button
@@ -369,6 +371,47 @@ int coop_player_plays(void *player) {
 
 int coop_player_carried(void *player) { return ((SlotPlayer *) player)->mActionFunc == &SlotPlayer::AdvanceCoopCarried; }
 
+static BOOL in_scene(SlotPlayer *p) {
+    return p->mActionFunc == &SlotPlayer::AdvanceGoalJumpFacingZero || p->mActionFunc == &SlotPlayer::AdvanceGoalJumpThenSurprise ||
+           p->mActionFunc == &SlotPlayer::AdvanceGoalJumpFacingAim;
+}
+
+void *coop_scene_player(void *player) {
+    SlotPlayer *p = (SlotPlayer *) player;
+    if (!coop_campaign() || p == NULL) return player;
+    for (s32 i = 0; i < coop_players; i++)
+        if (GetObjectBySlot(i) != NULL && coop_player_plays(GetObjectBySlot(i)) && in_scene(GetObjectBySlot(i))) return GetObjectBySlot(i);
+    if (coop_player_plays(p)) return p;
+    SlotPlayer *other = partner_of(p->mOwnerSlot);
+    return other != NULL ? other : p;
+}
+
+void *coop_near_player(void) { return GetObjectBySlot(coop_campaign() ? gCurrentSlot : 0); }
+
+int coop_scene_over(void *player) {
+    if (!coop_campaign()) return 0;
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p == NULL || !coop_player_plays(p) || (p != player && !in_scene(p))) continue;
+        s32 funcArgument = 1;
+        p->SetCurrentFunc(0, 0);
+        p->SetCurrentFunc(&SlotPlayer::AdvanceGroundMove, (s32) &funcArgument);
+        p->SetActionFunc(&SlotPlayer::AdvanceDefaultAction, 0);
+    }
+    return 1;
+}
+
+// Things that swallow or hold a player keep him still until they are done with him. With two players the other one can take
+// them away before that.
+void coop_let_out(int slot) {
+    SlotPlayer *p = GetObjectBySlot(slot);
+    if (!coop_campaign() || p == NULL || !coop_player_plays(p) || !p->mActionsBlocked) return;
+    p->mActionFlags &= ~PLAYER_FLAG_HIDDEN;
+    p->ResetState();
+    p->StartDefaultActionAndFall();
+    p->mInvulnerableTimer = RETURN_SAFE;
+}
+
 int coop_arms_up(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
     if (!coop_campaign() || p->mLinkedObject == NULL || p->mLinkedObject->mGroup != 1) return 0;
@@ -406,6 +449,13 @@ void coop_after_player(void *player) {
     if (!coop_campaign()) return;
     carry_after_player(p);
     s32 slot = p->mOwnerSlot;
+    // Nobody may be stuck for ever. No scene of the game, pipe or enemy holds a player this long.
+    sState[slot].held = coop_player_plays(p) && p->mActionsBlocked ? sState[slot].held + 1 : 0;
+    if (sState[slot].held > HELD_LIMIT) {
+        sState[slot].held = 0;
+        if ((gCourseEndFlags & COURSE_END_SLOT_BITS) == 0) coop_let_out(slot);
+        else if (in_scene(p)) p->mStatusFlags |= PLAYER_FLAG_START_BOSS_KEY_GET;  // the boss is gone and nobody came for him
+    }
     if (coop_rules.camera != COOP_CAMERA_SHARED || !coop_player_plays(p) || !coop_others_play(slot) || p->mActionsBlocked ||
         (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) {
         sState[slot].away = 0;

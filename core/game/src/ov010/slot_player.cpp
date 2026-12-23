@@ -1379,6 +1379,7 @@ void SlotPlayer::StartPeaPlantEntrance() {
 }
 
 void SlotPlayer::StartGoalJumpSurpriseOrFacingZero(s32 selector) {
+    if (coop_scene_player(this) != this) return ((SlotPlayer *) coop_scene_player(this))->StartGoalJumpSurpriseOrFacingZero(selector);  // PORT: coop
     s32 funcArgument = 1;
     SetCurrentFunc(HandlerForGroup12(HANDLER_ADVANCE_GROUND_MOVE46), (s32) &funcArgument);
     if (selector != 0) {
@@ -1389,6 +1390,7 @@ void SlotPlayer::StartGoalJumpSurpriseOrFacingZero(s32 selector) {
 }
 
 void StartDefaultActionWithGroundMove(SlotPlayer *object) {
+    if (coop_scene_over(object)) return;  // PORT: coop, everybody who waited goes on
     s32 funcArgument = 1;
     object->SetCurrentFunc(0, 0);
     object->SetCurrentFunc(SlotPlayer::HandlerForGroup15(HANDLER_ADVANCE_GROUND_MOVE58), (s32) &funcArgument);
@@ -1396,6 +1398,7 @@ void StartDefaultActionWithGroundMove(SlotPlayer *object) {
 }
 
 void SlotPlayer::StartGoalJumpFacingAim() {
+    if (coop_scene_player(this) != this) return ((SlotPlayer *) coop_scene_player(this))->StartGoalJumpFacingAim();  // PORT: coop
     s32 funcArgument = 1;
     SetCurrentFunc(HandlerForGroup1(HANDLER_ADVANCE_GROUND_MOVE9), (s32) &funcArgument);
     SetActionFunc(HandlerForGroup1(HANDLER_ADVANCE_GOAL_JUMP_FACING_AIM), 0);

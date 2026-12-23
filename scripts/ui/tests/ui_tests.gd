@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -666,6 +666,39 @@ func extra(button: int, hold := 2) -> void:
 	await frames(2)
 
 
+## The wallpapers bought with Star Coins: beside a 4:3 picture and behind the world list.
+func _wallpapers() -> void:
+	for i in 5:
+		var img := MenuWall.image(i)
+		ok(img != null and img.get_size() == Vector2i(256, 192), "wallpaper %d is read from the ROM" % i)
+		for j in i:
+			ok(img.get_data() != MenuWall.image(j).get_data(), "wallpapers %d and %d differ" % [i, j])
+	for v: Vector2 in SIZES.map(func(s): return Vector2(s)):
+		for both in [false, true]:
+			var p := PlayView.plan(v, Vector2(256, 192), Vector2(256, 192), 0, 1, 0, both, false)
+			var gap: float = 0.0 if both else p.main.position.x
+			for i in range(1, 5):
+				var seen := 0.0
+				for one: Array in MenuWall.pieces(i, v, p.main, gap):
+					var to: Rect2 = one[0]
+					ok(Rect2(Vector2.ZERO, v).grow(0.5).encloses(to) and absf(to.size.x / one[1].size.x - to.size.y / one[1].size.y) < 0.05, "wallpaper %d at %s stays in the window and in shape" % [i, v])
+					seen += to.get_area()
+				ok(seen >= v.x * v.y - p.main.get_area() * (0.0 if both else 1.0) - 4.0, "wallpaper %d at %s fills the free space" % [i, v])
+	await _make(Vector2i(1920, 1080), "level")
+	await frames(3)
+	eq(app.view.side_paper(), -1, "no wallpaper chosen in the game: the scenery")
+	game.d.wallpaper = 3
+	await frames(3)
+	eq(app.view.side_paper(), 3, "the one chosen in the game is shown at once")
+	for v in [1, 2]:
+		UiSettings.put("wall", v)
+		eq(app.view.side_paper(), -1, "Black and Scenery stay what they are")
+	UiSettings.put("wall", 0)
+	game.d.battle = [0, 0, 5]
+	await frames(3)
+	eq(app.view.side_paper(), -1, "a match of Mario vs. Luigi has no wallpaper, as on the DS")
+
+
 ## Two on this PC: two item boxes, each with the button of its own controller. A controller that is pulled out stops the game.
 func _two_players() -> void:
 	_fake_input()
@@ -1187,7 +1220,7 @@ func _online_flow() -> void:
 	var m := _open("game") as MainMenu
 	pad(JOY_BUTTON_DPAD_DOWN)
 	pad(JOY_BUTTON_A)
-	eq(m.state, MainMenu.S.ONLINE, "Mario Vs. Luigi opens Play a Friend")
+	eq(m.state, MainMenu.S.ONLINE, "the second entry opens Play a Friend")
 	ok(m.online.p == f, "the first service that can be used is chosen")
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_DPAD_RIGHT)
@@ -1196,6 +1229,8 @@ func _online_flow() -> void:
 	pad(JOY_BUTTON_A)
 	ok(not other.ways.has("create") and m.online.problem == "Not here.", "a service that cannot be used says why and is not called")
 	m.online._use(1)
+	eq(m.online.game, 1, "co-op is offered first")
+	m.online.game = 0
 	pad(JOY_BUTTON_A)
 	eq(f.ways.get("create"), [{"mode": "versus"}, false], "a private room is asked for, never a public one")
 	f.breaks("No answer.")

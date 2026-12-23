@@ -94,7 +94,9 @@ func num(path: String, otherwise := 0.0) -> float:
 
 func colour(path: String, otherwise := Color.MAGENTA) -> Color:
 	var c = get_at(path)
-	return Color.html(c) if c is String else otherwise
+	if c is String: return Color.html(c)
+	if otherwise == Color.MAGENTA and OS.is_debug_build(): print("HD no colour ", path)
+	return otherwise
 
 
 ## Material "name": shader <shader>.gdshader with the values under materials.<name>.

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov019/chorotank.h"
 #include "fixed12.h"
 #include "main/save_blocks.h"
@@ -310,7 +311,7 @@ void Chorotank::AdvanceUntilFlag() {
 
 const s32 gChorotankScoreIndices[4] = {0x4, 0x5, 0x6, 0x6};
 void Chorotank::AdvanceIntroDrive() {
-    SlotPlayer *slotPlayer = GetObjectBySlot(0);
+    SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     if (mCurrentFuncStep == 0) {
         mSpeedPerCall = 0x10;
         mVelocity.x = 0x2000;
@@ -725,7 +726,7 @@ const s32 gChorotankChoropuVelocityX[2] = {0x3000, -0x3000};
 const s32 gChorotankGiantFallVelocitiesX[3] = {0x1400, 0x2000, 0x2800};
 void Chorotank::AdvanceDefeatFinish() {
     if (mCurrentFuncStep == 0) {
-        SlotPlayer *slotPlayer = GetObjectBySlot(0);
+        SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
         Vector offsetPosition(mPos);
         offsetPosition.y += gChorotankBodyOffsetsY[mLastBodyIndex];
         CreateWithStartValues(PROCESS_KIND_KOOPA_KEY, 1, &offsetPosition, NULL, NULL, NULL);
@@ -1506,7 +1507,7 @@ void Chorotank::AdvanceChoropuAim() {
 const s32 gChorotankScrollOffsetsX[2] = {-0x60000, -0xa0000};
 const s16 gChorotankAngleSpeedLimits[2] = {0x200, -0x200};
 void Chorotank::ThrowBombhei(Bombhei *bombhei) {
-    GetObjectBySlot(0);
+    ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     PlaneVector throwVelocity;
     u32 randomMultiplier = ((AdvanceRandomAndSetCaller() & 0x7fff) * 5 >> 15) + 5;
     s32 signedMultiplier = randomMultiplier * gSignByDirection[mChoropuFacing];
@@ -1801,7 +1802,7 @@ const s16 gChorotankAngleSpeedSteps[3][2] = {{-0x6, 0x6}, {-0x5, 0x5}, {-0x4, 0x
 BOOL Chorotank::AdvanceNormalState() {
     mScrollLimitTracker.Update();
     if (mIntroTimer != 0) {
-        SlotPlayer *slotPlayer = GetObjectBySlot(0);
+        SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
         slotPlayer->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
         mIntroTimer--;
         if (mIntroTimer == 0) {
@@ -2162,7 +2163,7 @@ void Chorotank::ReactToGroundPoundDive() {
 }
 
 void Chorotank::StartDefeatByGiant() {
-    SlotPlayer *slotPlayer = GetObjectBySlot(0);
+    SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     s32 deltaX = mPos.x - slotPlayer->mPos.x;
     mScrollLimitTracker.Halt();
     StopSoundId(SE_EMY_CHORO_BOUSOU);

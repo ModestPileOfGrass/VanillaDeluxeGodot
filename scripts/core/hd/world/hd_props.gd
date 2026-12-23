@@ -10,7 +10,7 @@ const CELL := 16
 
 ## tileset ("*" = all) -> kind -> tile ids. A pair [a, b] means all from a to b.
 const KINDS := {
-	"*": {"sign_door": [[58, 63]], "iron_door": [[96, 101]], "ring": [28], "outline": [29, 30], "crates": [155], "clamp": [102], "vine": [23], "flagpole": [20, 21], "dotted_coin": [38]},
+	"*": {"sign_door": [[58, 63]], "iron_door": [[96, 101]], "ring": [28], "outline": [29, 30], "clamp": [102], "vine": [23], "flagpole": [20, 21], "dotted_coin": [38], "outline_coin": [32, 33]},
 	"toride": {"bulb": [870], "track": [[834, 837], 849, 854, 865]},
 	"yakata": {"sign_door": [334, 335, 350, 351, 366, 367], "molten": [293, 309]},
 	"yakata2": {"gate": [[372, 377], [388, 393], [880, 888], [901, 904]]},
@@ -20,13 +20,13 @@ const KINDS := {
 	"yakata_bossW7": {"turned": [[333, 335], [349, 351]], "tower_wall": [[774, 834], [848, 850]]},
 	"koopa_boss": {"stones": [[368, 370]]},
 	"toride_boss": {"turned": [451, 452, [460, 461], [465, 468], [476, 479]]},
-	"kaigan": {"bank": [345, 346], "log": [[320, 323], 325, 327, 336, 337, 341, 343, 356, 357, 359]},
-	"kaigan2": {"bank": [345, 346], "log": [[320, 323], 325, 327, 341, 343, 356, 357, 359]},
+	"kaigan": {"log": [[320, 323], 325, 327, 336, 337, 341, 343, 356, 357, 359]},
+	"kaigan2": {"log": [[320, 323], 325, 327, 341, 343, 356, 357, 359]},
 	"kaigan3": {"log": [[320, 323], 325, 327, 341, 343, 356, 357, 359]},
 	"mame_bonus": {"stones": [[449, 463]]},
 	"nohara": {"stones": [[1473, 1476]], "track": [[768, 789]], "tower": [[1450, 1452], [1485, 1487], [1501, 1503], [1517, 1519]]},
 	"obakeyasiki": {"post": [340, 356, 372], "turned": [[344, 345], [360, 361], [376, 377], [392, 393]],
-		"stones": [[324, 326], 330, 331, 362, 363, [388, 390], [404, 406], 436, 447, 342], "board": [456, 459, 471, 472, 475], "strip": [452]},
+		"stones": [[324, 326], 330, 331, 362, 363, [388, 390], [404, 406], 342], "steps": [436, 447], "board": [421, 430, 437, 446, 455, 456, 459, 471, 472, 475], "strip": [452]},
 	"obake_soto": {"house": [[768, 879]]},
 	"suichu": {"hole": [[292, 305]]},
 	"chika": {"toadstool": [[320, 325], [336, 341], [384, 389], [400, 405]], "turned": [[791, 794]]},
@@ -84,8 +84,9 @@ static func kinds_of(tileset: String, behaviour := {}) -> Dictionary:
 
 
 ## Tiles of the ground that are none in the picture
-static func not_ground(behaviour: Dictionary) -> Dictionary:
+static func not_ground(behaviour: Dictionary, tileset := "") -> Dictionary:
 	var out := {}
+	for id in KINDS.get(tileset, {}).get("board", []): out[id] = true
 	for id: int in behaviour:
 		if kind_of_value(behaviour[id]) != "": out[id] = true
 	return out
@@ -416,13 +417,6 @@ func _outline(group: Dictionary, box: Rect2i) -> void:
 				_box(x + q[0], y + q[1], q[2], q[3], 0.6, 1.2, 0.4, Color(0.86, 0.88, 0.95), 1))
 
 
-func _crates(group: Dictionary, box: Rect2i) -> void:
-	_with("wood")
-	_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
-		_box(x + 0.3, y + 0.3, 15.4, 15.4, 7, 15, 1.6, Color("#a8622c"))
-		for i in 3: _box(x + 1.8 + i * 4.3, y + 1.8, 3.8, 12.4, 7.7, 3, 0.7, [Color("#c47a38"), Color("#b56c30"), Color("#cc8440")][i]))
-
-
 func _clamp(group: Dictionary, box: Rect2i) -> void:
 	_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
 		_with("wood")
@@ -518,21 +512,21 @@ func _flagpole(_group: Dictionary, box: Rect2i) -> void:
 	_ball(8, 4, 0, Vector3(4, 4, 4), Color("#2fd02c"), 18)
 
 
+# A coin that is only there while the P switch counts
+func _outline_coin(group: Dictionary, box: Rect2i) -> void:
+	_with("pane")
+	_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
+		for i in 12:
+			var a := TAU * (i + 0.5) / 12.0
+			_ball(x + 8 + cos(a) * 5.9, y + 8 + sin(a) * 6.9, 0, Vector3(0.95, 0.95, 0.95), Color(0.9, 0.92, 0.98), 6))
+
+
 func _dotted_coin(group: Dictionary, box: Rect2i) -> void:
 	_with("pane")
 	_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
 		for i in 14:
 			var a := TAU * i / 14.0
 			_ball(x + 8 + cos(a) * 6.6, y + 8 + sin(a) * 7.2, 0, Vector3(0.9, 0.9, 0.9), Color("#ffce4a"), 6))
-
-
-# Layers of sand one can jump through from below
-func _bank(_group: Dictionary, box: Rect2i) -> void:
-	_with("wild")
-	var w := box.size.x * 16.0
-	for i in box.size.y * 2:
-		var k := i % 3
-		_box(k * 0.7, i * 8.0, w - k * 1.4, 9.0, 7.0 - k * 0.6, 14, 3.2, [Color("#e6c88a"), Color("#c99a5c"), Color("#d8b474")][k], 3)
 
 
 func _molten(group: Dictionary, box: Rect2i) -> void:
@@ -563,31 +557,69 @@ func _grate(_group: Dictionary, box: Rect2i) -> void:
 		_bar(middle + Vector2(x, -h), middle + Vector2(x, h), -3.6, 1.3, 1.3, Color("#3aa066"), 10)
 
 
-# Slanted boards: every tile is one plate in the outline of its picture
+func _is_step(c: Vector2i) -> bool: return _tiles.get(c, 0) in [436, 447]
+
+
+# Stones of a hidden stair. A single one next to a beam cannot be seen in the game: the stair is out when there is a row of them.
+func _steps(group: Dictionary, box: Rect2i) -> void:
+	if box.size.x > 1: _blocks(group, box, 0.36, 7.0, 12.0, true)
+
+
+# Slanted beams of a stair, two rows down for one tile to the side. Where they lie comes from the dark part of the picture. The light part
+# is a step: like in the game it is only there while the switch is pressed, then the game also lays the stones 436 or 447 beside it.
 func _board(group: Dictionary, box: Rect2i) -> void:
+	var img := _picture(group, box)
+	var lean := 0.5
+	for id in [430, 446, 459, 475]: if group.values().has(id): lean = -0.5
+	var w := img.get_width()
+	var h := img.get_height()
+	var lines := {}   # place across the beams -> [number of pixels, first and last row]
+	var sum := Color(0, 0, 0)
+	var n := 0.0
+	for y in h: for x in w:
+		var c := img.get_pixel(x, y)
+		if c.a < 0.5 or _bright(c) > 0.55: continue
+		var u := floori(x + y * lean)
+		var line: Array = lines.get(u, [0, y, y])
+		lines[u] = [line[0] + 1, line[1], y]
+		sum += c
+		n += 1.0
 	_with("wood")
-	_each(group, box, func(x: float, y: float, id: int, _c: Vector2i) -> void:
-		var img := Image.create_empty(CELL, CELL, false, Image.FORMAT_RGBA8)
-		pictures.paint(id, img, Vector2i.ZERO)
-		var points := PackedVector2Array()
-		var sum := Color(0, 0, 0)
-		var n := 0.0
-		for v in CELL: for u in CELL:
-			var c := img.get_pixel(u, v)
-			if c.a < 0.5: continue
-			points.append_array([Vector2(x + u, -y - v), Vector2(x + u + 1, -y - v), Vector2(x + u, -y - v - 1), Vector2(x + u + 1, -y - v - 1)])
-			sum += c
-			n += 1.0
-		if n < 6.0: return
-		var shape := Geometry2D.convex_hull(points)
-		shape.remove_at(shape.size() - 1)
-		var turn := 0.0
-		for i in shape.size(): turn += shape[i].cross(shape[(i + 1) % shape.size()])
-		if turn < 0.0: shape.reverse()
-		_m.tint = Color(sum.r / n, sum.g / n, sum.b / n).lightened(0.16)
-		_m.xf = Transform3D(Basis.IDENTITY, Vector3(0, 0, -6))
-		_m.add_plate(shape, 6.0, 0.12, 1)
-		_m.xf = Transform3D.IDENTITY)
+	var tone := Color(sum.r / maxf(n, 1.0), sum.g / maxf(n, 1.0), sum.b / maxf(n, 1.0)).lightened(0.16)
+	var all := lines.keys()
+	all.sort()
+	var full := func(k: int) -> bool: return lines[all[k]][0] > (lines[all[k]][2] - lines[all[k]][1] + 1) * 0.62
+	var from := 0
+	while from < all.size():   # neighbours that are mostly filled are one beam
+		if not full.call(from):
+			from += 1
+			continue
+		var to := from
+		while to + 1 < all.size() and all[to + 1] == all[to] + 1 and full.call(to + 1): to += 1
+		if to - from >= 2:
+			var top := h
+			var low := 0
+			for k in range(from, to + 1):
+				top = mini(top, lines[all[k]][1])
+				low = maxi(low, lines[all[k]][2] + 1)
+			var a: float = all[from]
+			var b: float = all[to] + 1
+			_m.tint = tone
+			_m.xf = Transform3D(Basis.IDENTITY, Vector3(0, 0, -6))
+			_m.add_plate(PackedVector2Array([Vector2(a - low * lean, -low), Vector2(b - low * lean, -low), Vector2(b - top * lean, -top), Vector2(a - top * lean, -top)]), 6.0, 0.8, 2)
+			_m.xf = Transform3D.IDENTITY
+		from = to + 1
+	_each(group, box, func(x: float, y: float, id: int, cell: Vector2i) -> void:
+		var steps := false
+		for k in range(-4, 4):
+			for row in 2: steps = steps or _is_step(cell + Vector2i(k, row)) and _is_step(cell + Vector2i(k + 1, row))
+		if not steps: return
+		var one := Image.create_empty(CELL, CELL, false, Image.FORMAT_RGBA8)
+		pictures.paint(id, one, Vector2i.ZERO)
+		_with("block")
+		for a in _light_areas(one, 0.55):
+			var r: Rect2i = a[0]
+			if a[2] > 12: _box(x + r.position.x, y + r.position.y, r.size.x, r.size.y, 5, 12, 1.2, a[1]))
 
 
 # A free standing wall of large blocks, 32 x 16 each

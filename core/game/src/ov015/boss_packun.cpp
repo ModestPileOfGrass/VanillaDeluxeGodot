@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov015/boss_packun.h"
 #include "main/save_blocks.h"
 #include "fixed12.h"
@@ -455,8 +456,8 @@ s32 BossPackun::ApplyBoundsContactDamage() {
         return result;
     }
     if (result != 3) {
-        SlotPlayer *player = GetObjectBySlot(0);
-        if ((GetObjectBySlot(0))->mPower == SLOT_PLAYER_STATE_POWER_TINY &&
+        SlotPlayer *player = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
+        if (((SlotPlayer *) coop_near_player())->mPower == SLOT_PLAYER_STATE_POWER_TINY &&  // PORT: coop, was GetObjectBySlot(0)
             (player->mMotionFlags & PLAYER_FLAG_GROUND_POUND_DIVE) == 0) {
             player->TryJumpWithSpeed(0x4480, 0, 0, 1, 0);
             return 1;
@@ -467,7 +468,7 @@ s32 BossPackun::ApplyBoundsContactDamage() {
         playerPos.y = playerPosPtr->y;
         playerPos.z = playerPosPtr->z;
         s32 damageAmount;
-        if ((GetObjectBySlot(0))->mPower != SLOT_PLAYER_STATE_POWER_TINY) {
+        if (((SlotPlayer *) coop_near_player())->mPower != SLOT_PLAYER_STATE_POWER_TINY) {  // PORT: coop, was GetObjectBySlot(0)
             if ((player->mMotionFlags & PLAYER_FLAG_GROUND_POUND_DIVE) != 0) {
                 playerPos.z += 0x40000;
                 if (IsPowerEqual(player->mPower, SLOT_PLAYER_STATE_POWER_GIANT)) {
@@ -621,7 +622,7 @@ BOOL BossPackun::AdvanceIntro(s32 funcArgument) {
         mZoneLeft = zoneRect[0];
         mZoneRight = zoneRect[0] + zoneRect[2];
         gCourseGateFlags |= 1;
-        GetObjectBySlot(0)->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+        ((SlotPlayer *) coop_near_player())->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;  // PORT: coop, was GetObjectBySlot(0)
         mCounter = 0;
         mCurrentFuncStep++;
     } else if (mCurrentFuncStep != -1) {
@@ -629,7 +630,7 @@ BOOL BossPackun::AdvanceIntro(s32 funcArgument) {
         if (mModelAndAnimation.mFrameIndexCounter.IsAtEnd() != 0) {
             mCounter = 0;
             SetCurrentFunc(HandlerFor(HANDLER_ADVANCE_CHASE_THEN_LEAP), 0);
-            StartDefaultActionWithGroundMove(GetObjectBySlot(0));
+            StartDefaultActionWithGroundMove((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
             gCourseGateFlags &= ~1;
             gTimeRemainingGateFlags &= ~0x10;
         } else if (mCounter == 0 && ((u32) mModelAndAnimation.mFrameIndexCounter.mFramePosition << 4) >> 16 == 35) {
@@ -652,7 +653,7 @@ BOOL BossPackun::AdvanceIntroWithPrelude(s32 funcArgument) {
         mZoneLeft = zoneRect[0];
         mZoneRight = zoneRect[0] + zoneRect[2];
         gCourseGateFlags |= 1;
-        GetObjectBySlot(0)->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+        ((SlotPlayer *) coop_near_player())->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;  // PORT: coop, was GetObjectBySlot(0)
         mJointOverrideKind = BOSS_PACKUN_OVERRIDE_NONE;
         mYawKind = BOSS_PACKUN_YAW_KIND_NONE;
         mStep = BOSS_PACKUN_INTRO_UNTIL_PRELUDE_END;
@@ -670,7 +671,7 @@ BOOL BossPackun::AdvanceIntroWithPrelude(s32 funcArgument) {
                 mModelAndAnimation.AdvanceAnimationBlend();
                 if (mModelAndAnimation.mFrameIndexCounter.IsAtEnd() != 0) {
                     SetCurrentFunc(&BossPackun::AdvanceChaseThenLeap, 0);
-                    StartDefaultActionWithGroundMove(GetObjectBySlot(0));
+                    StartDefaultActionWithGroundMove((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
                     gCourseGateFlags &= ~1;
                     gTimeRemainingGateFlags &= ~0x10;
                 } else if (mCounter == 0 &&
@@ -1413,7 +1414,7 @@ BOOL BossPackun::AdvanceFallThenSlam(s32 funcArgument) {
 const s16 gBossPackunYawTargetByFacing[2] = {-0x3000, 0x3000};
 BOOL BossPackun::AdvanceDefeatScaleUpThenDown(s32 funcArgument) {
     if (mCurrentFuncStep == 0) {
-        GetObjectBySlot(0)->mStompChainCount = 0;
+        ((SlotPlayer *) coop_near_player())->mStompChainCount = 0;  // PORT: coop, was GetObjectBySlot(0)
         gSharedSlotIndex = 0;
         gTimeRemainingGateFlags |= 0x10;
         StopSeqAndClearRequest(0x3c);
@@ -1439,7 +1440,7 @@ BOOL BossPackun::AdvanceDefeatScaleUpThenDown(s32 funcArgument) {
         mDrawScale.z = MUL_FIXED12_ROUNDED(mScaleFactor.z, mScale.z);
         mDefeatFrames++;
         if (mDefeatFrames == 7) {
-            GetObjectBySlot(0)->TryJumpWithSpeed(0x6480, 0, 0, 1, 0);
+            ((SlotPlayer *) coop_near_player())->TryJumpWithSpeed(0x6480, 0, 0, 1, 0);  // PORT: coop, was GetObjectBySlot(0)
         }
         if (mDefeatFrames >= 0x10) {
             mDrawScale.x = mScale.x;
@@ -1453,7 +1454,7 @@ BOOL BossPackun::AdvanceDefeatScaleUpThenDown(s32 funcArgument) {
 
 BOOL BossPackun::AdvanceDefeatFog(s32 funcArgument) {
     if (mCurrentFuncStep == 0) {
-        GetObjectBySlot(0)->mStompChainCount = 0;
+        ((SlotPlayer *) coop_near_player())->mStompChainCount = 0;  // PORT: coop, was GetObjectBySlot(0)
         gSharedSlotIndex = 0;
         gCourseEndFlags |= COURSE_END_SLOT0_BIT;
         StopSeqAndClearRequest(0x3c);

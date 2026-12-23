@@ -86,6 +86,7 @@ func step(feed) -> void:
 		for a in b.anims:
 			if a.kind == "J.AC" and power == SHELL and b.name.ends_with("_model"): gone = gone or "shell_in" in clip_id.call(a.file, a.index)
 		var now := _shift(feed, b.now.origin.z, false); var last := _shift(feed, b.last.origin.z, true)
+		if feed.inside.has(m[b.row * MODEL + 2]): now += Feed.INTO; last += Feed.INTO
 		for r in b.group:
 			used[r.key] = used.get(r.key, 0) + 1
 			var id := "%s|%d" % [r.key, used[r.key]]

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov108/crasher.h"
 #include "fixed12.h"
 #include "main/sound_requests.h"
@@ -117,7 +118,7 @@ void Crasher::ReactToStomp() {
         mIsFogEnabled = 1;
         mFogTimer = 0x11;
     }
-    SlotPlayer *slotPlayer = GetObjectBySlot(0);
+    SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     slotPlayer->TryJumpWithSpeed((slotPlayer)->mPowerRecord->mJumpSpeed + 0x480, 0, 1, 1, 0);
     s32 horizontalSpeed;
     Vector slotPlayerPos(slotPlayer->mPos);

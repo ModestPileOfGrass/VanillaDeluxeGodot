@@ -22,7 +22,7 @@ It has to be an extracted dump (folders named `code`, `content`, `meta`). Encryp
 ## NVIDIA DLSS and DLSS 5 (optional)
 There are two downloads. They hold the same game and play together online.
 
-- **VanillaDeluxe-0.9.1.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Graphics.
+- **VanillaDeluxe-0.9.1.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Video.
 - **VanillaDeluxe-0.9.1-DLSS5.zip** also has NVIDIA's own DLSS 5 library. It is a bigger download. DLSS 5 is off until you turn it on.
 
 Without an RTX card, take the first one. Everything else works the same.
@@ -32,7 +32,7 @@ Without an RTX card, take the first one. Everything else works the same.
 
 ## Two players
 - **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi.
-- **Online:** Play a Friend, then the game you want: Mario vs. Luigi or co-op. One of you makes a room and sends the code, the other one enters it. Both need the same version of the program.
+- **Online:** Select a Game, **Play a Friend**. On the third button choose co-op (and the file you want to go on with) or Mario vs. Luigi. One of you takes **Create a Room**, then **Copy**, and sends the copied text to the other one, for example in a chat. The other one copies it and takes **Join a Room**. Both need the same version of the program. The whole way, step by step: `docs/FIRST_ONLINE_TEST.md`.
 - **Pick up and throw your friend:** stand beside each other, press and hold run. Let go to throw. Hold Down while letting go to put your friend down gently. The one who is held gets free with jump.
 
 ## Keys
@@ -44,6 +44,7 @@ Without an RTX card, take the first one. Everything else works the same.
 | C / V | A / X |
 | Comma / period | L / R |
 | Enter / Backspace | Start / Select |
+| Esc | Menu over the game: options, back to the title, quit |
 | Q | Use the stored item |
 | Tab | Show the other DS screen |
 | F8 | Switch between Classic and Deluxe graphics |
@@ -51,6 +52,8 @@ Without an RTX card, take the first one. Everything else works the same.
 | Mouse | The stylus |
 
 Xbox, PlayStation, Switch Pro and other controllers work when you plug them in. A GameCube adapter works too, when it has the WinUSB driver (the one Dolphin uses).
+
+On a controller, Select (Back, View, Minus) opens the menu over the game.
 
 ## Saving
 The game saves by itself when the original game saves. Your files are here, paste this into the Explorer's address bar:

@@ -11,7 +11,7 @@ Rollback, peer to peer, over a small encrypted UDP protocol of our own.
 4. **One scheduler.** Preview of your own buttons, guesses and corrections are all done by `core/platform/ahead.h`. `net_ahead.cpp` feeds it.
 5. **Every packet carries everything the other side may still miss**: all buttons it has not confirmed, checksums, the newest early input. A lost packet costs nothing once the next one arrives. Above 1 % loss everything is sent twice, half a step apart.
 6. **One clock.** Every packet has a time stamp in both directions. The PCs agree on the time of each step and correct small differences by at most 1 % speed. After a pause a PC goes on where the others are.
-7. **Nobody runs too far ahead.** If a partner's buttons are missing for too long (6 to 15 steps, chosen from the measured ping), the game waits with a clear message and goes on by itself. After 15 seconds the others can play on alone.
+7. **Nobody runs too far ahead.** If a partner's buttons are missing for too long (6 to 15 steps, chosen from the measured ping), the game waits with a clear message and goes on by itself. When nothing comes for 30 seconds, the game ends for both with a clear message. In co-op the host's file keeps what was saved last.
 8. **Checksums of every step.** At a difference both PCs log the first value that differs, go back to the last equal step and run the same buttons again. If that fails, the game is rebuilt from the start with all buttons. Memory of another PC is never loaded: that would let it take over this one.
 
 ### Compared with others
@@ -101,7 +101,7 @@ All addresses of a player are tried at the same time: home network, IPv6, and th
 | The same, with a relay | the meeting server `core/net/relay`, on any small server with a public UDP port. It also relays |
 | YouGame | see [YOUGAME.md](YOUGAME.md) |
 
-The game asks the own router to let it through (UPnP) and takes that back afterwards. It asks two public STUN servers (Google's and Cloudflare's) how the PC looks from outside, only when somebody opens a room or tests the connection. Everything is set in `scripts/net/online.cfg`.
+The game asks the own router to let it through (UPnP) and takes that back afterwards. It asks two public STUN servers (Google's and Nextcloud's) how the PC looks from outside, only when somebody opens a room or tests the connection. Everything is set in `scripts/net/online.cfg`.
 
 **What fails without a relay:** two routers that both open another door for every friend, without IPv6 and without UPnP on either side. For that pair there is no direct way.
 
