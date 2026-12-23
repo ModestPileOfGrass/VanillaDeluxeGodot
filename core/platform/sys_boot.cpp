@@ -52,6 +52,7 @@ extern "C" uint64_t hw_ticks(void) {
 // ---------------------------------------------------------------- start
 static u32 rom_word(u32 offset) { return *(const u32 *) (hw_rom + offset); }
 
+extern "C" BOOL romdata_load(const u8 *main, u32 base, u32 size);  // sys_romdata.cpp
 static BOOL load_program_data(void) {
     u32 offset = rom_word(0x20), size = rom_word(0x2c), base = rom_word(0x28);
     if (offset + size > hw_rom_size || size < 0x4000) return FALSE;
@@ -71,8 +72,9 @@ static BOOL load_program_data(void) {
     for (u32 i = 0; i < sizeof gMenuCommonArchiveMemory; i++) gMenuCommonArchiveMemory[i] = image[0x26ce0 + i];
     for (u32 i = 0; i < sizeof gMessageCommonArchiveMemory; i++) gMessageCommonArchiveMemory[i] = image[0x3267c + i];
     for (u32 i = 0; i < sizeof gSoundArchiveMemory; i++) gSoundArchiveMemory[i] = image[0x37450 + i];
+    const BOOL good = romdata_load(image, base, 0x100000);
     free(image);
-    return TRUE;
+    return good;
 }
 
 // What the DS firmware leaves in shared memory before a game starts.

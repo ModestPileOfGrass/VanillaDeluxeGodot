@@ -361,6 +361,7 @@ static DWORD WINAPI watchdog(void *) {
     }
 }
 
+extern "C" uint32_t romdata_sum(void);  // sys_romdata.cpp
 int main(int argc, char **argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     host_install_crash_reports();
@@ -494,6 +495,7 @@ int main(int argc, char **argv) {
     for (int boot = 0; boot < boots; boot++) {
         int error = hw_boot(rom.data(), (uint32_t) rom.size());
         if (error) return fprintf(stderr, "hw_boot failed: %d\n", error), 1;
+        if (romdata_sum() != 0x8efd74ac) return fprintf(stderr, "the pictures from the program part of the ROM are wrong: %08x\n", romdata_sum()), 1;
         int scene = 0;
         bool seen[4] = {};
         if (map[0] >= 0) {

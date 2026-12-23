@@ -53,7 +53,7 @@ Every build is checked before it is put in place. It stops when a file has:
 
 With `--rom` it also compares every file with all files inside that ROM, piece by piece. Always use it for a build that goes to other people.
 
-**Open point:** the decompiled source has some of the original program's own data in it. Among that are 42 small packed pictures (43 KB, for example `gMainBg0CharData` in `core/game/src/ov001/`), and they end up in `nsmb_core.exe`. The normal command stops there. `--test-build` goes on. The clean solution is that the core reads this data from the player's ROM, like everything else.
+The original program has 42 small packed pictures of its own (start-up screen, minigames). They are neither in the source nor in the build: `core/platform/sys_romdata.cpp` reads them from the player's ROM.
 
 ## Try it like a stranger
 ```
