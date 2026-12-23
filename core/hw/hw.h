@@ -55,10 +55,16 @@ void gfx2d_line(int engine, int y, const uint32_t *line3d, uint32_t *out);
 // ---------------------------------------------------------------- sound (core/hw/snd)
 // Replaces the sound driver of the second CPU. Commands are the SDK's own command list.
 void snd_reset(void);
-void snd_command_list(const void *list);  // called where the SDK sends a command list to the second CPU
+void snd_command_list(const void *list);  // called where the SDK sends a command list to the second CPU; NULL (it
+                                          // sends 0 while it waits for an answer) serves the waiting lists at once
 void snd_tick(void);                      // one driver step (about 192 per second), also updates the shared work area
 void snd_mix(int16_t *stereo, int frames);  // 32768 Hz stereo
 extern int snd_muted;                     // tests set this to 1
+int snd_ticks_this_frame(void);           // how many times to call snd_tick for the next picture (3 or 4)
+int snd_ready(void);                      // frames waiting for snd_mix (exact rate: 32728.5 Hz, 547.06 per picture)
+// Set by the platform. An alarm rang: pass data to the game's handler for message channel 7 (PxiFifoCallback) and let
+// the thread it wakes run before the next snd_tick. Called from inside snd_tick.
+extern void (*snd_alarm_callback)(uint32_t data);
 
 // ---------------------------------------------------------------- platform (core/platform)
 // Host side. The game's own main() runs on its own stack and gives control back at every vertical blank.
