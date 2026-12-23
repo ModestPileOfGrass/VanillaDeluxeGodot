@@ -44,5 +44,6 @@ void fragment() {
 	EMISSION = ALBEDO * fill;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(body, 0.0)).xyz), body_light));
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

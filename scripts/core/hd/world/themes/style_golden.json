@@ -3,33 +3,44 @@
 	"from": "natural",
 	"ground": {
 		"materials": {
-			"earth": { "light": "#c98d52", "band": "#98522c", "deep": "#3a1c14" },
-			"grass": { "top": "#c9c84a", "mid": "#6c8f2c", "low": "#1d4022" },
-			"blade": { "top": "#c9dc56", "mid": "#64a334", "low": "#1c4424", "tip": 0.55, "round_light": 0.3 }
+			"earth": { "light": "#c08a55", "band": "#8f5030", "deep": "#3a1c14", "s_rim": 0.15, "grain": 0.42, "grain_colour": 0.12, "s_shade_min": 0.4 },
+			"grass": { "top": "#8fc044", "mid": "#4c8a2e", "low": "#173f22" },
+			"blade": { "top": "#a4d44c", "mid": "#4f9a34", "low": "#184424", "tip": 0.5, "round_light": 0.35, "s_shade_min": 0.55, "s_rim": 0.35 }
 		}
 	},
-	"plants": { "materials": { "leaf": { "light": "#d9cc4e", "mid": "#5d8a2e", "dark": "#173c26" } } },
-	"blocks": { "colours": { "pipe": "#2c8f3e" } },
-	"hills": {
-		"colours": { "far_leaf_core": "#4a6a44" },
+	"plants": { "materials": { "leaf": { "light": "#c4cc4c", "mid": "#4c8a30", "dark": "#173c26" } } },
+	"blocks": {
+		"colours": { "pipe": "#27a044", "gold": "#ffb524", "gold_dark": "#b8701a", "coin": "#ffb20c", "coin_mark": "#ffd848", "brick": "#c4603a", "mortar": "#5e3a34" },
 		"materials": {
-			"hill": { "light": "#b8c65a", "dark": "#5f9448", "haze": 0.20 },
-			"far_leaf": { "light": "#b9c260", "mid": "#5f8a4e", "dark": "#3c5a4c", "haze": 0.26 },
-			"castle": { "haze": 0.16 },
-			"dome_gold": { "colour": "#f6bd44", "colour_low": "#e0923a", "band": "#c4603a", "haze": 0.16, "shade": 0.55 },
-			"dome_sand": { "colour": "#efc98a", "colour_low": "#e0a676", "band": "#c87868", "haze": 0.32, "shade": 0.5 },
-			"dome_peach": { "colour": "#edc0a0", "colour_low": "#dca291", "band": "#b9747c", "haze": 0.42, "shade": 0.5 },
-			"dome_teal": { "haze": 0.66 }, "dome_cream": { "haze": 0.62 }, "dome_pink": { "haze": 0.62 }, "dome_blue": { "haze": 0.7 }
+			"gold": { "fill": 0.12, "s_rim": 0.6, "s_rim_colour": "#ffe9b0" },
+			"mark": { "glow": 0.2 },
+			"brick": { "fill": 0.2, "s_rim": 0.8, "s_rim_colour": "#ffd9a0" },
+			"block": { "fill": 0.2, "s_rim": 0.7 },
+			"used": { "fill": 0.2, "s_rim": 0.7 },
+			"pipe": { "fill": 0.1, "s_rim": 0.6, "s_rim_colour": "#ffe2a0" },
+			"coin": { "glow": 0.24, "edge_dark": 0.9, "s_rim": 0.0, "mirror": 1.7 }
+		}
+	},
+	"hills": {
+		"colours": { "far_leaf_core": "#3f6a50" },
+		"materials": {
+			"hill": { "light": "#86b454", "dark": "#47884c", "haze": 0.24, "s_shade_min": 0.6, "s_rim": 0.1 },
+			"far_leaf": { "light": "#8cb45c", "mid": "#3f7a50", "dark": "#2f5a58", "haze": 0.30, "s_shade_min": 0.6, "s_rim": 0.1 },
+			"castle": { "s_shade_min": 0.5, "haze": 0.26, "s_rim": 0.2 },
+			"dome_gold": { "s_shade_min": 0.75, "colour": "#f3cf8c", "colour_low": "#e8b87c", "band": "#cf8f74", "haze": 0.46, "shade": 0.35, "s_rim": 0.1, "fill": 0.18 },
+			"dome_sand": { "s_shade_min": 0.75, "colour": "#f0d0ac", "colour_low": "#e6b99c", "band": "#cc9690", "haze": 0.54, "shade": 0.35, "s_rim": 0.1, "fill": 0.18 },
+			"dome_peach": { "s_shade_min": 0.75, "colour": "#ecc6b4", "colour_low": "#deb0ac", "band": "#c08f9c", "haze": 0.6, "shade": 0.35, "s_rim": 0.1, "fill": 0.18 },
+			"dome_teal": { "haze": 0.72, "s_rim": 0.0, "s_shade_min": 0.95, "fill": 0.30, "shade": 0.1, "relief": 0.25 }, "dome_cream": { "haze": 0.70, "s_rim": 0.0, "s_shade_min": 0.95, "fill": 0.30, "shade": 0.1, "relief": 0.25 }, "dome_pink": { "haze": 0.70, "s_rim": 0.0, "s_shade_min": 0.95, "fill": 0.30, "shade": 0.1, "relief": 0.25 }, "dome_blue": { "haze": 0.76, "s_rim": 0.0, "s_shade_min": 0.95, "fill": 0.30, "shade": 0.1, "relief": 0.25 }
 		}
 	},
 	"sky": {
-		"haze": "#f2ae84", "haze_of": 0,
-		"surface": { "wrap": 0.45, "shine": 1.3, "shadow": "#1a0f2c", "rim": 0.55, "rim_colour": "#ffb060" },
-		"light": { "sun": "#ffb670", "sun_power": 2.5, "sky": "#9c8fd0", "sky_power": 0.50, "height": -23, "side": -62, "blur": 0.05, "far_shadows": 1, "softness": 2.5, "shadow_blur": 2.5, "glow": 0.5, "bloom": 0.03 },
+		"haze": "#dfa196", "haze_of": 0,
+		"surface": { "wrap": 0.45, "shine": 1.2, "shadow": "#1a0f2c", "rim": 0.45, "rim_colour": "#ffb060" },
+		"light": { "sun": "#ffb878", "sun_power": 2.35, "sky": "#a898d4", "sky_power": 0.52, "height": -26, "side": -58, "blur": 0.05, "far_shadows": 1, "shadow_opacity": 0.55, "softness": 3.0, "shadow_blur": 3.0, "glow": 0.5, "bloom": 0.03 },
 		"materials": {
 			"sky": { "high": "#3b5aa8", "middle": "#c98fa6", "horizon": "#ffc07c", "sun": "#ffdc96", "sun_at": [0.10, 0.50], "sun_size": 1.1, "sun_power": 0.45, "veil": 0.35, "horizon_at": 0.72 },
 			"cloud": { "light": "#ffdcae", "shade": "#a8769c", "far": "#d99aa0" },
-			"finish": { "contrast": 1.10, "saturation": 1.10, "shafts": 0.26, "sun_at": [0.06, 0.42], "shaft_from": 0.72, "shaft_colour": "#ffc27a", "shadows": "#bc9cc8", "vignette": 0.22 }
+			"finish": { "contrast": 1.10, "saturation": 1.08, "shafts": 0.24, "sun_at": [0.06, 0.42], "shaft_from": 0.72, "shaft_colour": "#ffc27a", "shadows": "#bc9cc8", "vignette": 0.18 }
 		}
 	}
 }

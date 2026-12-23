@@ -33,5 +33,6 @@ void fragment() {
 	EMISSION = top.rgb * rim * shine * (1.0 - d);
 	AO = mix(1.0, 0.55, (1.0 - COLOR.r) * smoothstep(0.1, 0.6, d));
 	AO_LIGHT_AFFECT = 0.4;
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

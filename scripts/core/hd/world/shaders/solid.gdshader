@@ -62,5 +62,6 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = coat_rough;
 	EMISSION = c * edge * rim * (1.0 - haze) + ALBEDO * fill;
 	if (mirror > 0.0) EMISSION += mirror_light(NORMAL, VIEW, INV_VIEW_MATRIX, c);
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

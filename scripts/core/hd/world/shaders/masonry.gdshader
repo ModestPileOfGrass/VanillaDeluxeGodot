@@ -62,5 +62,6 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = rough;
 	SPECULAR = gloss * (1.0 - haze);
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

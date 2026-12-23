@@ -25,7 +25,7 @@ varying vec3 at;
 varying mat3 to_view;
 
 void vertex() {
-	at = VERTEX;
+	at = VERTEX * vec3(1.0, 1.0, 4.0);  // the mesh is flat in depth (HdBackground.SQUASH)
 	to_view = mat3(MODELVIEW_MATRIX);
 }
 
@@ -64,5 +64,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = 0.25;
 	EMISSION = ALBEDO * fill;
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

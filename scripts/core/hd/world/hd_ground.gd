@@ -10,6 +10,9 @@ const CHUNK := 24  # cells per mesh, sideways
 const SLOPES := {0: [16, 0], 1: [0, 16], 2: [16, 8], 3: [8, 0], 4: [0, 8], 5: [8, 16],
 	11: [16, 12], 12: [12, 8], 13: [8, 4], 14: [4, 0], 15: [0, 4], 16: [4, 8], 17: [8, 12], 18: [12, 16]}
 const FULL := [0, 0]
+const FRONT_FROM := -6.5   # where characters begin, z
+const FRONT_HEIGHT := 1.7  # pixels
+const PIECE := 256  # grass is built in pieces of this length
 
 var solid := {}   # Vector2i -> [left, right] surface height inside the cell
 var top_at := {}  # Vector2i -> pixels of earth above the top of this cell
@@ -188,6 +191,21 @@ func _tops() -> Array:
 	return out
 
 
+## The same in pieces of at most PIECE pixels, cut at fixed places of the level: [points, free left, free right, joined left,
+## joined right]. A joined piece has one more point on that side, so that both sides of the cut look the same.
+func _pieces() -> Array:
+	var out := []
+	for t in _tops():
+		var line: PackedVector2Array = t[0]
+		var i := 0
+		while i < line.size() - 1:
+			var j := i + 1
+			while j < line.size() - 1 and int(line[j].x) % PIECE: j += 1
+			out.append([line.slice(maxi(i - 1, 0), mini(j + 2, line.size())), t[1] and i == 0, t[2] and j == line.size() - 1, i > 0, j < line.size() - 1])
+			i = j
+	return out
+
+
 func _is_wall(p: Vector2) -> bool:
 	var c := Vector2i((p / CELL).floor())
 	return solid.has(c) and p.y - c.y * CELL >= _surface(c, p.x - c.x * CELL)
@@ -216,7 +234,7 @@ func _grass() -> void:
 	var thick: float = look.num("grass.thick")
 	var overlap: float = look.num("grass.overlap")
 	var kept := {}
-	for t in _tops():
+	for t in _pieces():
 		var line: PackedVector2Array = t[0]
 		if _lines.has(t):
 			kept[t] = _lines[t]
@@ -225,16 +243,10 @@ func _grass() -> void:
 		var blades := {}  # chunk -> [transforms, colours]
 		var length := 0.0
 		for i in line.size() - 1: length += line[i].distance_to(line[i + 1])
-		var y0 := line[0].y
-		# cushions along the edge: [centre, half width, extra drop]
-		var lobes := []
-		var u := -overlap
-		while u < length + overlap:
-			var w := lobe * (0.72 + 0.6 * _rnd(line[0].x + u, y0))
-			lobes.append([u + w * 0.5, w * 0.62, _rnd(line[0].x + u, y0 + 7.0)])
-			u += w
 		var from := 0.0 if t[1] else -overlap
 		var to := length if t[2] else length + overlap
+		if t[3]: from = line[0].distance_to(line[1])
+		if t[4]: to = length - line[-1].distance_to(line[-2])
 		var cols := int(ceil((to - from) / 1.0)) + 1
 		var first := mesh.v.size()
 		var rows := 15
@@ -242,15 +254,16 @@ func _grass() -> void:
 		for c in cols:
 			var at := minf(from + c, to)
 			var here := _frame(line, at, length)
-			var s := 0.0
+			var s := 0.0  # 1 in the middle of a cushion, 0 between two
 			var extra := 0.0
-			for l in lobes:
-				var q: float = absf(at - l[0]) / l[1]
+			var px: float = here[0].x
+			for i in range(floori(px / lobe) - 1, floori(px / lobe) + 2):
+				var q := absf(px / lobe - i - 0.5 - 0.5 * (_rnd(i, 1.0) - 0.5)) / (0.50 + 0.28 * _rnd(i, 2.0))
 				if q < 1.0 and sqrt(1.0 - q * q) > s:
 					s = sqrt(1.0 - q * q)
-					extra = l[2]
+					extra = _rnd(i, 3.0)
 			var cut := 1.0  # the ends are round and get thinner
-			var end := minf(at - from, to - at)
+			var end := minf(99.0 if t[3] else at - from, 99.0 if t[4] else to - at)
 			if end < 5.0: cut = sqrt(1.0 - pow(1.0 - end / 5.0, 2.0))
 			var hang := (drop * (0.45 + 0.35 * s + 0.35 * extra * s)) * (0.35 + 0.65 * cut)
 			var out := thick * (0.35 + 0.65 * s) * (0.3 + 0.7 * cut)
@@ -268,9 +281,9 @@ func _grass() -> void:
 				var pd: Vector3 = _place(e[0], e[1][mini(k + 1, rows - 1)])
 				var nor := (pu - pd).cross(pl - pr)
 				if nor.length_squared() < 1e-6: nor = Vector3.UP
-				mesh.vert(p, nor.normalized(), Vector2(p.x, float(k) / (rows - 1)), Color(e[2], clampf(-e[1][k].y / 12.0, 0, 1), _rnd(floorf(p.x / 9.0), y0)))
+				mesh.vert(p, nor.normalized(), Vector2(p.x, float(k) / (rows - 1)), Color(e[2], clampf(-e[1][k].y / 12.0, 0, 1), _rnd(floorf(p.x / lobe), 4.0)))
 		mesh.grid(first, rows, cols)
-		_plant(blades, cell_rows, rows, y0)
+		_plant(blades, cell_rows, rows, roundf(line[0].x + from))
 		kept[t] = [_show(mesh.build(), look.material("grass"))] + _show_blades(blades)
 	for t in _lines:
 		if not kept.has(t):
@@ -324,7 +337,7 @@ func _frame(line: PackedVector2Array, at: float, length: float) -> Array:
 # Cut through the cover: x = height above the edge line, y = z. t 0: back, 1: tip of the front lip.
 func _profile(t: float, front: float, back: float, hang: float, out: float, puff: float) -> Vector2:
 	var r := minf(4.0, hang * 0.6)
-	if t < 0.25: return Vector2(-3.0 * (1.0 - minf(t * 13.0, 1.0)), lerpf(back - 1.0, front + out - r, t * 4))
+	if t < 0.25: return Vector2(-3.0 * (1.0 - minf(t * 60.0, 1.0)), lerpf(back - 1.0, front + out - r, t * 4))
 	if t < 0.6:
 		var a := (t - 0.25) / 0.35 * PI / 2
 		return Vector2(-r + r * cos(a), front + out - r + r * sin(a) + puff * sin(a) * 0.5)
@@ -342,7 +355,7 @@ func _place(here: Array, k: Vector2) -> Vector3:
 
 
 # Blades in rows, like tiles on a roof: each row hangs over the next lower one. Short upright ones on the top.
-func _plant(blades: Dictionary, cols: Array, rows: int, y0: float) -> void:
+func _plant(blades: Dictionary, cols: Array, rows: int, y0: float) -> void:  # y0: number that makes the pieces differ
 	var per: float = look.num("grass.blades")  # per pixel of edge and row
 	if per <= 0.0: return
 	var size: float = look.num("grass.blade_length")
@@ -359,9 +372,11 @@ func _plant(blades: Dictionary, cols: Array, rows: int, y0: float) -> void:
 			var r2 := _rnd(i * 4.7 + row * 9.0, y0 + 9.0)
 			var f := clampf((i + 0.5 + (r0 - 0.5) * 1.6) / per, 0.0, cols.size() - 1.001)
 			var c := int(f)
-			var t := lerpf(0.10, 0.27, share) if on_top else lerpf(0.31, 0.90, share)
-			t += (r1 - 0.5) * (0.05 if on_top else 0.07)
-			var k := clampf(t, 0.08, 0.98) * (rows - 1)
+			# upright ones: two thirds behind the play plane, the rest short on the way to the front
+			var t := lerpf(0.31, 0.90, share)
+			if on_top: t = lerpf(0.022, 0.075, share * 1.5) if share < 0.67 else lerpf(0.09, 0.27, (share - 0.67) * 3.0)
+			t += (r1 - 0.5) * (0.012 if on_top and share < 0.67 else 0.06)
+			var k := clampf(t, 0.018, 0.98) * (rows - 1)
 			var k0 := int(k)
 			var e: Array = cols[c]
 			var e2: Array = cols[mini(c + 1, cols.size() - 1)]
@@ -378,6 +393,8 @@ func _plant(blades: Dictionary, cols: Array, rows: int, y0: float) -> void:
 				dir = Vector3((r1 - 0.5) * messy * 1.4, 1.0, 0.35 + 0.3 * r2).normalized()
 				x = Vector3(1, 0, 0.6 * (r0 - 0.5)).normalized()
 				nor = Vector3(0, 0.4, 1)
+				# Never hide the shoes: beside and in front of the play plane at most FRONT_HEIGHT above the ground line.
+				if p.z > FRONT_FROM: len = minf(len, (FRONT_HEIGHT - (e[1][k0].x)) / dir.y)
 			else:
 				dir = (down + nor * look.num("grass.lift") * (1.0 - 0.4 * share) + Vector3((r1 - 0.5) * messy, 0, 0)).normalized()
 				x = nor.cross(dir).normalized()
@@ -389,7 +406,7 @@ func _plant(blades: Dictionary, cols: Array, rows: int, y0: float) -> void:
 			var key := floori(p.x / (CHUNK * CELL))
 			if not blades.has(key): blades[key] = [[], []]
 			blades[key][0].append(place)
-			blades[key][1].append(Color(clampf(t, 0, 1), r1, r2, e[2]))
+			blades[key][1].append(Color(clampf(maxf(t, 0.1), 0, 1), r1, r2, e[2]))
 
 
 ## Small plants and stones that an art direction puts on the ground: behind the play plane, low, never in the way.

@@ -38,5 +38,6 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
 	EMISSION = ALBEDO * fill;
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

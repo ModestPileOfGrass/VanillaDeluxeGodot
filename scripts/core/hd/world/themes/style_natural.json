@@ -31,9 +31,9 @@
 			"far_leaf": {"light": "#9cc46a", "mid": "#4a8f52", "dark": "#23593f", "haze": 0.2},
 			"hill": {"light": "#a9d060", "dark": "#4f9a45", "haze": 0.16},
 			"castle": {"haze": 0.18},
-			"dome_gold": {"colour": "#f0c84a", "colour_low": "#e0a838", "band": "#d97a3a", "haze": 0.12, "grain": 0.2},
-			"dome_sand": {"colour": "#eed79a", "colour_low": "#e2bc80", "band": "#d98f70", "haze": 0.25, "grain": 0.2},
-			"dome_peach": {"colour": "#ecd2a8", "colour_low": "#e2ba98", "band": "#d08f80", "haze": 0.35, "grain": 0.2}
+			"dome_gold": {"colour": "#f0c84a", "colour_low": "#e0a838", "band": "#d97a3a", "haze": 0.42, "grain": 0.07},
+			"dome_sand": {"colour": "#eed79a", "colour_low": "#e2bc80", "band": "#d98f70", "haze": 0.45, "grain": 0.07},
+			"dome_peach": {"colour": "#ecd2a8", "colour_low": "#e2ba98", "band": "#d08f80", "haze": 0.5, "grain": 0.07}
 		}
 	},
 	"sky": {

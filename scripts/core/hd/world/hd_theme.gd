@@ -15,7 +15,7 @@ static var _shared := {}
 
 
 const PARTS := ["ground", "plants", "blocks", "hills", "sky"]
-const DEFAULT := "natural"
+const DEFAULT := "golden"  # owner, 2026-12-22. First alternative: "natural"
 
 
 ## names: files without a style. style: one name for everything, or parts, for example "natural, sky=meadow, hills=clean".

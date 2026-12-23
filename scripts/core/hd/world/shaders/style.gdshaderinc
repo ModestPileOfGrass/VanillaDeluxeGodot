@@ -13,6 +13,7 @@ uniform float s_paper = 0.0;        // fibres
 uniform float s_brush = 0.0;        // strokes of paint
 uniform float s_flock = 0.0;        // fine coloured crumbs
 uniform float s_wet = 0.0;          // wet patches
+uniform float s_shade_min = 0.0;    // shadows never get darker than this part of the light
 uniform float s_rim = 0.0;          // light along the outline
 uniform vec4 s_rim_colour : source_color = vec4(1.0, 0.8, 0.5, 1.0);
 
@@ -83,9 +84,10 @@ vec3 style_rim(vec3 normal, vec3 view) {
 
 void light() {
 	float n = dot(NORMAL, LIGHT);
+	float shade = mix(s_shade_min, 1.0, ATTENUATION);
 	float lit = clamp((n + s_wrap) / (1.0 + s_wrap), 0.0, 1.0);
-	float cut = smoothstep(0.42 - s_edge, 0.42 + s_edge, lit * ATTENUATION) * 0.78 + smoothstep(0.80 - s_edge, 0.80 + s_edge, lit * ATTENUATION) * 0.22;
-	lit = mix(lit * ATTENUATION, cut, s_cel);
+	float cut = smoothstep(0.42 - s_edge, 0.42 + s_edge, lit * shade) * 0.78 + smoothstep(0.80 - s_edge, 0.80 + s_edge, lit * shade) * 0.22;
+	lit = mix(lit * shade, cut, s_cel);
 	DIFFUSE_LIGHT += mix(s_shadow.rgb, vec3(1.0), lit) * LIGHT_COLOR / PI;
 	DIFFUSE_LIGHT += BACKLIGHT * clamp(-n * 0.6 + 0.4, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);

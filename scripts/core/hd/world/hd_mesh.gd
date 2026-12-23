@@ -14,12 +14,13 @@ var xf := Transform3D.IDENTITY:  ## placement of the next parts
 		xf = t
 		_nb = t.basis.inverse().transposed()
 var _nb := Basis.IDENTITY
+var uv_all = null  ## Vector2: the same UV for all next vertices
 
 
 func vert(p: Vector3, normal: Vector3, t := Vector2.ZERO, c := tint) -> int:
 	v.append(xf * p)
 	n.append((_nb * normal).normalized())
-	uv.append(t)
+	uv.append(t if uv_all == null else uv_all)
 	col.append(c)
 	return v.size() - 1
 

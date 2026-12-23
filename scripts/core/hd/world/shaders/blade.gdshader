@@ -45,5 +45,15 @@ void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 0.3, 1.0, 0.0)).xyz), 0.2));
 	BACKLIGHT = c * 0.35;
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }
+
+#ifndef STYLED
+// Like the engine's own light, but shadows are softer: hard ones make dark crumbs between the blades.
+void light() {
+	float r = 1.0 + ROUGHNESS;
+	DIFFUSE_LIGHT += max(0.0, (dot(NORMAL, LIGHT) + ROUGHNESS) / (r * r)) * mix(0.62, 1.0, ATTENUATION) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += BACKLIGHT * max(0.0, -dot(NORMAL, LIGHT)) * ATTENUATION * LIGHT_COLOR / PI;
+}
+#endif

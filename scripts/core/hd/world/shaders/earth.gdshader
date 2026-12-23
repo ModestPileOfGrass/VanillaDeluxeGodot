@@ -114,5 +114,6 @@ void fragment() {
 	SPECULAR = gloss;
 	AO = 1.0 - 0.6 * exp(-COLOR.r * 128.0 / 9.0) - 0.25 * under;
 	AO_LIGHT_AFFECT = 0.5;
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);  // no reflections of the scene, see mirror.gdshaderinc
 	STYLE(ALBEDO)
 }

@@ -29,7 +29,7 @@ func _question() -> ArrayMesh:
 	var m := HdMesh.new()
 	var r := look.num("blocks.round", 2.0)
 	m.tint = _c("gold_dark")
-	m.add_round_box(Vector3(15.9, 15.9, 11), 0.1, 1)
+	m.add_plate(_square(16.0, r * 0.9), 11.0, 0.1, 1)  # closes the gaps between neighbours
 	m.add_round_box(Vector3(16, 16, 16), r, 4)
 	m.tint = _c("gold")
 	var frame := look.num("blocks.frame", 1.5)
@@ -42,12 +42,14 @@ func _question() -> ArrayMesh:
 			m.add_blob(Vector3(0.75, 0.75, 0.5), 10)
 	var out := m.build(null, look.material("gold"))
 	m = HdMesh.new()
-	m.tint = _c("mark_side")
-	m.xf.origin = Vector3(0, 0, 8.35)
-	_mark(m, 3.5, 1.4)
-	m.tint = _c("mark")
-	m.xf.origin = Vector3(0, 0, 8.9)
-	_mark(m, 2.6, 1.6)
+	for copy in [-1, 0]:  # the mark in front and the one that follows from the left
+		m.uv_all = Vector2(copy, 0)
+		m.tint = _c("mark_side")
+		m.xf.origin = Vector3(0, 0, 8.45)
+		_mark(m, 3.6, 1.3)
+		m.tint = _c("mark")
+		m.xf.origin = Vector3(0, 0, 9.0)
+		_mark(m, 2.5, 1.6)
 	return m.build(out, look.material("mark"))
 
 
@@ -124,17 +126,18 @@ func _square(size: float, r: float) -> PackedVector2Array:
 	return out
 
 
+## Solid gold: a full disc with a raised rim and a raised bar, 13 wide, 15 high.
 func _coin() -> ArrayMesh:
 	var m := HdMesh.new()
-	m.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1, 1.14, 1)), Vector3.ZERO)
-	m.tint = _c("coin")
+	m.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1, 1.13, 1)), Vector3.ZERO)
 	var p := PackedVector2Array()
-	for q in [[0, 0.75], [4.3, 0.75], [4.7, 0.95], [4.95, 1.35], [5.3, 1.5], [6.1, 1.45], [6.5, 1.15], [6.65, 0.6]]: p.append(Vector2(q[0], q[1]))
+	for q in [[0, 0.80], [3.0, 0.78], [4.9, 0.70], [5.15, 0.80], [5.35, 1.10], [5.65, 1.25], [6.1, 1.20], [6.45, 0.95], [6.6, 0.5]]: p.append(Vector2(q[0], q[1]))
 	for i in range(p.size() - 1, -1, -1): p.append(Vector2(p[i].x, -p[i].y))
-	m.add_lathe(p, 40)
+	m.tint = _c("coin")
+	m.add_lathe(p, 48, 0.0, TAU, 0.3)
 	m.xf = Transform3D.IDENTITY
 	m.tint = _c("coin_mark")
-	m.add_round_box(Vector3(2.3, 7.6, 2.9), 0.7, 3)
+	m.add_round_box(Vector3(2.0, 7.4, 2.5), 0.55, 4)
 	return m.build(null, look.material("coin"))
 
 

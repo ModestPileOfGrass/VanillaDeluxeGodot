@@ -5,6 +5,8 @@ extends Node3D
 ## it stands at the distance where the camera shows exactly that movement.
 
 const TOP_ROW := 288.0
+const CAMERA := 700.0  # distance of the camera this was made for. Another distance works, too, with tiny shifts
+const SQUASH := 0.25   # round hills are flat in depth, so that they stay in their layer. Their light is that of round ones
 
 var look: HdTheme
 var shapes: HdShapes
@@ -83,7 +85,10 @@ func _layer(l: Dictionary, width: float) -> void:
 func _place(parent: Node3D, item: Dictionary, x: float, l: Dictionary) -> void:
 	var made := _make(item, l)
 	if made == null: return
-	made.position = Vector3(x - 118.0 if l.factor > 0.15 else x - 123.0, TOP_ROW + 96.0 - float(item.y), float(item.get("z", 0)))
+	# z only sorts things inside a layer. Size and height are corrected for it, so they stay as in the original picture.
+	var deep := (CAMERA - float(item.get("z", 0))) / CAMERA
+	made.scale *= deep
+	made.position = Vector3(x + float(l.get("shift", 0)) - 128.0, (TOP_ROW + 96.0 - float(item.y)) * deep, float(item.get("z", 0)))
 	for c in [made] + made.get_children():
 		if c is GeometryInstance3D and far_shadows and item.shape != "cloud": continue
 		if c is GeometryInstance3D: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -107,6 +112,7 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 					p.append(Vector2(r * sin(a), -r * 0.92 * (1.0 - cos(a))))
 				p.append(Vector2(r, -float(item.h)))
 				b.add_lathe(p, 48)
+				for i in b.v.size(): b.v[i].z *= SQUASH
 				_kept[key] = b.build()
 			m.mesh = _kept[key]
 			m.material_override = look.material(item.look)
@@ -121,6 +127,7 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 			var b := HdMesh.new()
 			b.xf.origin = Vector3(0, -item.h, 0)
 			b.add_blob(Vector3(item.w * 0.5, item.h, item.w * 0.25), 96)
+			for i in b.v.size(): b.v[i].z *= SQUASH
 			m.mesh = b.build()
 			var mat: ShaderMaterial = look.material(item.look)
 			var way := PackedVector3Array()

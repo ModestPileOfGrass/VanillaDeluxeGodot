@@ -11,7 +11,9 @@ extends Node3D
 ##                                this node is not in the tree yet.
 ##   set_tiles({cell: id, ...})   the game changed tiles (broken brick, used block, coin taken, bridge, ...), see
 ##                                WideFrame.change in core/hw/wide.h. The ids are the same.
-##   look_at_view(camera, time)   once per picture: moves the background. camera = camera position
+##   warm_up(style)               node to show for some frames before the first level, so that nothing stutters later
+##   look_at_view(camera, time)   once per picture: moves the background, turns coins and marks.
+##                                camera = camera position, time = game time in seconds (stands still while the game does)
 
 var course: HdCourse
 var look: HdTheme
@@ -65,6 +67,38 @@ func set_tiles(changes: Dictionary) -> void:
 
 func look_at_view(camera: Vector3, time: float) -> void:
 	background.look_at_view(camera, time)
+	for name in ["coin", "mark"]: look.material(name).set_shader_parameter("clock", time)
+
+
+## A small node that uses every material and shape kind of a style once. Show it for a few frames somewhere in view, best
+## behind a level intro card, and the graphics card has everything ready before the first level appears.
+static func warm_up(style := HdTheme.DEFAULT, tileset := "nohara") -> Node3D:
+	var root := Node3D.new()
+	var theme := HdTheme.open(["base", tileset] if FileAccess.file_exists(HdTheme.DIR + tileset + ".json") else ["base"], style)
+	var mesh := HdMesh.new()
+	mesh.add_round_box(Vector3.ONE, 0.1, 1)
+	var one := mesh.build()
+	var n := 0
+	for name in theme.get_at("materials", {}):
+		if name == "finish": continue
+		for many in 2:
+			var node: GeometryInstance3D
+			if many:
+				node = MultiMeshInstance3D.new()
+				node.multimesh = MultiMesh.new()
+				node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+				node.multimesh.use_colors = name in ["blade", "leaf", "far_leaf"]
+				node.multimesh.mesh = one
+				node.multimesh.instance_count = 1
+				node.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+			else:
+				node = MeshInstance3D.new()
+				node.mesh = one
+			node.material_override = theme.material(name)
+			node.position = Vector3(n % 12, n / 12, 0) * 1.2
+			root.add_child(node)
+			n += 1
+	return root
 
 
 ## Material for a full screen rectangle over the finished picture, null when the style needs none.
@@ -89,6 +123,7 @@ func light_for_tests(parent: Node) -> void:
 		sun.directional_shadow_split_2 = 0.40
 		sun.directional_shadow_split_3 = 0.55
 	sun.shadow_blur = look.num("light.shadow_blur", 1.5)
+	sun.shadow_opacity = look.num("light.shadow_opacity", 1.0)
 	sun.shadow_bias = 0.3
 	sun.shadow_normal_bias = 3.0
 	parent.add_child(sun)
