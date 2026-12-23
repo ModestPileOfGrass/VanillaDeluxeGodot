@@ -1,22 +1,37 @@
 {
 	"title": "Castle, room of the boss",
 	"from": "yakata",
+	"things": [ { "shape": "statue_bowser", "z": -20, "ids": [[368, 369, 370], [384, 385, 386], [371, 372, 373], [387, 388, 389]] } ],
 	"after": {
 		"background": [
 			{ "factor": 0.25, "rise": 0.25, "items": [
-				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -700, "w": 2600, "h": 1500, "z": -14 },
+				{ "shape": "block_wall", "look": "back_stones", "x": -8, "y": 480, "w": 256, "h": 252, "seed": 5, "even": true, "high": [12.6, 12.6], "wide": [25.6, 25.6], "wear": 1.2, "depth": 2.4, "vary": 0.18, "colours": ["#2c4a62", "#28445a", "#305069"], "every": 256, "every_y": 252, "z": -14 },
 				{ "shape": "window_evening", "x": 64, "y": 422, "size": 2.3, "every": 128, "z": -13 },
 				{ "shape": "curtain", "x": 64, "y": 300, "every": 128, "z": -4 },
 				{ "shape": "column_small", "x": 0, "y": 346, "every": 128, "z": -6 },
 				{ "shape": "glow", "look": "beam", "x": 74, "y": 334, "w": 46, "h": 160, "slant": 50, "wider": 2.0, "every": 128, "z": 2 } ] },
 			{ "factor": 0.5, "rise": 0.5, "items": [
-				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -400, "w": 3000, "h": 668, "z": -4 },
+				{ "shape": "block_wall", "look": "back_stones", "x": 8, "y": 16, "w": 256, "h": 252, "seed": 6, "even": true, "high": [14, 14], "wide": [32, 32], "wear": 1.2, "depth": 2.4, "vary": 0.18, "colours": ["#2c4a62", "#28445a", "#305069"], "every": 256, "z": -4 },
 				{ "shape": "beam_stone", "x": 0, "y": 276, "every": 128, "z": 0 },
 				{ "shape": "column_thick", "x": 80, "y": 300, "every": 128, "z": -6 },
 				{ "shape": "torch", "x": 80, "y": 366, "every": 128, "z": 15 },
 				{ "shape": "glow", "look": "flame", "x": 80, "y": 346, "w": 13, "h": 21, "every": 128, "z": 17 },
 				{ "shape": "glow", "look": "halo", "x": 80, "y": 306, "w": 100, "h": 100, "every": 128, "z": 16 },
 				{ "shape": "light", "colour": "warm", "x": 80, "y": 356, "power": 4, "range": 70, "every": 128, "z": 30 } ] } ],
-		 "colours": { "column": "#6f9488", "column_trim": "#a88a44", "arch": "#24424c", "column_back": "#4f7f80" },
-		"materials": { "earth": { "colour": "#7fae92", "colour_b": "#6f9d84", "joint_colour": "#26443a", "trim_colour": "#c8ccd0" }, "back_wall": { "colour": "#1f3548", "colour_b": "#1a2c40" } } }
+		 "masonry": { "deep": "#3f6a55", "inside": 0.5,
+			"sets": { "steel": ["#a3b6c0", "#98acb7", "#adbfc8"], "green": ["#7db892", "#74ad89", "#86c09b", "#6da581"] },
+			"joints": { "256": "LT", "257": "RT", "258": "LB", "259": "RB", "260": "LTB", "261": "RTB" }, "set_of": { "steel": [256, 257, 258, 259, 260, 261, 264, 265, 266, 268, 269] },
+			"bricks": { "ids": [300], "set": "green" },
+			"parts": [ { "ids": [296, 297, 298, 360, 362], "list": [[0, 0, 16, 11, "steel", 1.5], [0, 11, 16, 5, "rail"]] },
+				{ "ids": [299], "list": [[0, 0, 7, 8, "steel", 1.5], [0, 8, 7, 8, "steel", 1.5], [7, 0, 5, 16, "rail"], [12, 0, 4, 16, "green"]] },
+				{ "ids": [301], "list": [[9, 0, 7, 8, "steel", 1.5], [9, 8, 7, 8, "steel", 1.5], [4, 0, 5, 16, "rail"], [0, 0, 4, 16, "green"]] },
+				{ "ids": [357, 358, 359], "list": [[0, 0, 16, 4, "green"], [0, 3.5, 16, 5, "rail"], [0, 8, 16, 8, "steel", 1.5]] },
+				{ "ids": [353], "list": [[0, 0, 11, 11, "steel", 1.5], [11, 0, 5, 11, "green"], [0, 11, 16, 5, "rail"]] },
+				{ "ids": [354], "list": [[5, 0, 11, 11, "steel", 1.5], [0, 0, 5, 11, "green"], [0, 11, 16, 5, "rail"]] },
+				{ "ids": [355], "list": [[0, 0, 16, 4, "green"], [0, 3.5, 16, 5, "rail"], [0, 8, 8, 8, "steel", 1.5], [8, 8, 8, 8, "green"]] },
+				{ "ids": [356], "list": [[0, 0, 16, 4, "green"], [0, 3.5, 16, 5, "rail"], [8, 8, 8, 8, "steel", 1.5], [0, 8, 8, 8, "green"]] },
+				{ "ids": [272], "list": [[0, 0, 16, 16, "peak", "#5a48c0"]] }, { "ids": [273], "list": [[0, 0, 16, 16, "peak", "#b45ec0"]] },
+				{ "ids": [274], "list": [[0, 0, 16, 16, "peak", "#2f8f9c"]] }, { "ids": [275], "list": [[0, 0, 16, 16, "peak", "#b08436"]] } ] },
+		"colours": { "column": "#6f9488", "column_trim": "#a88a44", "arch": "#24424c", "column_back": "#4f7f80" },
+		"materials": { "earth": { "colour": "#16241f" } } }
 }

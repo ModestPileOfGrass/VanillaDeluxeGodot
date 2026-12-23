@@ -11,7 +11,11 @@ extends Node3D
 
 signal finished
 
-const WORLD_1 := ["nohara", "chika", "chika3", "suichu", "toride", "toride_boss", "yakata", "yakata_boss"]
+const WORLD_1 := ["nohara", "chika", "chika3", "suichu", "toride", "toride_boss", "yakata", "yakata_boss", "kinoko", "kumo", "mame_bonus"]
+
+static var trace := false  ## prints how long every material took
+var _last := ""
+var _since := 0
 
 var progress := 0.0
 var _todo := []   # [theme, material name]
@@ -35,6 +39,9 @@ static func start(style := HdTheme.DEFAULT, places: Array = WORLD_1) -> HdWarmUp
 
 
 func _process(_delta: float) -> void:
+	if trace:
+		if _last != "": print("WARM ", _last, " ", (Time.get_ticks_usec() - _since) / 1000, " ms")
+		_since = Time.get_ticks_usec()
 	if _todo.is_empty():
 		set_process(false)
 		progress = 1.0
@@ -49,6 +56,7 @@ func _process(_delta: float) -> void:
 		var key: Variant = (material as ShaderMaterial).shader
 		if _shown.has(key): continue
 		_shown[key] = true
+		_last = t[1] + " " + t[0].get_at("materials." + t[1] + ".shader", t[1])
 		_show(material)
 		break
 

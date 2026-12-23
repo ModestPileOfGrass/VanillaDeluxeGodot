@@ -3,6 +3,8 @@ extends Node3D
 ## Ground, walls and slopes as solid 3D earth with a grass cover, made from the tile map. The outline at z = 0 is the
 ## outline the game uses for contact, pixel for pixel: only the front edge is rounded, towards the camera.
 
+const HdRock := preload("hd_rock.gd")
+const HdMasonry := preload("hd_masonry.gd")
 const CELL := 16.0
 const CHUNK := 24  # cells per mesh, sideways
 ## Height of the surface at the left and right border of a slope tile, from the top of the cell, by slope type
@@ -36,6 +38,8 @@ func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme:
 	_lines.clear()
 	solid.clear()
 	under.clear()
+	cut.clear()
+	_rooms.clear()
 	for c: Vector2i in cells:
 		if is_ground.call(cells[c]): _set_solid(c, behaviour.get(cells[c], 0))
 	_measure_depth(solid.keys())
@@ -47,7 +51,16 @@ func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme:
 	_hang_lamps()
 
 
+var cut := {}  # cells that are not filled completely
+var ids := {}  # tile ids, set by HdWorld: walls of cut stone show the stones of the tiles
+
 func _set_solid(c: Vector2i, value: int) -> void:
+	_fill_cell(c, value)
+	if solid.has(c) and (solid[c] != FULL or under.has(c)): cut[c] = true
+	else: cut.erase(c)
+
+
+func _fill_cell(c: Vector2i, value: int) -> void:
 	under.erase(c)
 	if value & 0x400000 and SLOPES.has(value & 0xff):  # ceiling: the same slope, upside down
 		solid[c] = FULL
@@ -101,6 +114,8 @@ func _begin() -> void:
 	w.solid = solid.duplicate()
 	w.top_at = top_at.duplicate()
 	w.under = under.duplicate()
+	w.cut = cut.duplicate()
+	w.ids = ids.duplicate()
 	w._lines = _lines.duplicate()
 	w._helper = true
 	_job = WorkerThreadPool.add_task(func() -> void:
@@ -185,6 +200,13 @@ func _own_borders(q: Vector2i) -> Array:
 	return out
 
 
+var _rooms := {}
+
+func _room(corner: Vector2i) -> float:
+	if not _rooms.has(corner): _rooms[corner] = HdRock.room(self, Vector2(corner) * CELL) / 56.0
+	return _rooms[corner]
+
+
 # The front face with a round edge, and the sides that lead back from it.
 func _earth(m: HdMesh, c: Vector2i) -> void:
 	var front: float = look.num("ground.front")
@@ -196,6 +218,8 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 	var steps := 1 if near.is_empty() else 8
 	var first := m.v.size()
 	var above: float = top_at[c]
+	var far := [1.0, 1.0, 1.0, 1.0]  # distance to the outline at the four corners / 56, only for rock
+	if look.get_at("rock") is Dictionary: far = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)].map(func(q): return _room(c + q))
 	for j in steps + 1:
 		for i in steps + 1:
 			var x := CELL * i / steps
@@ -214,13 +238,14 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 			var z := front - r * (1.0 - sqrt(1.0 - k * k))
 			var under := above + p.y - o.y - top if above == 0.0 else above + p.y - o.y
 			m.vert(Vector3(p.x, -p.y, z), Vector3(side.x * bend, -side.y * bend, sqrt(1.0 - bend * bend)), p,
-				Color(minf(under / 128.0, 1.0), minf(d / 16.0, 1.0), 0))
+				Color(minf(under / 128.0, 1.0), minf(d / 16.0, 1.0), 0, lerpf(lerpf(far[0], far[1], x / CELL), lerpf(far[2], far[3], x / CELL), (p.y - o.y) / CELL)))
 	m.grid(first, steps + 1, steps + 1)
+	var less := 0.8 if look.get_at("rock") is Dictionary or look.get_at("masonry") is Dictionary else 0.0  # stones cover it
 	for b in _own_borders(c):
 		if b[2].y < -0.5 and covered: continue  # under the grass
 		var nor := Vector3(b[2].x, -b[2].y, 0)
-		var a: Vector2 = b[0]
-		var e: Vector2 = b[1]
+		var a: Vector2 = b[0] - b[2] * less
+		var e: Vector2 = b[1] - b[2] * less
 		var u0 := minf((above + a.y - o.y) / 128.0, 1.0)
 		var u1 := minf((above + e.y - o.y) / 128.0, 1.0)
 		var i0 := m.vert(Vector3(a.x, -a.y, front - r), nor, Vector2(a.x + front, a.y), Color(u0, 0, 0))
@@ -500,6 +525,10 @@ func _scatter() -> void:
 
 ## Stones along all borders of rock ground. They stick out less than one pixel, so the outline stays true.
 func _rim(k: int) -> void:
+	if look.get_at("rock") is Dictionary:
+		for n in HdRock.on_ground(self, k): _chunks[k].add_child(n)
+	if look.get_at("masonry") is Dictionary:
+		for n in HdMasonry.on_ground(self, k): _chunks[k].add_child(n)
 	var rim = look.get_at("rim")
 	if not rim is Dictionary: return
 	var places := []

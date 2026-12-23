@@ -5,6 +5,7 @@ extends RefCounted
 ##   mesh(name) gives an ArrayMesh with its materials. It is built once.
 
 var look: HdTheme
+var files := Callable()  ## reads a file of the player's ROM, for figures of the game
 var halls: HdHalls  ## shapes for places under a roof
 var reef: HdReef    ## shapes under water
 var _made := {}
@@ -718,6 +719,79 @@ func _lump() -> ArrayMesh:
 	var m := HdMesh.new()
 	m.add_blob(Vector3.ONE, 12, 0.30, 3)
 	return m.build(null, look.material("rim_stone"))
+
+
+## Smooth toy block of the bonus rooms: a frame around a sunk square.
+func _toy() -> ArrayMesh:
+	var m := HdMesh.new()
+	_toy_block(m, 16.0, _c("toy"), _c("toy_inner"))
+	return m.build(null, look.material("toy"))
+
+
+## The large one with a star, 32 x 32, origin = middle of the lower edge.
+func _toy_star() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.xf.origin = Vector3(0, 16, 0)
+	_toy_block(m, 32.0, _c("toy_red"), _c("toy_red_inner"))
+	m.tint = _c("toy_red_star")
+	m.xf.origin = Vector3(0, 15.4, 7.4)
+	_star(m, 9.5, 2.0)
+	return m.build(null, look.material("toy"))
+
+
+func _toy_block(m: HdMesh, size: float, c: Color, inner: Color) -> void:
+	var at := m.xf.origin
+	m.tint = inner
+	m.xf.origin = at + Vector3(0, 0, -1.2)
+	m.add_round_box(Vector3(size - 1.0, size - 1.0, 15.0), 1.0, 2)
+	m.tint = c
+	var w := 2.6 if size < 20.0 else 3.4
+	for side: float in [-1.0, 1.0]:
+		m.xf.origin = at + Vector3(0, side * (size - w) * 0.5, 0)
+		m.add_round_box(Vector3(size - 0.3, w - 0.15, 17), 0.8, 3)
+		m.xf.origin = at + Vector3(side * (size - w) * 0.5, 0, 0)
+		m.add_round_box(Vector3(w - 0.15, size - 0.3, 17), 0.8, 3)
+	m.xf.origin = at
+
+
+## Star with a ridge from the middle to every point, radius r, deep towards the viewer.
+func _star(m: HdMesh, r: float, deep: float) -> void:
+	for i in 10:
+		var a := PI / 2 + TAU * i / 10.0
+		var b := PI / 2 + TAU * (i + 1) / 10.0
+		var p := Vector3(cos(a), sin(a), 0) * (r if i % 2 == 0 else r * 0.50)
+		var q := Vector3(cos(b), sin(b), 0) * (r * 0.50 if i % 2 == 0 else r)
+		var top := Vector3(0, 0, deep)
+		var n := (p - top).cross(q - top).normalized()
+		if n.z < 0.0: n = -n
+		var f := m.vert(top, n)
+		m.vert(q, n)
+		m.vert(p, n)
+		m.idx.append_array([f, f + 1, f + 2])
+		var out := (p + q).normalized()
+		m.quad(m.vert(q, out), m.vert(p, out), m.vert(p - Vector3(0, 0, 2), out), m.vert(q - Vector3(0, 0, 2), out))
+
+
+## Wall of the bonus rooms: a chequered pattern of padded squares, every second one with a star. 256 x 256, repeats. Origin =
+## upper left corner.
+func _star_wall() -> ArrayMesh:
+	var m := HdMesh.new()
+	for y in 8:
+		for x in 8:
+			var star := (x + y) % 2 == 0
+			m.tint = _c("quilt_a") if star else _c("quilt_b")
+			m.xf.origin = Vector3(16 + x * 32, -16 - y * 32, 0.0 if star else -1.5)
+			m.add_round_box(Vector3(31.6, 31.6, 8), 1.8, 3)
+			if star:
+				m.tint = _c("quilt_star")
+				m.xf.origin.z = 4.0
+				_star(m, 13.0, 1.8)
+	m.xf = Transform3D.IDENTITY
+	m.tint = _c("quilt_b").darkened(0.5)
+	var f := m.v.size()
+	for q in [[0, 0], [256, 0], [256, -256], [0, -256]]: m.vert(Vector3(q[0], q[1], -3), Vector3.BACK)
+	m.quad(f, f + 1, f + 2, f + 3)
+	return m.build(null, look.material("quilt"))
 
 
 ## Half high ledge of two stones in the upper half of a tile.

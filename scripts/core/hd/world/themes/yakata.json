@@ -3,13 +3,24 @@
 	"ground_first": 256, "ground_last": 1023,
 	"grass": { "cover": 0 },
 	"after": {
-		"ground": { "round": 2.5 },
+		"scatter": 0,
+		"ground": { "round": 2, "front": 3 },
 		"colours": { "brick": "#b87a52", "mortar": "#4e3630", "column": "#8e8798", "column_trim": "#a9a4a4", "arch": "#353f78", "column_back": "#4a5294" },
+		"masonry": { "out": 6.5, "wear": 10, "gap": 0.35, "depth": 1.8, "vary": 0.16, "inside": 0.55, "deep": "#4c4e66",
+			"sets": { "grey": ["#8894ba", "#7d89b0", "#93a0c4", "#7681a6"], "pale": ["#dcd8c4", "#cfccba", "#e4e0ce"], "green": ["#75897f", "#6b7f75", "#80948a"] },
+			"joints": {"256": "LT", "257": "RT", "258": "LB", "259": "RB", "260": "LTB", "261": "RTB", "264": "LRT", "265": "LRB", "266": "LRTB", "268": "LRTB", "269": "LRTB", "320": "LTB", "321": "RTB", "336": "LT", "337": "RT", "401": "LT", "402": "RT", "419": "LB", "420": "RB", "403": "LT", "404": "RT", "417": "LB", "418": "RB"}, "set_of": { "green": [256, 257, 258, 259, 260, 261, 264, 265, 266, 268, 269, 320, 321, 336, 337, 401, 402, 419, 420, 403, 404, 417, 418] },
+			"bricks": { "ids": [299, 300, 301, 355, 356, 360, 361, 416, 422], "set": "grey" },
+			"parts": [ { "ids": [296, 297, 298, 400], "list": [[0, 0, 16, 11, "pale", 2.5], [0, 11, 16, 5, "grey"]] },
+				{ "ids": [357, 358, 359], "list": [[0, 0, 16, 6, "grey"], [0, 6, 16, 10, "pale", 2.5]] },
+				{ "ids": [353], "list": [[0, 0, 7, 16, "pale", 2.5], [7, 0, 9, 8, "grey"], [7, 8, 9, 8, "grey"]] },
+				{ "ids": [354], "list": [[9, 0, 7, 16, "pale", 2.5], [0, 0, 9, 8, "grey"], [0, 8, 9, 8, "grey"]] },
+				{ "ids": [272, 423], "list": [[0, 0, 16, 16, "peak", "#5a48c0"]] }, { "ids": [273, 424], "list": [[0, 0, 16, 16, "peak", "#b45ec0"]] },
+				{ "ids": [274, 425], "list": [[0, 0, 16, 16, "peak", "#2f8f9c"]] }, { "ids": [275, 426], "list": [[0, 0, 16, 16, "peak", "#b08436"]] } ] },
 		"haze": "#1a1d3c", "haze_of": 0,
 		"light": { "sun": "#ffc890", "sun_power": 1.05, "sky": "#8088c8", "sky_power": 0.42, "height": -40, "side": -40, "far_shadows": 0, "blur": 0.03, "glow": 0.6, "shadow_opacity": 0.7 },
 		"background": [
 			{ "factor": 0.25, "rise": 0.25, "items": [
-				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -700, "w": 2600, "h": 1500, "z": -14 },
+				{ "shape": "block_wall", "look": "back_stones", "x": -8, "y": 480, "w": 256, "h": 252, "seed": 5, "even": true, "high": [12.6, 12.6], "wide": [25.6, 25.6], "wear": 1.2, "depth": 2.4, "vary": 0.18, "colours": ["#35468c", "#304083", "#3a4c94", "#2d3b7a"], "every": 256, "every_y": 252, "z": -14 },
 				{ "shape": "window_evening", "x": 64, "y": 421, "every": 128, "every_y": 256, "z": -12 },
 				{ "shape": "arch", "x": 64, "y": 356, "every": 128, "every_y": 256, "z": -9 },
 				{ "shape": "column_small", "x": 0, "y": 352, "every": 128, "every_y": 256, "z": -6 },
@@ -23,9 +34,8 @@
 		],
 		"materials": {
 			"brick": { "s_rim": 0.15, "fill": 0.08 }, "gold": { "s_rim": 0.3 },
-			"earth": { "shader": "wall", "kind": 2, "block": [16, 8], "colour": "#8a8a9e", "colour_b": "#7c7c92", "joint_colour": "#2c2c3c", "trim": 10.0, "trim_width": 16.0, "trim_colour": "#d5d2c0", "relief": 0.9, "soft": 1.2, "joint": 0.7, "grain": 0.3, "vary": 0.12, "blotch": 0.18, "rough": 0.75, "gloss": 0.35 },
-			"back_wall": { "kind": 2, "block": [18, 9], "colour": "#27306a", "colour_b": "#20285c", "joint_colour": "#0b0e22", "relief": 0.8, "haze": 0.0 },
-			"column": { "haze": 0.06 },
+			"earth": { "shader": "mortar", "colour": "#23232f" },
+			"column": { "haze": 0.06, "grain": 0.05, "blotch": 0.12 },
 			"finish": { "shafts": 0.0, "contrast": 1.22, "saturation": 1.12, "vignette": 0.30, "shadows": "#808080" }
 		}
 	}

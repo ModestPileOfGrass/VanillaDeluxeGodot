@@ -1,0 +1,28 @@
+{
+	"title": "Bonus room in the clouds",
+	"from": "nohara",
+	"after": {
+		"scatter": 0,
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "cloud", "x": 30, "y": 312, "drift": 0.05, "w": 120, "h": 70, "every": 256, "z": -13, "haze": 0.3},
+				{"shape": "cloud", "x": 150, "y": 330, "drift": 0.05, "w": 96, "h": 62, "every": 256, "z": -12, "haze": 0.3},
+				{"shape": "cloud", "x": 220, "y": 352, "drift": 0.05, "w": 130, "h": 78, "every": 256, "z": -12, "haze": 0.3},
+				{"shape": "cloud", "x": 80, "y": 376, "drift": 0.05, "w": 140, "h": 84, "every": 256, "z": -11, "haze": 0.3},
+				{"shape": "cloud", "x": 180, "y": 404, "drift": 0.05, "w": 120, "h": 76, "every": 256, "z": -10, "haze": 0.3},
+				{"shape": "cloud", "x": 40, "y": 432, "drift": 0.05, "w": 150, "h": 88, "every": 256, "z": -10, "haze": 0.3},
+				{"shape": "cloud", "x": 150, "y": 452, "drift": 0.05, "w": 130, "h": 84, "every": 256, "z": -9, "haze": 0.3},
+				{"shape": "cloud", "x": 230, "y": 476, "drift": 0.05, "w": 150, "h": 92, "every": 256, "z": -9, "haze": 0.3},
+				{"shape": "cloud", "x": 90, "y": 500, "drift": 0.05, "w": 170, "h": 100, "every": 256, "z": -8, "haze": 0.3} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "cloud", "x": 20, "y": 318, "drift": 0.12, "w": 170, "h": 100, "every": 512, "z": -1},
+				{"shape": "cloud", "x": 330, "y": 300, "drift": 0.12, "w": 150, "h": 92, "every": 512, "z": -1},
+				{"shape": "cloud", "x": 210, "y": 398, "drift": 0.12, "w": 150, "h": 92, "every": 512, "z": 0},
+				{"shape": "cloud", "x": 470, "y": 392, "drift": 0.12, "w": 190, "h": 112, "every": 512, "z": 0},
+				{"shape": "cloud", "x": 60, "y": 462, "drift": 0.12, "w": 220, "h": 128, "every": 512, "z": 1},
+				{"shape": "cloud", "x": 330, "y": 476, "drift": 0.12, "w": 230, "h": 134, "every": 512, "z": 1},
+				{"shape": "cloud", "x": 200, "y": 540, "drift": 0.12, "w": 260, "h": 140, "every": 512, "z": 3},
+				{"shape": "cloud", "x": 460, "y": 540, "drift": 0.12, "w": 260, "h": 140, "every": 512, "z": 3} ] }
+		]
+	}
+}

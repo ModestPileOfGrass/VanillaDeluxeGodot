@@ -1,0 +1,19 @@
+{
+	"title": "Bonus rooms: toy blocks in front of a padded wall with stars",
+	"ground_first": 1024, "ground_last": 1024,
+	"grass": { "cover": 0 },
+	"tiles": { "toy": [468] },
+	"things": [ { "shape": "toy_star", "ids": [[464, 465], [466, 467]] } ],
+	"after": {
+		"ground": { "round": 2 },
+		"colours": { "toy": "#e89a1c", "toy_inner": "#cf7206", "toy_red": "#bf2c26", "toy_red_inner": "#981a16", "toy_red_star": "#e8563c", "quilt_a": "#3f9e6c", "quilt_b": "#2d7f58", "quilt_star": "#6fd08c" },
+		"haze": "#2d6a50", "haze_of": 0,
+		"light": { "sun": "#ffdcaa", "sun_power": 1.7, "sky": "#b9c8e8", "sky_power": 0.5, "height": -46, "side": -40, "far_shadows": 0, "blur": 0.03, "glow": 0.5, "shadow_opacity": 0.6 },
+		"background": [ { "factor": 0.25, "rise": 0.25, "items": [ { "shape": "star_wall", "x": 0, "y": 288, "every": 256, "every_y": 256, "z": -20 }, { "shape": "star_wall", "x": 0, "y": 544, "every": 256, "z": -20 } ] } ],
+		"materials": {
+			"toy": { "shader": "solid", "rough": 0.3, "gloss": 0.6, "coat": 0.5, "blotch": 0.02, "fill": 0.05, "s_rim": 0.3 },
+			"quilt": { "shader": "solid", "rough": 0.7, "gloss": 0.25, "blotch": 0.08, "s_rim": 0.1 },
+			"finish": { "shafts": 0.0, "contrast": 1.12, "saturation": 1.08, "vignette": 0.28, "shadows": "#808080" }
+		}
+	}
+}

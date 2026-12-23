@@ -7,6 +7,7 @@ uniform vec4 inner : source_color = vec4(1.0, 0.93, 0.55, 1.0);
 uniform vec4 outer : source_color = vec4(1.0, 0.42, 0.10, 1.0);
 uniform float power = 1.0;
 uniform float speed = 1.0;
+uniform float fade_in = 0.05;    // of a beam at its upper end
 varying float salt;
 
 void vertex() {
@@ -27,7 +28,7 @@ void fragment() {
 		c = mix(outer.rgb, inner.rgb, smoothstep(0.15, 0.55, d));
 	} else if (kind == 1) {
 		float n = texture(noise, vec2(p.x * 0.9 + TIME * 0.012 * speed + salt, 0.2)).r;
-		a = smoothstep(0.0, 0.25, p.x) * smoothstep(1.0, 0.75, p.x) * pow(max(1.0 - p.y, 0.0), 1.3) * smoothstep(0.0, 0.05, p.y) * (0.35 + n * 1.1);
+		a = smoothstep(0.0, 0.25, p.x) * smoothstep(1.0, 0.75, p.x) * pow(max(1.0 - p.y, 0.0), 1.3) * smoothstep(0.0, fade_in, p.y) * (0.35 + n * 1.1);
 		c = mix(outer.rgb, inner.rgb, 1.0 - p.y);
 	} else {
 		a = pow(max(1.0 - length(p - 0.5) * 2.0, 0.0), 2.2) * (0.92 + 0.08 * sin(TIME * 7.0 * speed + salt * 40.0));

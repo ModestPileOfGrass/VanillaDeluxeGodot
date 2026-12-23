@@ -31,8 +31,10 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	names.append(place if FileAccess.file_exists(HdTheme.DIR + place + ".json") else "unknown")
 	look = HdTheme.open(names, style)
 	var shapes := HdShapes.new(look)
+	shapes.files = course.files
 	ground = HdGround.new()
 	ground.shapes = shapes
+	ground.ids = course.cells
 	add_child(ground)
 	ground.build(course.cells, course.behaviour, is_ground, look)
 	things = HdThings.new()

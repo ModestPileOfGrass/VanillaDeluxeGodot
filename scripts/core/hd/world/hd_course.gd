@@ -16,11 +16,13 @@ var views: Array[Rect2i] = []  ## camera areas in level pixels
 var back := -1           ## picture numbers of the two backgrounds
 var front := -1
 var pictures: HdPictures  ## for tiles without an own shape
+var files := Callable()   ## reads a file of the player's ROM
 var _objects := []
 
 
 static func open(area: String, files: Callable, tables: Callable) -> HdCourse:
 	var c := HdCourse.new()
+	c.files = files
 	var data: PackedByteArray = files.call("/course/%s.bin" % area)
 	if data.size() < 112: return null
 	var block := func(i: int) -> PackedByteArray:

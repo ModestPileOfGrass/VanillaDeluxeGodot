@@ -4,6 +4,8 @@ extends Node3D
 ## background picture (512 x 512, row 288 is the top line of the screen). Each layer has the original's scroll factor:
 ## it stands at the distance where the camera shows exactly that movement.
 
+const HdRock := preload("hd_rock.gd")
+const HdMasonry := preload("hd_masonry.gd")
 const TOP_ROW := 288.0
 const CAMERA := 700.0  # distance of the camera this was made for. Another distance works, too, with tiny shifts
 const SQUASH := 0.25   # round hills are flat in depth, so that they stay in their layer. Their light is that of round ones
@@ -195,6 +197,18 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 		"rock_column":
 			var key := str("rock", item.r, item.h, item.get("seed", 1))
 			if not _kept.has(key): _kept[key] = shapes.halls.rock_column(item.r, item.h, int(item.get("seed", 1)), item.look)
+			m.mesh = _kept[key]
+		"block_wall":
+			var key := str("blocks", item.get("seed", 1), item.w, item.look)
+			if not _kept.has(key): _kept[key] = HdMasonry.back_wall(look, item)
+			m.mesh = _kept[key]
+		"rubble":
+			if not _kept.has("rubble"): _kept.rubble = HdRock.rubble(look)
+			m.mesh = _kept.rubble
+		"cave_wall", "chamber", "chamber_far":
+			var key := str(item.shape, item.get("seed", 1))
+			if not _kept.has(key):
+				_kept[key] = HdRock.cave_wall(look) if item.shape == "cave_wall" else HdRock.chamber(look, int(item.get("seed", 1)), item.look, item.shape == "chamber_far")
 			m.mesh = _kept[key]
 		"spike", "coral":
 			var key := str(item.shape, item.get("r", 0), item.get("h", 0), item.get("seed", 1), item.look)

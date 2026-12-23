@@ -103,31 +103,25 @@ func _curtain() -> ArrayMesh:
 func _pillar_tower() -> ArrayMesh:
 	var m := HdMesh.new()
 	for i in 8:
-		m.tint = Color(_c("column").darkened(0.14 * fposmod(i * 0.37, 1.0)), 0.0)
-		m.xf.origin = Vector3(0.6 * sin(i * 2.0), -8.0 - i * 16.0, 0)
-		m.add_round_box(Vector3(32, 15.6, 16), 1.6, 2)
-	return m.build(null, s.look.material("column"))
+		HdRock.into(m, "32x16x16x16", i % 5, Transform3D(Basis.IDENTITY, Vector3(0.6 * sin(i * 2.0), -8.0 - i * 16.0, 0)), Color(_c("column").darkened(0.16 * fposmod(i * 0.37, 1.0)), 0.0))
+	return m.build(null, s.look.material("back_stones"))
 
 
 ## Stone beam on the pillars: 128 wide, repeats, with a capital in the middle. Origin = middle.
 func _beam_stone() -> ArrayMesh:
 	var m := HdMesh.new()
 	for i in 4:
-		m.tint = Color(_c("column_trim").darkened(0.10 * fposmod(i * 0.61, 1.0)), 0.0)
-		m.xf.origin = Vector3(-48.0 + i * 32.0, 5.0, 3)
-		m.add_round_box(Vector3(31.4, 26, 14), 1.8, 2)
-		m.xf.origin = Vector3(-48.0 + i * 32.0, -13.0, 2)
-		m.add_round_box(Vector3(31.4, 9, 14), 1.4, 2)
-	return m.build(null, s.look.material("column"))
+		var c := Color(_c("column_trim").darkened(0.12 * fposmod(i * 0.61, 1.0)), 0.0)
+		HdRock.into(m, "32x26x14x18", i, Transform3D(Basis.IDENTITY, Vector3(-48.0 + i * 32.0, 5.0, 3)), c)
+		HdRock.into(m, "32x9x14x12", i, Transform3D(Basis.IDENTITY, Vector3(-48.0 + i * 32.0, -13.0, 2)), c.darkened(0.1))
+	return m.build(null, s.look.material("back_stones"))
 
 
 func _capital() -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = Color(_c("column_trim"), 0.0)
-	for q in [[0.0, 40.0], [-7.0, 36.0]]:
-		m.xf.origin = Vector3(0, q[0], 1)
-		m.add_round_box(Vector3(q[1], 7, 20), 1.6, 2)
-	return m.build(null, s.look.material("column"))
+	HdRock.into(m, "40x7x20x14", 1, Transform3D(Basis.IDENTITY, Vector3(0, 0, 1)), Color(_c("column_trim"), 0.0))
+	HdRock.into(m, "36x7x20x14", 2, Transform3D(Basis.IDENTITY, Vector3(0, -7, 1)), Color(_c("column_trim").darkened(0.08), 0.0))
+	return m.build(null, s.look.material("back_stones"))
 
 
 ## Wall piece with a round arch, 128 wide, repeats. Origin = middle of the arch's foot line.
@@ -180,6 +174,65 @@ func _window_evening() -> ArrayMesh:
 		m.xf.origin = Vector3(0, y, 2.2)
 		m.add_round_box(Vector3(20, 1.1, 1), 0.3, 1)
 	return m.build(out, s.look.material("iron"))
+
+
+const HdRock := preload("hd_rock.gd")
+const HdStatue := preload("hd_statue.gd")
+
+## Bowser as a statue on its foot, 48 wide, 64 high, as in the boss room of the original: roaring, seen from the side. The
+## figure is that of the game itself. Without it only the foot stands there. Origin = middle of the lower edge.
+func _statue_bowser() -> ArrayMesh:
+	var stone := HdMesh.new()
+	var c := _c("statue_foot")
+	for b in [["36x6x24x10", Vector3(36, 6, 24), 0.0], ["28x8x20x8", Vector3(28, 8, 20), 5.0], ["32x4x24x8", Vector3(34, 4, 24), 12.6]]:
+		HdRock.into(stone, b[0], 1, Transform3D(Basis.IDENTITY, Vector3(8, b[2] + b[1].y * 0.5, 0)), c)
+	var out := stone.build(null, s.look.material("stones"))
+	var figure: ArrayMesh = HdStatue.figure("koopa", [], 0.0, s.look.num("statue.high", 46.0), _c("statue"), s.look.num("statue.turn", -70.0), s.files)
+	if figure == null: return _crest(out)
+	var a := figure.surface_get_arrays(0)
+	a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, Vector3(4, 16, 0)) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	out.surface_set_material(out.get_surface_count() - 1, s.look.material("statue"))
+	return out
+
+
+## The spiked shell of the lord of the castle as a stone shield, on the foot of the statue.
+func _crest(out: ArrayMesh) -> ArrayMesh:
+	var m := HdMesh.new()
+	var mid := Vector3(8, 39, 2)
+	m.uv_all = Vector2(0, 0.5)
+	m.tint = _c("statue_foot")  # two arms that hold it
+	m.xf.origin = Vector3(8, 17.5, 0)
+	m.add_round_box(Vector3(20, 6, 14), 1.6, 3)
+	m.tint = _c("statue")
+	m.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2), mid)  # a round shield, seen from the front
+	var dome := PackedVector2Array()
+	for i in 13:
+		var a := PI / 2 * i / 12.0
+		dome.append(Vector2(17.0 * sin(a), 9.0 * cos(a)))
+	m.add_lathe(dome, 48)
+	m.tint = _c("statue").lightened(0.18)
+	m.add_lathe(PackedVector2Array([Vector2(16.0, 1.5), Vector2(17.2, 3.6), Vector2(19.6, 4.2), Vector2(21.4, 2.8), Vector2(22.0, 0.0), Vector2(21.0, -3.0)]), 48)
+	var place := func(x: float, y: float) -> Transform3D:  # upright on the dome
+		var z := 9.0 * sqrt(maxf(0.0, 1.0 - (x * x + y * y) / 289.0))
+		var n := Vector3(x / 289.0, y / 289.0, z / 81.0).normalized()
+		return Transform3D(Basis(Quaternion(Vector3.UP, n)), mid + Vector3(x, y, z - 0.4))
+	var spots := [Vector2.ZERO]
+	for i in 6: spots.append(Vector2.from_angle(TAU * (i + 0.5) / 6.0) * 11.2)
+	for p: Vector2 in spots:
+		var r := 4.4 if p == Vector2.ZERO else 3.7
+		m.xf = place.call(p.x, p.y)
+		m.tint = _c("statue").lightened(0.10)
+		m.add_lathe(PackedVector2Array([Vector2(r * 0.7, 1.5), Vector2(r * 0.98, 1.3), Vector2(r * 1.12, 0.6), Vector2(r * 1.15, -0.8)]), 24)
+		m.tint = _c("statue").lightened(0.42)
+		m.add_lathe(PackedVector2Array([Vector2(0.0, r * 1.9), Vector2(r * 0.22, r * 1.55), Vector2(r * 0.45, r * 0.95), Vector2(r * 0.62, r * 0.45), Vector2(r * 0.68, 0.8)]), 20)
+	for i in 10:  # spikes around the rim
+		var a := TAU * (i + 0.5) / 10.0
+		m.xf = Transform3D(Basis(Vector3.BACK, a - PI / 2), mid + Vector3(cos(a), sin(a), 0) * 20.6)
+		m.tint = _c("statue").lightened(0.30)
+		if i == 7 : continue  # where it stands
+		m.add_lathe(PackedVector2Array([Vector2(0.0, 6.0), Vector2(0.8, 4.4), Vector2(1.8, 2.0), Vector2(2.4, 0.0)]), 16)
+	return m.build(out, s.look.material("statue"))
 
 
 ## Iron holder for a flame. Origin = where the flame begins.

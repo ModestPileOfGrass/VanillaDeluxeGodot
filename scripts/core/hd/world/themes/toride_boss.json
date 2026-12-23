@@ -4,16 +4,17 @@
 	"after": {
 		"background": [
 			{ "factor": 0.25, "rise": 0.25, "items": [
-				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -700, "w": 2600, "h": 1500, "z": -12 },
+				{ "shape": "block_wall", "look": "back_stones", "x": 0, "y": 480, "w": 256, "h": 256, "seed": 8, "high": [30, 34], "wide": [16, 42], "split": 0.75, "wear": 1.8, "depth": 5.0, "colours": ["#2a6e66", "#25645e", "#317a70"], "colours_small": ["#2c4672", "#273e66", "#33507e"], "every": 256, "every_y": 256, "z": -12 },
 				{ "shape": "niche", "x": 64, "y": 360, "every": 128, "z": -8 },
 				{ "shape": "glow", "look": "flame", "x": 64, "y": 342, "w": 13, "h": 21, "every": 128, "z": 2 },
 				{ "shape": "glow", "look": "halo", "x": 64, "y": 312, "w": 80, "h": 80, "every": 128, "z": 1 },
 				{ "shape": "light", "colour": "warm", "x": 64, "y": 352, "power": 3.5, "range": 60, "every": 128, "z": 18 } ] },
 			{ "factor": 0.5, "rise": 0.5, "items": [
-				{ "shape": "wall", "look": "back_wall", "x": -300, "y": -400, "w": 3000, "h": 662, "z": -6 },
+				{ "shape": "block_wall", "look": "back_stones", "x": 0, "y": 6, "w": 256, "h": 256, "seed": 9, "high": [30, 34], "wide": [16, 42], "split": 0.5, "wear": 1.8, "depth": 4.0, "colours": ["#235a56", "#1f524e"], "colours_small": ["#273e66", "#223658"], "every": 256, "z": -8 },
 				{ "shape": "arch", "x": 62, "y": 340, "every": 128, "z": -8 },
 				{ "shape": "beam_stone", "x": 62, "y": 270, "every": 128, "z": 0 },
 				{ "shape": "column_thick", "x": 126, "y": 344, "every": 128, "z": -2 } ] } ],
+		"masonry": { "sets": { "violet": ["#7f58cc", "#7049bc", "#8f68da"], "slab": ["#8f9098", "#85868e"] }, "joints": { "432": "LTB", "433": "RTB", "480": "LRTB", "481": "LRT", "482": "LRB", "483": "LRT", "484": "LRB", "464": "LRTB" }, "set_of": { "slab": [432, 433], "violet": [448, 449, 450, 464, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492] } },
 		 "colours": { "column": "#3f6474", "column_trim": "#6d98a0", "arch": "#24485a" },
-		"materials": { "back_wall": { "colour": "#1b4c48", "colour_b": "#173a52" }, "earth": { "colour": "#9a86d8", "colour_b": "#b06cc8" } } }
+		"materials": { "earth": { "colour": "#1a1426" } } }
 }

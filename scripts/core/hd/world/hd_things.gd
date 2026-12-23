@@ -40,10 +40,20 @@ func build(cells: Dictionary, theme: HdTheme, from: HdShapes) -> void:
 	_tiles = cells
 	_build_things(cells)
 	_build_pipes(cells)
+	_own.clear()
+	if look.get_at("mushrooms") is Dictionary:
+		_own = HdMushrooms.ids(look)
+		var m := HdMushrooms.new()
+		add_child(m)
+		m.build(cells, look)
+
+
+const HdMushrooms := preload("hd_mushrooms.gd")
+var _own := {}  # tile ids drawn by hd_mushrooms.gd
 
 
 func knows(id: int) -> bool:
-	return kind_of.has(id) or _parts.has(id) or _pipe_ids().has(id) or id in look.list("hidden")
+	return _own.has(id) or kind_of.has(id) or _parts.has(id) or _pipe_ids().has(id) or id in look.list("hidden") or id in look.list("hidden_more")
 
 
 ## The game changed a tile. The map given to build() must already hold the new id.

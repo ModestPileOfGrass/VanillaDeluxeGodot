@@ -1,0 +1,167 @@
+extends RefCounted
+## Walls of cut stone for towers and castles. Every stone of the original tiles becomes one solid stone with worn edges, at
+## the same place and of the same size. The theme says what the tiles show ("masonry"):
+##   sets      colours of each kind of stone
+##   joints    tile id -> sides with a joint (L R T B). Tiles without a joint between them are one stone of up to 2 x 2 tiles
+##   set_of    kind of stone -> tile ids
+##   bricks    {ids, set}: even bricks of 16 x 8, every second row moved by half a brick
+##   parts     [{ids, list: [[x, y, w, h, set, out], ...]}]: anything else, in pixels inside the tile. The set "rail" is a round
+##             bar of metal, the set "bricks" fills the rectangle with bricks
+## Ground tiles the theme does not know become one stone each.
+
+const HdRock := preload("hd_rock.gd")
+const NUMBERS := 4  # different stones of each size
+
+static func on_ground(ground: HdGround, k: int) -> Array:
+	var look := ground.look
+	var w = load("res://scripts/core/hd/world/hd_masonry.gd").new()
+	w.g = ground
+	w.d = look.get_at("masonry")
+	w.front = look.num("ground.front") + float(w.d.get("out", 4.0))
+	w._read()
+	for c: Vector2i in ground.solid:
+		if floori(float(c.x) / HdGround.CHUNK) == k and not ground.cut.has(c): w._cell(c)
+	return HdRock.nodes(w.places, look.material("stones")) + HdRock.nodes(w.rails, look.material("rail"))
+
+
+var g: HdGround
+var d: Dictionary
+var front := 10.0
+var places := {}
+var rails := {}
+var _joint := {}  # id -> text
+var _set := {}    # id -> name
+var _parts := {}  # id -> list
+var _bricks := {}
+var _colours := {}
+
+
+func _read() -> void:
+	for id in d.get("joints", {}): _joint[int(id)] = d.joints[id]
+	for s in d.get("set_of", {}):
+		for id in d.set_of[s]: _set[int(id)] = s
+	for p in d.get("parts", []):
+		for id in p.ids: _parts[int(id)] = p.list
+	if d.has("bricks"):
+		for id in d.bricks.ids: _bricks[int(id)] = true
+	for s in d.sets: _colours[s] = (d.sets[s] as Array).map(func(c): return Color.html(c))
+
+
+func _id(c: Vector2i) -> int:
+	return g.ids.get(c, 0) if g.solid.has(c) and not g.cut.has(c) else -1
+
+
+# Is there no joint between c and the next tile?
+func _one(c: Vector2i, to: Vector2i) -> bool:
+	var a := _id(c)
+	var b := _id(c + to)
+	if not _joint.has(a) or not _joint.has(b) or _set.get(a) != _set.get(b): return false
+	return not ("R" if to.x else "B") in _joint[a] and not ("L" if to.x else "T") in _joint[b]
+
+
+func _cell(c: Vector2i) -> void:
+	var id := _id(c)
+	var o := Vector2(c) * 16.0
+	if _parts.has(id):
+		for p in _parts[id]:
+			if p[4] == "rail": _rail(o, p)
+			elif p[4] == "bricks": _brickwork(c, Rect2(p[0], p[1], p[2], p[3]))
+			elif p[4] == "peak": HdRock._put(places, "16x16x24x9", HdRock.PEAK, Transform3D(Basis.IDENTITY, Vector3(o.x + 8, -o.y - 8, front - 9.0)), Color(Color.html(p[5]), 0.0))
+			else: _stone(Rect2(o.x + p[0], o.y + p[1], p[2], p[3]), p[4], p[5] if p.size() > 5 else 0.0)
+	elif _bricks.has(id): _brickwork(c, Rect2(0, 0, 16, 16))
+	else:
+		if _one(c + Vector2i.LEFT, Vector2i.RIGHT) or _one(c + Vector2i.UP, Vector2i.DOWN): return  # belongs to another one
+		var size := Vector2(32 if _one(c, Vector2i.RIGHT) else 16, 32 if _one(c, Vector2i.DOWN) else 16)
+		_stone(Rect2(o, size), _set.get(id, d.sets.keys()[0]), 0.0)
+
+
+func _brickwork(c: Vector2i, r: Rect2) -> void:
+	var o := Vector2(c) * 16.0
+	var set_: String = d.bricks.set
+	for row in 2:
+		var y0 := maxf(row * 8.0, r.position.y)
+		var y1 := minf(row * 8.0 + 8.0, r.end.y)
+		if y1 - y0 < 3.0: continue
+		if row == 0: _stone(Rect2(o.x + r.position.x, o.y + y0, r.size.x, y1 - y0), set_, 0.0)
+		else:
+			var next := _bricks.has(_id(c + Vector2i.RIGHT)) and r.end.x > 15.0
+			if not _bricks.has(_id(c + Vector2i.LEFT)) or r.position.x > 0.0: _stone(Rect2(o.x + r.position.x, o.y + y0, 8.0 - r.position.x, y1 - y0), set_, 0.0)
+			_stone(Rect2(o.x + 8, o.y + y0, 16.0 if next else r.end.x - 8.0, y1 - y0), set_, 0.0)
+
+
+func _stone(r: Rect2, set_: String, out: float) -> void:
+	if r.size.x < 1.0 or r.size.y < 1.0: return
+	var salt := r.position.x * 0.71 + r.position.y * 1.93
+	var wear := float(d.get("wear", 12)) * clampf(minf(r.size.x, r.size.y) / 14.0, 0.55, 1.25)
+	var kind := "%dx%dx24x%d" % [roundi(r.size.x), roundi(r.size.y), roundi(wear)]
+	# small gaps between neighbours. On the outline the stone ends exactly at the line
+	var gap := float(d.get("gap", 0.35))
+	var a := r.position
+	var b := r.end
+	if g._is_wall(Vector2(a.x - 1, r.get_center().y)): a.x += gap
+	if g._is_wall(Vector2(b.x + 1, r.get_center().y)): b.x -= gap
+	if g._is_wall(Vector2(r.get_center().x, a.y - 1)): a.y += gap
+	if g._is_wall(Vector2(r.get_center().x, b.y + 1)): b.y -= gap
+	var mid := (a + b) * 0.5
+	var list: Array = _colours[set_]
+	var c: Color = list[int(HdRock.rnd(salt, 1.0) * 0.999 * list.size())]
+	c = c * (1.0 + (HdRock.rnd(salt, 2.0) - 0.5) * float(d.get("vary", 0.2)))
+	var inside := smoothstep(6.0, 52.0, HdRock.room(g, mid)) * float(d.get("inside", 0.0))
+	c = c.lerp(Color.html(d.get("deep", "#20202c")), inside)
+	var z := front - 12.0 + out + (HdRock.rnd(salt, 3.0) - 0.5) * float(d.get("depth", 2.4))
+	HdRock._put(places, kind, int(HdRock.rnd(salt, 4.0) * 0.999 * NUMBERS), Transform3D(Basis.from_scale(Vector3((b.x - a.x) / roundi(r.size.x), (b.y - a.y) / roundi(r.size.y), 1)), Vector3(mid.x, -mid.y, z)), Color(c, 0.0))
+
+
+func _rail(o: Vector2, p: Array) -> void:
+	var lying: bool = p[2] > p[3]
+	var b := Basis.IDENTITY if lying else Basis(Vector3.BACK, PI / 2)
+	b = b * Basis.from_scale(Vector3((p[2] if lying else p[3]) / 16.0, (p[3] if lying else p[2]) / 4.0, 1.0))
+	HdRock._put(rails, "rail", 0, Transform3D(b, Vector3(o.x + p[0] + p[2] * 0.5, -(o.y + p[1] + p[3] * 0.5), front)), Color.WHITE)
+
+
+# ---------------------------------------------------------------- walls in the background
+
+## A wall of cut stones, w x h, repeats in both directions. Origin = upper left corner. high, wide: [smallest, largest] of a
+## course and of a stone. even: all stones alike, every second course moved. split: share of small stones in pairs.
+static func back_wall(look: HdTheme, item: Dictionary) -> ArrayMesh:
+	var m := HdMesh.new()
+	var w: float = item.w
+	var h: float = item.h
+	var seed := float(item.get("seed", 1))
+	var colours: Array = (item.colours as Array).map(func(c): return Color.html(c))
+	var others: Array = (item.get("colours_small", item.colours) as Array).map(func(c): return Color.html(c))
+	var wear := roundi(float(item.get("wear", 1.5)) * 10.0)
+	var even: bool = item.get("even", false)
+	var y := 0.0
+	var row := 0
+	var add := func(x0: float, y0: float, sw: float, sh: float, salt: float) -> void:
+		var some: Array = colours if sw * sh > float(item.high[0]) * float(item.wide[1]) * 0.62 else others
+		var c: Color = some[int(HdRock.rnd(salt, 1.0) * 0.999 * some.size())]
+		c = c * (1.0 + (HdRock.rnd(salt, 2.0) - 0.5) * float(item.get("vary", 0.25)))
+		var kw := maxi(4, snappedi(int(sw), 4))
+		var kh := maxi(4, snappedi(int(sh), 4))
+		var at := Transform3D(Basis.from_scale(Vector3((sw - 0.8) / kw, (sh - 0.8) / kh, 1)), Vector3(x0 + sw * 0.5, -y0 - sh * 0.5, -10.0 + (HdRock.rnd(salt, 3.0) - 0.5) * float(item.get("depth", 3.0))))
+		HdRock.into(m, "%dx%dx20x%d" % [kw, kh, wear], int(HdRock.rnd(salt, 4.0) * 0.999 * NUMBERS), at, Color(c, 0))
+	while y < h - 1.0:
+		var sh := lerpf(item.high[0], item.high[1], HdRock.rnd(seed + row * 3.0, 11.0)) if not even else float(item.high[0])
+		if h - y - sh < float(item.high[0]) * 0.7: sh = h - y
+		var x := -float(item.wide[0]) * 0.5 * (row % 2) if even else -18.0 * HdRock.rnd(seed + row, 12.0)
+		var from := x
+		var n := 0
+		while x < from + w - 1.0:
+			var salt := seed * 31.0 + row * 17.0 + n * 5.3
+			var sw := lerpf(item.wide[0], item.wide[1], HdRock.rnd(salt, 13.0)) if not even else float(item.wide[0])
+			if from + w - x - sw < float(item.wide[0]) * 0.8: sw = from + w - x
+			if not even and sw < float(item.wide[1]) * 0.6 and HdRock.rnd(salt, 14.0) < float(item.get("split", 0.4)):  # two on top of each other
+				var cut := sh * lerpf(0.35, 0.65, HdRock.rnd(salt, 15.0))
+				add.call(x, y, sw, cut, salt + 0.5)
+				add.call(x, y + cut, sw, sh - cut, salt + 0.9)
+			else: add.call(x, y, sw, sh, salt)
+			x += sw
+			n += 1
+		y += sh
+		row += 1
+	var first := m.v.size()  # the dark behind it
+	for q in [[0, 0], [w, 0], [w, -h], [0, -h]]: m.vert(Vector3(q[0], q[1], -6), Vector3.BACK, Vector2.ZERO, Color(0.02, 0.02, 0.03, 0))
+	m.quad(first, first + 1, first + 2, first + 3)
+	return m.build(null, look.material(item.look))

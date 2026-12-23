@@ -1,4 +1,13 @@
 {
-	"title": "Underground",
-	"from": "cave"
+	"title": "Small underground rooms: loose boulders in the dark, one lamp",
+	"from": "cave",
+	"after": {
+		"lamps": { "every": 14, "colour": "#ffa552", "power": 6.0, "range": 190 },
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{ "shape": "rubble", "x": 0, "y": 256, "every": 256, "every_y": 256, "z": -10 },
+				{ "shape": "rubble", "x": 0, "y": 512, "every": 256, "z": -10 } ] }
+		],
+		"materials": { "cave_rock": { "haze": 0.06, "spot": 260.0 } }
+	}
 }

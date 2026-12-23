@@ -30,6 +30,7 @@ func make(name: String) -> ArrayMesh:
 			m.xf.origin.y = 6
 			m.add_blob(Vector3(15, 12, 13), 40, 0.07, 2)
 		"anemone": _anemone(m)
+		"cups": _cups(m, number)
 		"starfish": _starfish(m)
 		"shell": _shell(m)
 		"bed": _bed(m)
@@ -86,23 +87,23 @@ func _branch(m: HdMesh, n: int) -> void:
 	rng.seed = n * 31
 	var colour := _c(["coral_a", "coral_b", "coral_c"][n % 3])
 	var todo := []
-	for i in 4 + n: todo.append([Vector3(rng.randf_range(-6, 6), 0, 0), Vector3(rng.randf_range(-0.7, 0.7), 1, rng.randf_range(-0.3, 0.3)).normalized(), 3.4, rng.randf_range(11, 16), 0])
+	for i in 4 + n: todo.append([Vector3(rng.randf_range(-6, 6), 0, 0), Vector3(rng.randf_range(-0.7, 0.7), 1, rng.randf_range(-0.3, 0.3)).normalized(), 4.6, rng.randf_range(12, 17), 0])
 	while not todo.is_empty():
 		var b: Array = todo.pop_back()
 		var from: Vector3 = b[0]
 		var dir: Vector3 = b[1]
 		var l: float = b[3]
 		var bend := Vector3(rng.randf_range(-0.25, 0.25), 0.18, 0) * l
-		m.tint = colour.darkened(0.28 - 0.09 * b[4])
-		s._limb(m, func(t: float) -> Vector3: return from + dir * l * t + bend * t * t, b[2], b[2] * 0.62, 5, 8)
+		m.tint = colour.darkened(0.30 - 0.14 * b[4])
+		s._limb(m, func(t: float) -> Vector3: return from + dir * l * t + bend * t * t, b[2], b[2] * 0.80, 6, 12)
 		var end := from + dir * l + bend
-		if b[4] < 3:
-			for k in 2 + (1 if rng.randf() < 0.3 else 0):
-				todo.append([end - dir * b[2] * 0.4, (dir + Vector3(rng.randf_range(-0.9, 0.9), 0.25, rng.randf_range(-0.4, 0.4))).normalized(), b[2] * 0.66, l * rng.randf_range(0.62, 0.85), b[4] + 1])
+		if b[4] < 2:
+			for k in 2 + (1 if rng.randf() < 0.2 else 0):
+				todo.append([end - dir * b[2] * 0.4, (dir + Vector3(rng.randf_range(-0.9, 0.9), 0.25, rng.randf_range(-0.4, 0.4))).normalized(), b[2] * 0.78, l * rng.randf_range(0.66, 0.9), b[4] + 1])
 		else:
-			m.tint = colour.lightened(0.35)
+			m.tint = colour.lightened(0.22)
 			m.xf.origin = end
-			m.add_blob(Vector3.ONE * b[2] * 0.9, 8)
+			m.add_blob(Vector3.ONE * b[2] * 0.98, 12)
 			m.xf.origin = Vector3.ZERO
 
 
@@ -119,22 +120,63 @@ func _tubes(m: HdMesh, n: int) -> void:
 	m.xf = Transform3D.IDENTITY
 
 
+## Groups of tube corals in one tile, like in the original, middle of the lower edge at the origin. Each: x, y of the foot,
+## height, radius, lean to the side, lean to the viewer.
+const CUPS := {
+	1: ["cup_teal", [[-3.5, 0, 6, 1.9, 0.35, 0.3], [1.0, 0, 9, 2.1, -0.05, 0.25], [4.8, 0, 5, 1.7, -0.45, 0.35]]],
+	2: ["cup_orange", [[-2.0, -2, 11, 3.6, 0.08, 0.3], [4.5, -2, 6.5, 3.0, -0.35, 0.4]]],
+	3: ["cup_orange", [[1.0, -4, 18, 3.8, -0.04, 0.3], [-4.6, -4, 8.5, 2.9, 0.4, 0.4]]],
+	4: ["cup_green", [[-3.6, 9, 6, 3.2, 0.25, 1.0], [3.8, 4.5, 6, 3.4, -0.5, 1.0], [-3.8, 2, 5, 2.7, 0.7, 1.0]]],
+	5: ["cup_pink", [[-3.4, 7, 7, 2.6, 0.2, 0.95], [2.0, 8.5, 7, 2.8, -0.15, 0.95], [-0.8, 2.0, 6, 2.6, 0.2, 1.05], [4.8, 3.2, 5, 2.2, -0.5, 1.0]]],
+	6: ["cup_teal", [[-3.6, 8, 6, 2.6, 0.45, 0.95], [3.0, 3.6, 6, 2.8, -0.35, 1.0], [4.8, 9.4, 4.5, 1.9, -0.3, 1.0]]],
+	7: ["cup_orange", [[-4, 6, 8, 3.2, 0.2, 0.6], [4, 7, 7, 2.9, -0.35, 0.7]]]}
+
+func _cups(m: HdMesh, n: int) -> void:
+	for c in CUPS[n][1]:
+		var tint := _c(CUPS[n][0])
+		var h: float = c[2]
+		var r: float = c[3]
+		m.xf = Transform3D(Basis(Vector3.BACK, c[4]) * Basis(Vector3.RIGHT, c[5]), Vector3(c[0], c[1], 0))
+		var line := [[0.0, 0.45, 0.25], [0.55, 0.52, 0.3], [0.66, 0.85, 0.5], [0.74, 0.97, 1.25], [0.92, 1.03, 1.45], [1.10, 0.98, 1.3], [1.12, 0.88, 1.1], [0.98, 0.72, 1.0], [0.88, 0.45, 0.85], [0.92, 0.2, 0.7], [1.0, 0.0, 0.5]]
+		for i in line.size() - 1:  # piece by piece, so that the colour can change along it
+			var a: Array = line[i]
+			var b: Array = line[i + 1]
+			var first := m.v.size()
+			for e in 2:
+				var q: Array = b if e else a
+				var before: Array = line[maxi(i + e - 1, 0)]
+				var after: Array = line[mini(i + e + 1, line.size() - 1)]
+				var t := Vector2((after[0] - before[0]) * r, (after[1] - before[1]) * h).normalized()
+				for k in 19:
+					var w := TAU * k / 18.0
+					m.vert(Vector3(sin(w) * q[0] * r, q[1] * h, cos(w) * q[0] * r), Vector3(t.y * sin(w), -t.x, t.y * cos(w)), Vector2(w, q[1]), tint * q[2])
+			m.grid(first, 2, 19)
+	m.xf = Transform3D.IDENTITY
+
+
 ## Sea anemone, 32 wide, 36 high with its foot.
 func _anemone(m: HdMesh) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	m.tint = _c("coral_a").darkened(0.15)
-	m.add_lathe(PackedVector2Array([Vector2(8.5, 9), Vector2(12, 8.6), Vector2(12.6, 7), Vector2(11.2, 4), Vector2(10, -4)]), 28)
+	var foot := _c("coral_a").lerp(_c("reef_violet"), 0.45)
+	var line := [[7.0, 9.5, 0.6], [11.5, 9.2, 1.1], [12.9, 7.6, 1.1], [12.4, 6.0, 0.75], [11.6, 5.4, 0.7], [12.2, 4.2, 1.0], [11.6, 2.6, 0.75], [10.9, 2.0, 0.7], [11.4, 0.8, 0.95], [10.8, -1.0, 0.7], [10.2, -4.0, 0.5]]
+	var first := m.v.size()
+	for i in line.size():
+		var t := (Vector2(line[mini(i + 1, line.size() - 1)][0], line[mini(i + 1, line.size() - 1)][1]) - Vector2(line[maxi(i - 1, 0)][0], line[maxi(i - 1, 0)][1])).normalized()
+		for k in 37:
+			var w := TAU * k / 36.0
+			m.vert(Vector3(sin(w) * line[i][0], line[i][1], cos(w) * line[i][0] * 0.8), Vector3(-t.y * sin(w), t.x, -t.y * cos(w)), Vector2.ZERO, foot * Color(line[i][2], line[i][2], line[i][2]))
+	m.grid(first, line.size(), 37)
 	for i in 70:
 		var r := sqrt((i + 0.5) / 70.0)
 		var a := i * 2.399963
 		var from := Vector3(cos(a) * r * 9.5, 7, sin(a) * r * 6.0)
 		var reach := Vector3(cos(a) * r * 8.0 + rng.randf_range(-2, 2), rng.randf_range(15, 21) * (1.0 - 0.35 * r * r), sin(a) * r * 5.0)
 		m.tint = _c("reef_violet").lerp(_c("coral_a"), 0.35 + 0.4 * rng.randf())
-		s._limb(m, func(t: float) -> Vector3: return from + reach * t + Vector3(sin(a) * 1.6 * sin(t * PI), 0, 0), 1.25, 0.85, 5, 6)
+		s._limb(m, func(t: float) -> Vector3: return from + reach * t + Vector3(sin(a) * 1.6 * sin(t * PI), 0, 0), 1.45, 1.05, 5, 8)
 		m.tint = _c("coral_a").lightened(0.45)
 		m.xf.origin = from + reach
-		m.add_blob(Vector3.ONE * 1.25, 7)
+		m.add_blob(Vector3.ONE * 1.5, 9)
 		m.xf.origin = Vector3.ZERO
 
 
