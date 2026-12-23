@@ -167,6 +167,14 @@ static func quad(w: float, h: float, c := Color.WHITE) -> ArrayMesh:
 	return b.build()
 
 
+## A sheet that covers the whole view. UV = place in screen pixels, y down, 0 = top of the picture at the start.
+static func screen_quad() -> ArrayMesh:
+	var b := HdMesh.new()
+	for q in [[-700, 400], [700, 400], [700, -400], [-700, -400]]: b.vert(Vector3(q[0], q[1], 0), Vector3.BACK, Vector2(q[0], 96 - q[1]))
+	b.quad(0, 1, 2, 3)
+	return b.build()
+
+
 ## Endless ground of a layer from its front edge back to the horizon: y = height, z0 near .. z1 far.
 static func slab(w: float, y0: float, z0: float, y1: float, z1: float, steps := 1) -> ArrayMesh:
 	var b := HdMesh.new()

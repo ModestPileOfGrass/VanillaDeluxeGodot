@@ -19,12 +19,17 @@ uniform vec4 lit_from : source_color = vec4(0.0);  // things of this colour glow
 uniform vec4 lit : source_color = vec4(1.0, 0.6, 0.2, 1.0);
 uniform float lit_power = 0.0;
 uniform float turn_dark = 0.0;
+uniform float haze = 0.0;        // far away and pale
+uniform vec4 haze_colour : source_color = vec4(0.72, 0.86, 0.92, 1.0);
 varying vec3 place;
 varying vec3 face;
 varying mat3 to_view;
 
+varying vec3 spot;
+
 void vertex() {
-	spin_thing(VERTEX, NORMAL, TIME);
+	spot = VERTEX;
+	spin_thing(VERTEX, NORMAL);
 	place = own_place(VERTEX, MODEL_MATRIX);
 	face = NORMAL;
 	to_view = mat3(VIEW_MATRIX) * mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
@@ -77,4 +82,7 @@ void fragment() {
 	vec3 room = mix(vec3(0.05, 0.035, 0.025), vec3(1.0, 0.86, 0.68), window);
 	EMISSION = room * (varnish * (0.10 + 0.6 * rim)) + room * c * metal * 0.9;
 	if (lit_power > 0.0 && distance(COLOR.rgb, pow(lit_from.rgb, vec3(1.0 / 2.2))) < 0.03) { ALBEDO = c * 0.2; EMISSION = lit.rgb * lit_power * (0.75 + 0.5 * a.r); }
+	ALBEDO = mix(ALBEDO, haze_colour.rgb, haze);
+	EMISSION *= 1.0 - haze;
+	EMISSION += glint(spot);
 }

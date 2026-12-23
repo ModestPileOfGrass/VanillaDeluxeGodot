@@ -30,7 +30,7 @@
 		},
 		"materials": {
 			"gold": {"shader": "style_J_paper", "folds": 0.7},
-			"mark": {"shader": "style_J_paper", "spin": 2.0, "folds": 0.2},
+			"mark": {"shader": "style_J_paper", "folds": 0.2},
 			"used": {"shader": "style_J_paper", "folds": 0.7},
 			"brick": {"shader": "style_J_paper", "folds": 0.7},
 			"block": {"shader": "style_J_paper", "folds": 0.7},

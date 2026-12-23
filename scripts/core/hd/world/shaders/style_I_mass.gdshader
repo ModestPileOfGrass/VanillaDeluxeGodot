@@ -20,6 +20,8 @@ varying vec3 face;
 varying vec3 tone;
 varying mat3 to_view;
 
+varying vec3 spot;
+
 void vertex() {
 	tone = COLOR.rgb;
 	at = VERTEX;
@@ -30,7 +32,8 @@ void vertex() {
 	float wave = sin(q.x * 1.7 + q.y * 1.1) + sin(q.y * 2.3 - q.z * 1.3 + 2.0) + sin(q.z * 1.9 + q.x * 0.7 + 4.0 + rnd1(frame) * 0.25);
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	VERTEX += NORMAL * wave * lumps / size;
-	spin_thing(VERTEX, NORMAL, TIME);
+	spot = VERTEX;
+	spin_thing(VERTEX, NORMAL);
 	mat3 turned = mat3(MODELVIEW_MATRIX[0].xyz / size.x, MODELVIEW_MATRIX[1].xyz / size.y, MODELVIEW_MATRIX[2].xyz / size.z);
 	to_view = turned;
 }
@@ -72,6 +75,7 @@ void fragment() {
 	float e = 0.28;
 	float h = height(p, frame);
 	vec2 g = vec2(height(p + vec2(e, 0.0), frame) - h, height(p + vec2(0.0, e), frame) - h) / e;
+	g /= max(1.0, length(g) / (kind == 0 && coils == 0.0 ? 0.55 : 2.0));  // no black holes where a print has a steep border
 	vec3 a = abs(n);
 	vec3 right, up;
 	if (kind == 1 || coils > 0.0) { right = normalize(vec3(at.z, 0.0, -at.x) + vec3(1e-4, 0.0, 0.0)); up = vec3(0.0, kind == 1 ? -1.0 : 1.0, 0.0); }
@@ -92,4 +96,5 @@ void fragment() {
 	ALBEDO = mix(c, haze_colour.rgb, haze);
 	ROUGHNESS = rough + (texture(noise, p / 80.0).r - 0.5) * 0.25;
 	SPECULAR = 0.0;
+	EMISSION += glint(spot);
 }

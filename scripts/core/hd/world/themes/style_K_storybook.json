@@ -1,0 +1,77 @@
+{
+	"title": "Storybook: a picture book page in watercolour, painted strokes, soft pencil lines, warm light",
+	"world": "style_K_storybook",
+	"ground": {
+		"grass": {"ground": "#5f9f3e", "tones": ["#2f6b34", "#3f8238", "#5a9c3c", "#7cb545", "#a3c94f", "#cbd968", "#ece58c"],
+			"rows": [[0.12, 1.0, 4.2, 1.5, 1, 3, 1], [0.24, 0.9, 3.4, 1.4, 3, 3, 1], [0.36, 0.7, 2.4, 1.3, 4, 3, 1],
+				[0.62, 0.9, 7.6, 2.5, 0, 2, 0], [0.50, 1.0, 6.0, 2.4, 2, 2, 0], [0.42, 1.0, 4.6, 2.2, 3, 3, 0]]},
+		"materials": {
+			"earth": {"shader": "style_K_earth"},
+			"meadow": {"shader": "style_K_thing", "pool": 0.2},
+			"stroke": {"shader": "style_K_stroke"}
+		}
+	},
+	"plants": {
+		"bush": {"leaf": 6.0, "dense": 0.13, "near": ["#234f30", "#2f6a36", "#47893a", "#6ba53f", "#97bf4c", "#c6d266"], "far": ["#4f9f72", "#5fb07a", "#7cc284", "#9bd28e", "#bfe09c"]},
+		"colours": {"wood": "#b98250", "wood_light": "#cc9a66", "wood_dark": "#8a5a38", "nail": "#6a4a3c", "stem": "#8cc04e", "stem_dark": "#3f7d3a",
+			"blue": "#6fb4e8", "blue_dark": "#2c5fb8", "pink": "#ffb0c8", "pink_dark": "#dd5a80", "toadstool": "#c0522e"},
+		"materials": {
+			"wash": {"shader": "style_K_thing"},
+			"dab": {"shader": "style_K_stroke", "wind": 0.4, "own_light": 0.35},
+			"petal": {"shader": "style_K_thing", "pool": 0.3},
+			"matte": {"shader": "style_K_thing"},
+			"wood": {"shader": "style_K_thing", "loose": 1.3}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 1.6, "frame": 1.6, "brick_gap": 0.9, "brick_round": 0.8},
+		"colours": {
+			"gold": "#fccb45", "gold_dark": "#dc9a34", "mark": "#fffaf0", "mark_side": "#8f5420",
+			"used": "#a8683f", "used_dark": "#7a4729", "brick": "#c9603a", "mortar": "#6e3a2a",
+			"block": "#e0b878", "block_dark": "#a97a48", "coin": "#f9c534", "coin_mark": "#fff2b4",
+			"pipe": "#4aa648", "pipe_dark": "#1f5a34", "fort": "#bd7048", "fort_light": "#d6925c", "fort_dark": "#7a4630",
+			"wall": "#fdf6e6", "wall_trim": "#c9d2e4", "roof": "#dc5a4a", "roof_trim": "#eebb58", "window": "#5a7ab4", "door": "#a5683e", "flag": "#e8606a"
+		},
+		"materials": {
+			"gold": {"shader": "style_K_thing", "loose": 0.6, "pool": 0.2},
+			"mark": {"shader": "style_K_thing", "loose": 0.2},
+			"used": {"shader": "style_K_thing"},
+			"brick": {"shader": "style_K_thing", "loose": 1.2},
+			"block": {"shader": "style_K_thing"},
+			"coin": {"shader": "style_K_thing", "spin": 1.0, "loose": 0.5, "light_side": 0.7},
+			"pipe": {"shader": "style_K_thing", "light_side": 0.75, "pool": 0.8},
+			"fort": {"shader": "style_K_thing", "joints": [12, 8]},
+			"pole": {"shader": "style_K_thing", "light_side": 0.6}
+		}
+	},
+	"hills": {
+		"stage": {"far": -300, "near": -170, "sky": -420, "depth": 0.6},
+		"colours": {"far_ground": "#7db887"},
+		"materials": {
+			"far_wash": {"shader": "style_K_thing", "haze": 0.12},
+			"far_dab": {"shader": "style_K_stroke", "wind": 0.3, "own_light": 0.2, "haze": 0.10},
+			"far_ground": {"shader": "style_K_thing", "haze": 0.1},
+			"hill": {"shader": "style_K_thing", "kind": 2, "colour": "#97c766", "second": "#f0d9a4", "haze": 0.12},
+			"castle": {"shader": "style_K_thing", "haze": 0.10, "loose": 0.8},
+			"dome_gold": {"shader": "style_K_thing", "kind": 1, "colour": "#f6cf5e", "second": "#e08a44", "haze": 0.10},
+			"dome_sand": {"shader": "style_K_thing", "kind": 1, "colour": "#f3dca4", "second": "#e2a07a", "haze": 0.18},
+			"dome_peach": {"shader": "style_K_thing", "kind": 1, "colour": "#f3cfae", "second": "#d88c80", "haze": 0.22},
+			"dome_teal": {"shader": "style_K_thing", "kind": 1, "colour": "#a8d6cc", "second": "#78b0c0", "haze": 0.34},
+			"dome_cream": {"shader": "style_K_thing", "kind": 1, "colour": "#dce6c0", "second": "#bfa0c4", "haze": 0.34},
+			"dome_pink": {"shader": "style_K_thing", "kind": 1, "colour": "#ecc6d8", "second": "#c98fc0", "haze": 0.34},
+			"dome_blue": {"shader": "style_K_thing", "kind": 1, "colour": "#b6c8ea", "second": "#8f9fd4", "haze": 0.38}
+		}
+	},
+	"sky": {
+		"ink": {"line": ["gold", "used", "brick", "block", "coin", "pipe", "fort", "pole", "wood", "petal", "matte"], "far_line": ["castle", "dome_gold", "dome_sand", "dome_peach"]},
+		"light": {"sun": "#ffffff", "sun_power": 1.0, "sky": "#ffffff", "sky_power": 0.0, "height": -44, "side": -38, "softness": 0, "shadow_blur": 2.5, "shadow_depth": 450,
+			"ao": 1.6, "ao_radius": 9.0, "ao_direct": 0.35, "glow": 0.0, "blur": 0.0},
+		"materials": {
+			"line": {"shader": "style_ink", "ink": "#4a2c28", "own": 0.45, "width": 0.42, "hand": 1.0},
+			"far_line": {"shader": "style_ink", "ink": "#a58a94", "own": 0.0, "width": 0.40, "hand": 1.2},
+			"sky": {"shader": "style_K_sky"},
+			"cloud": {"shader": "style_K_cloud"},
+			"finish": {"shader": "style_K_finish"}
+		}
+	}
+}

@@ -1,6 +1,8 @@
 // Small helpers shared by the shaders of the style worlds.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;  // see HdTheme.noise(): r clouds, g cells, b grain
-uniform float spin = 0.0;        // 1: turns like a coin, 2: turns now and then like the mark on a block
+uniform float spin = 0.0;        // 1: turns like a coin
+uniform float shine = 0.0;       // a band of light runs over question blocks, the mark itself always stands still
+uniform float clock = 0.0;       // game time in seconds, set by StyleWorld
 uniform float half_turn = 0.5333;  // seconds, as in the original
 
 float rnd1(float a) { return fract(sin(a * 12.9898) * 43758.5453); }
@@ -15,16 +17,19 @@ vec4 around(vec3 p, vec3 n, float size) {
 	return texture(noise, p.zy / size) * w.x + texture(noise, p.xz / size) * w.y + texture(noise, p.xy / size) * w.z;
 }
 
-void spin_thing(inout vec3 v, inout vec3 n, float time) {
-	float a = time / half_turn * 3.14159265;
-	if (spin > 1.5) {
-		float t = clamp((fract(time / half_turn / 2.0) - 0.55) / 0.45, 0.0, 1.0);
-		v.x *= max(abs(cos(smoothstep(0.0, 1.0, t) * 6.2831853)), 0.06);
-	} else if (spin > 0.5) {
+void spin_thing(inout vec3 v, inout vec3 n) {
+	float a = clock / half_turn * 3.14159265;
+	if (spin > 0.5) {
 		mat2 r = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));
 		v.xz = r * v.xz;
 		n.xz = r * n.xz;
 	}
+}
+
+// The band of light at a place inside the block, once in 36 frames of 1/60 s like in the base scenery.
+vec3 glint(vec3 p) {
+	float d = p.x + p.y * 0.45 - mix(-19.0, 19.0, clamp((fract(clock / 0.6) - 0.45) / 0.55, 0.0, 1.0));
+	return vec3(1.0, 0.94, 0.78) * shine * exp(-d * d / 9.0) * smoothstep(5.0, 7.0, p.z);
 }
 
 // Place on a thing in pixels, different for every copy.

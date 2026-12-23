@@ -3,30 +3,30 @@ extends StyleWorld
 ## real shadow on the sheets behind it.
 
 
-func build_ground() -> void:
-	var g := StyleGround.new(course.cells, course.behaviour, is_ground)
-	for mesh in g.earth(8.0, -14.0, 0.4, 6): show_mesh(mesh, look.material("sheets"))
+func overlap() -> float: return 0.0
+
+
+func earth_piece(g: StyleGround, chunk: int) -> Node3D:
+	return one(g.earth(chunk, 8.0, -14.0, 0.4, 6), "sheets")
+
+
+func top_piece(g: StyleGround, part: Dictionary) -> Node3D:
 	var tones: Array = look.get_at("fringe.tones")
-	var top := HdMesh.new()
-	top.tint = Color.html(tones[1])
-	var covers := g.cover(top, 0.0, 4.0, func(_x: float, _y: float, _end: float) -> PackedVector2Array:
+	var m := HdMesh.new()
+	var pts := g.cover(m, part, 4.0, func(_x: float, _y: float, _end: float) -> PackedVector2Array:
 		return PackedVector2Array([Vector2(-1.0, -14.2), Vector2(0.05, -14.2), Vector2(0.05, -2), Vector2(0.05, 11.6), Vector2(-0.5, 12.0)]))
-	for i in top.col.size(): top.col[i] = top.tint
-	show_mesh(top.build(), look.material("card"))
-	var strips := HdMesh.new()
-	for c in covers:
-		# hanging strips from the longest behind to the shortest in front, then standing ones at the back
-		_fringe(strips, c, 8.7, 11.5, 4.6, Color.html(tones[0]), 0.0)
-		_fringe(strips, c, 10.1, 8.4, 4.0, Color.html(tones[1]), 0.35)
-		_fringe(strips, c, 11.7, 5.4, 3.4, Color.html(tones[2]), 0.7)
-		_fringe(strips, c, -7.0, -2.7, 3.2, Color.html(tones[1]), 0.2)
-		_fringe(strips, c, -12.0, -4.3, 3.8, Color.html(tones[0]), 0.5)
-	show_mesh(strips.build(), look.material("card"))
+	m.col.fill(Color.html(tones[1]))
+	# hanging strips from the longest behind to the shortest in front, then standing ones at the back
+	_fringe(m, pts, 8.7, 11.5, 4.6, Color.html(tones[0]), 0.0)
+	_fringe(m, pts, 10.1, 8.4, 4.0, Color.html(tones[1]), 0.35)
+	_fringe(m, pts, 11.7, 5.4, 3.4, Color.html(tones[2]), 0.7)
+	_fringe(m, pts, -7.0, -2.7, 3.2, Color.html(tones[1]), 0.2)
+	_fringe(m, pts, -12.0, -4.3, 3.8, Color.html(tones[0]), 0.5)
+	return one(m.build(), "card")
 
 
 # A strip of paper cut into tongues. high > 0: hangs down, < 0: stands up. The tips curl to the front.
-func _fringe(m: HdMesh, cover: Array, z: float, high: float, wide: float, tone: Color, shift: float) -> void:
-	var pts: Array = cover[0]
+func _fringe(m: HdMesh, pts: Array, z: float, high: float, wide: float, tone: Color, shift: float) -> void:
 	var from: float = pts[0][1].x
 	var to: float = pts[-1][1].x
 	var step: float = pts[1][1].x - pts[0][1].x

@@ -3,7 +3,7 @@ uniform float prints = 1.0;      // depth of the finger prints
 uniform float dents = 1.0;
 uniform float marble = 0.5;      // two tones not fully mixed
 uniform float rough = 0.60;
-uniform float shine = 0.42;
+uniform float polish = 0.42;
 uniform float glow = 0.35;       // light inside the mass at the border to the shadow
 uniform float alive = 1.0;       // stop motion: the marks change a few times a second
 
@@ -21,7 +21,7 @@ float clay(vec2 p, float frame) {
 		q = mat2(vec2(cos(t), sin(t)), vec2(-sin(t), cos(t))) * q;
 		float on = smoothstep(1.0, 0.55, length(q / vec2(3.1, 4.2)));
 		float lines = sin((length((q - vec2(0.0, -2.6)) * vec2(1.0, 0.62)) + texture(noise, q / 60.0 + a.x).r * 1.6) * 7.4);
-		h += on * (lines * 0.055 * smoothstep(0.55, 0.25, fwidth(p.x)) - 0.30) * prints;
+		h += on * (lines * 0.055 * smoothstep(0.55, 0.25, fwidth(p.x)) - 0.17) * prints;
 	}
 	return h;
 }
@@ -42,5 +42,5 @@ void light() {
 	float a = ROUGHNESS * ROUGHNESS;
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 	float d = nh * nh * (a * a - 1.0) + 1.0;
-	SPECULAR_LIGHT += LIGHT_COLOR / PI * min(a * a / (d * d) * 0.05, 1.6) * shine * clamp(n * 3.0, 0.0, 1.0) * ATTENUATION;
+	SPECULAR_LIGHT += LIGHT_COLOR / PI * min(a * a / (d * d) * 0.05, 1.6) * polish * clamp(n * 3.0, 0.0, 1.0) * ATTENUATION;
 }

@@ -3,16 +3,22 @@ extends StyleWorld
 ## parts, cotton wool clouds on threads, a painted board as sky, a warm lamp and a lens with little depth of focus.
 
 
-func build_ground() -> void:
-	var g := StyleGround.new(course.cells, course.behaviour, is_ground)
-	for mesh in g.earth(9.0, -17.0, 2.2, 8): show_mesh(mesh, look.material("rock"))
+var _tuft := tuft_mesh()
+
+
+func earth_piece(g: StyleGround, chunk: int) -> Node3D:
+	return one(g.earth(chunk, 9.0, -17.0, 2.2), "rock")
+
+
+func top_piece(g: StyleGround, part: Dictionary) -> Node3D:
 	var mat := HdMesh.new()
-	var covers := g.cover(mat, 4.0, 1.0, _mat_cut)
-	show_mesh(mat.build(), look.material("mat"))
-	var chunks := {}
-	for c in covers: _sow(c, chunks)
-	var tuft := tuft_mesh()
-	for k in chunks: earth_node.add_child(many(tuft, look.material("fibre"), chunks[k][0], chunks[k][1]))
+	var pts := g.cover(mat, part, 1.0, _mat_cut)
+	var node := one(mat.build(), "mat")
+	var places := []
+	var tones := []
+	_sow(pts, part, places, tones)
+	node.add_child(many(_tuft, look.material("fibre"), places, tones))
+	return node
 
 
 # The mat below the fibres: a torn edge that hangs a little over the rock.
@@ -28,10 +34,9 @@ func _mat_cut(x: float, y: float, end: float) -> PackedVector2Array:
 	return p
 
 
-func _sow(cover: Array, chunks: Dictionary) -> void:
-	var pts: Array = cover[0]
+func _sow(pts: Array, part: Dictionary, places: Array, tints: Array) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([cover[1], cover[2], pts[0][0].x])
+	rng.seed = part.seed
 	var per := look.num("fibres.per_pixel", 34.0)
 	var size := look.num("fibres.length", 3.6)
 	var tones := []
@@ -57,15 +62,13 @@ func _sow(cover: Array, chunks: Dictionary) -> void:
 			len *= 0.85
 		var x := dir.cross(Vector3(0, 0.3, 1).normalized()).normalized()
 		var basis := Basis(x, dir, x.cross(dir)).rotated(dir, rng.randf() * TAU) if top else Basis(x, dir, x.cross(dir))
-		var patch := sin(p.x * 0.043 + cover[2]) + sin(p.x * 0.117 + 2.0) * 0.7 + rng.randfn(0.0, 0.75) - (0.0 if top else 0.8)
+		var patch := sin(p.x * 0.043 + part.y) + sin(p.x * 0.117 + 2.0) * 0.7 + rng.randfn(0.0, 0.75) - (0.0 if top else 0.8)
 		var tone: Color = tones[clampi(int((patch + 2.2) / 4.4 * tones.size()), 0, tones.size() - 1)]
 		if top and p.z < 2.0 and not blossoms.is_empty() and rng.randf() < 0.012:
 			tone = blossoms[rng.randi() % blossoms.size()]
 			len *= 1.25
-		var key := floori(p.x / 384.0)
-		if not chunks.has(key): chunks[key] = [[], []]
-		chunks[key][0].append(Transform3D(basis.scaled_local(Vector3.ONE * len), p - dir * 0.3))
-		chunks[key][1].append(tone)
+		places.append(Transform3D(basis.scaled_local(Vector3.ONE * len), p - dir * 0.3))
+		tints.append(tone)
 
 
 ## A few stiff fibres from one point, 1 high.
@@ -169,11 +172,15 @@ class Back extends StyleBack:
 				node.add_child(one(b.build(), look.material("thread"), false))
 		return node
 
-	## A single track with a small train at the foot of the hills.
+	## A single track with a small train at the foot of the hills. It must never look like something to stand on: it is
+	## small, pale, far out of focus and lies deep between the hill and the meadow.
 	func more(width: float) -> void:
 		var k := 0.203125
-		var node := layer(k, 0.06, look.num("stage.track", -70))
-		var long := width * k + 700.0
+		var node := Node3D.new()
+		layer(k, 0.06, look.num("stage.track", -70)).add_child(node)
+		var small := look.num("track.size", 0.7)
+		node.scale = Vector3.ONE * small
+		var long := (width * k + 700.0) / small
 		var m := HdMesh.new()
 		m.tint = look.colour("track.bed")
 		m.xf.origin = Vector3(long / 2 - 350, 0.0, 0)
@@ -186,7 +193,7 @@ class Back extends StyleBack:
 		for z in [-3.2, 3.2]:
 			m.xf.origin = Vector3(long / 2 - 350, 2.9, z)
 			m.add_round_box(Vector3(long, 1.3, 0.8), 0.2, 1)
-		var y := look.num("track.y", -84.0)
+		var y := look.num("track.y", -84.0) / small
 		var track := one(m.build(), look.material("track"))
 		track.position.y = y
 		node.add_child(track)

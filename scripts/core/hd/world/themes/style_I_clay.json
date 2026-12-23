@@ -30,11 +30,11 @@
 		},
 		"materials": {
 			"gold": {"shader": "style_I_mass", "lumps": 0.22, "rough": 0.45},
-			"mark": {"shader": "style_I_mass", "spin": 2.0, "lumps": 0.12, "dents": 0.6, "prints": 0.4},
+			"mark": {"shader": "style_I_mass", "lumps": 0.12, "dents": 0.6, "prints": 0.4},
 			"used": {"shader": "style_I_mass", "lumps": 0.3},
 			"brick": {"shader": "style_I_mass", "lumps": 0.25},
 			"block": {"shader": "style_I_mass", "lumps": 0.25},
-			"coin": {"shader": "style_I_mass", "spin": 1.0, "lumps": 0.12, "rough": 0.4, "shine": 0.8, "dents": 0.6},
+			"coin": {"shader": "style_I_mass", "spin": 1.0, "lumps": 0.12, "rough": 0.4, "polish": 0.8, "dents": 0.6},
 			"pipe": {"shader": "style_I_mass", "lumps": 0.18, "coils": 4.0, "rough": 0.45},
 			"fort": {"shader": "style_I_mass", "lumps": 0.4},
 			"pole": {"shader": "style_I_mass", "lumps": 0.15}

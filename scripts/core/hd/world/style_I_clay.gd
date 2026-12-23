@@ -2,20 +2,23 @@ extends StyleWorld
 ## I Handmade clay: everything rolled, pressed and pinched from coloured modelling clay, filmed like stop motion.
 
 
-func build_ground() -> void:
-	var g := StyleGround.new(course.cells, course.behaviour, is_ground)
-	for mesh in g.earth(10.0, -14.0, 5.5, 8): show_mesh(mesh, look.material("earth"))
+var _drop := pinch_mesh()
+
+
+func earth_piece(g: StyleGround, chunk: int) -> Node3D:
+	return one(g.earth(chunk, 10.0, -14.0, 5.5), "earth")
+
+
+func top_piece(g: StyleGround, part: Dictionary) -> Node3D:
 	var m := HdMesh.new()
-	m.tint = look.colour("grass.top")
-	var covers := g.cover(m, 4.0, 1.0, _roll_cut)
-	for i in m.col.size(): m.col[i] = m.tint
-	show_mesh(m.build(), look.material("clay"))
-	var drop := pinch_mesh()
-	for c in covers:
-		var places := []
-		var tones := []
-		_drops(c, places, tones)
-		earth_node.add_child(many(drop, look.material("clay_leaf"), places, tones, true))
+	var pts := g.cover(m, part, 1.0, _roll_cut)
+	m.col.fill(look.colour("grass.top"))
+	var node := one(m.build(), "clay")
+	var places := []
+	var tones := []
+	_drops(pts, part, places, tones)
+	node.add_child(many(_drop, look.material("clay_leaf"), places, tones, true))
+	return node
 
 
 # A flat sausage of clay laid over the edge.
@@ -34,18 +37,17 @@ func _roll_cut(x: float, y: float, end: float) -> PackedVector2Array:
 
 
 # Pinched drops of clay hang from the edge like fat blades of grass: a dark row behind, a light one in front.
-func _drops(cover: Array, places: Array, tones: Array) -> void:
-	var pts: Array = cover[0]
+func _drops(pts: Array, part: Dictionary, places: Array, tones: Array) -> void:
 	var palette: Array = look.get_at("grass.tones", ["#6bbf2f"])
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([cover[1], cover[2], pts[0][0].x])
+	rng.seed = part.seed
 	for row in 2:
 		var x := 0.4 + row * 1.7
-		while x < pts.size() - 1.2:
+		while x < pts.size() - 1.0:
 			var w := rng.randf_range(3.0, 4.6)
 			var long := [rng.randf_range(8.0, 11.0), rng.randf_range(5.5, 7.5)][row] as float
 			var at := StyleGround.on_cover(pts, x, 0.80)
-			var edge := minf(x, pts.size() - 1 - x)
+			var edge := minf(part.a + x - part.from, part.to - part.a - x)
 			if edge < 3.0: long *= 0.65
 			var lean := rng.randfn(0.0, 0.13)
 			var b := Basis(Vector3.BACK, PI + lean) * Basis(Vector3.RIGHT, [0.04, 0.14][row] + rng.randfn(0.0, 0.05))

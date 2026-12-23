@@ -6,13 +6,13 @@ extends HdWorld
 ##                                    file, or the plain HdWorld when there is none
 ##   tune(sun, environment, lens)     sets the light of the style on the renderer's own objects
 ##
-## A style script overrides build_ground (everything goes into earth_node), new_shapes and new_back. Shared parts:
+## A style script overrides new_ground, earth_piece and top_piece (parts of the ground), new_shapes and new_back. Shared parts:
 ## style_ground.gd (outline of the ground), style_back.gd (distance). Blocks, coins, pipes and decoration come from HdThings
 ## with the shapes of the style.
 
 const HERE := "res://scripts/core/hd/world/"
 
-var earth_node: Node3D
+var _pieces := {}  # key -> node of a piece of ground
 var back: StyleBack
 var shapes: HdShapes
 
@@ -24,11 +24,14 @@ static func make(style: String) -> HdWorld:
 
 func open(from: HdCourse, style := "H_miniature") -> void:
 	for c in get_children(): c.queue_free()
+	_pieces.clear()
 	course = from
 	var names := ["base"]
 	var set_name := course.tileset.trim_prefix("I_M_")
 	if FileAccess.file_exists(HdTheme.DIR + set_name + ".json"): names.append(set_name)
 	look = HdTheme.open(names, style)
+	_ink()
+	for name in ["gold", "mark"]: look.material(name).set_shader_parameter("shine", look.num("blocks.shine", 0.55))
 	shapes = new_shapes()
 	_ground_again()
 	things = HdThings.new()
@@ -40,19 +43,50 @@ func open(from: HdCourse, style := "H_miniature") -> void:
 	back.build(look, shapes, view.end.x, -view.end.y + 96.0)
 
 
+# "ink" in a style file: {outline material: [materials that get it]}. Turning things need a line that turns with them.
+func _ink() -> void:
+	var lines: Dictionary = look.get_at("ink", {})
+	for line in lines:
+		for name in lines[line]:
+			var m: ShaderMaterial = look.material(line)
+			var turn = look.get_at("materials.%s.spin" % name)
+			if turn != null:
+				m = m.duplicate()
+				m.set_shader_parameter("spin", turn)
+			look.material(name).next_pass = m
+
+
 func new_shapes() -> HdShapes: return HdShapes.new(look)
 func new_back() -> StyleBack: return StyleBack.new()
-func build_ground() -> void: pass
+## Pixels a cover of the top edge reaches into a wall.
+func overlap() -> float: return 4.0
+## The earth of one chunk, see StyleGround.earth.
+func earth_piece(_g: StyleGround, _chunk: int) -> Node3D: return Node3D.new()
+## What lies on one part of the top edge, see StyleGround.parts.
+func top_piece(_g: StyleGround, _part: Dictionary) -> Node3D: return Node3D.new()
 
 
-func _ground_again() -> void:
-	if earth_node: earth_node.queue_free()
-	earth_node = Node3D.new()
-	add_child(earth_node)
-	build_ground()
+## Builds the pieces of ground that are new and removes those that are gone. Returns how many were built.
+func _ground_again() -> int:
+	var g := StyleGround.new(course.cells, course.behaviour, is_ground)
+	var want := {}
+	var chunks := g.chunks()
+	for k in chunks: want["earth%d_%d" % [k, chunks[k]]] = earth_piece.bind(g, k)
+	for p in g.parts(overlap()): want["top%d" % p.key] = top_piece.bind(g, p)
+	for key in _pieces.keys():
+		if not want.has(key):
+			_pieces[key].queue_free()
+			_pieces.erase(key)
+	var built := 0
+	for key in want:
+		if _pieces.has(key): continue
+		_pieces[key] = want[key].call()
+		add_child(_pieces[key])
+		built += 1
+	return built
 
 
-## Blocks, coins and pipes change at once. When the ground itself changes, all of it is built again.
+## Blocks, coins and pipes change at once, ground at the end of the frame and only where it was touched.
 func set_tiles(changes: Dictionary) -> void:
 	var earth := false
 	for c: Vector2i in changes:
@@ -68,6 +102,10 @@ func set_tiles(changes: Dictionary) -> void:
 
 func look_at_view(camera: Vector3, time: float) -> void:
 	back.look_at_view(camera, time)
+	for name in ["coin", "gold", "mark"]:
+		var m: ShaderMaterial = look.material(name)
+		m.set_shader_parameter("clock", time)
+		if m.next_pass: (m.next_pass as ShaderMaterial).set_shader_parameter("clock", time)
 
 
 ## The light of the style. lens may be null when the renderer draws no blur.
@@ -129,13 +167,11 @@ func light_for_tests(parent: Node) -> void:
 		parent.add_child(layer)
 
 
-## A node with one mesh. shadow false: casts none.
-func show_mesh(mesh: Mesh, material: Material, parent: Node = earth_node, shadow := true) -> MeshInstance3D:
+## A node with one mesh and a material of the style.
+func one(mesh: Mesh, material: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	m.material_override = material
-	if not shadow: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(m)
+	m.material_override = look.material(material)
 	return m
 
 

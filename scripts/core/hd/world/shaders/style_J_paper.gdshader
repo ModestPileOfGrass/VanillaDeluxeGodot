@@ -23,11 +23,14 @@ varying vec3 place;
 varying vec3 face;
 varying mat3 to_view;
 
+varying vec3 spot;
+
 void vertex() {
 	at = VERTEX;
 	face = NORMAL;
 	place = own_place(VERTEX, MODEL_MATRIX);
-	spin_thing(VERTEX, NORMAL, TIME);
+	spot = VERTEX;
+	spin_thing(VERTEX, NORMAL);
 	to_view = mat3(normalize(MODELVIEW_MATRIX[0].xyz), normalize(MODELVIEW_MATRIX[1].xyz), normalize(MODELVIEW_MATRIX[2].xyz));
 }
 
@@ -112,4 +115,5 @@ void fragment() {
 		ALBEDO = c * 0.8;
 		EMISSION = c * s * foil * 0.7;
 	}
+	EMISSION += glint(spot);
 }
