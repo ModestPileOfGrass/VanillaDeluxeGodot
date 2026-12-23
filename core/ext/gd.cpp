@@ -28,6 +28,9 @@ GDExtensionClassLibraryPtr library;
     F(GDExtensionInterfacePackedByteArrayOperatorIndexConst, packed_byte_array_operator_index_const) \
     F(GDExtensionInterfacePackedInt32ArrayOperatorIndexConst, packed_int32_array_operator_index_const) \
     F(GDExtensionInterfaceDictionaryOperatorIndex, dictionary_operator_index) \
+    F(GDExtensionInterfacePackedFloat32ArrayOperatorIndex, packed_float32_array_operator_index) \
+    F(GDExtensionInterfacePackedFloat64ArrayOperatorIndex, packed_float64_array_operator_index) \
+    F(GDExtensionInterfacePackedInt64ArrayOperatorIndex, packed_int64_array_operator_index) \
     F(GDExtensionInterfaceClassdbGetMethodBind, classdb_get_method_bind) \
     F(GDExtensionInterfaceObjectMethodBindPtrcall, object_method_bind_ptrcall) \
     F(GDExtensionInterfaceClassdbConstructObject3, classdb_construct_object3) \
@@ -44,6 +47,7 @@ GDExtensionPtrConstructor dictionary_new;
 
 // Method hashes from extension_api.json of Godot 4.8 (resize and size are the same for every packed array type).
 const int64_t HASH_RESIZE = 848867239, HASH_SIZE = 3173160232;
+const int64_t HASH_ARRAY_PUSH_BACK = 3316032543;
 const int64_t HASH_JSON_PARSE_STRING = 309047738, HASH_NOTIFICATION = 4023243586;
 
 }  // namespace
@@ -94,6 +98,9 @@ void *Packed::data() {
     switch (type) {
         case GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY: return packed_byte_array_operator_index(&v, 0);
         case GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY: return packed_int32_array_operator_index(&v, 0);
+        case GDEXTENSION_VARIANT_TYPE_PACKED_INT64_ARRAY: return packed_int64_array_operator_index(&v, 0);
+        case GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY: return packed_float32_array_operator_index(&v, 0);
+        case GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY: return packed_float64_array_operator_index(&v, 0);
         case GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR2_ARRAY: return packed_vector2_array_operator_index(&v, 0);
         default: return nullptr;
     }
@@ -106,6 +113,14 @@ void Dict::set(const char *key, const Var &value) {
     void *slot = dictionary_operator_index(&v, k.b);
     variant_destroy(slot);
     variant_new_copy(slot, value.b);
+}
+
+List::List() { variant_get_ptr_constructor(GDEXTENSION_VARIANT_TYPE_ARRAY, 0)(&v, nullptr); }
+List::~List() { variant_get_ptr_destructor(GDEXTENSION_VARIANT_TYPE_ARRAY)(&v); }
+void List::add(const Var &value) {
+    Name m("push_back");
+    GDExtensionConstTypePtr args[1] = {value.b};
+    variant_get_ptr_builtin_method(GDEXTENSION_VARIANT_TYPE_ARRAY, &m.v, HASH_ARRAY_PUSH_BACK)(&v, args, nullptr, 1);
 }
 
 GDExtensionVariantType type_of(const void *variant) { return variant_get_type(variant); }
@@ -213,8 +228,8 @@ void call(void *userdata, GDExtensionClassInstancePtr self, const GDExtensionCon
 // Typed calls: wrap the plain values as Variants and use the same code.
 void ptrcall(void *userdata, GDExtensionClassInstancePtr self, const GDExtensionConstTypePtr *args, GDExtensionTypePtr ret) {
     const MethodDef *m = (const MethodDef *) userdata;
-    Var values[4];
-    const void *list[4] = {};
+    Var values[MAX_ARGS];
+    const void *list[MAX_ARGS] = {};
     for (int i = 0; i < m->argc; i++) {
         values[i] = Var::from(m->args[i], const_cast<void *>(args[i]));
         list[i] = values[i].b;
@@ -239,9 +254,9 @@ void add_class(const ClassDef &def) {
     for (int i = 0; i < def.method_count; i++) {
         const MethodDef &m = def.methods[i];
         Name name(m.name);
-        GDExtensionPropertyInfo args[4], ret;
-        GDExtensionClassMethodArgumentMetadata meta[4] = {};
-        for (int a = 0; a < 4; a++) args[a] = {m.args[a], &empty.v, &empty.v, 0, &no_text.v, 6};
+        GDExtensionPropertyInfo args[MAX_ARGS], ret;
+        GDExtensionClassMethodArgumentMetadata meta[MAX_ARGS] = {};
+        for (int a = 0; a < MAX_ARGS; a++) args[a] = {m.args[a], &empty.v, &empty.v, 0, &no_text.v, 6};
         ret = {m.ret, &empty.v, &empty.v, 0, &no_text.v, 6};  // 6 = the default usage flags
         GDExtensionClassMethodInfo mi;
         memset(&mi, 0, sizeof mi);

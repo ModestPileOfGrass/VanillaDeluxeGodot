@@ -79,16 +79,27 @@ struct View {  // read access to a PackedByteArray or PackedInt32Array argument
     View &operator=(const View &) = delete;
 };
 
+struct List {  // Array
+    Opaque v;
+    List();
+    ~List();
+    List(const List &) = delete;
+    List &operator=(const List &) = delete;
+    void add(const Var &value);
+    Var var() { return Var::from(GDEXTENSION_VARIANT_TYPE_ARRAY, &v); }
+};
+
 Var parse_json(const char *utf8);
 void error(const char *text);
 
+enum { MAX_ARGS = 6 };
 // One method: args are engine Variants, the result goes to ret.
 typedef void (*Method)(void *self, const void *const *args, Var &ret);
 struct MethodDef {
     const char *name;
     Method fn;
-    int argc;  // up to 4
-    GDExtensionVariantType args[4];
+    int argc;  // up to MAX_ARGS
+    GDExtensionVariantType args[MAX_ARGS];
     GDExtensionVariantType ret;  // NIL = returns nothing
 };
 struct ClassDef {

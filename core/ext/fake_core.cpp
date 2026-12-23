@@ -4,10 +4,18 @@
 //   bottom screen  grey ramp, a cross where the stylus is
 //   sound          a tone while A is held
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include "../hw/hw.h"
+#include "../platform/platform.h"
+
+// A ROM whose byte 0x100 is 1 crashes after 30 steps, 2 reports an error, 3 hangs. For the tests of the link.
+static const uint8_t *image;
 
 extern "C" {
+void (*hw_panic_hook)(const char *text);
+int hw_save_writes, hw_no_draw, hw_line;
+void host_install_crash_reports(void) {}
+void hw_shutdown(void) {}
 uint32_t hw_frame;
 uint32_t hw_screen[2][192][256];
 int hw_top_is_main = 1;
@@ -17,7 +25,7 @@ int snd_muted;
 namespace {
 int box_x, box_y, ready;
 uint32_t pads, phase;
-uint8_t save[512];
+uint8_t save[0x2000];
 char state[256];
 
 void rect(int s, int x, int y, int w, int h, uint32_t c) {
@@ -30,7 +38,7 @@ void rect(int s, int x, int y, int w, int h, uint32_t c) {
 extern "C" {
 
 int hw_boot(const uint8_t *rom, uint32_t size) {
-    (void) rom;
+    image = rom;
     if (size < 0x200) return 1;
     hw_frame = 0;
     box_x = 120;
@@ -41,6 +49,13 @@ int hw_boot(const uint8_t *rom, uint32_t size) {
 void hw_step(uint32_t bits, int touch_x, int touch_y) {
     pads = bits;
     hw_frame++;
+    if (hw_frame == 30 && image[0x100] == 1) *(volatile int *) nullptr = 1;
+    if (hw_frame == 30 && image[0x100] == 2) {
+        hw_panic_hook("test message");
+        exit(2);
+    }
+    static volatile int forever = 1;
+    while (hw_frame == 30 && image[0x100] == 3 && forever) {}
     ready += 547;
     box_x += ((bits & PADB_RIGHT) != 0) - ((bits & PADB_LEFT) != 0);
     box_y += ((bits & PADB_DOWN) != 0) - ((bits & PADB_UP) != 0);
@@ -80,13 +95,13 @@ const char *hw_state_json(void) {
 }
 
 const uint8_t *hw_save_get(uint32_t *size) {
-    *size = sizeof save;
+    if (size) *size = sizeof save;
     return save;
 }
 
 int hw_save_set(const uint8_t *data, uint32_t size) {
-    if (size != sizeof save) return 1;
-    memcpy(save, data, size);
+    if (size > sizeof save) return 1;
+    if (data) memcpy(save, data, size);
     return 0;
 }
 

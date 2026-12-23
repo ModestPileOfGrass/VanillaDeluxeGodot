@@ -1,7 +1,7 @@
 extends Node
 ## Automatic tests of scripts/core. No window, no real devices, no ROM:
 ##   VD_NO_USB=1 VD_MUTE=1 <engine> --headless --path . res://scripts/core/tests/core_tests.tscn
-## With the 32-bit engine and core/ext/build.py done, the native part is tested too (with the test picture core).
+## With core/ext/build.py done, the native part is tested too (with the test picture core).
 ## Exit code 0 = everything passed.
 
 var checks := 0
@@ -514,7 +514,7 @@ func _tap(engine: FakeEngine, n: int) -> void:
 
 # ---------------------------------------------------------------- the extension with the test picture core
 func test_native() -> void:
-	var fake := CoreNative.file_path("fake_core.dll")
+	var fake := CoreNative.file_path("fake_core.exe")
 	var core := CoreNative.new_core(fake)
 	check(core != null, "test core opens")
 	if core == null:
@@ -544,13 +544,16 @@ func test_native() -> void:
 	core.step(PackedInt32Array([1]), Vector2i(-1, -1))
 	var sound: PackedVector2Array = core.take_audio(-1)
 	check(sound.size() == 547 and absf(sound[5].x) > 0.05 and sound[5].x == sound[5].y, "tone")
-	check(core.take_audio(-1).is_empty() and core.take_audio(999999).size() == 8192, "sound amount is limited")
+	check(core.take_audio(-1).is_empty() and core.take_audio(999999).is_empty(), "nothing twice")
 	var save: PackedByteArray = core.get_save()
-	check(save.size() == 512, "save data")
+	check(save.size() == 8192, "save data")
 	save[3] = 77
 	core.set_save(save)
 	check(core.load_rom(rom) and core.get_info().frame == 0, "loading again starts fresh")
+	core.step(PackedInt32Array([0]), Vector2i(-1, -1))
 	check(core.get_save()[3] == 77, "save data is given to the new game")
+	check(core.get_info().exchange_us > 0.0 and core.get_info().step_us > 0.0, "times are measured")
+	check(core.get_lists().is_empty() and core.query(0, PackedInt32Array([0, 0, 1, 1])).is_empty(), "the test core has no lists")
 
 	# The adapter class, with one made-up report: port 2, A held, stick right.
 	var adapter := CoreNative.new_adapter()
@@ -567,7 +570,7 @@ func test_native() -> void:
 	core = null
 	var rom_file := CoreOptions.settings_file.get_base_dir() + "/test.nds"
 	FileAccess.open(rom_file, FileAccess.WRITE).store_buffer(rom)
-	OS.set_environment("VD_CORE_DLL", fake)
+	OS.set_environment("VD_CORE_EXE", fake)
 	OS.unset_environment("FIXTURE")
 	CoreOptions.set_rom_path(rom_file)
 	CoreOptions.set_fps_mode(CoreOptions.Fps.UNLIMITED)
@@ -607,14 +610,33 @@ func test_native() -> void:
 	# Save data: written when it changes, read again by the next game, the old one kept.
 	player.stop()
 	var bytes := PackedByteArray()
-	bytes.resize(512)
+	bytes.resize(8192)
 	bytes[9] = 42
 	FileAccess.open(CorePlayer.save_file, FileAccess.WRITE).store_buffer(bytes)
-	check(player.start(rom) and player.core.get_save()[9] == 42, "the game gets the saved data")
+	check(player.start(rom) and player.step() and player.core.get_save()[9] == 42, "the game gets the saved data")
 	check(FileAccess.get_file_as_bytes(CorePlayer.save_file + ".bak") == bytes, "backup of the save")
 	player._saved_hash = 0   # as if the game had written something
 	player.stop()
 	check(FileAccess.get_file_as_bytes(CorePlayer.save_file) == bytes, "saved again when the game ends")
+	# The game's process crashes after 30 steps: a message, the window lives on, and Start begins again.
+	var engine := FakeEngine.new()
+	var old: CoreInput = CoreInput._shared
+	CoreInput._shared = CoreInput.new()
+	CoreInput._shared.start(engine, null)
+	rom[0x100] = 1
+	var reports := []
+	player.crashed.connect(func(text: String) -> void: reports.append(text))
+	check(player.start(rom), "start of a game that will crash")
+	await get_tree().create_timer(1.0).timeout
+	check(reports.size() == 1 and not player.is_running() and player.message.visible, "a crash is reported once")
+	check(reports.size() == 1 and reports[0].contains("crash c0000005"), "with its reason, %s" % [reports])
+	player._rom[0x100] = 0
+	engine.keys = {KEY_ENTER: true}
+	await _frames(3)
+	engine.keys = {}
+	await get_tree().create_timer(0.8).timeout
+	check(player.is_running() and player.steps_done > 30 and not player.message.visible, "Start begins again, %d" % player.steps_done)
+	CoreInput._shared = old
 	player.queue_free()
 	await _frames(2)
 	CoreOptions.reset()

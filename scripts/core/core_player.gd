@@ -18,13 +18,15 @@ extends Control
 
 signal started
 signal stopped(reason: String)
+signal crashed(reason: String)     # the game's own process ended. message shows it, restart() starts it again
 signal menu_requested             # the "menu" action was pressed
 signal item_requested             # the "use stored item" action was pressed
 
-## A test core (VD_CORE_DLL) must never write into the player's save.
-static var save_file := "user://core/save.bin" if OS.get_environment("VD_CORE_DLL") == "" else "user://core/test_save.bin"
+## A test core (VD_CORE_EXE) must never write into the player's save.
+static var save_file := "user://core/save.bin" if CoreNative.test_core() == "" else "user://core/test_save.bin"
 
 const SAVE_CHECK_STEPS := 60
+const START_BIT := 8              # PADB_START
 const RESERVE_USEC := 6000        # late_input: time kept free for drawing
 
 @export var autostart := true
@@ -37,6 +39,7 @@ var clock := CoreStepClock.new()
 var steps_done := 0
 var paused := false: set = set_paused
 var _running := false
+var _rom := PackedByteArray()
 var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
 var _saved_hash := 0
 var _followed := -1.0             # monitor rate last given to the clock
@@ -65,15 +68,19 @@ func start(rom: PackedByteArray) -> bool:
 		return _fail(CoreNative.why())
 	if rom.is_empty():
 		return _fail(tr("Choose your New Super Mario Bros. (USA) ROM first."))
+	_saved_hash = 0
 	if FileAccess.file_exists(save_file):
-		core.set_save(FileAccess.get_file_as_bytes(save_file))
+		var data := FileAccess.get_file_as_bytes(save_file)
+		core.set_save(data)
+		_saved_hash = hash(data)
 	if not core.load_rom(rom):
-		return _fail(tr("This file is not New Super Mario Bros. (USA), or the core could not start."))
+		var why: String = core.get_info().error
+		return _fail(why if why != "" else tr("This file is not New Super Mario Bros. (USA)."))
+	_rom = rom
 	message.hide()
 	audio.begin(core)
 	clock.reset()
 	steps_done = 0
-	_saved_hash = hash(core.get_save())
 	if FileAccess.file_exists(save_file):
 		DirAccess.copy_absolute(save_file, save_file + ".bak")   # the save as it was before this session
 	_running = true
@@ -87,7 +94,23 @@ func stop() -> void:
 	_running = false
 	_write_save()
 	audio.end()
+	core.stop()
 	core = null
+
+
+## Starts the same game again, for example after a crash. Continues from the last save data.
+func restart() -> bool:
+	return start(_rom)
+
+
+func _crash(reason: String) -> void:
+	_running = false
+	_write_save()   # what the game had saved before the crash
+	audio.end()
+	core = null
+	message.text = reason + "\n\n" + tr("Press Start or Enter to start it again.")
+	message.show()
+	crashed.emit(message.text)
 
 
 func is_running() -> bool:
@@ -102,6 +125,10 @@ func set_paused(on: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _running and message.visible and not _rom.is_empty():
+		if CoreInput.shared().read_pads()[0] & START_BIT:
+			restart()
+		return
 	if not _running or paused:
 		return
 	if CoreOptions.late_input() and clock.is_following_monitor():
@@ -111,16 +138,20 @@ func _process(_delta: float) -> void:
 		return
 	var from := Time.get_ticks_usec()
 	for i in due:
-		step()
+		if not step():
+			return
 	view.show_screens(core)
 	_slowest = maxf(_slowest * 0.98, Time.get_ticks_usec() - from)
 
 
-## One game step with the input of this moment.
-func step() -> void:
+## One game step with the input of this moment. False when the game has stopped.
+func step() -> bool:
 	var input := CoreInput.shared()
 	var pads := input.read_pads()
 	core.step(pads, view.take_touch())
+	if not core.get_info().running:
+		_crash(core.get_info().error)
+		return false
 	audio.feed(core)
 	steps_done += 1
 	if input.is_front_pressed("swap_screens"):
@@ -132,6 +163,7 @@ func step() -> void:
 	if steps_done % SAVE_CHECK_STEPS == 0:
 		_write_save()
 		_check_monitor()
+	return true
 
 
 func _wait_for_late_input() -> void:
