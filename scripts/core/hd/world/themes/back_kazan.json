@@ -1,0 +1,66 @@
+{
+	"title": "Volcanoes under smoke",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#a07038",
+		"light": {
+			"sun": "#ffb070",
+			"sun_power": 1.8,
+			"sky": "#a08070",
+			"sky_power": 0.5,
+			"height": -28,
+			"side": -50
+		},
+		"colours": {
+			"rock_a": "#8a7058",
+			"rock_b": "#ff6a28"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 5, "y": 367, "w": 127, "h": 27, "drift": 0.11, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 82, "y": 362, "w": 175, "h": 31, "drift": 0.13, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 114, "y": 345, "w": 156, "h": 30, "drift": 0.16, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 188, "y": 367, "w": 171, "h": 28, "drift": 0.19, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 229, "y": 336, "w": 142, "h": 28, "drift": 0.11, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 315, "y": 297, "w": 155, "h": 41, "drift": 0.11, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 349, "y": 342, "w": 151, "h": 36, "drift": 0.18, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 405, "y": 320, "w": 132, "h": 25, "drift": 0.19, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 486, "y": 350, "w": 106, "h": 39, "drift": 0.17, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "needle", "x": 22, "y": 478, "w": 23, "h": 60, "seed": 1, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 66, "y": 478, "w": 18, "h": 48, "seed": 2, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 120, "y": 478, "w": 29, "h": 78, "seed": 3, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 170, "y": 478, "w": 35, "h": 92, "seed": 4, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 214, "y": 478, "w": 21, "h": 56, "seed": 5, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 262, "y": 478, "w": 24, "h": 64, "seed": 6, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 316, "y": 478, "w": 34, "h": 90, "seed": 7, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 360, "y": 478, "w": 29, "h": 76, "seed": 8, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 404, "y": 478, "w": 20, "h": 52, "seed": 9, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 452, "y": 478, "w": 26, "h": 70, "seed": 10, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 490, "y": 478, "w": 22, "h": 58, "seed": 11, "look": "far", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "cloud", "x": 21, "y": 320, "w": 214, "h": 41, "drift": 0.11, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 74, "y": 293, "w": 198, "h": 55, "drift": 0.17, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 166, "y": 319, "w": 189, "h": 50, "drift": 0.14, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 227, "y": 312, "w": 189, "h": 52, "drift": 0.2, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 266, "y": 325, "w": 156, "h": 42, "drift": 0.12, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 353, "y": 328, "w": 252, "h": 44, "drift": 0.19, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 399, "y": 301, "w": 274, "h": 52, "drift": 0.17, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 478, "y": 329, "w": 216, "h": 57, "drift": 0.17, "every": 512, "z": -30},
+				{"shape": "needle", "x": 40, "y": 478, "w": 74, "h": 176, "seed": 1, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 136, "y": 478, "w": 39, "h": 92, "seed": 2, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 218, "y": 478, "w": 52, "h": 124, "seed": 3, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12},
+				{"shape": "needle", "x": 298, "y": 478, "w": 71, "h": 170, "seed": 4, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -6},
+				{"shape": "needle", "x": 388, "y": 478, "w": 36, "h": 86, "seed": 5, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -9},
+				{"shape": "needle", "x": 474, "y": 478, "w": 50, "h": 120, "seed": 6, "look": "near", "colour": "rock_a", "colour2": "rock_b", "every": 512, "z": -12} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#3a120c", "middle": "#8a4a20", "horizon": "#d8b850", "sun": "#ffc060"},
+			"cloud": {"light": "#c05c30", "shade": "#3c140c", "far": "#7a3018"},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.5},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.08}
+		}
+	}
+}

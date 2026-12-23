@@ -1,0 +1,61 @@
+{
+	"title": "Bowser's land: red dusk, bare trees",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#a83848",
+		"light": {
+			"sun": "#ff9a70",
+			"sun_power": 1.8,
+			"sky": "#a060a8",
+			"sky_power": 0.5,
+			"height": -26,
+			"side": -50
+		},
+		"colours": {
+			"t_a": "#6a3878",
+			"t_b": "#c890c8",
+			"t_c": "#5a1020",
+			"t_d": "#8a1c24"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 34, "y": 388, "w": 148, "h": 25, "drift": 0.19, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 65, "y": 381, "w": 161, "h": 39, "drift": 0.12, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 131, "y": 317, "w": 141, "h": 39, "drift": 0.18, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 160, "y": 317, "w": 141, "h": 33, "drift": 0.14, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 209, "y": 319, "w": 170, "h": 40, "drift": 0.1, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 276, "y": 367, "w": 108, "h": 39, "drift": 0.11, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 329, "y": 348, "w": 161, "h": 30, "drift": 0.14, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 379, "y": 336, "w": 164, "h": 32, "drift": 0.14, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 410, "y": 354, "w": 149, "h": 28, "drift": 0.18, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "cloud", "x": 489, "y": 339, "w": 121, "h": 33, "drift": 0.11, "every": 512, "haze": 0.2, "z": -30},
+				{"shape": "thorn", "x": 20, "y": 484, "w": 34, "h": 64, "seed": 3, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -4},
+				{"shape": "thorn", "x": 70, "y": 484, "w": 40, "h": 80, "seed": 4, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -12},
+				{"shape": "thorn", "x": 118, "y": 484, "w": 30, "h": 58, "seed": 5, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -4},
+				{"shape": "thorn", "x": 160, "y": 484, "w": 38, "h": 74, "seed": 6, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -12},
+				{"shape": "thorn", "x": 206, "y": 484, "w": 34, "h": 66, "seed": 7, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -4},
+				{"shape": "thorn", "x": 240, "y": 484, "w": 40, "h": 82, "seed": 8, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -12} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "cloud", "x": 9, "y": 330, "w": 136, "h": 38, "drift": 0.15, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 105, "y": 345, "w": 135, "h": 45, "drift": 0.18, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 241, "y": 304, "w": 180, "h": 37, "drift": 0.2, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 317, "y": 360, "w": 234, "h": 45, "drift": 0.18, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 423, "y": 369, "w": 179, "h": 49, "drift": 0.19, "every": 512, "z": -30},
+				{"shape": "thorn", "x": 44, "y": 488, "w": 86, "h": 118, "seed": 3, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -4},
+				{"shape": "thorn", "x": 118, "y": 488, "w": 74, "h": 104, "seed": 4, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -12},
+				{"shape": "thorn", "x": 204, "y": 488, "w": 66, "h": 92, "seed": 5, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -4},
+				{"shape": "thorn", "x": 296, "y": 488, "w": 92, "h": 136, "seed": 6, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -12},
+				{"shape": "thorn", "x": 384, "y": 488, "w": 78, "h": 112, "seed": 7, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -4},
+				{"shape": "thorn", "x": 468, "y": 488, "w": 76, "h": 108, "seed": 8, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -12} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#4a1048", "middle": "#a02848", "horizon": "#ff7040", "sun": "#ff9050"},
+			"cloud": {"light": "#e07898", "shade": "#6a2050", "far": "#a03060"},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.25},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.06}
+		}
+	}
+}

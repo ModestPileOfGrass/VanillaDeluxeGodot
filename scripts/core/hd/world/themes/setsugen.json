@@ -1,0 +1,33 @@
+{
+	"title": "Snow on red earth, blocks of ice",
+	"from": "open_air",
+	"ground_last": 767,
+	"after": {
+		"grass": {
+			"drop": 9,
+			"lobe": 13,
+			"puff": 3.4,
+			"thick": 3.4,
+			"overlap": 4,
+			"blades": 0,
+			"cover": 1.0
+		},
+		"scatter": 0,
+		"materials": {
+			"earth": {"light": "#c8a860", "band": "#b05c3c", "deep": "#5c2a20", "stones": 0.25, "grain": 0.25, "grain_colour": 0.08, "wander": 3, "fold": 2.5, "layer": 9, "relief": 0.8},
+			"grass": {"top": "#dfe8fc", "mid": "#b8c8ee", "low": "#7a90cc", "strands": 0.0, "rough": 0.8, "gloss": 0.4},
+			"stones": {"rough": 0.12, "gloss": 0.9, "edge": 0.9, "edge_colour": "#ffffff", "faces": 0.05, "mottle": 0.18, "wet": 0.0, "fill": 0.18}
+		},
+		"masonry": {
+			"only": [[320, 373]],
+			"auto": false,
+			"sets": {"plain": ["#8fdcf8", "#84d2f2"]},
+			"out": 1.6,
+			"wear": 8,
+			"gap": 0.12,
+			"depth": 0.4,
+			"vary": 0.06,
+			"default": "plain"
+		}
+	}
+}

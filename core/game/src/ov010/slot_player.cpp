@@ -3,6 +3,7 @@
 #include "main/slot_players.h"
 
 #include "ov010/slot_player.h"
+#include "deluxe.h"  // PORT
 #include "main/text_reader_and_canvas.h"
 #include "main/sub_oam_entries.h"
 #include "types.h"
@@ -637,6 +638,13 @@ void SlotPlayer::RefreshExtraModelKindByAnimation() {
 
 void SlotPlayer::StartSecondAnimation(s32 tableIndex) {
     const SecondAnimationRow *row = &gSecondAnimationTable[tableIndex];
+    SecondAnimationRow armsUp;  // PORT: coop, both arms straight up: those of a player who hangs from an edge
+    if (tableIndex == 2) {
+        armsUp.mFileId = gStartAnimationTable[PLAYER_ANIMATION_HANG_WAIT].mFileId;
+        armsUp.mEntryIndex = gStartAnimationTable[PLAYER_ANIMATION_HANG_WAIT].mEntryIndex;
+        armsUp.mClampBits = 0;
+        row = &armsUp;
+    }
     NNSG3dResFileHeader *file = FindSlotFileData(row->mFileId);
     if (file == NULL) {
         return;
@@ -15813,6 +15821,8 @@ BOOL SlotPlayer::TryStartSwim() {
 }
 
 BOOL SlotPlayer::TryStartAddProjectile() {
+    if (deluxe_air_move(this)) return TRUE;  // PORT: Deluxe mode
+    if (!deluxe_throws(mOwnerSlot)) return FALSE;
     if (IsSameValueForTryStart(mPower, SLOT_PLAYER_STATE_POWER_PROJECTILE) != 0 &&
         HasLinkedObjectForTryStart(this) == 0 && IsValueAtLeastForTryStart(gProjectileCounts[mOwnerSlot], 2) == 0) {
         if (IsCurrentFuncEqualForTryStart(this, HandlerForGroup1(HANDLER_ADVANCE_GROUND_MOVE5)) != 0 ||
@@ -17443,10 +17453,17 @@ BOOL SlotPlayer::AdvanceOnExecute() {
     mMoverPushedSideBits = 0;
     mPathProgressTracker.RefreshSlotProgress();
     coop_after_player(this);  // PORT: coop
+    deluxe_step(mOwnerSlot);  // PORT: Deluxe mode
     return TRUE;
 }
 
 BOOL SlotPlayer::RefreshCarryAnimationBlend() {
+    if (coop_arms_up(this)) {  // PORT: coop, he holds another player
+        StartSecondAnimation(2);
+        mCharacterModel.EnableOverlayForBones(9, 15);
+        mCharacterModel.UpdateOverlayFrame();
+        return TRUE;
+    }
     if ((mActionFlags & PLAYER_FLAG_CARRYING) != 0 &&
         (mAnimationIndex == PLAYER_ANIMATION_WALK || mAnimationIndex == PLAYER_ANIMATION_RUN ||
          mAnimationIndex == PLAYER_ANIMATION_B_DASH || mAnimationIndex == PLAYER_ANIMATION_B_DASH_TWO ||
@@ -17512,10 +17529,10 @@ void SlotPlayer::DrawModelWithViewFlag() {
 
 void SlotPlayer::DrawModel(BOOL drawFlag) {
     mCharacterModel.Draw(&gScratchMatrix, &gDrawModelScale, mPaletteRow, drawFlag,
-                         (u16) ((mDiffuseColor.mChannels[0] >> 8) | ((mDiffuseColor.mChannels[1] >> 8) << 5) |
-                                ((mDiffuseColor.mChannels[2] >> 8) << 10)),
-                         (u16) ((mAmbientColor.mChannels[0] >> 8) | ((mAmbientColor.mChannels[1] >> 8) << 5) |
-                                ((mAmbientColor.mChannels[2] >> 8) << 10)),
+                         deluxe_tint(mOwnerSlot, mPower, 0, (u16) ((mDiffuseColor.mChannels[0] >> 8) | ((mDiffuseColor.mChannels[1] >> 8) << 5) |
+                                ((mDiffuseColor.mChannels[2] >> 8) << 10))),
+                         deluxe_tint(mOwnerSlot, mPower, 1, (u16) ((mAmbientColor.mChannels[0] >> 8) | ((mAmbientColor.mChannels[1] >> 8) << 5) |
+                                ((mAmbientColor.mChannels[2] >> 8) << 10))),
                          mStatusFlags & PLAYER_FLAG_INVINCIBLE_DRAW);
 }
 

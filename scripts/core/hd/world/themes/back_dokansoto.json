@@ -1,0 +1,62 @@
+{
+	"title": "Between pipes: brick wall, valves",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#1a1c14",
+		"light": {
+			"sun": "#ffd8a0",
+			"sun_power": 1.15,
+			"sky": "#98a088",
+			"sky_power": 0.5,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"pipe_red": "#8a2c26",
+			"pipe_green": "#3f8a4a",
+			"brass_b": "#b08a3c",
+			"dial": "#f0ead8"
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "block_wall", "x": 0, "y": 544, "every": 256, "every_y": 256, "z": -16, "look": "back_stones", "w": 256, "h": 256, "seed": 4, "colours": ["#4c5240", "#454a3a", "#545a46", "#3e4434"], "high": [12.8, 12.8], "wide": [25.6, 25.6], "even": true, "wear": 1.1, "depth": 2.2, "vary": 0.2} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "pipe", "x": -10, "y": 326, "w": 540, "r": 15, "look": "metal", "colour": "pipe_red", "every": 512, "every_y": 512, "z": -10},
+				{"shape": "pipe", "x": -10, "y": 546, "w": 540, "r": 12, "look": "metal", "colour": "pipe_red", "every": 512, "every_y": 512, "z": -10},
+				{"shape": "pipe", "x": 58, "y": 398, "w": 340, "r": 9, "look": "metal", "colour": "pipe_green", "every": 512, "every_y": 512, "z": -4},
+				{"shape": "pipe", "x": 38, "y": 546, "up": true, "h": 220, "r": 7, "look": "metal", "colour": "pipe_red", "every": 512, "every_y": 512, "z": -14},
+				{"shape": "pipe", "x": 88, "y": 700, "up": true, "h": 300, "r": 7, "look": "metal", "colour": "pipe_green", "every": 512, "every_y": 512, "z": -6},
+				{"shape": "pipe", "x": 192, "y": 780, "up": true, "h": 240, "r": 8, "look": "metal", "colour": "pipe_red", "every": 512, "every_y": 512, "z": -14},
+				{"shape": "pipe", "x": 280, "y": 1020, "up": true, "h": 760, "r": 8, "look": "metal", "colour": "pipe_green", "every": 512, "every_y": 512, "z": -6},
+				{"shape": "pipe", "x": 328, "y": 546, "up": true, "h": 220, "r": 7, "look": "metal", "colour": "pipe_red", "every": 512, "every_y": 512, "z": -14},
+				{"shape": "pipe", "x": 424, "y": 1020, "up": true, "h": 480, "r": 8, "look": "metal", "colour": "pipe_red", "every": 512, "every_y": 512, "z": -14},
+				{"shape": "pipe", "x": 470, "y": 1010, "up": true, "h": 400, "r": 8, "look": "metal", "colour": "pipe_green", "every": 512, "every_y": 512, "z": -6},
+				{"shape": "wheel", "x": 110, "y": 362, "r": 15, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "wheel", "x": 280, "y": 500, "r": 13, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "wheel", "x": 88, "y": 636, "r": 14, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "wheel", "x": 280, "y": 692, "r": 13, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "wheel", "x": 164, "y": 290, "r": 13, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "wheel", "x": 400, "y": 574, "r": 13, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "wheel", "x": 470, "y": 742, "r": 13, "look": "metal", "colour": "brass_b", "every": 512, "every_y": 512, "z": 6},
+				{"shape": "gauge", "x": 192, "y": 528, "r": 7, "look": "metal", "colour": "brass_b", "colour2": "dial", "every": 512, "every_y": 512, "z": 7},
+				{"shape": "gauge", "x": 254, "y": 398, "r": 7, "look": "metal", "colour": "brass_b", "colour2": "dial", "every": 512, "every_y": 512, "z": 7},
+				{"shape": "gauge", "x": 38, "y": 470, "r": 7, "look": "metal", "colour": "brass_b", "colour2": "dial", "every": 512, "every_y": 512, "z": 7},
+				{"shape": "gauge", "x": 192, "y": 610, "r": 7, "look": "metal", "colour": "brass_b", "colour2": "dial", "every": 512, "every_y": 512, "z": 7},
+				{"shape": "gauge", "x": 110, "y": 680, "r": 7, "look": "metal", "colour": "brass_b", "colour2": "dial", "every": 512, "every_y": 512, "z": 7},
+				{"shape": "light", "x": 110, "y": 420, "colour": "warm", "power": 2.5, "range": 110, "every": 512, "every_y": 256, "z": 30},
+				{"shape": "light", "x": 400, "y": 420, "colour": "warm", "power": 2.5, "range": 110, "every": 512, "every_y": 256, "z": 30} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"},
+			"metal": {"shader": "solid", "rough": 0.35, "gloss": 0.6, "coat": 0.4, "mirror": 0.35, "blotch": 0.12, "edge_dark": 0.4}
+		}
+	}
+}

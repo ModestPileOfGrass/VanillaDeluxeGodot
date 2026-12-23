@@ -49,6 +49,7 @@ var paused := false: set = set_paused
 var _running := false
 var _warming := false
 var _warm_since := 0
+const WARM_HOLD_MS := 3000
 var _left := false
 var online := false               # a game with a friend: nothing may stop its time, and it has no save file
 var _no_input := false
@@ -111,8 +112,9 @@ func start(rom: PackedByteArray) -> bool:
 
 
 ## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi, 2 both together.
+var deluxe_mode := false          # the game mode with more power-ups, see core/deluxe
 func start_file(file: int, character := 0, new_game := false) -> bool:
-	if core == null or not core.start_file(file, character, new_game):
+	if core == null or not core.start_file(file, character + (16 if deluxe_mode else 0), new_game):
 		return false
 	CoreInput.shared().party = 2 if character == 2 else 1
 	_left = false
@@ -309,8 +311,11 @@ func _engine_actions(input: CoreInput) -> void:
 func _choose_picture() -> void:
 	var wanted := CoreOptions.graphics() == CoreOptions.Graphics.DELUXE
 	if wanted and deluxe == null and DisplayServer.get_name() != "headless":
-		deluxe = HdScene.new()
-		deluxe.set_style(CoreOptions.deluxe_style())
+		deluxe = HdScene.take_early(CoreOptions.deluxe_style())
+		if deluxe == null:
+			deluxe = HdScene.new()
+			deluxe.set_style(CoreOptions.deluxe_style())
+		deluxe.visible = true
 		add_child(deluxe)
 		deluxe.open(_rom)
 		deluxe.start()
@@ -327,16 +332,19 @@ func _choose_picture() -> void:
 
 
 func _hold() -> void:
-	ahead.hold((paused or _warming) and not online)
+	ahead.hold((paused or _warming and Time.get_ticks_msec() - _warm_since < WARM_HOLD_MS) and not online)
 
 
-## The graphics card gets everything ready that Deluxe uses. The game waits, so nobody misses anything: a moment, or some
-## seconds the very first time.
+## The graphics card gets everything ready that Deluxe uses. It began behind the menu. If it is not done the game waits a
+## moment, and then goes on with the DS picture until Deluxe is there. Only the very first time ever this can take long.
 func _warm_up() -> void:
 	if deluxe and deluxe.warm_up():
 		if not online and Time.get_ticks_msec() - _warm_since > 700:
 			message.text = tr("Preparing the Deluxe graphics") + "  %d %%" % (deluxe.warm_up_progress() * 100.0)
 			message.show()
+			if Time.get_ticks_msec() - _warm_since > WARM_HOLD_MS:
+				message.hide()
+				_hold()
 		return
 	_warming = false
 	message.hide()
@@ -406,7 +414,7 @@ func _apply_view_options() -> void:
 			deluxe.set_quality(CoreOptions.deluxe_quality())
 			deluxe.set_style(CoreOptions.deluxe_style())
 	view.queue_redraw()
-	audio.volume_linear = CoreOptions.volume()
+	audio.set_level(CoreOptions.volume())
 
 
 func _on_option(key: String) -> void:

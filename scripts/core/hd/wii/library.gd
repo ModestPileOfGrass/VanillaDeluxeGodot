@@ -233,6 +233,9 @@ func _read(key) -> void:
 			else: clips.append(x[1])
 		if data != null and entry(key).has("tiles"):
 			for m in data.materials: m.cutout = true; m.soft = false; m.cull = 0
+		if data != null:
+			for n: String in entry(key).get("without", []):      # parts that only the newer game shows
+				if data.bone(n) >= 0: data.bone_shown[data.bone(n)] = 0
 		if data != null and round_shapes: Round.run(data)
 		if data == null: _note("could not read %s in %s" % [at.model, at.archive])
 	if data == null and "ds" in sources:

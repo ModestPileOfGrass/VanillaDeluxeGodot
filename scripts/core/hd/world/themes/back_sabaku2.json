@@ -1,0 +1,47 @@
+{
+	"title": "Desert: pyramids behind dunes",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#dcd3a4",
+		"light": {
+			"sun": "#ffcf8c",
+			"sun_power": 2.3,
+			"sky": "#94b4c8",
+			"sky_power": 0.5,
+			"height": -30,
+			"side": -52
+		},
+		"colours": {
+			"sand_a": "#f0cf90",
+			"sand_b": "#c98a5c",
+			"dune_a": "#e8a24a",
+			"dune_b": "#a85a2a",
+			"pyr_a": "#c8742c",
+			"pyr_b": "#f0b04c"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.04, "items": [
+				{"shape": "cloud", "x": 38, "y": 327, "w": 113, "h": 18, "drift": 0.11, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 98, "y": 349, "w": 105, "h": 22, "drift": 0.16, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 198, "y": 322, "w": 129, "h": 27, "drift": 0.12, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 290, "y": 338, "w": 135, "h": 27, "drift": 0.13, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 400, "y": 309, "w": 105, "h": 28, "drift": 0.12, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 456, "y": 303, "w": 121, "h": 28, "drift": 0.16, "every": 512, "z": -40},
+				{"shape": "ridge", "x": 0, "y": 416, "w": 512, "h": 90, "amp": 5, "waves": 2, "sharp": 0.6, "seed": 4, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 512, "z": -6},
+				{"shape": "pyramid", "x": 32, "y": 424, "w": 46, "h": 26, "step": 5, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -12},
+				{"shape": "pyramid", "x": 190, "y": 424, "w": 46, "h": 26, "step": 5, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -12},
+				{"shape": "pyramid", "x": 100, "y": 424, "w": 30, "h": 16, "step": 4, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -14} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "pyramid", "x": 358, "y": 446, "w": 292, "h": 140, "step": 7, "look": "near", "colour": "pyr_a", "colour2": "pyr_b", "every": 512, "z": -34},
+				{"shape": "ridge", "x": 0, "y": 438, "w": 512, "h": 120, "amp": 11, "waves": 3, "sharp": 0.75, "seed": 2, "look": "near", "colour": "dune_a", "colour2": "dune_b", "every": 512, "z": 0} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#2a8a94", "middle": "#8cc4a8", "horizon": "#ffdc9a"},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.5},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.14}
+		}
+	}
+}

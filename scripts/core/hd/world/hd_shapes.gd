@@ -18,6 +18,10 @@ func _init(theme: HdTheme) -> void:
 
 
 func mesh(name: String) -> ArrayMesh:
+	if "@" in name and not _made.has(name):  # a pipe in another colour, "pipe_body@red"
+		_tone = "_" + name.get_slice("@", 1)
+		_made[name] = call("_" + name.get_slice("@", 0))
+		_tone = ""
 	if not _made.has(name):
 		var from: Object = self if has_method("_" + name) else halls
 		_made[name] = from.call("_" + name) if from.has_method("_" + name) else reef.make(name)
@@ -149,9 +153,28 @@ func _coin() -> ArrayMesh:
 
 const PIPE_MOUTH := 12.0  # height of the thick end
 
+var _tone := ""
+
+func _pipe_colour(dark := false) -> Color:
+	var c := look.colour("colours.pipe" + _tone, _c("pipe"))
+	return (c.darkened(0.65) if _tone != "" else _c("pipe_dark")) if dark else c
+
+
+## Where two pipes meet. 32 x 32, origin = middle of the lower edge.
+func _pipe_joint() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.tint = _pipe_colour()
+	m.xf.origin = Vector3(0, 16, 0)
+	m.add_blob(Vector3.ONE * 15.6, 32)
+	for turn in 2:
+		m.xf = Transform3D(Basis(Vector3.BACK, PI / 2 * turn), Vector3(0, 16, 0))
+		m.add_lathe(PackedVector2Array([Vector2(15.2, 16), Vector2(15.9, 15.2), Vector2(15.9, 12), Vector2(15.2, 11), Vector2(15.2, -11), Vector2(15.9, -12), Vector2(15.9, -15.2), Vector2(15.2, -16)]), 40)
+	return m.build(null, look.material("pipe"))
+
+
 func _pipe_mouth() -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = _c("pipe")
+	m.tint = _pipe_colour()
 	var p := PackedVector2Array()
 	p.append_array([Vector2(12.2, -9), Vector2(12.2, -1.2)])
 	for i in 6:
@@ -164,7 +187,7 @@ func _pipe_mouth() -> ArrayMesh:
 	m.add_lathe(p, 48)
 	m.tint = Color(0.01, 0.03, 0.02)
 	m.add_lathe(PackedVector2Array([Vector2(0.0, -8.9), Vector2(12.3, -8.9)]), 32)
-	m.tint = _c("pipe_dark")
+	m.tint = _pipe_colour(true)
 	m.add_lathe(PackedVector2Array([Vector2(15.25, -PIPE_MOUTH + 0.4), Vector2(15.15, -16.0)]), 48)
 	return m.build(null, look.material("pipe"))
 
@@ -172,7 +195,7 @@ func _pipe_mouth() -> ArrayMesh:
 ## 1 pixel high, stretched to the length of the pipe.
 func _pipe_body() -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = _c("pipe")
+	m.tint = _pipe_colour()
 	m.add_lathe(PackedVector2Array([Vector2(15.2, 0), Vector2(15.2, -1)]), 48)
 	return m.build(null, look.material("pipe"))
 
@@ -200,6 +223,10 @@ func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, size := 0.0
 	for b in balls:
 		var r: float = b[1]
 		var count := int(4 * PI * r * r * per)
+		var squash := Vector3(1, 1, depth)
+		var close := []  # only balls that can reach this one
+		for o in balls:
+			if o != b and ((b[0] - o[0]) / squash).length() < r + o[1]: close.append([o[0], pow(o[1] * 0.93, 2.0)])
 		for i in count:
 			var y := 1.0 - 2.0 * (i + 0.5) / count
 			var a := i * 2.399963 + rng.randf() * 0.5
@@ -209,8 +236,10 @@ func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, size := 0.0
 			var p: Vector3 = b[0] + d * Vector3(1, 1, depth) * r
 			if p.y < -0.5: continue
 			var inside := false
-			for o in balls:
-				if o != b and ((p - o[0]) / Vector3(1, 1, depth)).length() < o[1] * 0.93: inside = true
+			for o in close:
+				if ((p - o[0]) / squash).length_squared() < o[1]:
+					inside = true
+					break
 			if inside: continue
 			var tangent := (Vector3.DOWN - d * d.dot(Vector3.DOWN) + Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * look.num("leaf.messy", 0.9)).normalized()
 			var dir := (tangent + d * look.num("leaf.lift", 0.45)).normalized()
@@ -802,6 +831,25 @@ func _ledge() -> ArrayMesh:
 		m.xf.origin = Vector3(-4.0 + i * 8.0, 4.2, 0)
 		m.add_round_box(Vector3(7.7, 7.6, 14), 1.2, 3)
 	return m.build(null, look.material("block"))
+
+
+## Hard grey block with a sunk, slanted frame around a raised square.
+func _metal() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.tint = _c("metal").darkened(0.25)
+	m.add_round_box(Vector3(16, 16, 15), 1.0, 2)
+	m.xf.origin.z = 1.0
+	for i in 4:  # four slanted sides, each with its own light
+		var a := PI / 2 * i + PI / 4
+		var p := Vector2.from_angle(a) * 10.6
+		var q := Vector2.from_angle(a + PI / 2) * 10.6
+		var n := Vector3((p + q).x, (p + q).y, 13).normalized()
+		m.tint = _c("metal") * (1.1 if i == 0 else 0.95)
+		m.quad(m.vert(Vector3(p.x, p.y, 7) * Vector3(0.55, 0.55, 1) + Vector3(0, 0, 3.4), n), m.vert(Vector3(p.x, p.y, 7), n), m.vert(Vector3(q.x, q.y, 7), n), m.vert(Vector3(q.x, q.y, 7) * Vector3(0.55, 0.55, 1) + Vector3(0, 0, 3.4), n))
+	m.tint = _c("metal").lightened(0.15)
+	m.xf.origin.z = 9.0
+	m.add_round_box(Vector3(8.6, 8.6, 5.4), 0.7, 2)
+	return m.build(null, look.material("used"))
 
 
 ## Block with a pyramid on its front.

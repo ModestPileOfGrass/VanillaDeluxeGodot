@@ -21,6 +21,8 @@ static SndOutQueue sQueue;
 static HANDLE sThread, sQuit, sEvent;
 static volatile LONG sChanged;  // the default device is another one now
 static wchar_t sName[128];
+static SRWLOCK sSourceLock = SRWLOCK_INIT;
+static SndOutSource sSource;
 static SRWLOCK sLock = SRWLOCK_INIT;  // guards the numbers below
 static float sPeriodMs, sDeviceMs;
 static int sRate;
@@ -44,6 +46,15 @@ struct Watcher : IMMNotificationClient {
     HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
 };
 static Watcher sWatcher;
+
+static void take_from_source(void) {
+    AcquireSRWLockExclusive(&sSourceLock);
+    if (sSource) {
+        static int16_t fresh[2048][2];
+        for (int n; (n = sSource(fresh, 2048)) > 0;) sQueue.push(fresh, n);
+    }
+    ReleaseSRWLockExclusive(&sSourceLock);
+}
 
 struct Device {
     IAudioClient *client = nullptr;
@@ -157,6 +168,7 @@ bool Device::feed(void) {
     UINT32 waiting = 0;
     if (FAILED(client->GetCurrentPadding(&waiting))) return false;
     if (waiting >= queue) return true;
+    take_from_source();
     UINT32 count = queue - waiting;
     BYTE *data;
     if (FAILED(render->GetBuffer(count, &data))) return false;
@@ -180,6 +192,43 @@ bool Device::feed(void) {
         }
     }
     return SUCCEEDED(render->ReleaseBuffer(count, 0));
+}
+
+// For tests with VD_SOUND_FAKE=period in ms: takes the sound like a card and throws it away. No device is opened. Every
+// 5 seconds it becomes another card with another rate, as if headphones were plugged in or out.
+static DWORD WINAPI run_fake(void *) {
+    char text[16] = "10";
+    GetEnvironmentVariableA("VD_SOUND_FAKE", text, sizeof text);
+    const double period = atof(text) >= 1 ? atof(text) : 10;
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    LARGE_INTEGER rate, now;
+    QueryPerformanceFrequency(&rate);
+    static float out[4800][2];
+    for (int card = 0;; card++) {
+        const int hz = card & 1 ? 44100 : 48000, frames = (int) (period * hz / 1000);
+        sQueue.reset(hz);
+        AcquireSRWLockExclusive(&sLock);
+        sRate = hz, sPeriodMs = (float) period, sDeviceMs = (float) period, sOpened++;
+        ReleaseSRWLockExclusive(&sLock);
+        QueryPerformanceCounter(&now);
+        const double begin = (double) now.QuadPart / rate.QuadPart;
+        for (int i = 1; i * period < 5000; i++) {
+            QueryPerformanceCounter(&now);
+            const double wait = begin + i * period / 1000 - (double) now.QuadPart / rate.QuadPart;
+            if (wait > 0) {
+                LARGE_INTEGER due;
+                due.QuadPart = (LONGLONG) (-wait * 1e7);
+                SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+                WaitForSingleObject(timer, 1000);
+            }
+            if (WaitForSingleObject(sQuit, 0) == WAIT_OBJECT_0) {
+                CloseHandle(timer);
+                return 0;
+            }
+            take_from_source();
+            sQueue.pull(out, frames);
+        }
+    }
 }
 
 static DWORD WINAPI run(void *) {
@@ -212,13 +261,14 @@ static DWORD WINAPI run(void *) {
 }
 
 int snd_out_open(const wchar_t *name) {
-    if (GetEnvironmentVariableW(L"VD_MUTE", nullptr, 0)) return 1;
+    const bool fake = GetEnvironmentVariableW(L"VD_SOUND_FAKE", nullptr, 0) != 0;
+    if (!fake && GetEnvironmentVariableW(L"VD_MUTE", nullptr, 0)) return 1;
     snd_out_close();
     sName[0] = 0;
     if (name) wcsncpy_s(sName, name, _TRUNCATE);
     sQuit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     sEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    sThread = CreateThread(nullptr, 0, run, nullptr, 0, nullptr);
+    sThread = CreateThread(nullptr, 0, fake ? run_fake : run, nullptr, 0, nullptr);
     if (sThread) return 0;
     snd_out_close();
     return 2;
@@ -233,6 +283,12 @@ void snd_out_close(void) {
     if (sQuit) CloseHandle(sQuit);
     if (sEvent) CloseHandle(sEvent);
     sThread = sQuit = sEvent = nullptr;
+}
+
+void snd_out_source(SndOutSource source) {
+    AcquireSRWLockExclusive(&sSourceLock);
+    sSource = source;
+    ReleaseSRWLockExclusive(&sSourceLock);
 }
 
 void snd_out_push(const int16_t (*frames)[2], int count) { sQueue.push(frames, count); }

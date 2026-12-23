@@ -51,7 +51,8 @@ func _ready() -> void:
 		t.call()
 	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads]:
 		part = t.get_method()
-		await t.call()
+		if OS.get_environment("VD_ONLY") in ["", part]:
+			await t.call()
 	print("%d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed else 0)
 
@@ -268,6 +269,11 @@ func _rom_files() -> void:
 	eq(RomCheck.check(_write("photo.nds", _noise(4096))).key, "rom.not_ds", "not a DS game")
 	eq(RomCheck.check(_write("game.7z", _noise(4096))).key, "rom.archive", "packed file")
 	eq(RomCheck.check(_write("empty.zip", _noise(4096))).key, "rom.archive", "zip without a game")
+	var packed := OS.get_environment("VD_ROM_ZIP")
+	if packed != "":
+		eq(RomCheck.check(packed).key, "", "the game in a zip")
+		eq(RomCheck.check(packed.get_base_dir()).key, "", "a folder with the zip in it")
+		ok(not FirstStart._looks_like_wiiu(packed), "a zip with the DS game goes to step 1")
 	eq(RomCheck.check_bytes(_header("ADME", 4096), "x").key, "rom.other", "another DS game")
 	var eu := RomCheck.check_bytes(_header("A2DP", 4096), "x")
 	ok(eu.key == "rom.region" and RomCheck.message(eu).contains("Europe"), "European version is named")
@@ -634,8 +640,10 @@ func _first_start_flow() -> void:
 	pad(JOY_BUTTON_RIGHT_SHOULDER)
 	eq(m.game, 1, "the shoulder button shows the Deluxe files")
 	pad(JOY_BUTTON_A)
-	ok(not app.game_running() and app.top() == m, "Deluxe cannot be started yet")
-	eq(UiSound.last, "no", "and says so with the refuse sound")
+	pad(JOY_BUTTON_A)
+	ok(app.game_running(), "a Deluxe file starts")
+	eq(game.started_with.mode, "deluxe", "in the Deluxe mode")
+	app.leave_game()
 
 
 func _until(done: Callable, ms := 60000) -> void:
@@ -1251,6 +1259,10 @@ func _bottom_screen() -> void:
 	eq(RunnerSource.told({"scene": "title"}, true).sub, "none", "older cores: black is not shown")
 
 
+func _wiiu_wait() -> void:
+	await _until(func(): return not app.top() is WiiUImport)
+
+
 ## Own Wii U files, with made-up folders in the test folder.
 func _wiiu_flow() -> void:
 	await _make(Vector2i(1920, 1080))
@@ -1271,7 +1283,7 @@ func _wiiu_flow() -> void:
 	eq(WiiUFiles.check(base + "/empty").key, "locked", "a folder with encrypted files")
 	put.call(actors + "/MarioMdl.szs", "????")
 	eq(WiiUFiles.check(base + "/game").key, "locked", "files that cannot be read")
-	put.call(actors + "/MarioMdl.szs", "Yaz0")
+	put.call(actors + "/MarioMdl.szs", "Yaz0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")
 	var r := WiiUFiles.check(base + "/game/content/Common")
 	ok(r.root == base + "/game" and r.key == "some" and r.ready > 0 and r.ready < r.all, "a folder further inside is understood: %s" % r)
 	eq(WiiUFiles.check(base).root, base + "/game", "and one above it")
@@ -1279,13 +1291,63 @@ func _wiiu_flow() -> void:
 	next_file = base + "/empty"
 	_row("wiiu")
 	key(KEY_ENTER)
-	ok(app.top() is AskScreen and WiiUFiles.root() == "", "a wrong folder is explained and not kept")
+	ok(app.top() is AskScreen, "Options asks: folder or zip")
+	_check_screen(app.top(), "Wii U folder or zip")
+	key(KEY_ENTER)
+	await _wiiu_wait()
+	ok(app.top() is AskScreen and app.top().text.contains("extracted dump") and WiiUFiles.root() == "", "an encrypted dump is explained and not kept")
+	_check_screen(app.top(), "Wii U files refused")
 	key(KEY_ENTER)
 	next_file = base + "/game"
 	key(KEY_ENTER)
-	ok(app.top() is AskScreen and WiiUFiles.root() == base + "/game", "the right one is kept")
-	_check_screen(app.top(), "Wii U files found")
 	key(KEY_ENTER)
+	await _wiiu_wait()
+	ok(app.top() is AskScreen and WiiUFiles.root() == "", "files that cannot be read are not kept")
+	key(KEY_ENTER)
+	for path in OS.get_environment("VD_WIIU").split("|", false):      # real ones of whoever runs the tests
+		next_file = path
+		WiiUFiles.forget()
+		_open("options3")
+		_row("wiiu")
+		key(KEY_ENTER)
+		if path.get_extension() == "zip":
+			key(KEY_RIGHT)
+		key(KEY_ENTER)
+		var t := Time.get_ticks_msec()
+		await _wiiu_wait()
+		print("  %s: %d ms, %s" % [path.get_file(), Time.get_ticks_msec() - t, app.top().text])
+		eq(WiiUFiles.root(), WiiUFiles.COPY, "%s is copied and kept" % path.get_file())
+		_check_screen(app.top(), "Wii U files found")
+		key(KEY_ENTER)
+		app.show_only(FirstStart.new())
+		WiiUFiles.forget()
+		app._dropped(PackedStringArray([path]))
+		var s := app.top() as FirstStart
+		eq(s.wiiu, FirstStart.CHECK, "dropped on the first screen it goes to step 2")
+		await _until(func(): return s.wiiu != FirstStart.CHECK)
+		eq(s.wiiu, FirstStart.READY, "and is ready there")
+		WiiUFiles.forget()                         # stopped on the way, then again: it goes on
+		s.take_wiiu(path)
+		while WiiUFiles.busy() and WiiUFiles.progress() < 0.3:
+			OS.delay_msec(1)
+		WiiUFiles.cancel()
+		await _until(func(): return s.wiiu != FirstStart.CHECK)
+		ok(WiiUFiles.result().key == "cancelled" and WiiUFiles.root() == "", "Cancel stops it and nothing is used: %s" % WiiUFiles.result().key)
+		var had := DirAccess.get_files_at(WiiUFiles.PART + "/" + WiiUFiles.ACTORS).size()
+		s.take_wiiu(path)
+		await _until(func(): return s.wiiu != FirstStart.CHECK)
+		ok(had > 0 and s.wiiu == FirstStart.READY and not DirAccess.dir_exists_absolute(WiiUFiles.PART), "the second try goes on (%d files were there) and cleans up" % had)
+		WiiUFiles.forget()
+		var spare := WiiUFiles.spare
+		WiiUFiles.spare = 1 << 60
+		s.take_wiiu(path)
+		await _until(func(): return s.wiiu != FirstStart.CHECK)
+		ok(s.wiiu == FirstStart.WRONG and s.wiiu_message.contains("disk space"), "a full disk is explained")
+		WiiUFiles.spare = spare
+		_check_screen(s, "first start with Wii U files")
+	WiiUFiles.use(base + "/game")
+	_open("options3")
+	_row("wiiu")
 	key(KEY_ENTER)
 	_check_screen(app.top(), "Wii U files again")
 	key(KEY_RIGHT)

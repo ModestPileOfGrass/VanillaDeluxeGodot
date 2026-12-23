@@ -79,5 +79,9 @@ private:
 int snd_out_open(const wchar_t *name);
 void snd_out_close(void);
 void snd_out_push(const int16_t (*frames)[2], int count);
+// Instead of pushing: the sound card's thread asks for new sound itself, right before it needs it. Then the drawing rate
+// has no influence. source returns how many frames it gave. NULL takes it away; after that it is not running any more.
+typedef int (*SndOutSource)(int16_t (*frames)[2], int most);
+void snd_out_source(SndOutSource source);
 void snd_out_volume(float volume);  // 0..1
 void snd_out_get_stats(SndOutStats *out);

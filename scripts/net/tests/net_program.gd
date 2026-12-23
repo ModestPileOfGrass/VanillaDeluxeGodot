@@ -7,10 +7,12 @@ extends Node
 ##           wrong_code full version rom   the guest must be told why; needs VD_MAILBOX for the first two
 ##           quit                    the guest's program ends in the match: the host must be told
 ##           cable2 cable20 cable40  nothing gets through for so many seconds in the match
+##           crash                   the guest's program is killed in the match, without a goodbye
 ##           pause                   the guest opens the menu over the game for 5 seconds: the match goes on
 ##           stalls                  the guest's display stands still again and again for 100 to 500 ms
 ##           coop                    the campaign in file 2 of the host (VD_SAVE = a .sav for his folder): into a level, then both
 ##                                   pick each other up and throw for VD_SECONDS (60)
+##   VD_MASH=1 wild buttons in the match
 ##   VD_MATCHES=2 how many matches in a row     VD_LOOK=classic|deluxe     VD_FPS=60 picture rate of this copy
 ## Exit code 0 when the result screen came, both programs stayed equal and the player's save files were left alone.
 
@@ -182,7 +184,8 @@ func _play() -> void:
 		o.press_room()                                   # start
 	if what in ["version", "rom"]:
 		if role == "host":
-			await until("the host is told why", 30.0, func() -> bool: return o.problem != "")
+			var word: String = {"version": "another version", "rom": "another game file"}[what]
+			await until("the host is told why", 30.0, func() -> bool: return word in o.problem)
 			say("message: " + o.problem)
 			check(app.view.game == null, "no game runs")
 		else:
@@ -212,10 +215,12 @@ func _play() -> void:
 		if i < 2 or i % 10 == 9:
 			await shot("4_result%d" % (i + 1))
 	_look()
-	if what == "quit" or what == "cable40":
+	if what in ["quit", "cable40", "crash"]:
 		if role == "host" or what == "cable40":
 			check(app.view.game == null and app.stack.size() > 1, "back in the menu with a message")
-			say("message: " + str(app.stack[-1].get("text")))
+			var words: String = str(app.stack[-1].get("text"))
+			say("message: " + words)
+			check(("left the game" if what == "quit" else "is lost") in words, "the message says what happened")
 			await shot("5_message")
 		return
 	var saves := DirAccess.get_files_at(SaveVault.folder) if DirAccess.dir_exists_absolute(SaveVault.folder) else PackedStringArray()
@@ -280,9 +285,11 @@ func _together() -> void:
 
 ## One match to its result. The buttons go by the steps of the game, so both programs may draw as fast or slowly as they can.
 func _match(number: int) -> bool:
+	if OS.get_environment("VD_FPS") != "":
+		Engine.max_fps = int(OS.get_environment("VD_FPS"))
 	var kind := -1
 	var began := 0
-	var end := Time.get_ticks_msec() + 240000
+	var end := Time.get_ticks_msec() + 420000
 	var next_look := 0
 	var frames := 0
 	var looks := 0
@@ -292,7 +299,7 @@ func _match(number: int) -> bool:
 	while Time.get_ticks_msec() < end:
 		await get_tree().process_frame
 		if app.view.game == null:
-			if what in ["quit", "cable40"]:
+			if what in ["quit", "cable40", "crash"]:
 				return false
 			check(false, "the game went on running: %s" % (str(app.stack[-1].get("text")) if app.stack.size() else ""))
 			return false
@@ -315,6 +322,8 @@ func _match(number: int) -> bool:
 					pad.bits |= k[4]
 		if role == "host" and at % 60 < 5 and (kind == 5 and at >= (300 if number == 0 else 150) or kind == RESULT and number > 0 and at >= 200):
 			pad.bits |= A                                  # on with the menus, and the rematch
+		if kind == 3 and OS.get_environment("VD_MASH") != "":
+			pad.bits = _wild(role == "guest")
 		if Time.get_ticks_msec() > next_look:
 			next_look = Time.get_ticks_msec() + (5000 if matches < 3 else 60000)
 			_look()
@@ -335,6 +344,19 @@ func _match(number: int) -> bool:
 	return check(false, "match %d: the result screen came" % (number + 1))
 
 
+var _held := 0
+var _change := 0
+
+
+## Wild but playable buttons by the clock. The guest also keeps running right, so every match comes to an end.
+func _wild(runs: bool) -> int:
+	var now := Time.get_ticks_msec()
+	if now >= _change:
+		_change = now + randi_range(20, 300)
+		_held ^= [A, A, A, RIGHT, LEFT, 0x80, 0x40, Y, 0x100][randi() % 9]
+	return (_held & ~LEFT | RIGHT | Y) if runs else _held
+
+
 ## What goes wrong in this case. false = this copy does not play on
 func _trouble() -> bool:
 	var link: NetLink = app.online_with.link
@@ -342,6 +364,9 @@ func _trouble() -> bool:
 		say("this program ends now")
 		app.leave_game()
 		return false
+	if what in ["crash"] and role == "guest":
+		say("this program is killed now")
+		OS.kill(OS.get_process_id())
 	if PLACES.has(what):
 		say("nothing gets through for %.0f s" % PLACES[what])
 		link.command("simulate 0 0 1")

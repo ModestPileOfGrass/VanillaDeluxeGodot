@@ -20,6 +20,7 @@
 #include "main/view_bounds_checks.h"
 #include "main/kind_overlays.h"
 #include "main/display_and_geometry_init.h"
+#include "main/sound_ids.h"
 #include "main/sound_requests.h"
 #include "main/rect_records.h"
 #include "main/course_entries.h"
@@ -101,9 +102,10 @@ enum {
     GRAB_KEY = 8,            // steps a press of the run button counts
     GRAB_PAUSE = 30,         // steps before the same player can be picked up again
     THROW_X = 0x3000,
-    THROW_Y = 0x3000,
-    THROW_HITS = 45,         // steps in which a thrown player knocks out enemies
-    MAX_STEP = 0x4000,
+    THROW_Y = -0x3000,       // forwards and down: he slides along the ground like a shell and knocks out what he hits
+    THROW_MOST = 0x3333,
+    LIFT = 11,               // steps until he is over the head
+    THROW_SHOWN = 40,
 };
 
 static struct {
@@ -111,8 +113,9 @@ static struct {
     s32 away;
     s32 grab_key;    // steps left of a press of the run button
     s32 no_grab;     // steps in which nobody can pick him up
-    s32 thrown;      // steps left as a thrown one
-    s32 thrown_by;
+    s32 lift;        // carrier: steps since he took hold
+    s32 letting;     // carrier: steps since the throw began, 0 = none
+    s32 from_x;      // where the other one stood
 } sState[COOP_MAX_PLAYERS];
 
 static SlotPlayer *partner_of(s32 slot) {
@@ -201,10 +204,21 @@ static SlotPlayer *carrier_of(SlotPlayer *p) {
     return NULL;
 }
 
+// The way of the hands when a player is lifted in the later games: down to the ground, up, a little too far, and still. In 1/256
+// of the height at which they stay. The held one stands on them.
+static BOOL is_ducking(SlotPlayer *p) { return p->mAnimationIndex == PLAYER_ANIMATION_STOOP || p->mAnimationIndex == PLAYER_ANIMATION_SQUAT_START; }
+
 static void hold_above(SlotPlayer *p, SlotPlayer *carrier) {
-    p->mPos.x = carrier->mPos.x + (carrier->mFacing ? -PIXEL : PIXEL);
-    p->mPos.y = carrier->mPos.y + carrier->mPowerRecord->mHeight - 2 * PIXEL;
-    p->mPos.z = carrier->mPos.z;
+    static const s16 kHands[LIFT + 1] = {0, 0, 10, 68, 128, 192, 232, 256, 263, 261, 258, 256};
+    auto &s = sState[carrier->mOwnerSlot];
+    const s32 step = s.lift < LIFT ? s.lift : LIFT;
+    s32 top = carrier->mPower == 0 ? 20 * PIXEL : 32 * PIXEL;  // small and big: on the hands, just over the cap
+    if (is_ducking(carrier)) top = top * 5 / 8;
+    s32 x = carrier->mPos.x;
+    if (step < 4) x += (s.from_x - x) / 4 * (4 - step);
+    p->mPos.x = x;
+    p->mPos.y = carrier->mPos.y + top / 256 * kHands[step];
+    p->mPos.z = carrier->mPos.z;  // the same depth, as in the later games
     p->mFacing = carrier->mFacing;
     p->mContainingRectId = carrier->mContainingRectId;
     p->mVelocity.x = 0;
@@ -219,7 +233,7 @@ static void leave_hands(SlotPlayer *p, SlotPlayer *carrier) {
         p->mPos.x = carrier->mPos.x;
         p->mPos.y = carrier->mPos.y;
     }
-    s32 z = p->mPos.z;
+    const s32 z = carrier != NULL ? carrier->mPos.z : 0;
     p->mActionFlags &= ~PLAYER_FLAG_HIDDEN;
     p->ResetState();
     p->StartDefaultActionAndFall();
@@ -244,9 +258,8 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
         UnblockActions();  // the level's clock goes on
         mCollider.mDisabledBits |= COLLIDER_DISABLED_ACTIONS_BLOCKED;
         mStatusFlags |= PLAYER_FLAG_NO_SLOT_CONTACT;
-        StartAnm(PLAYER_ANIMATION_JUMPED, 1, 0, 0x1000, 0);
+        StartAnm(PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);  // he stands on the hands
         sState[slot].frames = 0;
-        sState[slot].thrown = 0;
     }
     if (carrier == NULL) {  // let go, see coop_after_player for the throw
         leave_hands(this, NULL);
@@ -256,10 +269,12 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
     mSecondInvulnerableTimer = 2;  // what hits the pair hits the carrier
     hold_above(this, carrier);
     mRotation.mAngleY = ComputeFacingAngle(mFacing);
+    if (is_ducking(carrier) != (mAnimationIndex == PLAYER_ANIMATION_STOOP))
+        StartAnm(is_ducking(carrier) ? PLAYER_ANIMATION_STOOP : PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);
     AdvanceAnimation();
     BOOL jump = IsJumpKeyPressed();
     if (!coop_player_plays(carrier) || carrier->mActionsBlocked || (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0 ||
-        (jump && sState[slot].frames > 6)) {
+        (jump && sState[slot].frames > LIFT)) {
         TryUnlinkObject(carrier, (ColliderObject *) this);
         leave_hands(this, carrier);
         if (jump) StartJumpAfterContact(NULL);  // he wriggles free
@@ -284,9 +299,20 @@ static void try_grab(SlotPlayer *p) {
         if (dx < -GRAB_REACH || dx > GRAB_REACH || dy < -GRAB_LEVEL || dy > GRAB_LEVEL) continue;
         s32 side = p->mFacing ? -dx : dx;  // facing 0 = right
         if (side < -4 * PIXEL) continue;
-        if (!p->TryCarryObject((ColliderObject *) q)) continue;
+        const s32 speed = p->mMoveSpeed;
+        p->mMoveSpeed = 0;  // he stops to lift
+        if (!p->TryCarryObject((ColliderObject *) q)) {
+            p->mMoveSpeed = speed;
+            continue;
+        }
+        p->mTargetSpeed = 0;
+        p->mVelocity.x = 0;
         sState[slot].grab_key = 0;
+        sState[slot].lift = 0;
+        sState[slot].letting = 0;
+        sState[slot].from_x = q->mPos.x;
         q->SetActionFunc(&SlotPlayer::AdvanceCoopCarried, 0);
+        StartSoundIdStacked(SE_PLY_QUAT, &p->mPos);  // he bends down. The throw has its voice in AdvanceCarryThrow
         return;
     }
 }
@@ -304,30 +330,26 @@ static void let_go(SlotPlayer *p, SlotPlayer *carrier) {
         if (!is_free(p)) p->mPos = before;
         return;
     }
-    p->mMoveSpeed = dir * THROW_X + carrier->mMoveSpeed / 2;
-    if (p->mMoveSpeed > MAX_STEP) p->mMoveSpeed = MAX_STEP;
-    if (p->mMoveSpeed < -MAX_STEP) p->mMoveSpeed = -MAX_STEP;
+    s32 speed = THROW_X;
+    if (carrier->mMoveSpeed * dir > 0) speed += carrier->mMoveSpeed * dir * 7 / 20;
+    if (speed > THROW_MOST) speed = THROW_MOST;
+    p->SetCurrentFunc(&SlotPlayer::AdvanceSlip, 0);
+    p->mMoveSpeed = dir * speed;
     p->mVelocity.x = p->mMoveSpeed;
     p->mVelocity.y = THROW_Y;
-    sState[slot].thrown = THROW_HITS;
-    sState[slot].thrown_by = carrier->mOwnerSlot;
+    StartSoundId(SE_EMY_KAME_KERU, &p->mPos);  // he flies off like a kicked shell
 }
 
 static void carry_after_player(SlotPlayer *p) {
     s32 slot = p->mOwnerSlot;
     if (coop_rules.no_carry) return;
     if (sState[slot].no_grab > 0) sState[slot].no_grab--;
-    if (sState[slot].thrown > 0) {
-        sState[slot].thrown--;
-        if ((p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0 && sState[slot].thrown < THROW_HITS - 4) {
-            sState[slot].thrown = 0;
-            p->mMoveSpeed /= 2;  // lands on his feet, does not slide on
-        }
-    }
-    // For the enemies he is as strong as with a star. So short that neither music nor colours change.
-    if (sState[slot].thrown > 0 && gInvincibleTimers[slot] < 3) gInvincibleTimers[slot] = 3;
     if (sState[slot].grab_key > 0) sState[slot].grab_key--;
     if ((gSlotPressedBits[slot] & gSlotActionMasks[slot].mRunMask) != 0) sState[slot].grab_key = GRAB_KEY;
+    const BOOL holds = p->mLinkedObject != NULL && p->mLinkedObject->mGroup == 1;
+    if (holds && sState[slot].lift < 0x10000) sState[slot].lift++;
+    if (holds && sState[slot].letting == 0 && p->mAnimationIndex == PLAYER_ANIMATION_CARRY_THROW) sState[slot].letting = 1;
+    else if (sState[slot].letting != 0 && ++sState[slot].letting > THROW_SHOWN) sState[slot].letting = 0;
     // Held by this one: moves with him in the same step. Let go in this step: starts to fly.
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *q = GetObjectBySlot(i);
@@ -346,6 +368,35 @@ int coop_player_plays(void *player) {
 }
 
 int coop_player_carried(void *player) { return ((SlotPlayer *) player)->mActionFunc == &SlotPlayer::AdvanceCoopCarried; }
+
+int coop_arms_up(void *player) {
+    SlotPlayer *p = (SlotPlayer *) player;
+    if (!coop_campaign() || p->mLinkedObject == NULL || p->mLinkedObject->mGroup != 1) return 0;
+    return sState[p->mOwnerSlot].lift >= 4 && p->mAnimationIndex != PLAYER_ANIMATION_CARRY_THROW;
+}
+
+void *coop_player_object(int slot) { return gCurrentKind == 3 ? GetObjectBySlot(slot) : NULL; }
+
+int coop_carry_list(int32_t *out) {
+    if (!coop_campaign() || gCurrentKind != 3) return 0;
+    BOOL any = FALSE;
+    for (s32 i = 0; i < coop_players; i++, out += COOP_CARRY_NUMBERS) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        for (s32 k = 0; k < COOP_CARRY_NUMBERS; k++) out[k] = 0;
+        out[2] = -1;
+        if (p == NULL) continue;
+        const auto &s = sState[i];
+        const BOOL holds = p->mLinkedObject != NULL && p->mLinkedObject->mGroup == 1;
+        out[0] = holds || s.letting != 0 ? 1 : coop_player_carried(p) ? 2 : 0;
+        out[1] = s.lift;
+        out[2] = s.letting != 0 ? s.letting : -1;
+        out[3] = (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0;
+        out[4] = p->mMoveSpeed;
+        out[5] = is_ducking(p);
+        any |= out[0] != 0;
+    }
+    return any ? coop_players : 0;
+}
 
 int coop_player_returns(void *player) { return ((SlotPlayer *) player)->mActionFunc == &SlotPlayer::AdvanceCoopReturn; }
 

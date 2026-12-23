@@ -6,6 +6,7 @@ extends Node3D
 
 const HdRock := preload("hd_rock.gd")
 const HdMasonry := preload("hd_masonry.gd")
+const HdWild := preload("hd_wild.gd")
 const TOP_ROW := 288.0
 const CAMERA := 700.0  # distance of the camera this was made for. Another distance works, too, with tiny shifts
 const SQUASH := 0.25   # round hills are flat in depth, so that they stay in their layer. Their light is that of round ones
@@ -171,7 +172,8 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 			if not _kept.has(key):
 				var balls := []
 				for b in item.balls: balls.append([Vector3(b[0], b[1], b[2]), float(b[3])])
-				_kept[key] = shapes.bush(balls, 7, item.look)
+				var leaf: Array = item.get("leaf", [0.0, 0.0])  # size and number of the leaves, 0 = as the style says
+				_kept[key] = shapes.bush(balls, 7, item.look, 1.0, leaf[0], leaf[1])
 			return _kept[key].duplicate()
 		"box":  # fills the ground: x, y = upper left corner
 			var b := HdMesh.new()
@@ -210,6 +212,14 @@ func _make(item: Dictionary, l: Dictionary) -> Node3D:
 			if not _kept.has(key):
 				_kept[key] = HdRock.cave_wall(look) if item.shape == "cave_wall" else HdRock.chamber(look, int(item.get("seed", 1)), item.look, item.shape == "chamber_far")
 			m.mesh = _kept[key]
+		_ when item.shape in HdWild.NAMES:
+			var plain := item.duplicate()
+			for k in ["x", "y", "z", "every", "every_y", "skip", "drift", "size", "mirror"]: plain.erase(k)
+			var key := str(plain)
+			if not _kept.has(key): _kept[key] = HdWild.new(shapes).make(item)
+			m.mesh = _kept[key]
+			m.scale = Vector3.ONE * float(item.get("size", 1.0))
+			if item.get("mirror", false): m.scale.x *= -1.0
 		"spike", "coral":
 			var key := str(item.shape, item.get("r", 0), item.get("h", 0), item.get("seed", 1), item.look)
 			if not _kept.has(key):

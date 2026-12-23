@@ -19,8 +19,11 @@ static func on_ground(ground: HdGround, k: int) -> Array:
 	w.d = look.get_at("masonry")
 	w.front = look.num("ground.front") + float(w.d.get("out", 4.0))
 	w._read()
+	var some: bool = w.d.has("only")
 	for c: Vector2i in ground.solid:
-		if floori(float(c.x) / HdGround.CHUNK) == k and not ground.cut.has(c): w._cell(c)
+		if floori(float(c.x) / HdGround.CHUNK) != k or some and not ground._is_bare(c): continue
+		if ground.cut.has(c): w._slope(c)
+		else: w._cell(c)
 	return HdRock.nodes(w.places, look.material("stones"), false) + HdRock.nodes(w.rails, look.material("rail"), false)
 
 
@@ -45,6 +48,73 @@ func _read() -> void:
 	if d.has("bricks"):
 		for id in d.bricks.ids: _bricks[int(id)] = true
 	for s in d.sets: _colours[s] = (d.sets[s] as Array).map(func(c): return Color.html(c))
+	if d.get("auto", false) and g.pictures: _look_at_tiles()
+
+
+# Joints and colours taken from the original pictures: a dark line at the border of a tile is a joint. For tilesets whose
+# stones are not listed in the theme.
+static var _seen := {}  # tileset pictures -> {id: [joints, colour, rows]}
+
+func _look_at_tiles() -> void:
+	var key := g.pictures.get_instance_id()
+	if not _seen.has(key):
+		_seen.clear()
+		_seen[key] = {}
+	var known: Dictionary = _seen[key]
+	var used := {}
+	for c in g.solid: used[g.ids.get(c, 0)] = true
+	for id: int in used:
+		if id < 256 or _joint.has(id) or _parts.has(id) or _bricks.has(id): continue
+		if not known.has(id): known[id] = _look_at_tile(id)
+		if known[id].is_empty(): continue
+		_joint[id] = known[id][0]
+		var c: Color = known[id][1]
+		var boost := float(d.get("bright", 1.12))
+		c = Color.from_hsv(c.h, minf(c.s * float(d.get("vivid", 0.95)), 1.0), clampf(c.v * boost, 0.0, 1.0))
+		var name := "auto%02d%02d%02d" % [int(c.r * 7), int(c.g * 7), int(c.b * 7)]
+		_colours[name] = [c, c.darkened(0.10), c.lightened(0.07)]
+		_set[id] = name
+		if known[id][2].size() > 0:  # several courses inside the tile
+			var list := []
+			var y := 0
+			for cut in known[id][2] + [16]:
+				list.append([0, y, 16, cut - y, name])
+				y = cut
+			_parts[id] = list
+
+
+func _look_at_tile(id: int) -> Array:
+	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	if not g.pictures.paint(id, img, Vector2i.ZERO): return []
+	var light := []
+	var all := []
+	for y in 16:
+		for x in 16:
+			var c := img.get_pixel(x, y)
+			light.append(c.get_luminance())
+			all.append([c.get_luminance(), c])
+	all.sort_custom(func(a, b): return a[0] < b[0])
+	var middle: float = all[128][0]
+	var row := func(y: int) -> float:
+		var sum := 0.0
+		for x in 16: sum += light[y * 16 + x]
+		return sum / 16.0
+	var col := func(x: int) -> float:
+		var sum := 0.0
+		for y in 16: sum += light[y * 16 + x]
+		return sum / 16.0
+	var dark := middle * 0.74
+	var j := ""
+	if minf(col.call(0), col.call(1)) < dark: j += "L"
+	if minf(col.call(15), col.call(14)) < dark: j += "R"
+	if minf(row.call(0), row.call(1)) < dark: j += "T"
+	if minf(row.call(15), row.call(14)) < dark: j += "B"
+	var cuts := []
+	for y in range(5, 12):
+		if row.call(y) < dark * 0.95 and row.call(y) <= row.call(y - 1) and row.call(y) < row.call(y + 1): cuts.append(y)
+	var sum := Color(0, 0, 0)
+	for i in range(110, 200): sum += all[i][1]
+	return [j, sum / 90.0, cuts.slice(0, 1)]
 
 
 func _id(c: Vector2i) -> int:
@@ -59,6 +129,13 @@ func _one(c: Vector2i, to: Vector2i) -> bool:
 	return not ("R" if to.x else "B") in _joint[a] and not ("L" if to.x else "T") in _joint[b]
 
 
+# How many tiles in this direction hang together with c: long rows without joints are cut into pairs.
+func _before(c: Vector2i, way: Vector2i) -> int:
+	var n := 0
+	while n < 64 and _one(c + way * (n + 1), -way): n += 1
+	return n
+
+
 func _cell(c: Vector2i) -> void:
 	var id := _id(c)
 	var o := Vector2(c) * 16.0
@@ -70,9 +147,19 @@ func _cell(c: Vector2i) -> void:
 			else: _stone(Rect2(o.x + p[0], o.y + p[1], p[2], p[3]), p[4], p[5] if p.size() > 5 else 0.0)
 	elif _bricks.has(id): _brickwork(c, Rect2(0, 0, 16, 16))
 	else:
-		if _one(c + Vector2i.LEFT, Vector2i.RIGHT) or _one(c + Vector2i.UP, Vector2i.DOWN): return  # belongs to another one
+		if _before(c, Vector2i.LEFT) % 2 or _before(c, Vector2i.UP) % 2: return  # belongs to another one
 		var size := Vector2(32 if _one(c, Vector2i.RIGHT) else 16, 32 if _one(c, Vector2i.DOWN) else 16)
 		_stone(Rect2(o, size), _set.get(id, d.sets.keys()[0]), 0.0)
+
+
+# Slanted tile: one stone with the slope of the tile.
+func _slope(c: Vector2i) -> void:
+	var top: Array = g.solid[c]
+	var low: Array = g.under.get(c, [16.0, 16.0])
+	var set_: String = _set.get(g.ids.get(c, 0), d.sets.keys()[0])
+	var list: Array = _colours[set_]
+	var kind := "slope:%d:%d:%d:%d" % [int(top[0]), int(top[1]), int(low[0]), int(low[1])]
+	HdRock._put(places, kind, 0, Transform3D(Basis.IDENTITY, Vector3(c.x * 16.0, -c.y * 16.0, front - 1.0)), Color(list[0], 0.0))
 
 
 func _brickwork(c: Vector2i, r: Rect2) -> void:

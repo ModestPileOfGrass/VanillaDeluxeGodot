@@ -5,7 +5,8 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D picture : source_color, filter_nearest, repeat_disable;
 uniform float crisp = 0.22;   // half width of an edge, in pixels
-uniform float fill = 0.25;
+uniform float fill = 0.10;
+uniform float relief = 1.0;
 
 void fragment() {
 	vec2 size = vec2(textureSize(picture, 0));
@@ -33,6 +34,16 @@ void fragment() {
 	high = max(high, c);
 	vec3 k = (c - low) / max(high - low, vec3(0.004));  // the blur, pulled back to the two colours of the edge
 	c = mix(low, high, smoothstep(0.5 - crisp * 1.6, 0.5 + crisp * 1.6, k));
+	// a rounded edge: the picture bends away where its outline is near, bright parts lie a little higher
+	vec2 lean = vec2(0.0);
+	float near = dot(c, vec3(0.3, 0.6, 0.1));
+	for (int i = 0; i < 12; i++) {
+		float t = float(i) * 0.5236;
+		vec2 d = vec2(cos(t), sin(t)) * (i % 2 == 0 ? 2.6 : 1.3);
+		vec4 q = texelFetch(picture, ivec2(clamp(b + f + d + 0.5, vec2(0.0), size - 1.0)), 0);
+		lean += d * ((1.0 - q.a) * 0.55 + (near - dot(q.rgb, vec3(0.3, 0.6, 0.1))) * q.a * 0.9 * relief);
+	}
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX[0].xyz * lean.x - VIEW_MATRIX[1].xyz * lean.y) * 0.22);
 	ALBEDO = mix(sum / weight, c, 0.75);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.2;

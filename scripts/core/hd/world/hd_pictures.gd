@@ -49,8 +49,29 @@ func paint(id: int, img: Image, at: Vector2i) -> bool:
 	return some
 
 
+# Front with the picture and an upper side in the colour of its first row, 14 deep. Origin = middle of the front.
+static func _slab(img: Image, group: Array, box: Rect2i) -> ArrayMesh:
+	var m := HdMesh.new()
+	var w := float(img.get_width())
+	var h := float(img.get_height())
+	var at := func(x: float, y: float, z: float) -> Vector3: return Vector3(x - w * 0.5, h * 0.5 - y, z)
+	m.quad(m.vert(at.call(0, 0, 0), Vector3.BACK, Vector2(0, 0)), m.vert(at.call(w, 0, 0), Vector3.BACK, Vector2(1, 0)), m.vert(at.call(w, h, 0), Vector3.BACK, Vector2(1, 1)), m.vert(at.call(0, h, 0), Vector3.BACK, Vector2(0, 1)))
+	for c: Vector2i in group:
+		var o := (c - box.position) * 16 + Vector2i(2, 2)
+		for half in 2:
+			var x := o.x + half * 8
+			var y := 0
+			while y < 16 and img.get_pixel(x + 4, o.y + y).a < 0.5: y += 1
+			if y > 14 or (y == 0 and o.y > 2 and img.get_pixel(x + 4, o.y - 1).a > 0.5): continue
+			var v := (o.y + y + 1.5) / h
+			var top := float(o.y + y)
+			m.quad(m.vert(at.call(x, top, -14), Vector3.UP, Vector2((x + 0.5) / w, v)), m.vert(at.call(x + 8, top, -14), Vector3.UP, Vector2((x + 7.5) / w, v)), m.vert(at.call(x + 8, top, 0), Vector3.UP, Vector2((x + 7.5) / w, v)), m.vert(at.call(x, top, 0), Vector3.UP, Vector2((x + 0.5) / w, v)))
+	return m.build()
+
+
 ## cells: cell -> tile id. Returns one flat picture per group of neighbours.
-func cards(cells: Dictionary, look: HdTheme, tileset: String) -> Array[Node3D]:
+## platform: the picture stands in front and gets an upper side, for one-way platforms.
+func cards(cells: Dictionary, look: HdTheme, tileset: String, platform := false) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	var left := cells.duplicate()
 	while not left.is_empty():
@@ -79,6 +100,7 @@ func cards(cells: Dictionary, look: HdTheme, tileset: String) -> Array[Node3D]:
 		m.mesh.size = Vector2(img.get_size())
 		m.material_override = look.material("pixels").duplicate()
 		m.material_override.set_shader_parameter("picture", ImageTexture.create_from_image(img))
-		m.position = Vector3(box.position.x * 16 - 2 + img.get_width() * 0.5, -(box.position.y * 16 - 2 + img.get_height() * 0.5), -7)
+		m.position = Vector3(box.position.x * 16 - 2 + img.get_width() * 0.5, -(box.position.y * 16 - 2 + img.get_height() * 0.5), 7 if platform else -7)
+		if platform: m.mesh = _slab(img, group, box)
 		out.append(m)
 	return out

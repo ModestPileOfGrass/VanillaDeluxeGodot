@@ -1,0 +1,56 @@
+{
+	"title": "Ghost house: dark timber, moon in the windows",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#1c1a30",
+		"light": {
+			"sun": "#c4c0f0",
+			"sun_power": 1.0,
+			"sky": "#7c80c0",
+			"sky_power": 0.5,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"wall_a": "#5a6488",
+			"wall_b": "#6a548c",
+			"wood_a": "#3a2c48",
+			"moon": "#6a98f0"
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "pane_wall", "x": 0, "y": 544, "w": 256, "h": 256, "look": "boards", "colour": "wall_a", "board": 16, "every": 256, "every_y": 256, "z": -26},
+				{"shape": "ghost_window", "x": 24, "y": 416, "w": 30, "h": 74, "look": "glass", "colour": "wood_a", "colour2": "moon", "every": 256, "every_y": 256, "z": -20},
+				{"shape": "ghost_window", "x": 64, "y": 416, "w": 30, "h": 74, "look": "glass", "colour": "wood_a", "colour2": "moon", "every": 256, "every_y": 256, "z": -20},
+				{"shape": "ghost_window", "x": 192, "y": 416, "w": 30, "h": 74, "look": "glass", "colour": "wood_a", "colour2": "moon", "every": 256, "every_y": 256, "z": -20},
+				{"shape": "ghost_window", "x": 232, "y": 416, "w": 30, "h": 74, "look": "glass", "colour": "wood_a", "colour2": "moon", "every": 256, "every_y": 256, "z": -20},
+				{"shape": "glow", "x": 34, "y": 346, "look": "beam", "w": 26, "h": 100, "slant": 44, "wider": 1.8, "every": 256, "every_y": 256, "z": 0},
+				{"shape": "glow", "x": 74, "y": 346, "look": "beam", "w": 26, "h": 100, "slant": 44, "wider": 1.8, "every": 256, "every_y": 256, "z": 0},
+				{"shape": "glow", "x": 202, "y": 346, "look": "beam", "w": 26, "h": 100, "slant": 44, "wider": 1.8, "every": 256, "every_y": 256, "z": 0},
+				{"shape": "glow", "x": 242, "y": 346, "look": "beam", "w": 26, "h": 100, "slant": 44, "wider": 1.8, "every": 256, "every_y": 256, "z": 0},
+				{"shape": "wood_beam", "x": 0, "y": 480, "look": "beams", "colour": "wood_a", "beams": [[0, 0, 256, 0, 12], [0, -26, 256, -26, 5], [102, 0, 102, -256, 14], [154, 0, 154, -256, 14]], "every": 256, "every_y": 256, "z": -14} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "pane_wall", "x": 136, "y": 512, "w": 48, "h": 256, "look": "boards", "colour": "wall_b", "board": 12, "every": 192, "every_y": 256, "z": -14},
+				{"shape": "wood_beam", "x": 0, "y": 512, "look": "beams", "colour": "wood_a", "beams": [[0, 0, 192, 0, 11], [0, -46, 192, -46, 6], [128, 0, 128, -256, 15], [192, 0, 192, -256, 15], [2, -4, 60, -44, 8], [126, -4, 68, -44, 8], [64, 0, 64, -46, 8]], "every": 192, "every_y": 256, "z": -6},
+				{"shape": "torch", "x": 160, "y": 400, "every": 192, "every_y": 256, "z": 4},
+				{"shape": "glow", "x": 160, "y": 380, "look": "flame", "w": 13, "h": 21, "every": 192, "every_y": 256, "z": 6},
+				{"shape": "glow", "x": 160, "y": 336, "look": "halo", "w": 110, "h": 110, "every": 192, "every_y": 256, "z": 5},
+				{"shape": "light", "x": 160, "y": 392, "colour": "warm", "power": 4, "range": 85, "every": 192, "every_y": 256, "z": 22} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"},
+			"boards": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.15, "grain": 0.5, "s_shade_min": 0.2, "s_rim": 0.12, "wood": 1.0},
+			"beams": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.15, "grain": 0.6, "s_shade_min": 0.2, "s_rim": 0.12, "wood": 1.0},
+			"glass": {"shader": "solid", "rough": 0.85, "gloss": 0.0, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.4, "s_rim": 0.12, "fill": 0.75},
+			"beam": {"inner": "#a8c4ff", "outer": "#6a70c0", "power": 0.32}
+		}
+	}
+}

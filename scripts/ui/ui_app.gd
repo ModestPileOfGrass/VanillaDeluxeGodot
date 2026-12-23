@@ -138,6 +138,8 @@ func _drop_all() -> void:
 func show_only(s: UiScreen) -> void:
 	_drop_all()
 	push(s)
+	if s is MainMenu and view.game == null and UiSettings.num("graphics") == 1:
+		HdScene.begin_early(self, CoreOptions.deluxe_style())
 
 
 ## A screen without its own wallpaper (a question, the menu over the game) keeps what is below it visible.
@@ -208,7 +210,7 @@ func start_online(provider: NetProvider, game: String, file := -1) -> void:
 	online_with = provider
 	online_game = game
 	online_file = file
-	play_mode("vanilla")
+	play_mode("deluxe" if game == "coop" and provider.settings.get("deluxe", false) else "vanilla")
 
 
 ## Classic or Deluxe graphics, from the options, the menu over the game or the key.
@@ -283,6 +285,8 @@ func _process(delta: float) -> void:
 			if stack.is_empty():
 				view.game.set_paused(false)
 		view.step(delta, stack.is_empty() and not _wait_release)
+		if online_with and online_with.link:
+			online_with.playing()
 		var match_now: Dictionary = online_with.link.status().get("game", {}) if online_with and online_with.link else {}
 		if match_now.get("state", "") == "ended":  # the friend left or the connection is lost: say why, never just stop
 			var why: String = match_now.message

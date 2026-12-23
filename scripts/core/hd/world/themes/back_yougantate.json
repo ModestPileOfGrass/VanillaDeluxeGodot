@@ -1,0 +1,59 @@
+{
+	"title": "Shaft with falling lava",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#2a0c08",
+		"light": {
+			"sun": "#ffc8a4",
+			"sun_power": 1.05,
+			"sky": "#a08480",
+			"sky_power": 0.5,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"bas_a": "#341a16",
+			"bas_b": "#8a5e54",
+			"bas_c": "#5e2a20"
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "basalt", "x": 0, "y": 512, "w": 256, "h": 190, "seed": 1, "board": 12, "amp": 20, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "every_y": 480, "z": -20},
+				{"shape": "basalt", "x": 0, "y": 352, "w": 256, "h": 190, "seed": 2, "board": 12, "amp": 20, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "every_y": 480, "z": -20},
+				{"shape": "basalt", "x": 0, "y": 192, "w": 256, "h": 190, "seed": 3, "board": 12, "amp": 20, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "every_y": 480, "z": -20},
+				{"shape": "lava_fall", "x": 42, "y": 170, "w": 20, "h": 260, "look": "lava_far", "every": 256, "every_y": 512, "z": -6},
+				{"shape": "lava_fall", "x": 84, "y": 60, "w": 13, "h": 220, "look": "lava_far", "every": 256, "every_y": 512, "z": -6},
+				{"shape": "lava_fall", "x": 170, "y": 220, "w": 22, "h": 240, "look": "lava_far", "every": 256, "every_y": 512, "z": -6},
+				{"shape": "lava_fall", "x": 214, "y": 120, "w": 14, "h": 200, "look": "lava_far", "every": 256, "every_y": 512, "z": -6} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "basalt", "x": 58, "y": 250, "w": 48, "h": 90, "seed": 3, "board": 13, "amp": 12, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "every_y": 256, "z": -4},
+				{"shape": "basalt", "x": 130, "y": 180, "w": 46, "h": 70, "seed": 4, "board": 13, "amp": 12, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "every_y": 256, "z": -4},
+				{"shape": "basalt", "x": 196, "y": 330, "w": 58, "h": 256, "seed": 5, "board": 13, "amp": 12, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "every_y": 256, "z": -4},
+				{"shape": "basalt", "x": 270, "y": 240, "w": 48, "h": 80, "seed": 6, "board": 13, "amp": 12, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "every_y": 256, "z": -4},
+				{"shape": "basalt", "x": 390, "y": 300, "w": 50, "h": 90, "seed": 7, "board": 13, "amp": 12, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "every_y": 256, "z": -4},
+				{"shape": "basalt", "x": 470, "y": 210, "w": 44, "h": 80, "seed": 8, "board": 13, "amp": 12, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "every_y": 256, "z": -4},
+				{"shape": "lava_fall", "x": 26, "y": 230, "w": 40, "h": 130, "look": "lava", "every": 512, "every_y": 256, "z": -8},
+				{"shape": "lava_fall", "x": 176, "y": 210, "w": 34, "h": 130, "look": "lava", "every": 512, "every_y": 256, "z": -8},
+				{"shape": "lava_fall", "x": 300, "y": 260, "w": 40, "h": 130, "look": "lava", "every": 512, "every_y": 256, "z": -8},
+				{"shape": "lava_fall", "x": 440, "y": 230, "w": 36, "h": 130, "look": "lava", "every": 512, "every_y": 256, "z": -8},
+				{"shape": "light", "x": 30, "y": 300, "colour": "warm", "power": 4, "range": 75, "every": 512, "every_y": 256, "z": 18},
+				{"shape": "light", "x": 180, "y": 300, "colour": "warm", "power": 4, "range": 75, "every": 512, "every_y": 256, "z": 18},
+				{"shape": "light", "x": 300, "y": 300, "colour": "warm", "power": 4, "range": 75, "every": 512, "every_y": 256, "z": 18},
+				{"shape": "light", "x": 440, "y": 300, "colour": "warm", "power": 4, "range": 75, "every": 512, "every_y": 256, "z": 18} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"},
+			"lava": {"haze": 0.0},
+			"lava_far": {"shader": "lava", "haze": 0.45},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.35, "s_rim": 0.12, "haze": 0.05}
+		}
+	}
+}

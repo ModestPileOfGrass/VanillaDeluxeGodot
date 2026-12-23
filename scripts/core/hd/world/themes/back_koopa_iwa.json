@@ -1,0 +1,53 @@
+{
+	"title": "Bowser's land: broken rocks",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#8a2c40",
+		"light": {
+			"sun": "#ff9068",
+			"sun_power": 1.7,
+			"sky": "#7c60a8",
+			"sky_power": 0.5,
+			"height": -26,
+			"side": -50
+		},
+		"colours": {
+			"c_a": "#8a5444",
+			"c_b": "#8a1c24"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 6, "y": 370, "w": 189, "h": 25, "drift": 0.14, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 78, "y": 311, "w": 186, "h": 29, "drift": 0.18, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 108, "y": 343, "w": 188, "h": 28, "drift": 0.13, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 172, "y": 326, "w": 108, "h": 27, "drift": 0.12, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 238, "y": 360, "w": 186, "h": 27, "drift": 0.18, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 260, "y": 346, "w": 162, "h": 30, "drift": 0.19, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 327, "y": 351, "w": 184, "h": 26, "drift": 0.2, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 381, "y": 333, "w": 177, "h": 29, "drift": 0.2, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 430, "y": 330, "w": 174, "h": 32, "drift": 0.12, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 487, "y": 301, "w": 179, "h": 29, "drift": 0.16, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "crag", "x": 30, "y": 488, "w": 60, "h": 78, "lean": 0.5, "seed": 5, "look": "far", "colour": "c_b", "every": 256, "z": -4},
+				{"shape": "crag", "x": 120, "y": 488, "w": 60, "h": 78, "lean": -0.4, "seed": 6, "look": "far", "colour": "c_b", "every": 256, "z": -4},
+				{"shape": "crag", "x": 200, "y": 488, "w": 60, "h": 78, "lean": 0.6, "seed": 7, "look": "far", "colour": "c_b", "every": 256, "z": -4} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "cloud", "x": 71, "y": 329, "w": 220, "h": 40, "drift": 0.1, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 105, "y": 307, "w": 214, "h": 42, "drift": 0.15, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 269, "y": 307, "w": 167, "h": 48, "drift": 0.1, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 307, "y": 318, "w": 153, "h": 41, "drift": 0.12, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 451, "y": 329, "w": 165, "h": 47, "drift": 0.15, "every": 512, "z": -30},
+				{"shape": "crag", "x": 70, "y": 494, "w": 130, "h": 170, "lean": -0.55, "seed": 2, "look": "near", "colour": "c_a", "every": 512, "z": -4},
+				{"shape": "crag", "x": 190, "y": 496, "w": 100, "h": 130, "lean": 0.6, "seed": 3, "look": "near", "colour": "c_a", "every": 512, "z": -10},
+				{"shape": "crag", "x": 420, "y": 494, "w": 130, "h": 160, "lean": 0.62, "seed": 8, "look": "near", "colour": "c_a", "every": 512, "z": -6} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#160c38", "middle": "#5c1c50", "horizon": "#ff5030", "sun": "#ff7040"},
+			"cloud": {"light": "#b85c90", "shade": "#341c58", "far": "#6a2c68"},
+			"far": {"shader": "rock", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.3},
+			"near": {"shader": "rock", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.05}
+		}
+	}
+}

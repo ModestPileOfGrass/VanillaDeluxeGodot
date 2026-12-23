@@ -1,0 +1,32 @@
+{
+	"title": "Roof of the castle in World 7",
+	"ground_first": 256,
+	"ground_last": 1023,
+	"grass": {
+		"cover": 0
+	},
+	"after": {
+		"grass": {
+			"cover": 0
+		},
+		"scatter": 0,
+		"ground": {
+			"round": 2,
+			"front": 3
+		},
+		"masonry": {
+			"auto": true,
+			"out": 6.5,
+			"wear": 12,
+			"gap": 0.4,
+			"depth": 2.2,
+			"vary": 0.16,
+			"bright": 1.15,
+			"vivid": 0.95,
+			"sets": {"plain": ["#8a9c98"]}
+		},
+		"materials": {
+			"earth": {"shader": "mortar", "colour": "#1a1824"}
+		}
+	}
+}

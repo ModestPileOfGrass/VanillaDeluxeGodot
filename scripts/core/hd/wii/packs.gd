@@ -18,10 +18,14 @@ static func unpack(d: PackedByteArray) -> PackedByteArray:
 
 
 static func _yaz0(d: PackedByteArray) -> PackedByteArray:
-	var size := _be32(d, 4)
 	var out := PackedByteArray()
+	if d.size() < 17: return out
+	var size := _be32(d, 4)
+	if size > 1 << 28: return out             # damaged
 	out.resize(size)
 	var p := 16; var o := 0; var n := d.size()
+	var more := PackedByteArray(); more.resize(32)
+	d.append_array(more)                      # a file that ends too early
 	while o < size and p < n:
 		var flags := d[p]
 		p += 1
@@ -40,6 +44,7 @@ static func _yaz0(d: PackedByteArray) -> PackedByteArray:
 				p += 2
 				if len == 2: len = d[p] + 18; p += 1
 				len = mini(len, size - o)
+				if from < 0: return PackedByteArray()
 				for i in len: out[o + i] = out[from + i]
 				o += len
 			bit >>= 1

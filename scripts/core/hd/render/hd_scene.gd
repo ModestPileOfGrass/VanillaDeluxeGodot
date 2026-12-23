@@ -20,6 +20,8 @@ extends Node3D
 
 const ACTORS := "res://scripts/core/hd/wii/actors.gd"
 
+static var early: HdScene       # warms up behind the menu, see begin_early
+
 var feed := HdFeed.new()
 var camera := HdCamera.new()
 var light := HdLight.new()
@@ -27,6 +29,9 @@ var stage := HdStage.new()
 var pieces := HdPieces.new()
 var sprites := HdSprites.new()
 var world: HdWorld
+var liquids := HdLiquids.new()
+var map := HdMap.new()
+var _on_map := false
 var actors: Node3D
 var quality := HdLight.Quality.HIGH
 var _rom: NdsRom
@@ -45,7 +50,12 @@ func _init() -> void:
 	add_child(camera)
 	add_child(light)
 	add_child(stage)
+	add_child(map)
+	map.visible = false
+	map.sun.visible = false
 	stage.add_child(pieces)
+	stage.add_child(liquids)
+	pieces.hide_liquids = true
 	stage.add_child(sprites)
 
 
@@ -70,7 +80,7 @@ func start() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		light.show_finish(is_visible_in_tree())
+		light.show_finish(is_visible_in_tree() and not _on_map)
 
 
 func set_quality(value: int) -> void:
@@ -92,6 +102,41 @@ func set_style(value: String) -> void:
 		_build(_area)
 
 
+## Behind the menu: the scene that the next game will use begins to warm up already. The menu covers it. Call it as often as you
+## like, it does something only once. The game takes the scene with take_early, ready or not.
+static func begin_early(host: Node, style: String) -> void:
+	if early or DisplayServer.get_name() == "headless":
+		return
+	early = HdScene.new()
+	early.set_style(style)
+	early.set_meta("early", true)
+	host.add_child(early)
+	host.get_viewport().disable_3d = false
+	early.start()
+
+
+static func take_early(style: String) -> HdScene:
+	var scene := early
+	early = null
+	if scene and not is_instance_valid(scene):
+		return null
+	if scene:
+		scene.remove_meta("early")
+		scene.get_parent().remove_child(scene)
+		if scene.style_name != style:
+			scene.set_style(style)
+	return scene
+
+
+func _process(_delta: float) -> void:
+	if not has_meta("early"):
+		set_process(false)
+	elif not warm_up():
+		set_process(false)
+		visible = false                    # done: nothing is drawn behind the menu any more
+		get_viewport().disable_3d = true
+
+
 ## The first 3D frame makes the graphics driver prepare shadows, lights and effects, which can take seconds. So the scene
 ## is drawn for some frames right after the start, behind the DS picture, with one small thing of every kind in it. The
 ## first time ever this takes many seconds, later the driver remembers it. Call once per frame until it returns false.
@@ -106,7 +151,7 @@ func warm_up() -> bool:
 		_scenery_warm_up.finished.connect(func() -> void: _scenery_warm_up = null)
 		add_child(_scenery_warm_up)
 		camera.position = Vector3(0, 0, HdCamera.distance_for(192.0))
-		for shader in HdPieces.SHADERS + [HdSprites.SHADER]:
+		for shader in HdPieces.SHADERS + [HdSprites.SHADER, HdLiquids.SHADER] + HdMap.Pieces.MAP_SHADERS:
 			var m := MeshInstance3D.new()
 			m.mesh = QuadMesh.new()
 			m.material_override = ShaderMaterial.new()
@@ -126,7 +171,22 @@ func warm_up_progress() -> float:
 
 ## False where Deluxe has nothing to show yet: outside of levels, or without scenery for this one.
 func can_show() -> bool:
-	return feed.in_level() and world != null
+	return feed.in_level() and world != null or _on_map
+
+
+## Level or world map: each has its camera, light and air.
+func _choose_place(on_map: bool) -> void:
+	if on_map == _on_map:
+		return
+	_on_map = on_map
+	map.visible = on_map
+	map.sun.visible = on_map
+	stage.visible = not on_map
+	light.sun.visible = not on_map
+	light.show_finish(not on_map and is_visible_in_tree())
+	light._place.environment = map.environment if on_map else light.environment
+	light._place.camera_attributes = null if on_map or not light._blur.dof_blur_far_enabled else light._blur
+	(map.camera if on_map else camera).make_current()
 
 
 func step(core: RefCounted) -> void:
@@ -134,22 +194,33 @@ func step(core: RefCounted) -> void:
 	if feed.area_name != _area:
 		_area = feed.area_name
 		_open_area()
+	var here := HdMap.on_map(feed)
+	if here:
+		map.step(feed)
+	_choose_place(here and map.can_show)
+	if here:
+		return
 	feed.changes = feed.tiles_unlike(world.course.cells, world.course.behaviour) if world else {}
 	if not feed.changes.is_empty():
 		world.set_tiles(feed.changes)
 	pieces.hidden_objects = actors.step(feed) if actors else {}
 	pieces.update(feed)
+	liquids.update(feed)
 	sprites.hidden_objects = pieces.hidden_objects
 	sprites.update(feed)
 	_place_shadows()
 
 
 func show_moment(t: float, window: Vector2) -> void:
+	if _on_map:
+		map.show_moment(feed, t)
+		return
 	camera.follow(feed, t, window)
 	pieces.show_moment(feed, t)
 	sprites.show_moment(feed, t)
 	if actors:
 		actors.show_moment(feed, t)
+	liquids.show_moment(feed, t, camera.position)
 	stage.line_up(camera.position)
 	stage.show_moment(t, feed)
 	if world:

@@ -1,0 +1,14 @@
+{
+	"title": "Forest floor",
+	"from": "open_air",
+	"ground_last": 767,
+	"after": {
+		"grass": {
+			"cover": 1.0
+		},
+		"scatter": 0,
+		"materials": {
+			"earth": {"light": "#a8643a", "band": "#84482a", "deep": "#40200f", "stones": 0.4, "grain": 0.25, "grain_colour": 0.08, "wander": 3, "fold": 2.5, "layer": 9, "relief": 0.8}
+		}
+	}
+}

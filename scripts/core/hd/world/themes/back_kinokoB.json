@@ -1,0 +1,46 @@
+{
+	"title": "Toad's house",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#c8b0a0",
+		"light": {
+			"sun": "#ffdcb0",
+			"sun_power": 1.05,
+			"sky": "#b0b0dc",
+			"sky_power": 0.42,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"toad_col": "#e8607c",
+			"toad_wall": "#f0b8cc",
+			"toad_star": "#ffd850"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 59, "y": 389, "w": 74, "h": 26, "drift": 0.19, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 170, "y": 309, "w": 82, "h": 17, "drift": 0.1, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 266, "y": 381, "w": 108, "h": 26, "drift": 0.16, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 328, "y": 308, "w": 76, "h": 25, "drift": 0.12, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 432, "y": 341, "w": 71, "h": 19, "drift": 0.13, "every": 512, "z": -40} ] },
+			{ "factor": 0.25, "rise": 0.1, "items": [
+				{"shape": "block_wall", "x": 0, "y": 412, "every": 256, "z": -20, "look": "back_stones", "w": 256, "h": 256, "seed": 3, "colours": ["#d088a4", "#c07090"], "high": [16, 16], "wide": [32, 32], "even": true, "wear": 1.1, "depth": 2.2, "vary": 0.2},
+				{"shape": "pane_wall", "x": 0, "y": 296, "w": 256, "h": 118, "look": "paint", "colour": "toad_wall", "board": 32, "every": 256, "z": -22},
+				{"shape": "toad_column", "x": 48, "y": 480, "w": 40, "h": 190, "look": "paint", "colour": "toad_col", "colour2": "toad_star", "every": 256, "z": -4},
+				{"shape": "toad_column", "x": 196, "y": 480, "w": 40, "h": 190, "look": "paint", "colour": "toad_col", "colour2": "toad_star", "every": 256, "z": -4} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"},
+			"paint": {"shader": "solid", "rough": 0.5, "gloss": 0.4, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "fill": 0.1},
+			"back_stones": {"fill": 0.06}
+		}
+	}
+}

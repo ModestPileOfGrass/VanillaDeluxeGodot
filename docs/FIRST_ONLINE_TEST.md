@@ -1,48 +1,37 @@
-# First match between two homes
+# First match between two homes: Hero and Seimy
 
-One page for the two of you. Takes about 20 minutes. Talk on the phone or in a voice chat while doing it.
+About 20 minutes. Talk to each other while doing it. No router setup is needed.
 
 ## Before
-- Both have **the same package** of Vanilla Deluxe and the USA game file. The game checks both and says so if not.
-- Both connect by cable if possible. Wi-Fi works, but makes more corrections.
-- Close downloads and video streams.
-- When Windows asks whether Vanilla Deluxe may use the network: allow it, for private **and** public networks.
+- Both use **the same package** and the USA game file. The game checks both and says what differs.
+- Cable is better than Wi-Fi. Close downloads.
+- When Windows asks, allow Vanilla Deluxe in private **and** public networks.
 
-## 1. Test the connection (each alone)
-Select a Game, Mario Vs. Luigi, **Test My Connection**. After about 10 seconds it says one of these:
-
-| Answer | Meaning |
-|---|---|
-| Very good | Friends can reach you. **You should be the host.** |
-| Good | Will probably work |
-| Difficult | Works only when the other one has Very good |
-| Nothing comes back | A firewall blocks the game. Allow it and test again |
-
-Both Difficult: switch on UPnP in one router and test again, or use a phone's hotspot for one PC.
+## 1. Test (each alone)
+Select a Game, Mario Vs. Luigi, press the button for **Test My Connection**. Whoever gets "Very good" is the host. "Difficult" on both sides: one of you uses a phone's hotspot.
 
 ## 2. Connect
-1. Host: **Create a Room**, then **Copy**. Send the text to your friend. It contains your internet address, so send it only to your friend.
-2. Friend: copy the text, **Join a Room**, paste.
-3. Not connected after about 5 seconds: the friend copies the **answer** and sends it back. The host pastes it in the room. Wait up to one minute.
-
-Both should see the other's name and "Direct connection".
+1. Host: Create a Room, **Copy**, send the text. It contains your internet address, so send it only to your friend.
+2. Friend: copy it, **Join a Room**.
+3. Nothing after 5 seconds? Friend: press the button for **Answer** and send that text back. Host: copy it and press the button for **Answer** in the room. Wait up to a minute.
 
 ## 3. Play
-Both press Ready, the host presses Start. Play one match to the result screen, then a second one as the other host.
+1. Both Ready, host Start. One match to the result, then **swap the host** and play another.
+2. Then Co-op: one level together, pick each other up and throw.
+3. Once: one of you pulls the cable for 5 seconds. The game must wait and then go on.
 
-Look at: Does your own character feel as fast as offline? How does the partner's jumping look? Does anything jump, vanish or sound wrong? Does "Waiting for ..." appear, and when?
+Notice: Does your own character feel like offline? How do the partner's jumps look? Does anything vanish, jump or sound wrong? When does "Waiting for ..." appear?
 
-## 4. Afterwards
-Send both files, even when everything was fine:
-- `online_log.txt` from the folder `%APPDATA%\Godot\app_userdata\Vanilla Deluxe Godot Port`. It says how the connection was made. It has no internet address of anybody, no code and no key.
-- The ping that the game showed, and what you noticed with the time on the clock.
+## 4. Send
+Both: `online_log.txt` from `%APPDATA%\Godot\app_userdata\Vanilla Deluxe Godot Port`, the ping that was shown, and what you noticed. The file has no internet address of anybody, no code and no key.
 
-## If it does not connect
-| What you see | Do this |
+## If it does not work
+| You see | Do |
 |---|---|
-| The invitation is not complete | Copy the whole text, it begins with `VD1` |
-| Another version, another game file | Both take the same package and the USA game file |
-| Still trying, after a minute | Swap: the other one creates the room. Then one of you tries a phone's hotspot |
-| Connected, but often "Waiting for ..." | Cable instead of Wi-Fi, stop downloads |
+| Not complete | Copy the whole text, it begins with `VD1` |
+| Another version or game file | Same package, USA game file |
+| Still trying after a minute | The other one creates the room, then try a hotspot |
+| Often "Waiting for ..." | Cable, stop downloads |
 
-When both routers are of the difficult kind and IPv6 is missing, no direct way exists. Only a server that passes packets on would help then. There is none today.
+## What only this test can show
+Everything else was tested with two programs on one PC and made-up connections. Only two real homes show whether your two routers and providers let the packets through, how Windows' firewall reacts, how real Wi-Fi and distance behave, and how it feels to play.

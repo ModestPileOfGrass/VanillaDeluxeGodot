@@ -30,16 +30,20 @@ void *NNS_G3dFuncSbcMatTable[4] = {NNSi_G3dFuncSbc_MAT_InternalDefault, NULL, NU
 s32 gPrjMapTextureMtx[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10000, 0, 0, 0, 0, 0x10000};
 void *NNS_G3dFuncSbcShpTable[4] = {NNSi_G3dFuncSbc_SHP_InternalDefault, NULL, NULL, NULL};
 
-extern s32 gSbcBillboardPackedOps[1];
-extern s32 gSbcBillboardOpArgs[2];
-extern s32 gSbcBillboardMatrix[9];
-extern s32 gSbcBillboardPosition[3];
-extern s32 gSbcBillboardScale[3];
-extern s32 gSbcBillboardYPackedOps[1];
-extern s32 gSbcBillboardYOpArgs[2];
-extern s32 gSbcBillboardYAxes[9];
-extern s32 gSbcBillboardYPosition[3];
-extern s32 gSbcBillboardYScale[3];
+// PORT: sent to the 3D unit in one piece, so they must lie one after the other: one table with five names.
+static s32 gSbcBillboardBlock[18] = {0x1b171012, 1, 2, 0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0, 0, 0};
+#define gSbcBillboardPackedOps (gSbcBillboardBlock)
+#define gSbcBillboardOpArgs (gSbcBillboardBlock + 1)
+#define gSbcBillboardMatrix (gSbcBillboardBlock + 3)
+#define gSbcBillboardPosition (gSbcBillboardBlock + 12)
+#define gSbcBillboardScale (gSbcBillboardBlock + 15)
+// PORT: sent to the 3D unit in one piece, so they must lie one after the other: one table with five names.
+static s32 gSbcBillboardYBlock[18] = {0x1b171012, 1, 2, 0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0, 0, 0};
+#define gSbcBillboardYPackedOps (gSbcBillboardYBlock)
+#define gSbcBillboardYOpArgs (gSbcBillboardYBlock + 1)
+#define gSbcBillboardYAxes (gSbcBillboardYBlock + 3)
+#define gSbcBillboardYPosition (gSbcBillboardYBlock + 12)
+#define gSbcBillboardYScale (gSbcBillboardYBlock + 15)
 
 void NNS_G3dMdlSetMdlDiffAll(NNSG3dResMdl *mdl, u32 color) {
     u32 i;

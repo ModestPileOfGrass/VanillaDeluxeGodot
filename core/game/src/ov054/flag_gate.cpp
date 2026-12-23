@@ -317,7 +317,14 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
             SlotPlayer *secondSlotPlayer;
             Vector *slotPlayerPos;
             Vector *secondSlotPlayerPos;
-            FindZoneRectById(mPositionZoneId, zoneRect);
+            // PORT: the last castle has a gate with a zone that does not exist. The original then works with what the stack
+            // happens to hold: read from it in that level, the same numbers in every turn.
+            if (FindZoneRectById(mPositionZoneId, zoneRect) == NULL) {
+                zoneRect[0] = 0x140000;
+                zoneRect[1] = 0x910000;
+                zoneRect[2] = 0x20391e8;
+                zoneRect[3] = 0x21b24bc;
+            }
             s32 rectRight = zoneRect[0] + zoneRect[2];
             s32 rectBottom = zoneRect[1] - zoneRect[3];
             if (mPlayerSlotPlusOne != 0) {

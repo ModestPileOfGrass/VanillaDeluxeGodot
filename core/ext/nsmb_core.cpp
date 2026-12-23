@@ -6,6 +6,7 @@
 #include "../input/gc_adapter.h"
 #include "../platform/host_save.h"
 #include "gd.h"
+#include "../hw/snd_out.h"
 #include "link_client.h"
 #include "link_os.h"
 #include "link_show.h"
@@ -48,7 +49,39 @@ void core_open(void *, const void *const *args, Var &ret) {
     ret = Var::boolean(GetFileAttributesW(game.program) != INVALID_FILE_ATTRIBUTES);
 }
 
+// ---- the direct way to the sound card, core/hw/snd_out.h. The sound card's thread takes the sound out of the shared memory
+bool sound_open;
+
+void core_open_sound(void *, const void *const *, Var &ret) {  // false: use take_audio
+    if (!sound_open) sound_open = snd_out_open(nullptr) == 0;
+    if (sound_open) snd_out_source(link_memory() ? link_take_audio : nullptr);
+    ret = Var::boolean(sound_open);
+}
+
+void core_close_sound(void *, const void *const *, Var &) {
+    snd_out_source(nullptr);
+    if (sound_open) snd_out_close();
+    sound_open = false;
+}
+
+void core_sound_volume(void *, const void *const *args, Var &) { snd_out_volume((float) gd::to_int(args[0]) / 1000.0f); }
+
+void core_sound_info(void *, const void *const *, Var &ret) {
+    SndOutStats s = {};
+    if (sound_open) snd_out_get_stats(&s);
+    gd::Dict d;
+    d.set("open", Var::boolean(sound_open));
+    d.set("rate", Var::integer(s.rate));  // 0 = no device now
+    d.set("gaps", Var::integer(s.dry));
+    d.set("skipped", Var::integer(s.skipped));
+    d.set("devices", Var::integer(s.opened));
+    d.set("queue_ms", Var::real(s.queue_ms));
+    d.set("card_ms", Var::real(s.device_ms));
+    ret = d.var();
+}
+
 void core_load_rom(void *, const void *const *args, Var &ret) {
+    snd_out_source(nullptr);  // the shared memory is made anew
     ret = Var::boolean(false);
     if (!game.program[0]) return gd::error("load_rom: call open_core first.");
     const gd::View rom(args[0]);
@@ -61,6 +94,7 @@ void core_load_rom(void *, const void *const *args, Var &ret) {
 }
 
 void core_stop(void *, const void *const *, Var &) {
+    snd_out_source(nullptr);
     game.run = LINK_RUN_OFF;
     fast::stop();
     link_stop();
@@ -98,10 +132,10 @@ void core_step(void *, const void *const *args, Var &) {
 }
 
 // ---------------------------------------------------------------- save files, for menus
-// Straight to the world map. file 0..2, character 0 Mario 1 Luigi. After load_rom.
+// Straight to the world map. file 0..2, character 0 Mario 1 Luigi 2 both, + 16 for the Deluxe mode. After load_rom.
 void core_start_file(void *, const void *const *args, Var &ret) {
-    const int32_t arg[3] = {(int32_t) gd::to_int(args[0]), (int32_t) gd::to_int(args[1]), gd::to_bool(args[2])};
-    bool ok = link_command(LINK_START, arg, 3, &game.wish);
+    const int32_t arg[4] = {(int32_t) gd::to_int(args[0]), (int32_t) gd::to_int(args[1]) & 15, gd::to_bool(args[2]), (int32_t) gd::to_int(args[1]) >> 4};
+    bool ok = link_command(LINK_START, arg, 4, &game.wish);
     if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
     ret = Var::boolean(ok);
 }
@@ -432,6 +466,10 @@ const gd::MethodDef core_methods[] = {
     {"net_command", core_net_command, 1, {STRING}, INT},
     {"net_status", core_net_status, 0, {}, STRING},     // text, about 10 times per second a new one
     {"set_muted", core_set_muted, 1, {BOOL}, NIL},
+    {"open_sound", core_open_sound, 0, {}, BOOL},      // after load_rom
+    {"close_sound", core_close_sound, 0, {}, NIL},
+    {"set_sound_volume", core_sound_volume, 1, {INT}, NIL},  // 0..1000
+    {"sound_info", core_sound_info, 0, {}, DICT},
     {"get_save", core_get_save, 0, {}, BYTES},
     {"set_save", core_set_save, 1, {BYTES}, BOOL},  // used at the next load_rom
 };

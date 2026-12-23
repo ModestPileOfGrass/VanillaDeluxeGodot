@@ -26,16 +26,14 @@ var _zone := Rect2i()  # camera zone the view is in
 func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	for c in get_children(): c.queue_free()
 	course = from
-	var names := ["base"]
-	var place := course.tileset.get_slice("_M_", 1) if "_M_" in course.tileset else course.tileset
-	names.append(place if FileAccess.file_exists(HdTheme.DIR + place + ".json") else "unknown")
-	look = HdTheme.open(names, style)
+	look = HdTheme.open(places(course), style)
 	var shapes := HdShapes.new(look)
 	shapes.files = course.files
 	for name in look.list("prepare"): shapes.mesh(name)  # takes long and is needed soon, for example in the next room
 	ground = HdGround.new()
 	ground.shapes = shapes
 	ground.ids = course.cells
+	ground.pictures = course.pictures
 	add_child(ground)
 	ground.build(course.cells, course.behaviour, is_ground, look)
 	things = HdThings.new()
@@ -43,16 +41,34 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	things.build(course.cells, look, shapes)
 	if course.pictures:  # what nobody has built yet
 		var rest := {}
+		var boards := {}
 		for c: Vector2i in course.cells:
 			var id: int = course.cells[c]
-			if not things.knows(id) and not ground.solid.has(c): rest[c] = id
+			if not things.knows(id) and not ground.solid.has(c):
+				if HdGround.one_way(course.behaviour.get(id, 0)): boards[c] = id
+				else: rest[c] = id
 		for card in course.pictures.cards(rest, look, course.tileset): add_child(card)
+		for card in course.pictures.cards(boards, look, course.tileset, true): add_child(card)
 	background = HdBackground.new()
 	add_child(background)
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
 	_zone = view
 	background.anchor(view)
 	background.build(look, shapes, view.end.x, -view.end.y + 96.0, view.size.y)
+
+
+## Theme files of a level: what its tiles are, then what lies behind them. The two change independently in the game: "back_*.json"
+## belongs to a background picture (backs.json: number -> name). Without such a file the tileset's own background is used.
+static var _backs := {}
+
+static func places(from: HdCourse) -> Array:
+	var names := ["base"]
+	var place := from.tileset.get_slice("_M_", 1) if "_M_" in from.tileset else from.tileset
+	names.append(place if FileAccess.file_exists(HdTheme.DIR + place + ".json") else "unknown")
+	if _backs.is_empty(): _backs = JSON.parse_string(FileAccess.get_file_as_string(HdTheme.DIR + "backs.json"))
+	var back: String = _backs.get(str(from.back), "")
+	if back != "" and FileAccess.file_exists(HdTheme.DIR + "back_" + back + ".json"): names.append("back_" + back)
+	return names
 
 
 func is_ground(id: int) -> bool:

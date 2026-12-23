@@ -420,6 +420,24 @@ static void test_slow_display() {
     CHECK(g.session[0]->status().state == State::Ended);
     printf("    %s\n", g.session[0]->status().message.c_str());
 }
+static void test_goodbye() {
+    Match m(2, bad(110, 15, 0.2));
+    m.run(10);
+    m.session[1]->leave("x", m.clock(1));
+    int ms = 0;
+    bool heard = false;
+    for (; ms < 3000 && !heard; ms += 5) {
+        m.t += 5000;
+        m.net.t = m.t;
+        heard = m.session[1]->goodbye(m.clock(1));
+        m.session[0]->pump(m.clock(0));
+    }
+    CHECK(heard);
+    m.frozen[1] = true;
+    m.run(1);
+    CHECK(m.session[0]->status().peer[1].gone);
+    printf("    goodbye confirmed after %d ms with 220 ms ping and 20 %% loss\n", ms);
+}
 static void test_versions() {
     for (int k = 0; k < 2; k++) {
         TestNet net(bad(10, 0, 0));
@@ -866,7 +884,7 @@ int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     const struct { const char *name; void (*run)(); } tests[] = {
         {"latch", test_latch}, {"clean", test_clean}, {"ping160", test_160}, {"many", test_many}, {"worst", test_worst}, {"four", test_four},
-        {"hitch", test_hitch}, {"repair", test_repair}, {"gone", test_gone}, {"bye", test_bye}, {"slow_display", test_slow_display}, {"versions", test_versions}, {"garbage", test_garbage},
+        {"hitch", test_hitch}, {"repair", test_repair}, {"gone", test_gone}, {"bye", test_bye}, {"slow_display", test_slow_display}, {"goodbye", test_goodbye}, {"versions", test_versions}, {"garbage", test_garbage},
         {"secure", test_secure}, {"smooth", test_smooth}, {"codes", test_codes}, {"direct", test_direct}, {"mail", test_mail}, {"routers", test_routers}, {"home", test_home}, {"relay", test_relay}};
     for (auto &t : tests) {
         if (argc > 4 && strcmp(t.name, "home")) continue;

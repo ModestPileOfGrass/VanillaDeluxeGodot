@@ -1,5 +1,6 @@
 // The session: who plays, whose view is shown, and the buttons of every player for the current step. See coop.h.
 #include "coop.h"
+#include "deluxe.h"
 #include "platform.h"
 #include "types.h"
 #include "wireless_system_commands.h"
@@ -56,6 +57,7 @@ int coop_start(const CoopSession *s) {
     coop_own = s->view;
     coop_linked = s->mode == COOP_VERSUS;
     coop_rules = s->rules;
+    deluxe_reset(coop_mode == COOP_CAMPAIGN && coop_rules.deluxe);
     if (coop_mode == COOP_CAMPAIGN && coop_rules.camera == COOP_CAMERA_SHARED) coop_own = 0;  // one picture for all
     NvramUserInfo *u = &SYSTEM_WORK_PTR->mNvramUserInfo;
     u16 name[11] = {0};
@@ -153,7 +155,9 @@ u64 coop_hash_part(int part) {
                 if (o[i].category < 2) continue;
                 kept++;
                 mix(o[i].kind);
-                if (o[i].kind != PROCESS_KIND_ROUND_BANNER) mix(o[i].param);  // it shows the own character
+                // It shows the own character at the start, and "win" or "lose" in another place at the end.
+                if (o[i].kind == PROCESS_KIND_ROUND_BANNER) continue;
+                mix(o[i].param);
                 mix(o[i].lifecycle);
                 mix(o[i].x);
                 mix(o[i].y);

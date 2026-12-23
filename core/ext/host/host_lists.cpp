@@ -4,7 +4,10 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../coop/coop.h"
+#include "../../deluxe/deluxe.h"
 #include "../../platform/platform.h"
+#include "../../platform/state.h"
 #include "gfx2d.h"
 #include "gfx3d.h"
 #include "host.h"
@@ -12,6 +15,11 @@
 
 // The core may be linked without these parts (test picture, older core.lib). Then they answer "nothing".
 extern "C" {
+int link_no_carry(int32_t *) { return 0; }
+int link_no_deluxe(int32_t *, int) { return 0; }
+int link_no_kind(uint32_t) { return 0; }
+void *link_no_player(int) { return nullptr; }
+int link_no_objects(StateObject *, int) { return 0; }
 const gfx3d_list *link_no_list(void) { return nullptr; }
 void link_no_enable(int) {}
 void link_no_render(uint32_t *, int) {}
@@ -29,6 +37,11 @@ extern const int link_zero = 0;
 extern int link_zero_width;
 int link_zero_width;
 }
+#pragma comment(linker, "/alternatename:_coop_carry_list=_link_no_carry")
+#pragma comment(linker, "/alternatename:_deluxe_list=_link_no_deluxe")
+#pragma comment(linker, "/alternatename:_deluxe_item_kind=_link_no_kind")
+#pragma comment(linker, "/alternatename:_state_objects=_link_no_objects")
+#pragma comment(linker, "/alternatename:_coop_player_object=_link_no_player")
 #pragma comment(linker, "/alternatename:_gfx3d_draw_list=_link_no_list")
 #pragma comment(linker, "/alternatename:_gfx3d_render=_link_no_render")
 #pragma comment(linker, "/alternatename:_gfx3d_list_enable=_link_no_enable")
@@ -202,6 +215,13 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     // wrap s, wrap t, model, camera, object, object kind, polygon id, depth write, depth equal, flags, order, lit
     // flags: 1 rect, 2 pixel exact, 4 flat, 8 wire, 16 clipped
     enum { BATCH = 20 };
+    // d3_camera: 32 numbers for each camera, 16 world to eye, 16 eye to clip (clip z 0 near .. w far). Pictures with depth,
+    // like the world map, need it to stand where the game's camera stands.
+    if (float *o = floats(f, "d3_camera", l->camera_count * 32))
+        for (int i = 0; i < l->camera_count; i++, o += 32) {
+            memcpy(o, l->camera[i].view, 64);
+            memcpy(o + 16, l->camera[i].proj, 64);
+        }
     int32_t *b = ints(f, "d3_batch", l->batch_count * BATCH);
     float *bf = floats(f, "d3_batch_f", l->batch_count * 8);  // alpha, box left top right bottom, material rgb diffuse
     uint8_t *place = (uint8_t *) host_array(f, "d3_place", LINK_U8, (uint32_t) l->vertex_count * 16);
@@ -315,6 +335,14 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
 // ---------------------------------------------------------------- the level
 static double px(wide_fx v) { return v / 4096.0; }
 
+// Deluxe mode: the Fire Flower's picture in other colours: blue for ice, green for the propeller, brown for the acorn. 0xAABBGGRR
+static void recolour(uint32_t *p, int n, int power) {
+    for (; n > 0; n--, p++) {
+        const uint32_t r = *p & 255, g = *p >> 8 & 255, b = *p >> 16 & 255, a = *p & 0xff000000;
+        *p = a | (power == EXTRA_ICE ? b | g << 8 | r << 16 : power == EXTRA_PROPELLER ? g | r << 8 | b << 16 : r * 3 / 4 | (g / 2 + r / 8) << 8 | b / 3 << 16);
+    }
+}
+
 // w_sprite: 24 numbers per sprite, front to back. The last but one: offset of its picture in w_sprite_pixels, -1 = sent
 // before. w_sprite_key: equal = equal pixels
 static void pack_sprites(LinkFrame *f, int count, const WideSprite *q, void (*pixels)(int, uint32_t *, int)) {
@@ -324,10 +352,13 @@ static void pack_sprites(LinkFrame *f, int count, const WideSprite *q, void (*pi
     static uint32_t picture[128 * 64 * 64];
     uint32_t used = 0;
     for (int i = 0; i < count; i++, q++, s += 24) {
-        key[i] = (int64_t) q->picture;
+        const int power = deluxe_item_kind(q->object);
+        const auto look = q->picture ^ (decltype(q->picture)) power;
+        key[i] = (int64_t) look;
         int32_t at = -1;
-        if (used + 64 * 64 <= sizeof picture / 4 && sprite_pictures.wanted(q->picture, list_number)) {
+        if (used + 64 * 64 <= sizeof picture / 4 && sprite_pictures.wanted(look, list_number)) {
             pixels(i, picture + used, q->w);
+            if (power) recolour(picture + used, q->w * q->h, power);
             at = (int32_t) used * 4;
             used += (uint32_t) q->w * q->h;
         }
@@ -445,11 +476,40 @@ void host_lists_want(const LinkCommand *c) {
     wide_wanted = c->want & LINK_LIST_WIDE ? c->wide_width : 0;
 }
 
+// coop_carry: who lifts whom. Per player his object and the numbers of coop_carry_list. Missing = nobody does.
+static void pack_carry(LinkFrame *f) {
+    int32_t row[COOP_MAX_PLAYERS * COOP_CARRY_NUMBERS];
+    const int n = coop_carry_list(row);
+    if (n == 0) return;
+    static StateObject list[512];
+    const int many = state_objects(list, 512);
+    if (int32_t *o = ints(f, "coop_carry", n * (1 + COOP_CARRY_NUMBERS)))
+        for (int p = 0; p < n; p++) {
+            const void *who = coop_player_object(p);
+            *o = 0;
+            for (int i = 0; i < many; i++)
+                if (list[i].address == who) *o = (int32_t) list[i].id;
+            o++;
+            memcpy(o, row + p * COOP_CARRY_NUMBERS, COOP_CARRY_NUMBERS * 4);
+            o += COOP_CARRY_NUMBERS;
+        }
+}
+
+// deluxe: rows of 3, see deluxe_list. Missing = Vanilla.
+static void pack_deluxe(LinkFrame *f) {
+    int32_t row[64 * 3];
+    const int n = deluxe_list(row, 64);
+    if (n == 0) return;
+    if (int32_t *o = ints(f, "deluxe", n * 3)) memcpy(o, row, n * 12);
+}
+
 void host_lists_pack(LinkFrame *f, uint32_t want) {
     f->array_count = f->blob_used = f->blob_full = 0;
     // core: 1 = the game has left for its title and the menu takes over; number of these lists
     ++list_number;
     if (int32_t *o = ints(f, "core", 2)) o[0] = core_left(), o[1] = (int32_t) list_number;
+    if (want & LINK_LIST_3D) pack_carry(f);
+    pack_deluxe(f);
     if (want & LINK_LIST_WIDE) {
         if (const WideFrame *w = wide_frame()) pack_wide(f, w);
         else if (scene_has_layers) pack_plain_sprites(f);

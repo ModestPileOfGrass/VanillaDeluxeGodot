@@ -26,9 +26,10 @@ func build() -> void:
 	add(UiItem.make("use", UiText.t("start.use"), Color8(40, 120, 220), use_anyway))
 	add(UiItem.make("folder", UiText.t("start.folder"), Color8(40, 120, 220), func(): app.pick_file("wii", take_wiiu)))
 	add(UiItem.make("zip", UiText.t("start.zip"), Color8(40, 120, 220), func(): app.pick_file("zip", take_wiiu)))
+	add(UiItem.make("stop", UiText.t("wiiu.cancel"), Color8(90, 90, 100), WiiUFiles.cancel))
 	add(UiItem.make("play", UiText.t("start.play"), Color8(70, 180, 40), func(): app.rom_ready()))
 	add(UiItem.make("quit", UiText.t("back" if can_leave else "quit"), Color8(90, 90, 100), leave))
-	for id in ["choose", "use", "folder", "zip"]:
+	for id in ["choose", "use", "folder", "zip", "stop"]:
 		item(id).scale = 0.44
 	prompts = [["sides", "select"], ["accept", "ok"]]
 	if not can_leave and WiiUFiles.root() != "":
@@ -59,6 +60,8 @@ func place() -> void:
 		if wiiu != CHECK:
 			item("folder").rect = Rect2(b.position.x + 24, y, 255, 54)
 			item("zip").rect = Rect2(b.end.x - 279, y, 255, 54)
+		else:
+			item("stop").rect = Rect2(b.end.x - 214, b.position.y + 24, 190, 46)
 		var bottom := y0() + 506
 		if state == READY and wiiu != CHECK:
 			item("play").rect = Rect2(V.x / 2.0 - 260, bottom, 320, 62)
@@ -134,19 +137,13 @@ func dropped(paths: PackedStringArray) -> void:
 			take_path(path)
 
 
-## A folder is for step 2. A zip too, unless a DS game is in it.
+## A folder or a zip is for step 2, unless a DS game is in it. So are the encrypted forms of the game: step 2 explains them.
 static func _looks_like_wiiu(path: String) -> bool:
-	if DirAccess.dir_exists_absolute(path):
+	if path.get_extension().to_lower() in WiiUFiles.LOCKED:
 		return true
-	if path.get_extension().to_lower() != "zip":
+	if path.get_extension().to_lower() != "zip" and not DirAccess.dir_exists_absolute(path):
 		return false
-	var z := ZIPReader.new()
-	if z.open(path) != OK:
-		return false
-	for f in z.get_files():
-		if f.get_extension().to_lower() == "nds":
-			return false
-	return true
+	return WiiUFiles.is_ours(path) or RomCheck.find_in(path) == ""
 
 
 ## A chosen or dropped DS game. The check runs on a worker thread, so the screen keeps moving.

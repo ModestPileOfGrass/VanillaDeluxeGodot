@@ -1,0 +1,64 @@
+{
+	"title": "Mushroom cliffs above white clouds",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"colours": {
+
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 13, "y": 373, "w": 103, "h": 17, "drift": 0.14, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 95, "y": 366, "w": 64, "h": 14, "drift": 0.12, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 150, "y": 373, "w": 63, "h": 21, "drift": 0.2, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 197, "y": 330, "w": 82, "h": 14, "drift": 0.1, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 266, "y": 358, "w": 81, "h": 22, "drift": 0.14, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 319, "y": 375, "w": 66, "h": 15, "drift": 0.13, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 351, "y": 352, "w": 68, "h": 17, "drift": 0.11, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 434, "y": 330, "w": 78, "h": 18, "drift": 0.19, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 472, "y": 384, "w": 80, "h": 18, "drift": 0.15, "every": 512, "z": -40},
+				{"shape": "dome", "x": 24, "y": 398, "w": 42, "h": 120, "look": "dome_gold", "every": 256, "z": -26},
+				{"shape": "dome", "x": 116, "y": 390, "w": 44, "h": 120, "look": "dome_gold", "every": 256, "z": -26},
+				{"shape": "dome", "x": 150, "y": 398, "w": 40, "h": 120, "look": "dome_gold", "every": 256, "z": -26},
+				{"shape": "dome", "x": 84, "y": 404, "w": 34, "h": 120, "look": "dome_pink", "every": 256, "z": -26},
+				{"shape": "dome", "x": 212, "y": 404, "w": 34, "h": 120, "look": "dome_cream", "every": 256, "z": -26},
+				{"shape": "dome", "x": 244, "y": 390, "w": 40, "h": 120, "look": "dome_gold", "every": 256, "z": -26},
+				{"shape": "dome", "x": 172, "y": 410, "w": 32, "h": 120, "look": "dome_blue", "every": 256, "z": -26},
+				{"shape": "cloud", "x": -6, "y": 423, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -14},
+				{"shape": "cloud", "x": 47, "y": 419, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -14},
+				{"shape": "cloud", "x": 106, "y": 421, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -14},
+				{"shape": "cloud", "x": 153, "y": 426, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -14},
+				{"shape": "cloud", "x": 205, "y": 422, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -14},
+				{"shape": "cloud", "x": 17, "y": 449, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -8},
+				{"shape": "cloud", "x": 84, "y": 444, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -8},
+				{"shape": "cloud", "x": 146, "y": 445, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -8},
+				{"shape": "cloud", "x": 206, "y": 451, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -8},
+				{"shape": "cloud", "x": 34, "y": 481, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -2},
+				{"shape": "cloud", "x": 101, "y": 484, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -2},
+				{"shape": "cloud", "x": 161, "y": 481, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -2},
+				{"shape": "cloud", "x": 226, "y": 480, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -2} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "cloud", "x": -5, "y": 424, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 61, "y": 418, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 120, "y": 421, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 188, "y": 426, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 264, "y": 423, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 328, "y": 430, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 392, "y": 422, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": 443, "y": 421, "w": 130, "h": 62, "drift": 0.08, "every": 512, "z": -10},
+				{"shape": "cloud", "x": -5, "y": 458, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 66, "y": 467, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 134, "y": 462, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 195, "y": 466, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 249, "y": 464, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 327, "y": 465, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 389, "y": 462, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2},
+				{"shape": "cloud", "x": 442, "y": 465, "w": 160, "h": 84, "drift": 0.08, "every": 512, "z": 2} ] }
+		],
+		"background_more": 0,
+		"materials": {
+
+		}
+	}
+}

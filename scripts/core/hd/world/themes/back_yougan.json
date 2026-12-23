@@ -1,0 +1,60 @@
+{
+	"title": "Lava caves",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#2a0c08",
+		"light": {
+			"sun": "#ffc8a4",
+			"sun_power": 1.05,
+			"sky": "#a08480",
+			"sky_power": 0.5,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"bas_a": "#341a16",
+			"bas_b": "#8a5e54",
+			"bas_c": "#5e2a20"
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.12, "items": [
+				{"shape": "basalt", "x": 0, "y": 128, "w": 256, "h": 190, "seed": 1, "board": 12, "amp": 24, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "z": -20},
+				{"shape": "basalt", "x": 0, "y": 288, "w": 256, "h": 190, "seed": 2, "board": 12, "amp": 24, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "z": -20},
+				{"shape": "basalt", "x": 0, "y": 448, "w": 256, "h": 190, "seed": 3, "board": 12, "amp": 24, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "z": -20},
+				{"shape": "basalt", "x": 0, "y": 608, "w": 256, "h": 190, "seed": 4, "board": 12, "amp": 24, "look": "near", "colour": "bas_a", "colour2": "bas_b", "every": 256, "z": -20},
+				{"shape": "lava_fall", "x": 26, "y": 150, "w": 20, "h": 280, "look": "lava_far", "every": 256, "z": -6},
+				{"shape": "lava_fall", "x": 110, "y": 200, "w": 13, "h": 200, "look": "lava_far", "every": 256, "z": -6},
+				{"shape": "lava_fall", "x": 170, "y": 140, "w": 14, "h": 240, "look": "lava_far", "every": 256, "z": -6},
+				{"shape": "lava_fall", "x": 214, "y": 300, "w": 20, "h": 240, "look": "lava_far", "every": 256, "z": -6},
+				{"shape": "lava_fall", "x": 60, "y": 330, "w": 16, "h": 220, "look": "lava_far", "every": 256, "z": -6} ] },
+			{ "factor": 0.5, "rise": 0.24, "items": [
+				{"shape": "basalt", "x": 0, "y": 350, "w": 118, "h": 240, "seed": 3, "board": 14, "amp": 26, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "z": -4},
+				{"shape": "basalt", "x": 146, "y": 330, "w": 26, "h": 240, "seed": 4, "board": 14, "amp": 26, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "z": -4},
+				{"shape": "basalt", "x": 202, "y": 350, "w": 130, "h": 240, "seed": 5, "board": 14, "amp": 26, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "z": -4},
+				{"shape": "basalt", "x": 352, "y": 372, "w": 80, "h": 240, "seed": 6, "board": 14, "amp": 26, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "z": -4},
+				{"shape": "basalt", "x": 434, "y": 346, "w": 78, "h": 240, "seed": 7, "board": 14, "amp": 26, "look": "near", "colour": "bas_c", "colour2": "bas_b", "every": 512, "z": -4},
+				{"shape": "lava_fall", "x": 22, "y": 372, "w": 22, "h": 230, "look": "lava", "every": 512, "z": -2},
+				{"shape": "lava_fall", "x": 132, "y": 376, "w": 24, "h": 230, "look": "lava", "every": 512, "z": -2},
+				{"shape": "lava_fall", "x": 188, "y": 380, "w": 16, "h": 230, "look": "lava", "every": 512, "z": -2},
+				{"shape": "lava_fall", "x": 346, "y": 398, "w": 30, "h": 230, "look": "lava", "every": 512, "z": -2},
+				{"shape": "light", "x": 60, "y": 440, "colour": "warm", "power": 4, "range": 75, "every": 512, "z": 18},
+				{"shape": "light", "x": 190, "y": 440, "colour": "warm", "power": 4, "range": 75, "every": 512, "z": 18},
+				{"shape": "light", "x": 330, "y": 440, "colour": "warm", "power": 4, "range": 75, "every": 512, "z": 18},
+				{"shape": "light", "x": 460, "y": 440, "colour": "warm", "power": 4, "range": 75, "every": 512, "z": 18} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"},
+			"lava": {"haze": 0.0},
+			"lava_far": {"shader": "lava", "haze": 0.45},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.35, "s_rim": 0.12, "haze": 0.05}
+		}
+	}
+}

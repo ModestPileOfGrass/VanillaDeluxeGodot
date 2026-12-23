@@ -409,6 +409,7 @@ int state_open(int saves) {
     state_skip(&hw_no_draw, sizeof hw_no_draw);
     state_skip(&hw_fixed_clock, sizeof hw_fixed_clock);
     state_skip(&snd_muted, sizeof snd_muted);
+    state_skip(&snd_direct, sizeof snd_direct);
     // Addresses of the host's own memory. They never change, but are others on another PC
     state_skip(&hw_rom, sizeof hw_rom);
     state_skip(&hw_overlay_initial, sizeof hw_overlay_initial);

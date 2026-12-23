@@ -11,6 +11,7 @@ enum { FMDL, FTEX, FSKA, FSHU, FSHU_COLOR, FSHU_SRT, FTXP, FVIS_BONE, FVIS_MAT, 
 
 var b: PackedByteArray
 var w: PackedByteArray                    # every 4 bytes turned around
+const OLD := 0x02000000                   # below: the players' animations. 10 lists, and animations without a head
 var version := 0
 var groups := []                          # 12 dictionaries name -> offset
 var others: Array = []
@@ -27,7 +28,7 @@ static func open(data: PackedByteArray) -> RefCounted:
 	r.w = r.b.duplicate()
 	r.w.bswap32()
 	r.version = r._u32(4)
-	for i in 12: r.groups.append(r._dict(0x20 + 4 * i))
+	for i in 12: r.groups.append(r._dict(0x20 + 4 * i) if i < 10 or r.version >= OLD else {})
 	return r
 
 
@@ -338,6 +339,7 @@ func clip(n: String, parts: Dictionary) -> Clip:
 
 
 func _bones_clip(c: Clip, o: int) -> void:
+	if version < OLD: o -= 0xc            # no mark and no names, the rest is the same
 	var flags := _u32(o + 0xc)
 	var new := version >= 0x03040000
 	c.frames = maxi(_s32(o + 0x10) if new else _u16(o + 0x10), 1)

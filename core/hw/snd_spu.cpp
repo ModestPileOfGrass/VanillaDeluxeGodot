@@ -53,6 +53,14 @@ static uint32_t sRingWrite, sRingRead;
 
 int snd_output_10bit = 0;
 
+// The game sends all sound through its output effect: the capture units record the mixer into a buffer, a thread of the
+// game changes it there, and channels 1 and 3 play it 1024 frames later. That is 31 ms of delay. When this is on, the
+// same effect is applied to the mixer here and heard at once. Everything the game sees stays as it is.
+int snd_direct = 1;
+const int *snd_effect_type = nullptr;  // the game's choice: 0 stereo, 1 surround, 2 headphones, 3 mono
+static struct { int32_t old[24][2]; int at; } sEffect;
+static int sAlways;  // see spu_always_effect
+
 // ---------------------------------------------------------------- channels
 
 // A channel holds 8 words and refills 4 at a time. Reading ahead matters for the surround effect: channels 1 and 3
@@ -261,10 +269,50 @@ static int16_t to_sample(int32_t v) {
     return (int16_t) s;
 }
 
+static int32_t whole(int32_t v) {  // what a capture unit would store
+    v = v > 0x7fff00 ? 0x7fff00 : v < -0x800000 ? -0x800000 : v;
+    return (v >> 8) + (v < 0 && (v & 0x80));
+}
+
+static int32_t clip16(int32_t v) { return v < -0x8000 ? -0x8000 : v > 0x7fff ? 0x7fff : v; }
+
+// SurroundProc, HeadphoneProc and MonoProc of the game for one frame.
+static Stereo apply_effect(int type, Stereo in) {
+    const int32_t l = whole(in.l), r = whole(in.r);
+    int32_t x = l, y = r;
+    if (type == 1) {
+        const int32_t *old = sEffect.old[sEffect.at];
+        x = clip16(l + old[0]);
+        y = clip16(r - old[0]);
+        sEffect.old[sEffect.at][0] = clip16(l - r);
+        sEffect.at = (sEffect.at + 1) % 2;
+    } else if (type == 2) {
+        int32_t *old = sEffect.old[sEffect.at];
+        const int32_t a = l + old[0], b = r + old[1];
+        x = clip16(a);
+        y = clip16(b);
+        old[0] = (b + 1) >> 2;
+        old[1] = (a + 1) >> 2;
+        sEffect.at = (sEffect.at + 1) % 24;
+    } else if (type == 3) {
+        x = y = (l + r + 1) >> 1;
+    }
+    return {x * 256, y * 256};
+}
+
 static void output_frame(void) {
+    static int lastType;
+    const int type = snd_effect_type ? *snd_effect_type : 0;
+    if (type != lastType) memset(&sEffect, 0, sizeof sEffect), lastType = type;
     Stereo mix = {0, 0};
     if (sOutLeft == 0 || sOutRight == 0) mix = mix_channels();
     Stereo one = channel_output(sCh[1]), three = channel_output(sCh[3]);
+    const bool effect = sOutLeft == 1 && sOutRight == 2 && (sCap[0].cnt & 0x80);
+    if (sAlways || (snd_direct && snd_effect_type && effect)) {
+        mix = apply_effect(type, mix_channels());
+        one = {mix.l, 0};
+        three = {0, mix.r};
+    }
     int32_t l = sOutLeft == 0 ? mix.l : (sOutLeft & 1 ? one.l : 0) + (sOutLeft & 2 ? three.l : 0);
     int32_t r = sOutRight == 0 ? mix.r : (sOutRight & 1 ? one.r : 0) + (sOutRight & 2 ? three.r : 0);
     if (sRingWrite - sRingRead == RING) sRingRead++;  // nobody listens: drop the oldest
@@ -370,6 +418,25 @@ void spu_reset(void) {
     sMasterVolume = 127;
     sToFrame = SPU_FRAME_CYCLES;
     sRingWrite = sRingRead = 0;
+}
+
+void spu_always_effect(int on) { sAlways = on; }
+
+struct SpuState { Channel ch[16]; int volume; uint32_t toFrame; };
+
+int spu_copy_state(void *out) {
+    const SpuState s = {{}, sMasterVolume, sToFrame};
+    memcpy(out, &s, sizeof s);
+    memcpy((void *) ((SpuState *) out)->ch, (const void *) sCh, sizeof sCh);
+    return (int) sizeof s;
+}
+
+int spu_take_state(const void *in) {
+    const SpuState *s = (const SpuState *) in;
+    memcpy((void *) sCh, (const void *) s->ch, sizeof sCh);
+    sMasterVolume = s->volume;
+    sToFrame = s->toFrame;
+    return (int) sizeof *s;
 }
 
 int snd_ready(void) { return (int) (sRingWrite - sRingRead); }

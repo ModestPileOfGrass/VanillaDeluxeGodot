@@ -3,6 +3,8 @@
 #include "sound_command_queue_8.h"
 #include "sound_command_queue_7.h"
 
+void hw_sound_command(const void *record);  // PORT: core/platform/sys_sound.cpp
+
 // Sets the volume of the tracks in trackBitMask (a 2-byte value at offset 0xa).
 void SND_SetTrackVolume(int playerNo, u32 trackBitMask, int volume) {
     SNDi_SetTrackParam(playerNo, trackBitMask, 0xa, volume, 2);
@@ -133,5 +135,6 @@ void PushCommand_impl(u32 id, u32 firstArg, u32 secondArg, u32 thirdArg, u32 fou
     command->mArg[1] = secondArg;
     command->mArg[2] = thirdArg;
     command->mArg[3] = fourthArg;
+    hw_sound_command(command);  // PORT: remembers whose sound it is, for online play
     SND_PushCommand(command);
 }

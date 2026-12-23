@@ -4,6 +4,7 @@
 #include "types.h"
 #include "ov010/common.h"
 #include "ov010/projectile.h"
+#include "deluxe.h"  // PORT
 #include "ov011/file_table_slot_entry_tables.h"
 #include "main/sound_requests.h"
 #include "main/frame_counter.h"
@@ -112,7 +113,7 @@ void ProjectilePool::DrawProjectiles() {
             scale.mY = projectile->mScale.y;
             projectile->mEntryTable.AddCurrentRowMainOamEntries(
                 projectile->mPos.x, projectile->mPos.y + 0x4000,
-                (projectile->mTileDrawBits | (projectile->mDirection ^ 1)), 0, 3, &scale, 0, &zeroRecord, 0);
+                (projectile->mTileDrawBits | (projectile->mDirection ^ 1)), deluxe_ball_colour(projectile->mKind), 3, &scale, 0, &zeroRecord, 0);
         }
         projectile++;
     }
@@ -366,7 +367,7 @@ BOOL Projectile::AdvanceSlotKind(s32 funcArgument) {
         mTrailFrames = mTrailFrames + 1;
         if (mTrailFrames > 2) {
             mTrailFrames = 0;
-            AddTransientToPool(0x12, &mPos, 0, 0, 0, mTileDrawBits);
+            if (deluxe_ball_colour(mKind) == 0) AddTransientToPool(0x12, &mPos, 0, 0, 0, mTileDrawBits);  // PORT: no sparks from ice
         }
     }
     return TRUE;

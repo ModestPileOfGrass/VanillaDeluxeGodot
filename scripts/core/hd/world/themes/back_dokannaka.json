@@ -1,0 +1,35 @@
+{
+	"title": "Inside the drain",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#16241f",
+		"light": {
+			"sun": "#ffe0b0",
+			"sun_power": 1.2,
+			"sky": "#90b0a4",
+			"sky_power": 0.5,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+
+		},
+		"background": [
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "block_wall", "x": 0, "y": 544, "every": 256, "every_y": 256, "z": -16, "look": "back_stones", "w": 256, "h": 256, "seed": 6, "colours": ["#4f7a68", "#47705f", "#578472", "#406656"], "high": [16, 16], "wide": [32, 32], "even": true, "wear": 1.1, "depth": 2.2, "vary": 0.2},
+				{"shape": "light", "x": 60, "y": 380, "colour": "warm", "power": 2.2, "range": 120, "every": 256, "every_y": 256, "z": 40},
+				{"shape": "light", "x": 190, "y": 380, "colour": "warm", "power": 2.2, "range": 120, "every": 256, "every_y": 256, "z": 40} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"}
+		}
+	}
+}

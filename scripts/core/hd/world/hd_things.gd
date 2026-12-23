@@ -41,13 +41,34 @@ func build(cells: Dictionary, theme: HdTheme, from: HdShapes) -> void:
 	_build_things(cells)
 	_build_pipes(cells)
 	_own.clear()
+	if look.get_at("palms") is Dictionary: _build_palms(cells)
 	if look.get_at("mushrooms") is Dictionary:
-		_own = HdMushrooms.ids(look)
+		_own.merge(HdMushrooms.ids(look))
 		var m := HdMushrooms.new()
 		add_child(m)
 		m.build(cells, look)
 
 
+# Palms: the tile "first" is the upper left corner of a crown of 4 x 3 tiles, the trunk stands below its middle.
+func _build_palms(cells: Dictionary) -> void:
+	var d: Dictionary = look.get_at("palms")
+	var trunk := {}
+	for id in d.trunk: trunk[int(id)] = true
+	for id in d.trunk + d.crown: _own[int(id)] = true
+	for c: Vector2i in cells:
+		if cells[c] != int(d.first): continue
+		var n := 0
+		while trunk.has(cells.get(c + Vector2i(1, 3 + n), -1)) or trunk.has(cells.get(c + Vector2i(2, 3 + n), -1)): n += 1
+		var high := (n + 1.7) * CELL
+		var m := HdMesh.new()
+		HdWild.palm(m, high, 36.0, absi(c.x * 7 + c.y), look.colour("colours.palm_leaf"), look.colour("colours.palm_bark"), shapes)
+		var node := MeshInstance3D.new()
+		node.mesh = m.build(null, look.material("palm"))
+		node.position = Vector3((c.x + 2) * CELL, -(c.y + 3 + n) * CELL - 1.0, -9 - c.x % 3)
+		add_child(node)
+
+
+const HdWild := preload("hd_wild.gd")
 const HdMushrooms := preload("hd_mushrooms.gd")
 var _own := {}  # tile ids drawn by hd_mushrooms.gd
 
@@ -119,7 +140,13 @@ func _build_things(cells: Dictionary) -> void:
 		var wide := 0
 		for r in rows: wide = maxi(wide, r.size())
 		var at := Vector3((origin.x + wide * 0.5) * CELL, -(origin.y + rows.size()) * CELL, float(part[0].get("z", 0)))
-		var node := _thing(part[0], at, hash(origin))
+		var thing: Dictionary = part[0]
+		if thing.shape == "pipe_joint":  # in the colour of the pipes it joins
+			_pipe_ids()
+			for q in [Vector2i(-1, 0), Vector2i(2, 0), Vector2i(0, -1), Vector2i(0, 2)]:
+				var tone: String = _family.get(cells.get(origin + q, -1), "")
+				if tone != "": thing = {"shape": "pipe_joint@" + tone}
+		var node := _thing(thing, at, hash(origin))
 		add_child(node)
 		for y in rows.size():
 			for x in rows[y].size(): _built[origin + Vector2i(x, y)] = node
@@ -149,12 +176,22 @@ func _one(shape: String) -> MeshInstance3D:
 # ---------------------------------------------------------------- pipes
 
 var _pipes := {}
+var _family := {}  # tile id -> colour of the pipe
 
 func _pipe_ids() -> Dictionary:  # tile id -> direction, for the first of the two tiles across
 	if _pipes.is_empty():
 		for id in look.get_at("pipes.upright", []): _pipes[int(id)] = Vector2i.DOWN
 		for id in look.get_at("pipes.lying", []): _pipes[int(id)] = Vector2i.RIGHT
 		for id in look.get_at("pipes.second", []): _pipes[int(id)] = Vector2i.ZERO
+		for id in _pipes: _family[id] = ""
+		for f in look.list("pipes.families"):  # {colour, up: [[first, second], ...], lying: [[upper, lower], ...]}
+			for way in ["up", "lying"]:
+				for pair in f.get(way, []):
+					_pipes[int(pair[0])] = Vector2i.DOWN if way == "up" else Vector2i.RIGHT
+					_family[int(pair[0])] = f.colour
+					if pair.size() > 1:
+						_pipes[int(pair[1])] = Vector2i.ZERO
+						_family[int(pair[1])] = f.colour
 	return _pipes
 
 
@@ -166,10 +203,13 @@ func _build_pipes(cells: Dictionary) -> void:
 	for id in look.get_at("pipes.mouth_last", []): last[int(id)] = true
 	for c: Vector2i in cells:
 		var along = ids.get(cells[c])
-		if along == null or along == Vector2i.ZERO or ids.get(cells.get(c - along, -1)) == along: continue
+		if along == null or along == Vector2i.ZERO: continue
+		var tone: String = _family.get(cells[c], "")
+		var goes_on := func(q: Vector2i) -> bool: return ids.get(cells.get(q, -1)) == along and _family.get(cells.get(q, -1), "") == tone
+		if goes_on.call(c - along): continue
 		var n := 1
-		while ids.get(cells.get(c + along * n, -1)) == along: n += 1
-		var node := _pipe(c, along, n, first.has(cells[c]), last.has(cells[c + along * (n - 1)]))
+		while goes_on.call(c + along * n): n += 1
+		var node := _pipe(c, along, n, first.has(cells[c]), last.has(cells[c + along * (n - 1)]), tone)
 		var across := Vector2i.RIGHT if along == Vector2i.DOWN else Vector2i.DOWN
 		for i in n:
 			_built[c + along * i] = node
@@ -177,7 +217,10 @@ func _build_pipes(cells: Dictionary) -> void:
 
 
 # cell: upper left tile of the pipe. mouth_a: thick end at the start, mouth_b: at the end.
-func _pipe(cell: Vector2i, along: Vector2i, count: int, mouth_a: bool, mouth_b: bool) -> Node3D:
+func _pipe(cell: Vector2i, along: Vector2i, count: int, mouth_a: bool, mouth_b: bool, tone := "") -> Node3D:
+	var small := tone == "small"  # one tile wide
+	if small: tone = ""
+	var end := "" if tone == "" else "@" + tone
 	var node := Node3D.new()
 	var length := count * CELL
 	if along == Vector2i.DOWN: node.position = Vector3(cell.x * CELL + 16, -cell.y * CELL, 0)
@@ -185,17 +228,20 @@ func _pipe(cell: Vector2i, along: Vector2i, count: int, mouth_a: bool, mouth_b: 
 	var from := 0.0
 	var to := length
 	if mouth_a:
-		node.add_child(_one("pipe_mouth"))
+		node.add_child(_one("pipe_mouth" + end))
 		from = HdShapes.PIPE_MOUTH
 	if mouth_b:
-		var m := _one("pipe_mouth")
+		var m := _one("pipe_mouth" + end)
 		m.transform = Transform3D(Basis(Vector3.BACK, PI), Vector3(0, -length, 0))
 		node.add_child(m)
 		to -= HdShapes.PIPE_MOUTH
 	if to > from:
-		var body := _one("pipe_body")
+		var body := _one("pipe_body" + end)
 		body.scale = Vector3(1, to - from, 1)
 		body.position = Vector3(0, -from, 0)
 		node.add_child(body)
+	if small:
+		node.scale = Vector3(0.5, 1, 0.5)
+		node.position += Vector3(-8, 0, 0) if along == Vector2i.DOWN else Vector3(0, 8, 0)
 	add_child(node)
 	return node

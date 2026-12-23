@@ -1,0 +1,34 @@
+{
+	"title": "What all places in the open air share: grass, earth and leaves in the colours of World 1",
+	"outdoors": true,
+	"ground_first": 256,
+	"ground_last": 767,
+	"colours": {
+		"far_ground": "#0b6b3c",
+		"far_leaf_core": "#138a4c"
+	},
+	"materials": {
+		"earth": {
+			"light": "#f7c35c",
+			"band": "#f0702c",
+			"deep": "#8a3f16",
+			"stone": "#f2cf94",
+			"stones": 0.0
+		},
+		"grass": {
+			"top": "#b9f04a",
+			"mid": "#35c91c",
+			"low": "#0a6e18"
+		},
+		"blade": {
+			"top": "#b9f04a",
+			"mid": "#35c91c",
+			"low": "#0a6e18"
+		},
+		"leaf": {
+			"light": "#a6ee3a",
+			"mid": "#2fae22",
+			"dark": "#0a5a1c"
+		}
+	}
+}

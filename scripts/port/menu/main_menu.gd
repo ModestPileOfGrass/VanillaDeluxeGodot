@@ -19,7 +19,7 @@ const MODES := [["story", Color8(70, 180, 40), "im_marioIcon_01"], ["mvl", Color
 const CATS := [["video", Color8(40, 120, 220)], ["audio", Color8(220, 120, 40)], ["controls", Color8(40, 160, 90)],
 	["game", Color8(170, 60, 160)], ["save", Color8(90, 90, 100)]]
 const GAMES := ["vanilla", "deluxe"]
-const DELUXE_READY := false             # the Deluxe game mode (extra power-ups), not the Deluxe graphics
+const DELUXE_READY := true             # the Deluxe game mode (extra power-ups), not the Deluxe graphics
 const SKINS := ["classic", "fire", "retro", "gold"]     # only the first exists so far
 const ROWS := 6                         # rows of a list on screen
 const DIRS := [Vector2.ZERO, Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, -1)]
@@ -954,20 +954,27 @@ func _change_rom() -> void:
 func _choose_wiiu() -> void:
 	var now_root := WiiUFiles.root()
 	if now_root == "":
-		app.pick_file("wii", take_wiiu)
+		app.push(AskScreen.choose(UiText.t("opt.wiiu.help"), [[UiText.t("wiiu.folder"), Color8(70, 180, 40), func(): app.pick_file("wii", take_wiiu)],
+			[UiText.t("wiiu.zip"), Color8(40, 120, 220), func(): app.pick_file("zip", take_wiiu)],
+			[UiText.t("back"), Color8(90, 90, 100), Callable()]], 0, UiText.t("opt.wiiu")))
 		return
 	app.push(AskScreen.choose(_wiiu_words(WiiUFiles.check(now_root)), [[UiText.t("ok"), Color8(70, 180, 40), Callable()],
 		[UiText.t("wiiu.other"), Color8(40, 120, 220), func(): app.pick_file("wii", take_wiiu)],
 		[UiText.t("wiiu.stop"), Color8(210, 50, 45), func(): WiiUFiles.forget(); _build(); _say(UiText.t("wiiu.stopped"))]], 0, UiText.t("opt.wiiu")))
 
 
-## A chosen folder: says what was found, and uses it when there is something.
+## A chosen folder or zip: copies what is needed while a screen shows how far it is, then says what was found.
 func take_wiiu(path: String) -> void:
-	var r := WiiUFiles.check(path)
-	var fine: bool = r.key in ["", "some"] and WiiUFiles.use(r.root)
+	if path == "": return
+	WiiUFiles.start(path)
+	app.push(WiiUImport.new(_wiiu_done))
+
+
+func _wiiu_done(r: Dictionary) -> void:
+	var fine: bool = r.get("key", "none") in ["", "some"]
 	UiSound.play("decide" if fine else "no")
 	_build()
-	app.push(AskScreen.choose(_wiiu_words(r), [[UiText.t("ok"), Color8(70, 180, 40), Callable()]], 0, UiText.t("wiiu.found" if fine else "wiiu.not_found")))
+	app.push(AskScreen.choose(r.get("text", ""), [[UiText.t("ok"), Color8(70, 180, 40), Callable()]], 0, UiText.t("wiiu.found" if fine else "wiiu.not_found")))
 
 
 func _wiiu_words(r: Dictionary) -> String:

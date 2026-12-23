@@ -80,8 +80,13 @@ static u32 all_values(Values *v) {
         const StateObject *o = &objects[i];
         put(v, "id", o->id);
         put(v, "kind", o->kind);
-        // The banner at the start of a round has the character of the shown view in its param: another one on each PC.
-        if (o->kind != KIND_ROUND_BANNER) put(v, "param", o->param);
+        // The banner of a round shows the character of the shown view at the start, and "win" or "lose" in another place at
+        // the end: another one on each PC.
+        if (o->kind == KIND_ROUND_BANNER) {
+            line(v);
+            continue;
+        }
+        put(v, "param", o->param);
         put(v, "life", o->lifecycle);
         if (o->category == 2) {  // things in the level. The others have no place or speed, there may be addresses there
             put(v, "x", o->x);

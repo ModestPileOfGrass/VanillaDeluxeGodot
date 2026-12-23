@@ -4,6 +4,8 @@ class_name RomCheck
 const SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 const CODE := "A2DE"
 
+const BigZip := preload("res://scripts/core/hd/wii/big_zip.gd")
+
 static var keep_path := "user://rom/nsmb.nds"
 
 
@@ -11,6 +13,12 @@ static var keep_path := "user://rom/nsmb.nds"
 ## key "rom.changed" may still be used when the player insists.
 static func check(path: String) -> Dictionary:
 	var name := path.get_file()
+	if DirAccess.dir_exists_absolute(path):       # a folder with the game in it
+		var inside := find_in(path)
+		if inside == "":
+			return _bad("rom.missing", [name])
+		path = inside
+		name = path.get_file()
 	if not FileAccess.file_exists(path):
 		return _bad("rom.missing", [name])
 	var ext := path.get_extension().to_lower()
@@ -62,13 +70,24 @@ static func _bad(key: String, args: Array) -> Dictionary:
 
 
 static func _from_zip(path: String) -> PackedByteArray:
-	var z := ZIPReader.new()
-	if z.open(path) != OK:
-		return PackedByteArray()
-	for f in z.get_files():
-		if f.get_extension().to_lower() == "nds":
-			return z.read_file(f)
-	return PackedByteArray()
+	var z := BigZip.new()
+	var inside := find_in(path)
+	return z.read(inside) if inside != "" and z.open(path) else PackedByteArray()
+
+
+## The DS game in a zip (its name inside) or in a folder (whole path, also a zip there), "" when there is none.
+static func find_in(path: String) -> String:
+	if DirAccess.dir_exists_absolute(path):
+		for f in DirAccess.get_files_at(path):
+			if f.get_extension().to_lower() == "nds": return path.path_join(f)
+		for f in DirAccess.get_files_at(path):
+			if f.get_extension().to_lower() == "zip" and find_in(path.path_join(f)) != "": return path.path_join(f)
+		return ""
+	var z := BigZip.new()
+	if path.get_extension().to_lower() != "zip" or not z.open(path): return ""
+	for f in z.files():
+		if f.get_extension().to_lower() == "nds" and not f.get_file().begins_with("."): return f
+	return ""
 
 
 ## Reads the pictures and sounds for the menus and keeps the ROM. Returns "" or a UiText key.

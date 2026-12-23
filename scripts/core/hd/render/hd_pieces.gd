@@ -10,6 +10,7 @@ const TILE := 16.0
 
 var hidden_objects := {}        # object id -> true: another module draws this object
 var hide_blocks := false        # the scenery draws ? blocks, bricks and coins itself
+var hide_liquids := false       # HdLiquids draws water, lava and poison
 var pieces := 0                 # drawn now, for tests
 
 var _format: int
@@ -77,6 +78,8 @@ func update(feed: HdFeed) -> void:
 		var kind := b[o + HdFeed.Batch.KIND]
 		var vertices := b[o + HdFeed.Batch.VERTICES]
 		if vertices == 0 or kind > Kind.SOFT or hidden_objects.has(b[o + HdFeed.Batch.OBJECT]) and b[o + HdFeed.Batch.OBJECT] != 0:
+			continue
+		if hide_liquids and HdLiquids.draws(b[o + HdFeed.Batch.OBJECT_KIND]):
 			continue
 		if hide_blocks and _is_block(feed, b, f, i):
 			continue

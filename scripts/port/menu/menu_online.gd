@@ -19,6 +19,7 @@ var p: NetProvider
 var page := Page.HOME
 var game := 0
 var file := 0                 # co-op: the file of the host that is played, 0 to 2
+var deluxe := false           # co-op: the Deluxe mode with its own files
 var typed := ""
 var cell := Vector2i(0, 1)
 var problem := ""             # what went wrong last, in the provider's words
@@ -95,7 +96,9 @@ func _missing() -> String:
 func _settings() -> Dictionary:
 	var s := {"mode": GAMES[game]}
 	if game == 1:
-		s.file = SaveVault.file_text("vanilla", file)
+		s.file = SaveVault.file_text("deluxe" if deluxe else "vanilla", file)
+		if deluxe:
+			s.deluxe = true
 	return s
 
 
@@ -173,7 +176,7 @@ func _home() -> void:
 		var on: bool = i == m.sel
 		var label: String = UiText.t(b[0])
 		if i == 2:
-			label = UiText.t("online." + GAMES[game]) + ("" if game == 0 else ", " + UiText.t("menu.file") + " %d" % (file + 1))
+			label = UiText.t("online." + GAMES[game]) + ("" if game == 0 else ", " + UiText.t("mode.deluxe" if deluxe else "mode.vanilla") + " %d" % (file + 1))
 		elif i == 3:
 			label = p.title()
 		var usable := i > 1 or (why == "" and not working())
@@ -428,9 +431,10 @@ func _change(i: int, step: int) -> void:
 		return
 	problem = ""
 	if i == 2:
-		var pick := posmod((0 if game == 0 else 1 + file) + step, 4)   # Mario vs. Luigi, then co-op with file 1, 2, 3
+		var pick := posmod((0 if game == 0 else 1 + file + (3 if deluxe else 0)) + step, 7)   # Mario vs. Luigi, then co-op with file 1, 2, 3 of Vanilla and of Deluxe
 		game = mini(pick, 1)
-		file = maxi(pick - 1, 0)
+		file = maxi(pick - 1, 0) % 3
+		deluxe = pick > 3
 	else:
 		_use(posmod(list.find(p) + step, list.size()))
 	m._moved()

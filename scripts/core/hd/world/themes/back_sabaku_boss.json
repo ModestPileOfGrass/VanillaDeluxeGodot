@@ -1,0 +1,41 @@
+{
+	"title": "Desert tower: red stone, sandstone pillars",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#2a140c",
+		"light": {
+			"sun": "#ffc890",
+			"sun_power": 1.2,
+			"sky": "#b09080",
+			"sky_power": 0.5,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"column": "#a8803c",
+			"column_trim": "#c09448"
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "block_wall", "x": 0, "y": 544, "every": 256, "every_y": 256, "z": -16, "look": "back_stones", "w": 256, "h": 256, "seed": 8, "colours": ["#6a3626", "#5c2e22", "#74402c"], "high": [26, 34], "wide": [20, 54], "split": 0.5, "wear": 1.7, "depth": 4.0} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "pillar_tower", "x": 64, "y": 512, "every": 128, "every_y": 128, "z": -8},
+				{"shape": "beam_stone", "x": 0, "y": 496, "every": 128, "every_y": 256, "z": -4},
+				{"shape": "torch", "x": 64, "y": 384, "every": 128, "every_y": 256, "z": 6},
+				{"shape": "glow", "x": 64, "y": 364, "look": "flame", "w": 13, "h": 21, "every": 128, "every_y": 256, "z": 8},
+				{"shape": "glow", "x": 64, "y": 322, "look": "halo", "w": 100, "h": 100, "every": 128, "every_y": 256, "z": 7},
+				{"shape": "light", "x": 64, "y": 374, "colour": "warm", "power": 3.6, "range": 72, "every": 128, "every_y": 256, "z": 24} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"}
+		}
+	}
+}

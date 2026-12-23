@@ -37,7 +37,16 @@ void spu_capture_setup(int unit, uint8_t cnt, uint32_t address, uint16_t words);
 void spu_capture_start(uint32_t mask);
 void spu_capture_stop(int unit);
 int spu_capture_busy(int unit);
+// For the game's output effect, see snd_spu.cpp. snd_direct belongs to the host, the pointer to the platform.
 extern int snd_output_10bit;               // 1 = the coarse 10 bit steps of the console's output, 0 = full precision
+
+// For a second copy of the driver that plays what an online game lets hear (core/platform/host_sound.cpp).
+void spu_always_effect(int on);            // the mixer goes through the output effect whatever the game has set up
+int spu_copy_state(void *out);             // what sounds now. Both return the size
+int spu_take_state(const void *in);
+enum { SND_STATE_SIZE = 16384 };
+void snd_copy_state(void *out);
+void snd_take_state(const void *in);
 
 // Test only, to line up with a recording of the original: the random number and the bus cycles that have gone by since
 // the last step when the next picture begins.

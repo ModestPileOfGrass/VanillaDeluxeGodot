@@ -22,7 +22,7 @@ const FPS_MIN := 60
 const FPS_MAX := 1000
 
 const DEFAULTS := {
-	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0,
+	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden",
 }
@@ -109,6 +109,9 @@ static func set_sharp(on: bool) -> void: _write("sharp", on)
 # ---------------------------------------------------------------- sound
 static func volume() -> float: return _read("volume")
 static func set_volume(value: float) -> void: _write("volume", clampf(value, 0.0, 1.0))
+## true: straight to the sound card, about 25 ms less delay. Off until it has been heard on a real device.
+static func direct_sound() -> bool: return _read("direct_sound")
+static func set_direct_sound(on: bool) -> void: _write("direct_sound", on)
 
 
 # ---------------------------------------------------------------- input

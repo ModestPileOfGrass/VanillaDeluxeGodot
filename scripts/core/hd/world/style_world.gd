@@ -30,11 +30,9 @@ func open(from: HdCourse, style := "H_miniature") -> void:
 	for c in get_children(): c.queue_free()
 	_pieces.clear()
 	course = from
-	var names := ["base"]
-	var set_name := course.tileset.trim_prefix("I_M_")
-	if FileAccess.file_exists(HdTheme.DIR + set_name + ".json"): names.append(set_name)
+	var names := places(course)
 	look = HdTheme.open(names, style)
-	inside = names.size() > 1 and not look.get_at("outdoors", false)
+	inside = not look.get_at("outdoors", false)
 	if inside: super.open(from, style)
 	_ink()
 	for name in ["gold", "mark"]: look.material(name).set_shader_parameter("shine", look.num("blocks.shine", 0.55))

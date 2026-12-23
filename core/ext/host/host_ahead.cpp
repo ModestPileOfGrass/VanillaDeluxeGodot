@@ -13,6 +13,7 @@
 #include "gfx3d.h"
 #include "wide.h"
 #include "host.h"
+#include "../../platform/host_sound.h"
 #include "../../net/net_api.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -81,6 +82,7 @@ static void online(LinkFrame *f) {
     f->own_player = f->own_id = 0;
     if (!net_playing()) return;
     const int own = net_own_place();
+    sound_show_own(own);
     f->own_player = (uint32_t) own + 1;
     for (int p = 0; p < 4; p++) f->confirmed[p] = net_confirmed(p);
     unsigned size;

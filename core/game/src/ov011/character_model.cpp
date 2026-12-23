@@ -549,6 +549,14 @@ void CharacterModel::EnableOverlayFromIndex(s32 firstMapIndex) {
     mIsOverlayOn = 1;
 }
 
+// PORT: coop. The second animation moves only the bones first to last - 1, the first one all others.
+void CharacterModel::EnableOverlayForBones(s32 first, s32 last) {
+    EnableOverlayFromIndex(first);
+    for (s32 i = 0; i < 2; i++)
+        for (s32 j = last; j < mBodyAnimationObjects[i]->mNumMapData; j++) mBodyAnimationObjects[i]->mMapData[j] |= 0x100;
+    for (s32 j = last; j < mOverlayAnimationObject->mNumMapData; j++) mOverlayAnimationObject->mMapData[j] &= ~0x100;
+}
+
 void CharacterModel::DisableOverlay() {
     s32 j;
     s32 i;

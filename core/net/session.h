@@ -100,6 +100,8 @@ public:
     // true: this PC is not ready yet, for example its display still prepares the graphics. Nobody starts before it is.
     void hold_start(bool on) { std::lock_guard<std::mutex> hold(lock_); hold_start_ = on; }
     void leave(const char *reason, Micros now);    // says goodbye. The connection ends
+    // After leave(): keeps saying goodbye. true = everybody has confirmed it, or nobody is there any more.
+    bool goodbye(Micros now);
     std::vector<std::string> take_log();           // what happened, for a log file
 
     // ---- game thread

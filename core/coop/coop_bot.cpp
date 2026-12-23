@@ -10,6 +10,7 @@
 #include "main/slot_players.h"
 #include "ov000/course_scene.h"
 #include "ov000/reactive_object.h"
+#include "ov000/tile_map_view_ov000.h"
 #include "ov010/slot_player.h"
 
 // What the test players remember lies in memory of the test program, not in the game's: saved states must not hold it.
@@ -28,7 +29,13 @@ extern "C" uint32_t coop_bot_memory(void *memory) {
 #define sGrab (sMemory->grab)
 #define coop_grabs (sMemory->count)
 
-static BOOL solid(s32 x, s32 y) { return GetTileValueAtFixedPos(x, y) != 0; }
+static BOOL solid(s32 x, s32 y) {  // it also looks past the edge of the map
+    if (gTilePages[gTileMapView->GetTilePageIndex((u16) (x >> 12), (u16) (-y >> 12))] == NULL) return FALSE;
+    const s32 kept = gTileMapView->mTileFlags;  // the game keeps the last answer: a test must not leave a trace
+    const BOOL full = GetTileValueAtFixedPos(x, y) != 0;
+    gTileMapView->mTileFlags = kept;
+    return full;
+}
 
 extern "C" uint32_t coop_bot(int player) {
     if (gCurrentKind != 3) return 0;
@@ -36,6 +43,7 @@ extern "C" uint32_t coop_bot(int player) {
     if (p == NULL) return 0;
     enum { PX = 0x1000 };
     u32 pad = PADB_RIGHT | PADB_Y;
+    if (gTilePages == NULL || gTileMapView == NULL) return 0;  // between two areas
     if (!coop_player_plays(p) || p->mActionsBlocked) return gCourseFrames & 32 ? PADB_A : 0;
     s32 x = p->mPos.x, y = p->mPos.y;
     BOOL ground = (p->mContactFlags & 1) != 0 || p->mVelocity.y == 0;

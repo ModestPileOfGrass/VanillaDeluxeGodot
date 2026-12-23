@@ -1,0 +1,66 @@
+{
+	"title": "Pines in front of ice hills",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#c4b8dc",
+		"light": {
+			"sun": "#ffc4a0",
+			"sun_power": 2.0,
+			"sky": "#94b4e8",
+			"sky_power": 0.6,
+			"height": -30,
+			"side": -52
+		},
+		"colours": {
+			"pine_a": "#2f7f94",
+			"snow": "#c4d2f0",
+			"snow_b": "#8aa4d4",
+			"ice_a": "#4fa8e0"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 38, "y": 316, "w": 91, "h": 26, "drift": 0.18, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 74, "y": 301, "w": 98, "h": 20, "drift": 0.19, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 121, "y": 331, "w": 124, "h": 16, "drift": 0.14, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 203, "y": 370, "w": 72, "h": 16, "drift": 0.11, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 264, "y": 321, "w": 115, "h": 27, "drift": 0.13, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 295, "y": 388, "w": 107, "h": 19, "drift": 0.17, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 354, "y": 322, "w": 70, "h": 25, "drift": 0.19, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 423, "y": 387, "w": 71, "h": 19, "drift": 0.15, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 493, "y": 388, "w": 93, "h": 19, "drift": 0.14, "every": 512, "z": -40},
+				{"shape": "ice_dome", "x": 56, "y": 398, "w": 64, "h": 120, "look": "far", "colour": "ice_a", "colour2": "snow", "every": 256, "z": -6},
+				{"shape": "ice_dome", "x": 170, "y": 410, "w": 48, "h": 120, "look": "far", "colour": "ice_a", "colour2": "snow", "every": 256, "z": -6},
+				{"shape": "ice_dome", "x": 110, "y": 424, "w": 30, "h": 120, "look": "far", "colour": "ice_a", "colour2": "snow", "every": 256, "z": -6},
+				{"shape": "ice_dome", "x": 226, "y": 418, "w": 36, "h": 120, "look": "far", "colour": "ice_a", "colour2": "snow", "every": 256, "z": -6},
+				{"shape": "cloud", "x": 0, "y": 428, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.3, "z": -10},
+				{"shape": "cloud", "x": 47, "y": 427, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.3, "z": -10},
+				{"shape": "cloud", "x": 105, "y": 427, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.3, "z": -10},
+				{"shape": "cloud", "x": 157, "y": 425, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.3, "z": -10},
+				{"shape": "cloud", "x": 203, "y": 422, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.3, "z": -10},
+				{"shape": "cloud", "x": 15, "y": 451, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.15, "z": -4},
+				{"shape": "cloud", "x": 76, "y": 445, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.15, "z": -4},
+				{"shape": "cloud", "x": 148, "y": 445, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.15, "z": -4},
+				{"shape": "cloud", "x": 204, "y": 443, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.15, "z": -4},
+				{"shape": "cloud", "x": 35, "y": 478, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": 2},
+				{"shape": "cloud", "x": 104, "y": 484, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": 2},
+				{"shape": "cloud", "x": 168, "y": 478, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": 2},
+				{"shape": "cloud", "x": 221, "y": 476, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": 2} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "pine", "x": 30, "y": 482, "w": 92, "h": 150, "seed": 0, "look": "near", "colour": "pine_a", "colour2": "snow", "every": 256, "z": -4},
+				{"shape": "pine", "x": 76, "y": 482, "w": 70, "h": 112, "seed": 1, "look": "near", "colour": "pine_a", "colour2": "snow", "every": 256, "z": -12},
+				{"shape": "pine", "x": 4, "y": 482, "w": 64, "h": 104, "seed": 2, "look": "near", "colour": "pine_a", "colour2": "snow", "every": 256, "z": -14},
+				{"shape": "pine", "x": 150, "y": 482, "w": 86, "h": 130, "seed": 3, "look": "near", "colour": "pine_a", "colour2": "snow", "every": 256, "z": -6},
+				{"shape": "pine", "x": 200, "y": 482, "w": 66, "h": 100, "seed": 4, "look": "near", "colour": "pine_a", "colour2": "snow", "every": 256, "z": -12},
+				{"shape": "pine", "x": 232, "y": 482, "w": 64, "h": 96, "seed": 5, "look": "near", "colour": "pine_a", "colour2": "snow", "every": 256, "z": -14},
+				{"shape": "ridge", "x": 0, "y": 476, "w": 512, "h": 90, "amp": 6, "waves": 3, "look": "near", "colour": "snow", "colour2": "snow_b", "every": 512, "z": 4} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#28509c", "middle": "#9c94cc", "horizon": "#ffd0b0"},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.4, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.5},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.4, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.12}
+		}
+	}
+}

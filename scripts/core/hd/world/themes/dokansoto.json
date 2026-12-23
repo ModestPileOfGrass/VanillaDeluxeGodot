@@ -1,0 +1,38 @@
+{
+	"title": "Pipe works: yellow blocks",
+	"ground_first": 256,
+	"ground_last": 1023,
+	"grass": {
+		"cover": 0
+	},
+	"after": {
+		"grass": {
+			"cover": 0
+		},
+		"scatter": 0,
+		"ground": {
+			"round": 2,
+			"front": 3
+		},
+		"masonry": {
+			"auto": true,
+			"out": 6.5,
+			"wear": 12,
+			"gap": 0.4,
+			"depth": 2.2,
+			"vary": 0.16,
+			"bright": 1.15,
+			"vivid": 0.95,
+			"sets": {"plain": ["#b89a34"]},
+			"parts": [
+				{"ids": [272], "list": [[0, 0, 16, 16, "peak", "#3a6cd0"]]},
+				{"ids": [273], "list": [[0, 0, 16, 16, "peak", "#d04068"]]},
+				{"ids": [274], "list": [[0, 0, 16, 16, "peak", "#2f9c84"]]},
+				{"ids": [275], "list": [[0, 0, 16, 16, "peak", "#d0b038"]]}
+			]
+		},
+		"materials": {
+			"earth": {"shader": "mortar", "colour": "#1a1824"}
+		}
+	}
+}

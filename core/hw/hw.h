@@ -65,6 +65,11 @@ int snd_ready(void);                      // frames waiting for snd_mix (exact r
 // Set by the platform. An alarm rang: pass data to the game's handler for message channel 7 (PxiFifoCallback) and let
 // the thread it wakes run before the next snd_tick. Called from inside snd_tick.
 extern void (*snd_alarm_callback)(uint32_t data);
+extern int snd_direct;                    // 1 (normal): the game's surround effect without its detour of 31 ms. 0: as on the console
+extern const int *snd_effect_type;        // where the game keeps its choice: 0 stereo, 1 surround, 2 headphones, 3 mono
+// For online play: called for every command the driver takes, and with id -1 after each driver step. owner: see sound_owner.
+typedef struct SndCommand { int32_t id; uint32_t arg[4]; const void *record; } SndCommand;
+extern void (*snd_command_hook)(const SndCommand *command);
 
 // ---------------------------------------------------------------- platform (core/platform)
 // Host side. The game's own main() runs on its own stack and gives control back at every vertical blank.

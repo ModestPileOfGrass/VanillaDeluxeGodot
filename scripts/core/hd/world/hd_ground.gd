@@ -53,6 +53,7 @@ func build(cells: Dictionary, behaviour: Dictionary, is_ground: Callable, theme:
 
 var cut := {}  # cells that are not filled completely
 var ids := {}  # tile ids, set by HdWorld: walls of cut stone show the stones of the tiles
+var pictures: HdPictures  # the original tiles, to find the joints between stones
 
 func _set_solid(c: Vector2i, value: int) -> void:
 	_fill_cell(c, value)
@@ -62,12 +63,30 @@ func _set_solid(c: Vector2i, value: int) -> void:
 
 func _fill_cell(c: Vector2i, value: int) -> void:
 	under.erase(c)
+	if one_way(value):
+		solid.erase(c)
+		return
 	if value & 0x400000 and SLOPES.has(value & 0xff):  # ceiling: the same slope, upside down
 		solid[c] = FULL
 		under[c] = [CELL - SLOPES[value & 0xff][0], CELL - SLOPES[value & 0xff][1]]
 	elif value & 0x200000: solid[c] = SLOPES.get(value & 0xff, FULL)
-	elif value: solid[c] = FULL
-	else: solid.erase(c)
+	elif value & 0x10000 or value & 0xf000 == 0x9000: solid[c] = FULL
+	else: solid.erase(c)  # doors, spikes, rails and the like carry a value, too, but nobody stands on them
+
+
+## Tiles of one-way platforms: not part of the ground, see HdPictures.cards.
+static func one_way(value: int) -> bool: return value & 0x80000000 != 0
+
+
+# Tiles without a cover of grass, sand or snow: [first, last] pairs in "grass.bare" and "masonry.only".
+var _bare := {}
+
+func _is_bare(c: Vector2i) -> bool:
+	if _bare.is_empty():
+		_bare[-1] = true
+		for r in look.list("grass.bare") + look.list("masonry.only"):
+			for id in range(int(r[0]), int(r[1]) + 1): _bare[id] = true
+	return _bare.has(ids.get(c, 0))
 
 
 # Pixels of earth above each cell, needed for the shadow under the grass.
@@ -116,6 +135,7 @@ func _begin() -> void:
 	w.under = under.duplicate()
 	w.cut = cut.duplicate()
 	w.ids = ids.duplicate()
+	w.pictures = pictures
 	w._lines = _lines.duplicate()
 	w._helper = true
 	_job = WorkerThreadPool.add_task(func() -> void:
@@ -242,7 +262,7 @@ func _earth(m: HdMesh, c: Vector2i) -> void:
 	m.grid(first, steps + 1, steps + 1)
 	var less := 0.8 if look.get_at("rock") is Dictionary or look.get_at("masonry") is Dictionary else 0.0  # stones cover it
 	for b in _own_borders(c):
-		if b[2].y < -0.5 and covered: continue  # under the grass
+		if b[2].y < -0.5 and covered and not _is_bare(c): continue  # under the grass
 		var nor := Vector3(b[2].x, -b[2].y, 0)
 		var a: Vector2 = b[0] - b[2] * less
 		var e: Vector2 = b[1] - b[2] * less
@@ -263,7 +283,7 @@ func _tops() -> Array:
 	var from := {}
 	for c: Vector2i in solid:
 		for b in _own_borders(c):
-			if b[2].y < -0.5: from[Vector2i(b[0])] = b[1]
+			if b[2].y < -0.5 and not _is_bare(c): from[Vector2i(b[0])] = b[1]
 	var starts := from.duplicate()
 	for p in from: starts.erase(Vector2i(from[p]))
 	var out := []

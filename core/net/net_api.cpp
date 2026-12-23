@@ -211,12 +211,13 @@ static int command(const char *line) {
     else if (word == "build") sBuildText = rest;
     else if (word == "rom") {
         for (size_t i = 0; i < 20 && i * 2 + 1 < rest.size(); i++) sConfig.rom[i] = (uint8_t) strtoul(rest.substr(i * 2, 2).c_str(), nullptr, 16);
+        memcpy(&sRoom.rom, sConfig.rom, 4);
     } else if (word == "delay") sConfig.setup.delay = atoi(rest.c_str()) > 3 ? 3 : atoi(rest.c_str());
     else if (word == "relay-only") sHub.relay_only(rest == "1");
     else if (word == "display") {
         if (sSession) sSession->hold_start(rest == "0");
     }
-    else if (word == "pretend") sConfig.build = (uint32_t) strtoul(rest.c_str(), nullptr, 16);
+    else if (word == "pretend") sRoom.build = sConfig.build = (uint32_t) strtoul(rest.c_str(), nullptr, 16);
     else if (word == "simulate") {
         BadNetSettings &b = sHub.bad.set;
         b.delay_ms = b.jitter_ms = b.loss = 0;
@@ -244,7 +245,12 @@ static int command(const char *line) {
         if (sRouter.state() == Upnp::Off) sRouter.open(sHub.port());
     } else if (word == "leave") {
         const Micros now = now_us();
-        if (sSession) sSession->leave("The player left the game.", now);
+        if (sSession) {
+            sSession->leave("The player left the game.", now);
+            // The display ends this program right after. The friend must hear the goodbye before that: usually one round trip.
+            const Micros end = now_us() + 600000;
+            while (!sSession->goodbye(now_us()) && now_us() < end) sHub.wait(5);
+        }
         if (sOwnRoom) sRoom.leave(now);
         stop_game();
         sOwnRoom = false;

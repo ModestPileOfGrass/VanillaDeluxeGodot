@@ -54,16 +54,16 @@ const MODELS := {
 	"paipo": {"what": "Spiny egg", "class": "Togezo", "find": ["paipo"], "seen": 1},
 	"met_body": {"what": "Buzzy Beetle", "class": "Met", "find": ["met", "met_body"], "clips": {"walk": ["walk"]}, "seen": 0},
 	"met_shell": {"what": "Buzzy Beetle shell", "class": "Met", "pack": ["met"], "find": ["met_shell"], "seen": 0},
-	"toge_met_body": {"what": "Spike Top", "class": "TogeMetBody", "find": ["togemet", "toge_met", "togemet_body"], "clips": {"walk": ["walk"]}, "seen": 0},
+	"toge_met_body": {"what": "Spike Top", "class": "TogeMetBody", "find": ["met_toge"], "clips": {"walk": ["walk"]}, "pack": ["met_toge"], "seen": 0},
 	"karon_body": {"what": "Dry Bones, large Dry Bones", "class": "Karon, LargeKaron", "find": ["karon", "karonA"], "clips": {"karon_walk": ["walk", "walkA"], "karon_down": ["collapse", "down", "damage"], "karon_revive": ["revival", "recover", "revive"]}, "seen": 0},
 	"karon_head": {"what": "head of Dry Bones", "class": "Karon", "pack": ["karon"], "part_of": "karon_body", "find": ["karon_head"], "seen": 0},
 	"bombhei": {"what": "Bob-omb", "class": "Bombhei", "find": ["bombhei"], "clips": {"walk": ["walk"], "stop": ["stop", "wait", "down"], "carry": ["carry", "swim", "stop"]}, "seen": 0},
 	"bakudan": {"what": "Kab-omb", "class": "Bakudan", "none": "not in the game: the Bob-omb is another shape", "find": []},
 	"hammer_bros": {"what": "Hammer, Fire and Boomerang Bro", "class": "ThrowingBros", "pack": ["bros"], "find": ["bros"], "by_class": {0x44: "hammer", 0x58: "fire", 0x59: "boomerang"}, "clips": {"walk": ["walk"], "at_walk": ["throw"]}, "seen": 0},
-	"mega_bros": {"what": "Sledge Bro", "class": "SledgeBros", "find": ["megabros", "mega_bros", "bros_mega"], "clips": {"walk": ["walk"], "throw": ["throw_1", "throw"], "wait": ["wait"], "jump_start": ["jump_st", "jump"], "jump_end": ["jump_ed", "land"]}, "seen": 0},
-	"I_hanmmer": {"what": "hammer that is thrown", "class": "ModelProjectile", "find": ["hammer", "bros_hammer_hammer", "M_hammer"], "seen": 0},
-	"m_hammer": {"what": "hammer of the Sledge Bro", "class": "ModelProjectile", "find": ["mega_hammer", "hammer", "megabros_hammer"], "seen": 0},
-	"boomerang": {"what": "boomerang", "class": "ModelProjectile", "find": ["boomerang"], "seen": 0},
+	"mega_bros": {"what": "Sledge Bro", "class": "SledgeBros", "find": ["bros_mega"], "clips": {"walk": ["walk"], "throw": ["throw_R"], "walk_throw": ["throw_R"], "walk_throw2": ["throw_L"], "wait": ["walk"], "jump_start": ["jump_st"], "jump_end": ["jump_ed"]}, "pack": ["bros_mega"], "seen": 0},
+	"I_hanmmer": {"what": "hammer that is thrown", "class": "ModelProjectile", "find": ["bros_hammer"], "pack": ["bros"], "seen": 0},
+	"m_hammer": {"what": "hammer of the Sledge Bro", "class": "ModelProjectile", "find": ["mega_hammer"], "pack": ["bros_mega"], "seen": 0},
+	"boomerang": {"what": "boomerang", "class": "ModelProjectile", "find": ["bros_boomerang"], "pack": ["bros"], "seen": 0},
 	"new_donketsu": {"what": "Manky Kong", "class": "Donketu", "none": "not in the game"},
 	"choropu": {"what": "Monty Mole", "class": "Chorotank", "find": ["choropoo", "choropu"], "clips": {"throw": ["throw_1", "throw"], "wait": ["wait"], "damage": ["damage"]}, "seen": 1},
 	"battan": {"what": "Whomp", "class": "Battan", "none": "not in the game"},
@@ -77,11 +77,11 @@ const MODELS := {
 	"hanabi": {"what": "Kab-omb with a fuse", "class": "Hanabi", "none": "not in the game"},
 	"gabon": {"what": "Snow Spike", "class": "Gabon", "none": "not in the game (its Spike is another shape)", "find": ["gabon"]},
 	"I_yukidama": {"what": "snowball", "class": "IYukidama", "none": "plain ball, the DS shape is made round"},
-	"head": {"what": "Wiggler, head", "class": "Wiggler", "find": ["hanachan", "hanachan_head"], "clips": {"walk": ["walk", "head_walk"], "head_damage": ["damage", "head_damage"], "walk_damage": ["dash", "run", "walk"]}, "seen": 0},
-	"body01": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body", "hanachan_b1"], "seen": 0},
-	"body02": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body", "hanachan_b2"], "seen": 0},
-	"body03": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body", "hanachan_b3"], "seen": 0},
-	"body04": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body", "hanachan_b4"], "seen": 0},
+	"head": {"what": "Wiggler, head", "class": "Wiggler", "find": ["hanachan_head"], "clips": {"walk": ["walk_normal_head"], "head_damage": ["walk_angly_head"], "walk_damage": ["walk_angly_head"]}, "pack": ["hanachan"], "seen": 0},
+	"body01": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body"], "pack": ["hanachan"], "seen": 0},
+	"body02": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body"], "pack": ["hanachan"], "seen": 0},
+	"body03": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body"], "pack": ["hanachan"], "seen": 0},
+	"body04": {"what": "Wiggler, body", "class": "Wiggler", "part_of": "head", "find": ["hanachan_body"], "pack": ["hanachan"], "seen": 0},
 	"t_head": {"what": "Squiggler, head", "class": "PathWiggler", "none": "small Wiggler", "find": ["hanachan", "hanachan_head"], "clips": {"head": ["walk"]}, "seen": 0},
 	"t_body01": {"what": "Squiggler, body", "class": "PathWiggler", "none": "small Wiggler", "find": ["hanachan_body", "hanachan_b1"], "seen": 0},
 	"t_body02": {"what": "Squiggler, body", "class": "PathWiggler", "none": "small Wiggler", "find": ["hanachan_body", "hanachan_b2"], "seen": 0},
@@ -115,8 +115,8 @@ const MODELS := {
 	"burner1x6_right": {"what": "flame of the burner, long", "class": "Burner1x6", "none": "an effect, made by the renderer"},
 	"W_yougan": {"what": "Lava Bubble", "class": "WYougan", "find": ["bubble"], "seen": 1},
 	"crow": {"what": "Crowber", "class": "Crow", "find": ["crow", "karasu"], "clips": {"fly": ["fly"], "search1": ["search1", "search", "wait"], "attack": ["attack"], "new_attack1": ["attack1", "attack"]}, "seen": 0},
-	"basabasa": {"what": "Swooper, flying", "class": "Basabasa", "find": ["basabasa"], "clips": {"fly": ["fly"]}, "seen": 0},
-	"wait_model": {"what": "Swooper, hanging", "class": "Basabasa", "find": ["basabasa"], "clips": {"wait": ["wait", "hang"]}, "seen": 0},
+	"basabasa": {"what": "Swooper, flying", "class": "Basabasa", "find": ["basabasa_fly"], "clips": {"fly": ["fly"]}, "pack": ["basabasa"], "seen": 0},
+	"wait_model": {"what": "Swooper, hanging", "class": "Basabasa", "find": ["basabasa_wait"], "clips": {"wait": ["wait", "hang"]}, "pack": ["basabasa"], "seen": 0},
 	"killer": {"what": "Bullet Bill", "class": "Killer", "find": ["killer"], "seen": 0},
 	"mag_killer": {"what": "Banzai Bill", "class": "MagKiller", "find": ["magnum_killer", "killer_big", "big_killer"], "seen": 0},
 	"I_killer_houdai": {"what": "Bill Blaster", "class": "KillerCannon", "find": ["killerhoudai", "obj_killer_houdai", "houdai"], "seen": 0},
@@ -132,7 +132,7 @@ const MODELS := {
 
 	# ---------------------------------------------------------------- water
 	"pukupuku": {"what": "Cheep Cheep, Deep-Cheep", "class": "Pukupuku, CoinTrailPukupuku", "find": ["pukupuku"], "clips": {"swim": ["swim", "wait"]}, "seen": 0},
-	"big_pukupuku": {"what": "big Cheep Cheep", "class": "BigPukupuku", "find": ["pukupuku_big", "big_pukupuku"], "clips": {"swim": ["swim", "wait"]}, "seen": 0},
+	"big_pukupuku": {"what": "big Cheep Cheep", "class": "BigPukupuku", "find": ["pukupuku"], "clips": {"swim": ["swim", "wait"]}, "pack": ["pukupuku"], "seen": 0},
 	"togepuku": {"what": "Spiny Cheep Cheep", "class": "Togepuku", "find": ["togepuku", "togepukupuku"], "clips": {"swim": ["swim", "wait"]}, "seen": 0},
 	"bakubaku": {"what": "Cheep Chomp", "class": "Bakubaku", "find": ["bakubaku"], "clips": {"swim": ["swim"], "attack": ["attack"]}, "seen": 0},
 	"gesso": {"what": "Blooper, Blooper Nanny and babies", "class": "Gesso, GessoChild", "find": ["gesso"], "clips": {"swim1": ["swim1", "swim", "start"], "swim2": ["swim2", "down", "wait"], "break": ["break", "damage", "wait"]}, "seen": 0},
@@ -147,7 +147,7 @@ const MODELS := {
 	"koopa": {"what": "Bowser", "class": "KoopaNew", "pack": ["koopa_model"], "more": ["koopa"], "find": ["koopa"], "seen": 1, "clips": {"kp_dush": ["kp_walk"], "kp_dush_st": ["kp_walk"], "kp_dush_ed": ["kp_walk"], "kp_fire3": ["kp_fire2"], "kp_death3": ["kp_death2"], "kp_knock": ["kp_damage"], "kp_roar": ["kp_roar3"], "kp_roar2": ["kp_roar3"]}},
 	"end_koopa": {"what": "Bowser in the ending", "class": "StaffrollAndEnd", "find": ["koopa"], "clips": {"kp_complain": ["kp_complain", "kp_wait"], "kp_drag": ["kp_drag", "kp_walk"]}, "seen": 1},
 	"bonekoopa": {"what": "Dry Bowser", "class": "KoopaNew", "none": "not in the game: the DS model is made round"},
-	"koopa_jr": {"what": "Bowser Jr.", "class": "KoopaJr", "find": ["koopaJr"], "seen": 1, "clips": {"wait": ["lkp_wait"], "ready": ["lkp_wait"], "run": ["lkp_run"], "damage": ["lkp_damage"], "down": ["lkp_down"], "hit": ["lkp_damage_s"], "fire": ["lkp_fire"], "lose_1": ["lkp_damage"], "lose_2": ["lkp_down"], "jump_st": ["lkp_jump_st"], "jump_1": ["lkp_jump_st"], "jump_2": ["lkp_jumpA"], "jump_ed": ["lkp_jump_ed"], "guard": ["lkp_shell_in"], "throw1_start": ["lkp_fire"], "throw1_wait": ["lkp_wait"], "throw1_end": ["lkp_wait"], "throw2_start": ["lkp_fire"], "throw2_wait": ["lkp_wait"], "throw2_end": ["lkp_wait"], "jr_wait": ["lkp_wait"], "boss_demo": ["lkp_wait"], "demo_wait": ["lkp_wait"], "jr_s_wait": ["lkp_wait"]}},
+	"koopa_jr": {"what": "Bowser Jr.", "class": "KoopaJr", "find": ["koopaJr"], "without": ["mask"], "seen": 1, "clips": {"wait": ["lkp_wait"], "ready": ["lkp_wait"], "run": ["lkp_run"], "damage": ["lkp_damage"], "down": ["lkp_down"], "hit": ["lkp_damage_s"], "fire": ["lkp_fire"], "lose_1": ["lkp_damage"], "lose_2": ["lkp_down"], "jump_st": ["lkp_jump_st"], "jump_1": ["lkp_jump_st"], "jump_2": ["lkp_jumpA"], "jump_ed": ["lkp_jump_ed"], "guard": ["lkp_shell_in"], "throw1_start": ["lkp_fire"], "throw1_wait": ["lkp_wait"], "throw1_end": ["lkp_wait"], "throw2_start": ["lkp_fire"], "throw2_wait": ["lkp_wait"], "throw2_end": ["lkp_wait"], "jr_wait": ["lkp_wait"], "boss_demo": ["lkp_wait"], "demo_wait": ["lkp_wait"], "jr_s_wait": ["lkp_wait"]}},
 	"cursor_koopa_jr": {"what": "Bowser Jr. on the map", "class": "ScriptedCursor", "find": ["koopaJr", "koopa_jr"], "clips": {"cjr_carry_run": ["run", "jr_carry_run"]}, "seen": 0},
 	"peach": {"what": "Peach", "class": "PeachAndSign, Peach", "find": ["peach"], "seen": 1, "clips": {"p_wait": ["p_wait", "wait", "fly_wmap_B1"], "p_surprise": ["p_surprise", "surprise"], "p_carry": ["p_carry", "carry"], "p_kiss1": ["p_kiss1", "kiss"], "opp_walk": ["walk", "opp_walk"]}},
 	"cursor_peach": {"what": "Peach on the map", "class": "ScriptedCursor", "find": ["peach"], "clips": {"cp_carry": ["p_carry", "carry"]}, "seen": 1},
@@ -339,6 +339,9 @@ const EXTRA := {
 	"x:mushroom_1up": {"what": "1-Up Mushroom", "find": ["I_kinoko"], "picture": {"mat_kinoko": "I_kinoko.1"}, "seen": 1},
 	"x:mushroom_mini": {"what": "Mini Mushroom", "find": ["I_kinoko"], "picture": {"mat_kinoko": "I_kinoko.2"}, "seen": 1},
 	"x:flower": {"what": "Fire Flower", "find": ["I_fireflower"], "seen": 1},
+	"x:flower_ice": {"what": "Ice Flower", "find": ["I_iceflower"], "seen": 0},
+	"x:propeller": {"what": "Propeller Mushroom", "find": ["I_propeller"], "seen": 0},
+	"x:acorn": {"what": "Super Acorn", "find": ["I_musasabi"], "seen": 0},
 	"x:star": {"what": "Super Star", "find": ["I_star"], "seen": 1},
 	"x:coin": {"what": "coin", "find": ["obj_coin"], "seen": 1},
 	"x:piece": {"what": "piece of a broken brick", "find": ["block_broken"], "tiles": 1, "seen": 1},
@@ -360,9 +363,16 @@ const SAME_BONES := {
 ## length ("clips" and "more" of the entry), or stand still if they have none. Value: size compared with what the DS
 ## draws, 0 = as tall as the DS model.
 const BY_CLIPS := {
-	"koopa": 0.89, "koopa_jr": 1.0, "met_body": 1.0, "met_shell": 0.0, "wanwan": 1.0, "dossun": 0.0, "killer": 1.0, "bilikyu": 0.0, "hammer_bros": 1.0,
-	"jugem_body": 1.0, "jugem_cloud": 1.0, "keronpa": 0.0, "bakubaku": 0.0, "sanbo_head": 0.0, "sanbo_body": 0.0, "gabon": 1.0,
+	"koopa": 0.89, "koopa_jr": 1.36, "met_body": 1.0, "met_shell": 0.0, "wanwan": 1.0, "dossun": 0.0, "killer": 1.0, "bilikyu": 0.68, "hammer_bros": 0.82,
+	"jugem_body": 1.0, "jugem_cloud": 1.0, "keronpa": 0.0, "bakubaku": 0.0, "sanbo_head": 0.0, "sanbo_body": 0.0,
+	"toge_met_body": 1.0, "wait_model": 0.0, "basabasa": 0.0, "mega_bros": 0.74, "m_hammer": 0.6, "I_hanmmer": 0.75, "boomerang": 0.0,
+	"big_pukupuku": 0.0, "head": 0.0, "body01": 0.0, "body02": 0.0, "body03": 0.0, "body04": 0.0,
 }
+## Colours of these by the class of the game's object: {class number: {material: picture}}.
+const BY_KIND := {"hammer_bros": {0x58: {"mat_bros_all": "bros_all.1"}, 0x59: {"mat_bros_all": "bros_all.2"}}}
+## These hop while they walk, on the DS one foot stays on the ground: the lower one of these bones is kept there.
+const FEET := {"hammer_bros": ["ankle_l1", "ankle_r1"], "mega_bros": ["ankle_l1", "ankle_r1"]}
+## Not "gabon": the Spike of the snow levels has another shape in the DS game.
 ## Parts of the DS that are already in the better model of the body they belong to.
 const INSIDE := {"met_shell": "met_body"}
 
@@ -394,9 +404,12 @@ const NEEDS := {
 	"Amp": ["bilikyu"],
 	"Hammer Bro": ["bros"],
 	"Lakitu": ["jugem"],
+	"Swooper": ["basabasa"],
+	"Spike Top": ["met_toge"],
+	"Sledge Bro": ["bros_mega"],
+	"Wiggler": ["hanachan"],
 	"Flame Chomp": ["keronpa"],
 	"Pokey": ["sanbo"],
-	"Spike": ["gabon"],
 	"Bowser Jr.": ["koopaJr"],
 	"Bowser": ["koopa_model", "koopa"],
 }

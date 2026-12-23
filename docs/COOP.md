@@ -20,7 +20,9 @@ Mario and Luigi in one game: Mario vs. Luigi (two views, as on two consoles) and
 - Things written for one player (enemies that look at him, platforms, doors) take the nearest one who plays.
 
 ## Picking each other up
-Press run beside the other one, both on the ground, and keep it held. Walk, run and jump with him. Let go: he flies forwards and knocks out what he hits. Let go with Down held: put down gently. The carried one gets free with jump.
+Press run beside the other one, both on the ground, and keep it held. Walk, run and jump with him. Let go: he is thrown forwards and slides along the ground like a shell, knocking out what he hits. Let go with Down held: put down gently. The carried one gets free with jump.
+
+With the player's own Wii U files the lifter moves as in New Super Mario Bros. U (`carryP_start`, `_wait`, `_walk`, `_throw`, see `scripts/core/hd/wii/carry_pose.gd`). Without them he has the arms of somebody who hangs from an edge. Heights, speeds and the slide after a throw are those of the later games.
 
 The original already has the carrier's half: `SlotPlayer::TryCarryObject` accepts another player, and the throw animation, the arms and the speeds are those for shells. Nothing in it moves the carried player, so that half is `SlotPlayer::AdvanceCoopCarried` in `core/coop/coop_player.cpp`. Not possible: lifting a Mega Mario, lifting as Mini Mario or Mega Mario. It ends by itself at a pipe, a hit, a loss and the goal, and nobody is put down inside a wall.
 

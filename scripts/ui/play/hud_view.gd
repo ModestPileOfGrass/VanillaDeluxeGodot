@@ -143,6 +143,9 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 			var g := _star_scale(i) if got else 1.0
 			if g > 1.0:
 				d.icon("im_collectionCoin_01", Vector2(EDGE + 21 + i * 44, y), 38 * g)
+	if st.has_course():                        # up here, because the players start above the road at the bottom
+		y += 42.0
+		d.text(level_name(), Vector2(EDGE + 2, y), 0.32, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	var right := v.x - EDGE
 	y = top + 16.0
 	if counters:
@@ -171,9 +174,8 @@ func level_name() -> String:
 	return UiText.t("mode.world") % st.world + ("-" + last if last.length() == 1 else ("" if last == "" else " " + last))
 
 
-## Name of the level, and how far the player is: start, checkpoint flag, castle.
+## How far the player is: start, checkpoint flag, castle.
 func _course(d: MenuDraw, r: Rect2) -> void:
-	d.text(level_name(), Vector2(r.position.x, r.position.y), 0.32, MenuDraw.WHITE2, 0, 1, r.size.x)
 	var y := r.end.y - 10.0
 	var road := Rect2(r.position.x + 4, y - 5, r.size.x - 30, 10)
 	d.soft(road.grow(3), 8, 8, Color(0, 0, 0, 0.45))

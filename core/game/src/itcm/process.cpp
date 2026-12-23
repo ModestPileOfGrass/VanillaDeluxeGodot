@@ -8,13 +8,17 @@
 #include "main/process_lists.h"
 #include "main/second_startup_screen.h"
 
+extern void *hw_running_object;  // PORT
+
 #pragma define_section ITCM ".text" ".bss" abs32 RWX
 #pragma section ITCM begin
 
 s32 Process::RunGatedPass(ProcessS32NoArgFn action, ProcessS32NoArgFn gate, ProcessVoidS32ArgFn processResult) {
     s32 value;
     s32 state;
+    void *before = hw_running_object;  // PORT: whose sounds these are, see core/platform/sys_sound.cpp
 
+    hw_running_object = this;
     value = (this->*gate)();
     if (value != 0) {
         value = (this->*action)();
@@ -29,6 +33,7 @@ s32 Process::RunGatedPass(ProcessS32NoArgFn action, ProcessS32NoArgFn gate, Proc
         state = 0;
     }
     (this->*processResult)(state);
+    hw_running_object = before;
     return value;
 }
 

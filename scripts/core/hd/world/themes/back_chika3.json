@@ -1,0 +1,48 @@
+{
+	"title": "Loose boulders in the dark, for every tileset",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"background_more": 0,
+		"haze": "#1d3546",
+		"haze_of": 0,
+		"light": {
+			"sun": "#c9b8d8",
+			"sun_power": 1.7,
+			"sky": "#7f8cc8",
+			"sky_power": 0.42,
+			"height": -48,
+			"side": -38,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"cave": {
+			"ring": "#46597a",
+			"ring_dark": "#1a2a42",
+			"chamber": "#5a7a84"
+		},
+		"lamps": {
+			"every": 14,
+			"colour": "#ffa552",
+			"power": 6.0,
+			"range": 190
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "rubble", "x": 0, "y": 256, "every": 256, "every_y": 256, "z": -10},
+				{"shape": "rubble", "x": 0, "y": 512, "every": 256, "z": -10} ] }
+		],
+		"materials": {
+			"cavern": {"low": "#0a1a26", "high": "#2b5a68"},
+			"cave_wall": {"shader": "bed", "s_wet": 0.0, "far": 1.0, "cell": [32, 23.2727], "wrap": [16, 11], "gloss": 0.1, "edge": 0.12, "colour": "#183044", "colour_b": "#1b2f3e", "deep": "#04060f", "gap_colour": "#05060c", "edge_dark": 0.0, "wet": 0.3},
+			"cave_rock": {"shader": "rock", "s_wrap": 0.8, "dents": 0.12, "edge": 0.3, "faces": 0.1, "wet": 0.25, "spot": 120.0, "haze": 0.24},
+			"chamber": {"shader": "rock", "s_wrap": 0.7, "dents": 0.08, "edge": 0.3, "faces": 0.14, "wet": 0.0, "spot": 260.0, "haze": 0.16},
+			"chamber_far": {"shader": "rock", "edge": 0.0, "faces": 0.2, "wet": 0.0, "mottle": 0.0, "haze": 0.78},
+			"beam": {"inner": "#ffe6b8", "outer": "#c9a27a", "power": 0.5, "fade_in": 0.3},
+			"finish": {"shafts": 0.0, "contrast": 1.22, "saturation": 1.12, "vignette": 0.3, "shadows": "#808080"}
+		}
+	}
+}

@@ -1,6 +1,6 @@
 # Vanilla Deluxe: how to play
 
-New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version** (`.nds`). No game files are included. This is a free fan project. It will never be sold.
+New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version** (`.nds`, a zip with it is fine). No game files are included. This is a free fan project. It will never be sold.
 
 ## Start
 1. Unzip the whole folder anywhere, for example to your games folder. Do not start the game from inside the zip.
@@ -10,6 +10,22 @@ New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and
 Windows may say "Windows protected your PC", because this program is not signed. Click "More info", then "Run anyway".
 
 Keep `nsmb_core.exe` and `nsmb_core.windows.x86_64.dll` in the same folder. The game does not start without them.
+
+## Better models from your own Wii U game (optional)
+With your own dump of New Super Mario Bros. U, Deluxe graphics use its characters and objects. Without it, Deluxe uses the DS ones.
+
+1. On the first start, or later in Options, Game, choose the folder or the zip of the dump. Any folder of it is fine, also the one above it. No need to unzip.
+2. That is all. The game remembers the place, so leave the files there.
+
+It has to be an extracted dump (folders named `code`, `content`, `meta`). Encrypted `.wux`, `.wud` and `.app` files cannot be read. Online, each player sees their own look: it does not matter if only one of you has the files.
+
+## Vanilla and Deluxe
+**Vanilla** is the original game. **Deluxe** is the same game with three more power-ups: the Ice Flower (freezes enemies), the Propeller Mushroom (press jump again in the air) and the Super Acorn (hold jump to glide, press run in the air for one push up). Each has its own files.
+
+## Two players
+- **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi.
+- **Online:** Play a Friend, then the game you want: Mario vs. Luigi or co-op. One of you makes a room and sends the code, the other one enters it. Both need the same version of the program.
+- **Pick up and throw your friend:** stand beside each other, press and hold run. Let go to throw. Hold Down while letting go to put your friend down gently. The one who is held gets free with jump.
 
 ## Keys
 | Key | Does |
@@ -22,7 +38,7 @@ Keep `nsmb_core.exe` and `nsmb_core.windows.x86_64.dll` in the same folder. The 
 | Enter / Backspace | Start / Select |
 | Q | Use the stored item |
 | Tab | Show the other DS screen |
-| F8 | Switch between Classic and Deluxe graphics (Deluxe is not finished) |
+| F8 | Switch between Classic and Deluxe graphics |
 | F11 or Alt + Enter | Full screen and back |
 | Mouse | The stylus |
 

@@ -442,6 +442,7 @@ void Session::take_message(int q, const Message &m, Micros now) {
             std::string why((const char *) m.body.data(), std::min(m.body.size(), (size_t) 200));
             log("%s left: %s", p.name.c_str(), why.c_str());
             p.said_bye = true;
+            for (int i = 0; i < 3; i++) send(q, now);      // confirms it: this game may end now and send nothing more
             p.heard = now - (Micros) config_.lost_after * 1000 - 1;  // gone now, not after the wait
             if (state_ != State::Playing) end(p.name + " left. " + why);
             break;
@@ -856,6 +857,26 @@ void Session::leave(const char *reason, Micros now) {
         send_all(now);
     }
     end("You left the game.");
+}
+
+bool Session::goodbye(Micros now) {
+    std::lock_guard<std::mutex> hold(lock_);
+    net_.tick(now);
+    uint8_t data[MAX_PACKET + 64];
+    int q;
+    Micros at;
+    while (const int n = net_.receive(&q, data, sizeof data, &at)) take(q, data, n, at);
+    bool all = true;
+    for (int k = 0; k < config_.players; k++) {
+        Peer &p = peer_[k];
+        if (k == config_.local || p.gone || p.out.empty() || now - p.heard > 1000000) continue;
+        all = false;
+        if (now - p.sent > 30000) {
+            for (auto &m : p.out) m.sent = 0;
+            send(k, now);
+        }
+    }
+    return all;
 }
 
 Status Session::status() {

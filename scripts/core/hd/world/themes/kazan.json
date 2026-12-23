@@ -1,0 +1,30 @@
+{
+	"title": "Volcano: black rock",
+	"from": "open_air",
+	"ground_last": 767,
+	"after": {
+		"grass": {
+			"cover": 0
+		},
+		"scatter": 0,
+		"ground": {
+			"round": 3,
+			"front": 5
+		},
+		"rock": {
+			"slab": [10, 24],
+			"high": [8, 12.5],
+			"chips": 0.4,
+			"slab_colours": ["#e8c8b8", "#a89c9c", "#8a8488", "#c0a8a0"],
+			"near": "#585460",
+			"deep": "#26242c",
+			"grid": 21,
+			"boulder": [6, 21],
+			"cover": [0.0, 0.0]
+		},
+		"materials": {
+			"earth": {"shader": "bed", "colour": "#585460", "colour_b": "#585460", "deep": "#26242c", "gap_colour": "#0c0a10", "wet": 0.15, "s_wet": 0.0, "edge_dark": 0.5},
+			"cave_stone": {"shader": "rock", "growth": 0.0, "moss": "#608050", "foot": 3, "foot_size": 6, "faces": 0.2, "edge": 0.5}
+		}
+	}
+}

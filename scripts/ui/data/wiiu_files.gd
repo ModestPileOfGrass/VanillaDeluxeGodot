@@ -21,6 +21,7 @@ const ZIP := "res://scripts/core/hd/wii/big_zip.gd"
 const LOCKED := ["app", "h3", "tmd", "tik", "wud", "wux", "wua", "wuhb", "nsp", "xci"]
 const SEARCH := 4000                      # folders to look into at most
 
+static var spare := 30 << 20              # bytes that must stay free on the disk
 static var _task := -1
 static var _stop := false
 static var _share := 0.0
@@ -52,7 +53,7 @@ static func result() -> Dictionary: return {} if busy() else _result
 
 static func _run(path: String) -> void:
 	var r := _import(path.replace("\\", "/").trim_suffix("/"))
-	_clear(PART)
+	if r.key not in ["cancelled", "space"]: _clear(PART)      # else the next try goes on where this one ended
 	r.text = words(r)
 	_result = r
 	_share = 1.0
@@ -71,29 +72,47 @@ static func _import(path: String) -> Dictionary:
 		if n.get_extension().to_lower() == "szs" and need.has(n.get_basename().to_lower()):
 			jobs.append([f, "%s/%s" % [LEVELS if f.to_lower().contains("/course_res_pack/") else ACTORS, n]])
 	if jobs.is_empty(): return _answer("none")
-	_clear(PART)
+	var mark := PART + "/source.txt"      # what is already there from a try that was stopped is used again
+	if not FileAccess.file_exists(mark) or FileAccess.get_file_as_string(mark) != path:
+		_clear(PART)
+		DirAccess.make_dir_recursive_absolute(PART)
+		var m := FileAccess.open(mark, FileAccess.WRITE)
+		if m == null or not m.store_string(path): return _answer("space")
+		m.close()
 	var zip = null
 	if from.zip != "":
 		zip = load(ZIP).new()
 		if not zip.open(from.zip): return _answer("broken")
 	var good := {}; var bad := ""
+	var sizes := []; var sum := 0
+	for j in jobs:
+		sizes.append(zip.size_of(j[0]) if zip else _length(j[0]))
+		sum += sizes[-1]
+	var disk := DirAccess.open("user://")
+	if disk == null or disk.get_space_left() < sum + spare: return _answer("space")
 	for i in jobs.size():
 		if _stop: return _answer("cancelled")
+		if sizes[i] > 32 and _length(PART.path_join(jobs[i][1])) == sizes[i]:
+			good[jobs[i][1].get_file().get_basename().to_lower()] = true
+			_share = 0.95 * (i + 1) / jobs.size()
+			continue
 		var d: PackedByteArray = zip.read(jobs[i][0]) if zip else FileAccess.get_file_as_bytes(jobs[i][0])
 		var kind := _kind(d)
 		if kind != "": bad = kind
 		else:
 			var to: String = PART.path_join(jobs[i][1])
 			DirAccess.make_dir_recursive_absolute(to.get_base_dir())
-			var out := FileAccess.open(to, FileAccess.WRITE)
+			var out := FileAccess.open(to + ".new", FileAccess.WRITE)      # a name of its own until it is whole
 			if out == null or not out.store_buffer(d): return _answer("space")
 			out.close()
+			if DirAccess.rename_absolute(to + ".new", to) != OK: return _answer("space")
 			good[jobs[i][1].get_file().get_basename().to_lower()] = true
 		_share = 0.95 * (i + 1) / jobs.size()
 	if good.is_empty(): return _answer(bad if bad != "" else "none")
 	var fault := _try(PART)
 	if fault != "": return _answer(fault)
 	_clear(COPY)
+	DirAccess.remove_absolute(mark)
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
 	return _count(good, COPY)
 
@@ -140,6 +159,11 @@ static func _in_zip(path: String) -> Dictionary:
 		elif f.get_extension().to_lower() in LOCKED: out.key = "locked"
 	if found: out.key = ""
 	return out
+
+
+static func _length(path: String) -> int:
+	var f := FileAccess.open(path, FileAccess.READ) if FileAccess.file_exists(path) else null
+	return f.get_length() if f else 0
 
 
 # "" = a file as the Wii U game has it.
@@ -194,12 +218,12 @@ static func words(r: Dictionary) -> String:
 	match r.key:
 		"": return "Your files are ready: all %d characters and objects were found. The next level uses them." % r.all
 		"some": return "Your files are ready, but only %d of %d characters and objects were found. Missing: %s. These keep the DS look." % [r.ready, r.all, _some(r.missing)]
-		"none": return "New Super Mario Bros. U was not found here. Choose the zip, or the folder that has \"content\", \"code\" and \"meta\" in it."
-		"locked": return "This is an encrypted copy of the game (for example .wux, .wud or .app files). It cannot be used. The game needs the unpacked files, with a folder called \"content\"."
+		"none": return "New Super Mario Bros. U was not found here. Choose the folder that has \"content\", \"code\" and \"meta\" in it, or a zip of it."
+		"locked": return "This is an encrypted copy of the game (.wux, .wud or .app files). It needs an extracted dump: a folder or zip with \"content\", \"code\" and \"meta\" in it."
 		"switch": return "These files are from the Switch version. Only the Wii U version can be used."
 		"broken": return "The files could not be read. The zip or the folder may be damaged or incomplete."
 		"space": return "The files could not be saved. Please check that there is about 100 MB of free disk space."
-		"cancelled": return "Stopped. Nothing was changed."
+		"cancelled": return "Stopped. Choose the same files again to go on."
 	return ""
 
 
@@ -271,6 +295,7 @@ static func _note(folder: String) -> bool:
 static func forget() -> void:
 	if FileAccess.file_exists(NOTE): DirAccess.remove_absolute(NOTE)
 	_clear(COPY)
+	_clear(PART)
 
 
 ## Looks at a zip or folder without copying or changing anything: {key, text, ready, all, missing, files, root}.

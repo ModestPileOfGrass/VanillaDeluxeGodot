@@ -41,6 +41,7 @@ typedef struct CoopRules {
     int32_t map_player_one; // 1 = only player 1 moves on the map and in menus, 0 = everyone
     int32_t no_carry;       // 1 = players cannot pick each other up
     int32_t no_zoom;        // 1 = the shared camera never zooms out
+    int32_t deluxe;         // 1 = the Deluxe mode with its power-ups, core/deluxe
 } CoopRules;
 
 typedef struct CoopPad {
@@ -100,6 +101,12 @@ void coop_views_shared(void);
 int coop_player_plays(void *player);    // alive and in control of the level's rules, not floating back
 int coop_player_returns(void *player);  // floating back
 int coop_player_carried(void *player);  // held up by another player
+int coop_arms_up(void *player);         // holds another player over the head
+// How the two stand to each other, for the picture: 6 numbers per player. 0 role (1 lifts or throws, 2 is held), 1 steps since he
+// was picked up, 2 steps since the throw began or -1, 3 on the ground, 4 speed (4096 = 1 pixel per step), 5 ducks
+enum { COOP_CARRY_NUMBERS = 6 };
+int coop_carry_list(int32_t *out);      // returns the number of players, 0 = nobody carries
+void *coop_player_object(int slot);
 void coop_after_player(void *player);
 int coop_falls_free(void *player);
 void coop_travel(void *player);   // through a pipe or door to another place of the same level

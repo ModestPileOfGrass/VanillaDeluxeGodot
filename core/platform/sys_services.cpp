@@ -250,6 +250,7 @@ void services_reset(void) {
     sMic.mRunning = FALSE;
     snd_reset();
     snd_alarm_callback = sound_alarm;
+    sound_connect();
     // Everything answers except wireless: its start function then reports an error at once.
     SYSTEM_WORK_PTR->mPxiHandleChecker[1] = ~(1u << TAG_WIRELESS);
 }

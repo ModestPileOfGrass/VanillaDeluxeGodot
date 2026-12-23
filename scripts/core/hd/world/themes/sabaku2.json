@@ -1,0 +1,34 @@
+{
+	"title": "Desert, way to the tower",
+	"from": "open_air",
+	"ground_last": 767,
+	"things": [
+		{"shape": "boss_door", "z": -9, "ids": [[352, 353, 354], [368, 369, 370], [384, 385, 386]]}
+	],
+	"after": {
+		"grass": {
+			"drop": 5,
+			"lobe": 22,
+			"puff": 1.2,
+			"thick": 2.6,
+			"overlap": 4,
+			"blades": 0,
+			"cover": 1.0
+		},
+		"scatter": 0,
+		"materials": {
+			"earth": {"light": "#d87040", "band": "#b84f2c", "deep": "#6a2416", "stones": 0.25, "grain": 0.25, "grain_colour": 0.08, "wander": 3, "fold": 2.5, "layer": 9, "relief": 0.8},
+			"grass": {"top": "#ffd98a", "mid": "#f0a850", "low": "#c06a30", "strands": 0.0, "rough": 0.8, "gloss": 0.25}
+		},
+		"masonry": {
+			"only": [[288, 301], [313, 314], [329, 330]],
+			"auto": true,
+			"sets": {"plain": ["#a08060"]},
+			"out": 1.6,
+			"wear": 13,
+			"gap": 0.4,
+			"depth": 1.4,
+			"vary": 0.12
+		}
+	}
+}

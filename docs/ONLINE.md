@@ -53,6 +53,32 @@ Harder cases, all with equal games at the end:
 | 500 ms ping, 20 % loss (small test game) | 2 to 3 waits in a minute |
 | One PC stands still for 6 s (small test game) | goes on, clocks level again within 3 s |
 
+### 48 connections
+Mario vs. Luigi, two real cores, 30 seconds each: every ping with 0, 2, 5 and 10 % loss and with 10 and 30 ms jitter, 2 % doubled and 3 % overtaken packets. **All 48 passed**: equal checksums at every step and equal complete states at the end. The PC was busy with other work, so the times are a little too high.
+
+| Ping | Passed | Steps back | Own press, 144 Hz | Partner's press, 144 Hz |
+|---|---|---|---|---|
+| 0 ms | 8 of 8 | 3.2 | 5.7 ms | 17.9 ms |
+| 40 ms | 8 of 8 | 3.5 | 6.1 ms | 26.5 ms |
+| 80 ms | 8 of 8 | 4.1 | 5.6 ms | 46.7 ms |
+| 120 ms | 8 of 8 | 4.7 | 6.2 ms | 68.5 ms |
+| 160 ms | 8 of 8 | 5.4 | 5.7 ms | 89.1 ms |
+| 220 ms | 8 of 8 | 6.3 | 6.3 ms | 121.2 ms |
+
+Early inputs at 160 ms, measured one after the other: the partner's press is right on the other screen after 89 ms with them and 101 ms without, and 112 corrections per minute are visible instead of 207.
+
+### Which routers can connect directly
+Made-up routers, both sides know each other's address:
+
+| | open or full cone | restricted | port restricted | symmetric |
+|---|---|---|---|---|
+| open or full cone | yes | yes | yes | yes |
+| restricted | yes | yes | yes | yes |
+| port restricted | yes | yes | yes | **no** |
+| symmetric | yes | yes | **no** | **no** |
+
+IPv6 on both sides, or UPnP on one side, makes the missing ones possible, too. When only the friend knows the host's address (no mailbox, no answer), only an open host can be reached.
+
 ## What players will still notice at 160 ms
 - The partner's jump starts about a tenth of a second late. The display lets it start on the ground and catch up (`partner_view.h`).
 - When both reach for the same thing (a star, a stomp), a guess can show it wrong for a moment, a few times per minute. `core/platform/partner_view.h` holds such results back until they are certain.

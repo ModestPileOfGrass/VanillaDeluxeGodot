@@ -1,0 +1,60 @@
+{
+	"title": "Haunted wood",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#8a80b8",
+		"light": {
+			"sun": "#d0c4ff",
+			"sun_power": 1.35,
+			"sky": "#7078b8",
+			"sky_power": 0.55,
+			"height": -40,
+			"side": -40
+		},
+		"colours": {
+			"t_a": "#3c3a6a",
+			"t_b": "#e0a8b0",
+			"t_c": "#2a3058",
+			"t_d": "#5a609c"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 10, "y": 362, "w": 190, "h": 26, "drift": 0.16, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 82, "y": 317, "w": 138, "h": 27, "drift": 0.12, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 124, "y": 348, "w": 164, "h": 28, "drift": 0.1, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 184, "y": 354, "w": 122, "h": 30, "drift": 0.12, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 259, "y": 344, "w": 111, "h": 26, "drift": 0.14, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 306, "y": 351, "w": 113, "h": 27, "drift": 0.17, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 358, "y": 323, "w": 133, "h": 41, "drift": 0.13, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 421, "y": 329, "w": 142, "h": 40, "drift": 0.2, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "cloud", "x": 470, "y": 316, "w": 171, "h": 28, "drift": 0.1, "every": 512, "haze": 0.3, "z": -30},
+				{"shape": "thorn", "x": 20, "y": 484, "w": 34, "h": 64, "seed": 3, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -4},
+				{"shape": "thorn", "x": 70, "y": 484, "w": 40, "h": 80, "seed": 4, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -12},
+				{"shape": "thorn", "x": 118, "y": 484, "w": 30, "h": 58, "seed": 5, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -4},
+				{"shape": "thorn", "x": 160, "y": 484, "w": 38, "h": 74, "seed": 6, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -12},
+				{"shape": "thorn", "x": 206, "y": 484, "w": 34, "h": 66, "seed": 7, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -4},
+				{"shape": "thorn", "x": 240, "y": 484, "w": 40, "h": 82, "seed": 8, "look": "far", "colour": "t_c", "colour2": "t_d", "every": 256, "z": -12} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "cloud", "x": 65, "y": 321, "w": 238, "h": 42, "drift": 0.19, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 135, "y": 308, "w": 142, "h": 45, "drift": 0.16, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 270, "y": 304, "w": 215, "h": 41, "drift": 0.15, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 318, "y": 314, "w": 203, "h": 54, "drift": 0.11, "every": 512, "z": -30},
+				{"shape": "cloud", "x": 445, "y": 340, "w": 256, "h": 37, "drift": 0.11, "every": 512, "z": -30},
+				{"shape": "thorn", "x": 44, "y": 488, "w": 86, "h": 118, "seed": 3, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -4},
+				{"shape": "thorn", "x": 118, "y": 488, "w": 74, "h": 104, "seed": 4, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -12},
+				{"shape": "thorn", "x": 204, "y": 488, "w": 66, "h": 92, "seed": 5, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -4},
+				{"shape": "thorn", "x": 296, "y": 488, "w": 92, "h": 136, "seed": 6, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -12},
+				{"shape": "thorn", "x": 384, "y": 488, "w": 78, "h": 112, "seed": 7, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -4},
+				{"shape": "thorn", "x": 468, "y": 488, "w": 76, "h": 108, "seed": 8, "look": "near", "colour": "t_a", "colour2": "t_b", "every": 512, "z": -12} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#16243c", "middle": "#4a4c84", "horizon": "#b494c8", "sun": "#d8c8ff", "sun_power": 0.2},
+			"cloud": {"light": "#a89cd8", "shade": "#3c3c70", "far": "#5a5a94"},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.45},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.08}
+		}
+	}
+}

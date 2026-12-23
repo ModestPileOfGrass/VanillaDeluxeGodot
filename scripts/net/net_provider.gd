@@ -84,6 +84,11 @@ func poll() -> void:
 	pass
 
 
+## OVERRIDE. Called once per frame while the game runs.
+func playing() -> void:
+	pass
+
+
 func is_host() -> bool:
 	for m in members:
 		if m.me:

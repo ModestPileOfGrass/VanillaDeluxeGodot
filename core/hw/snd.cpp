@@ -23,6 +23,7 @@
 
 int snd_muted = 0;
 void (*snd_alarm_callback)(uint32_t data) = nullptr;
+void (*snd_command_hook)(const SndCommand *command) = nullptr;
 
 // ---------------------------------------------------------------- tables
 
@@ -1326,6 +1327,10 @@ static void run_commands(void) {
     for (int i = 0; i < sQueued; i++) {
         for (const Command *c = sQueue[i]; c;) {
             Command copy = *c;  // the sender may reuse the record
+            if (snd_command_hook) {
+                const SndCommand told = {(int32_t) copy.id, {copy.arg[0], copy.arg[1], copy.arg[2], copy.arg[3]}, c};
+                snd_command_hook(&told);
+            }
             run_command(copy);
             c = copy.next;
         }
@@ -1361,6 +1366,10 @@ void snd_command_list(const void *list) {
 void snd_tick(void) {
     run_hardware(SND_TICK_CYCLES);
     driver_pass(true);
+    if (snd_command_hook) {
+        const SndCommand end = {-1, {0, 0, 0, 0}, nullptr};
+        snd_command_hook(&end);
+    }
 }
 
 int snd_ticks_this_frame(void) {
@@ -1388,6 +1397,53 @@ void snd_reset(void) {
     sMasterPan = -1;
     sQueued = 0;
     sFramePart = sBusyLog = 0;
+}
+
+struct DriverState {
+    Voice voice[16];
+    Player player[16];
+    Track track[32];
+    uint8_t chanVolume[16], chanPan[16];
+    uint32_t locked, weakLocked, random;
+    int32_t surround, masterPan;
+    Work *work;
+    const Voice *voices;  // where the pointers in here belong to
+    const Track *tracks;
+};
+static_assert(sizeof(DriverState) < SND_STATE_SIZE / 2, "room");
+
+void snd_copy_state(void *out) {
+    DriverState *s = (DriverState *) out;
+    memcpy((void *) s->voice, (const void *) sVoice, sizeof sVoice);
+    memcpy((void *) s->player, (const void *) sPlayer, sizeof sPlayer);
+    memcpy((void *) s->track, (const void *) sTrack, sizeof sTrack);
+    memcpy(s->chanVolume, sChanVolume, 16);
+    memcpy(s->chanPan, sChanPan, 16);
+    s->locked = sLocked, s->weakLocked = sWeakLocked, s->random = sRandom;
+    s->surround = sSurroundDecay, s->masterPan = sMasterPan;
+    s->work = sWork;
+    s->voices = sVoice, s->tracks = sTrack;
+    spu_copy_state(s + 1);
+}
+
+void snd_take_state(const void *in) {
+    const DriverState *s = (const DriverState *) in;
+    memcpy((void *) sVoice, (const void *) s->voice, sizeof sVoice);
+    memcpy((void *) sPlayer, (const void *) s->player, sizeof sPlayer);
+    memcpy((void *) sTrack, (const void *) s->track, sizeof sTrack);
+    memcpy(sChanVolume, s->chanVolume, 16);
+    memcpy(sChanPan, s->chanPan, 16);
+    sLocked = s->locked, sWeakLocked = s->weakLocked, sRandom = s->random;
+    sSurroundDecay = s->surround, sMasterPan = s->masterPan;
+    sWork = s->work;
+    for (Voice &v : sVoice) {
+        if (v.callback) v.callback = on_voice_lost;
+        if (v.owner) v.owner = sTrack + (v.owner - s->tracks);
+        if (v.next) v.next = sVoice + (v.next - s->voices);
+    }
+    for (Track &t : sTrack)
+        if (t.voices) t.voices = sVoice + (t.voices - s->voices);
+    spu_take_state(s + 1);
 }
 
 void snd_set_start(uint32_t random, uint32_t cyclesSinceStep) {

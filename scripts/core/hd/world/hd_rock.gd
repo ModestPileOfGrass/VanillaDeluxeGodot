@@ -134,7 +134,7 @@ static func _shape(cuts: Array, steps: int, seed: int) -> Array:
 
 static func mesh(kind: String, number: int, steps := 10) -> ArrayMesh:
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rail() if kind == "rail" else brick(kind, number) if "x" in kind else stone(kind, number, steps))
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rail() if kind == "rail" else wedge(kind) if ":" in kind else brick(kind, number) if "x" in kind else stone(kind, number, steps))
 	return m
 
 
@@ -149,6 +149,22 @@ static func brick(kind: String, number: int) -> Array:
 	var out: Array = _made[key]
 	_lock.unlock()
 	return out
+
+
+## Piece of a slope, "slope:left:right:lower left:lower right" in pixels from the top of the tile. Upper left corner at 0.
+static func wedge(kind: String) -> Array:
+	var q := kind.split(":")
+	var line := PackedVector2Array()
+	for p in [Vector2(0, -float(q[3])), Vector2(16, -float(q[4])), Vector2(16, -float(q[2])), Vector2(0, -float(q[1]))]:
+		if line.is_empty() or line[-1].distance_to(p) > 0.5 and line[0].distance_to(p) > 0.5: line.append(p)
+	var m := HdMesh.new()
+	m.tint = Color.WHITE
+	m.uv_all = Vector2(0, 0.5)
+	if line.size() > 2:
+		m.xf.origin.z = -8.0
+		m.add_plate(line, 18.0, 0.9, 2)
+	else: m.quad(m.vert(Vector3.ZERO, Vector3.BACK), m.vert(Vector3.ZERO, Vector3.BACK), m.vert(Vector3.ZERO, Vector3.BACK), m.vert(Vector3.ZERO, Vector3.BACK))
+	return m.build().surface_get_arrays(0)
 
 
 ## Half round bar with a groove on both sides, 16 long, 4 high.

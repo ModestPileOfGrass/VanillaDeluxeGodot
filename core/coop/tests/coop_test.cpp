@@ -31,6 +31,7 @@
 #include <string>
 #include <vector>
 #include "coop.h"
+#include "../../deluxe/deluxe.h"
 #include "platform.h"
 #include "state.h"
 
@@ -180,6 +181,25 @@ static void pads_for(int step, CoopPad *pads) {
     }
 }
 
+static int sWear, sItems[4], sFrozen;
+
+// Counts the new items by kind, and everything that was frozen.
+static void watch_extras(int step) {
+    static int seen[2][64], at[2];
+    int32_t row[64 * 3];
+    for (int i = 0, n = deluxe_list(row, 64); i < n; i++) {
+        const int what = row[i * 3] - 1, id = row[i * 3 + 1];
+        if (what < 0) continue;
+        bool known = false;
+        for (int k = 0; k < 64; k++) known |= seen[what][k] == id;
+        if (known) continue;
+        seen[what][at[what]++ & 63] = id;
+        if (what == 0) sItems[row[i * 3 + 2] & 3]++;
+        else sFrozen++;
+        if (what == 0) printf("item %d at step %d\n", row[i * 3 + 2], step);
+    }
+}
+
 int main(int argc, char **argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     host_install_crash_reports();
@@ -228,6 +248,7 @@ int main(int argc, char **argv) {
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
+        else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
@@ -266,6 +287,7 @@ int main(int argc, char **argv) {
     sScene.kind = -1;
     for (int step = 0; step < steps; step++) {
         sBeat++;
+        if (r.deluxe) watch_extras(step);
         CoopPad pads[COOP_MAX_PLAYERS];
         pads_for(step, pads);
         if (back) {
@@ -275,6 +297,7 @@ int main(int argc, char **argv) {
             kept.push_back(k);
             if ((int) kept.size() > back) kept.erase(kept.begin());
         }
+        if (sWear && sScene.kind == 3 && step % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
         coop_step(pads);
         if (back && step > 60 && (int) kept.size() == back) {
             uint64_t want = state_hash();
@@ -284,6 +307,7 @@ int main(int argc, char **argv) {
                 if (i) kept[i].save = state_save();
                 int draw = hw_no_draw;
                 hw_no_draw = 1;
+                if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
                 coop_step(kept[i].pads);
                 hw_no_draw = draw;
             }
@@ -332,6 +356,7 @@ int main(int argc, char **argv) {
     }
     if (log) fclose(log);
     if (!back) state_open(2);
+    if (r.deluxe) printf("items: %d fire, %d ice, %d propeller, %d acorn; frozen %d\n", sItems[0], sItems[1], sItems[2], sItems[3], sFrozen);
     printf("end: step %d scene %d coop %016llx state %016llx, %d bad rollbacks\n", steps, state_scene(),
            (unsigned long long) coop_hash(), (unsigned long long) state_hash(), bad);
     if (sGrabSeed) printf("picked up %d, let go %d, in a wall %d (last at %d %d, course step %d)\n", (int) coop_bot_count()->picked, (int) coop_bot_count()->released, (int) coop_bot_count()->walls, (int) coop_bot_count()->x, (int) coop_bot_count()->y, (int) coop_bot_count()->frame);

@@ -1,0 +1,51 @@
+{
+	"title": "The false castle: violet brick, blue curtains",
+	"outdoors": false,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#16142a",
+		"light": {
+			"sun": "#ffc090",
+			"sun_power": 1.05,
+			"sky": "#8080b0",
+			"sky_power": 0.45,
+			"height": -42,
+			"side": -40,
+			"far_shadows": 0,
+			"blur": 0.03,
+			"glow": 0.6,
+			"shadow_opacity": 0.7
+		},
+		"haze_of": 0,
+		"colours": {
+			"curtain": "#1c3c9c",
+			"dusk_low": "#8fa8f0",
+			"dusk_high": "#6a50b0",
+			"column": "#a894ae",
+			"column_trim": "#8a6a94",
+			"arch": "#4c2c54",
+			"column_back": "#6a4870"
+		},
+		"background": [
+			{ "factor": 0.25, "rise": 0.25, "items": [
+				{"shape": "block_wall", "x": -8, "y": 480, "every": 256, "every_y": 256, "z": -16, "look": "back_stones", "w": 256, "h": 256, "seed": 5, "colours": ["#4a2c50", "#42274a", "#523258", "#3c2444"], "high": [12.8, 12.8], "wide": [25.6, 25.6], "even": true, "wear": 1.1, "depth": 2.2, "vary": 0.2},
+				{"shape": "window_evening", "x": 64, "y": 421, "size": 1.35, "every": 128, "every_y": 256, "z": -12},
+				{"shape": "curtain", "x": 64, "y": 330, "size": 1.0, "every": 128, "every_y": 256, "z": -4},
+				{"shape": "arch", "x": 64, "y": 356, "every": 128, "every_y": 256, "z": -9},
+				{"shape": "column_small", "x": 0, "y": 352, "every": 128, "every_y": 256, "z": -6},
+				{"shape": "glow", "x": 70, "y": 372, "look": "beam", "w": 26, "h": 120, "slant": 50, "wider": 2.0, "every": 128, "every_y": 256, "z": 2} ] },
+			{ "factor": 0.5, "rise": 0.5, "items": [
+				{"shape": "column_castle", "x": 88, "y": 304, "every": 128, "every_y": 256, "z": -6},
+				{"shape": "torch", "x": 88, "y": 366, "every": 128, "every_y": 256, "z": 15},
+				{"shape": "glow", "x": 88, "y": 346, "look": "flame", "w": 13, "h": 21, "every": 128, "every_y": 256, "z": 17},
+				{"shape": "glow", "x": 88, "y": 312, "look": "halo", "w": 100, "h": 100, "every": 128, "every_y": 256, "z": 16},
+				{"shape": "light", "x": 88, "y": 364, "colour": "warm", "power": 4, "range": 70, "every": 128, "every_y": 256, "z": 30} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"finish": {"shafts": 0.0, "contrast": 1.18, "saturation": 1.1, "vignette": 0.28, "shadows": "#808080"},
+			"column": {"haze": 0.04, "grain": 0.03, "blotch": 0.15}
+		}
+	}
+}

@@ -126,10 +126,11 @@ func poll() -> void:
 	var s := link.status()
 	var room: Dictionary = s.get("room", {})
 	if mail.error != "" and mail.error != error and (mail.url == "" or not mail.reached or state == State.WORKING):
+		var why := mail.error            # leave() clears it
 		var final := mail.url == ""
 		if final:
 			leave()
-		_fail(mail.error, not final)
+		_fail(why, not final)
 		return
 	if s.get("error", "") != "" and s.error != error:
 		_fail(s.error, room.get("place", -1) >= 0)
@@ -156,6 +157,10 @@ func poll() -> void:
 	if state == State.PLAYING and not _begun:
 		_begun = true
 		started.emit()
+
+
+func playing() -> void:
+	log_file.take(link.status())
 
 
 ## One sentence about where joining stands, for the waiting page. "" = nothing to say.

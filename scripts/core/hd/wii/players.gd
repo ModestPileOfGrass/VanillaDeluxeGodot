@@ -12,6 +12,7 @@ const Library := preload("library.gd")
 const Character := preload("character.gd")
 const Feed := preload("res://scripts/core/hd/render/hd_feed.gd")
 const LivePose := preload("live_pose.gd")
+const CarryPose := preload("carry_pose.gd")
 
 const MODEL := 12                 # numbers per row of d3_model, see core/ext/host/host_lists.cpp
 const POWER := 40                 # column of the "state" list
@@ -21,6 +22,7 @@ const SHELL := 5
 const FACES := {1: 0, 2: 1, 3: 2, 4: 5}
 
 var library: Library
+var carry := CarryPose.new()
 var face_keys := Callable()       # (file, number) -> [[frame, face number], ...]
 var clip_id := Callable()         # (file, number) -> [path, clip name], empty = unknown
 var from_ds := OS.get_environment("HD_SWAP_TEST") != ""
@@ -41,6 +43,9 @@ func step(feed) -> void:
 	var m: PackedInt32Array = l.get("d3_model", PackedInt32Array())
 	if m.is_empty() or not (from_ds or library.available("wiiu") or library.available("wii")): return
 	var names := String(l.get("d3_names", "")).split("\n")
+	if l.has("coop_carry"):
+		carry.prepare(library)
+		carry.apply(l, names, clip_id)
 	var f: PackedFloat32Array = l.d3_model_f
 	var bodies := []; var parts := []
 	for i in m.size() / MODEL:
@@ -84,9 +89,12 @@ func step(feed) -> void:
 				c.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_parts[id] = {"character": c}
 			var p: Dictionary = _parts[id]
-			p.on = true; p.key = r.key; p.clips = r.clips; p.more = Library.Table.BY_CLIPS.get(r.name, 0.0)
+			p.on = true; p.key = r.key; p.name = r.name; p.clips = r.clips; p.more = Library.Table.BY_CLIPS.get(r.name, 0.0)
 			p.now = r.now.translated(now); p.last = r.last.translated(last)
 			p.character.visible = true
+			var kinds: Dictionary = Library.Table.BY_KIND.get(r.name, {})
+			for k in kinds:                   # back to the model's own picture first: figures are used again
+				for x in kinds[k]: p.character.picture(x, "_a0", kinds.get(m[r.row * MODEL + 3], {}).get(x, ""))
 			_note(p, m[r.row * MODEL + 2], feed)
 	for b in bodies:                  # parts the better body already has
 		var whole: String = Library.Table.INSIDE.get(b.name, "")
@@ -145,6 +153,7 @@ func show_moment(feed, t0: float) -> void:
 			var at := library.frame_for(p.key, k[0], fposmod(lerpf(from, k[2], t), k[3]), k[3])
 			if i == 0:
 				c.pose(k[0], at)
+				if Library.Table.FEET.has(p.get("name", "")): c.translate_object_local(Vector3(0, -_lift(c, Library.Table.FEET[p.name]), 0))
 				var own = c.model.clip(k[0])
 				if own and own.textures.size(): c.values(k[0], at)      # eyes that blink
 			else: c.blend(k[0], at, k[4])
@@ -231,6 +240,16 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 	c.picture("mat_player_eye", "player_eye.%d" % face)
 	c.picture("mat_player_body", "player_body.%d" % skin)
 	for x in ["mat_player_face", "mat_player_hair", "mat_player_hat"]: c.picture(x, "player_head.%d" % skin)
+
+
+# How far the lower foot is above its place when the figure stands.
+static func _lift(c: Character, feet: Array) -> float:
+	var now := INF; var still := INF
+	for n: String in feet:
+		var i := c.model.data.bone(n)
+		if i < 0: return 0.0
+		now = minf(now, c.bone_place(n).origin.y); still = minf(still, c.model.data.bind[i].origin.y)
+	return maxf(now - still, 0.0)
 
 
 # What the level data says about an object of the game.

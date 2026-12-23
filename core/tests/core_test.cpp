@@ -14,6 +14,8 @@
 //   --symbols PATH          DS addresses of functions and variables: symbols.txt of the decompilation, or its folder
 //                           config/usa/arm9 with all of them. Needed to compare pointers
 //   --random TURN SHARED PARTICLE   sets the two clock dependent random states when that turn ends (hex)
+//   --random-before PICTURE SHARED   sets the shared random state before that picture (hex), for the numbers a level uses while
+//                           it loads
 //   --level WORLD LEVEL AREA [POWER [ENTRANCE]]   every level start loads this one instead (numbers from 0, as in the
 //                           files; -1 = the game's own)
 //   --start SCENE TURN      turn at which the original reached that scene, when a script differs from the usual ones
@@ -377,6 +379,7 @@ int main(int argc, char **argv) {
     std::vector<Watch> watches;
     std::vector<Shot> dumps, memories;
     std::vector<Input> puts;
+    unsigned beforePicture = 0, beforeState = 0;
     int map[3] = {-1, 0, 0};
     Reference reference;
     ReferenceObjects objects;
@@ -400,6 +403,9 @@ int main(int argc, char **argv) {
         } else if (a == "--memory") {
             int n = atoi(next());
             memories.push_back({n, next()});
+        } else if (a == "--random-before") {
+            beforePicture = atoi(next());
+            beforeState = strtoul(next(), nullptr, 16);
         } else if (a == "--put") {
             Input in = {atoi(next()), 0, 0, 0, 0};
             in.x = atoi(next());
@@ -522,6 +528,7 @@ int main(int argc, char **argv) {
                 int *player = in.from == turn ? (int *) state_player_memory(0, &size) : nullptr;
                 if (player) player[0x60 / 4] = in.x * 4096, player[0x64 / 4] = -in.y * 4096;
             }
+            if (beforePicture && hw_frame + 1 == beforePicture) state_set_level_random(beforeState, 0);
             hw_step(pad, x, y);
             if (core_left()) {
                 fprintf(stderr, "turn %d: the game has left for the title\n", turn);

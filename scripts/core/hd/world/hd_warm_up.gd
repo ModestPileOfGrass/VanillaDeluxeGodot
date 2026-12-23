@@ -13,6 +13,7 @@ signal finished
 
 const WORLD_1 := ["nohara", "chika", "chika3", "suichu", "toride", "toride_boss", "yakata", "yakata_boss", "kinoko", "kumo", "mame_bonus"]
 
+static var _kept := {}     ## every prepared shader. As long as it is used somewhere, the engine keeps what it has made for it
 static var trace := false  ## prints how long every material took
 const BEHIND := Vector3(0, 0, 200000)
 
@@ -53,6 +54,7 @@ func _begin() -> void:
 		var material: ShaderMaterial = x[0].material(x[1])
 		if _shown.has(material.shader): continue
 		_shown[material.shader] = true
+		_kept[material.shader] = true
 		var node := _sample(material)
 		node.position = BEHIND
 		add_child(node)
@@ -93,8 +95,8 @@ func _process(_delta: float) -> void:
 	progress = maxf(progress, 1.0 - 0.4 * float(_ready_to_show.size()) / _count)
 
 
-func _exit_tree() -> void:
-	if _waiting and _marks != -1: WorkerThreadPool.wait_for_group_task_completion(_marks)
+func _notification(what: int) -> void:   # not in _exit_tree: the scene moves from the menu to the game meanwhile
+	if what == NOTIFICATION_PREDELETE and _waiting and _marks != -1: WorkerThreadPool.wait_for_group_task_completion(_marks)
 
 
 func _sample(material: Material) -> Node3D:

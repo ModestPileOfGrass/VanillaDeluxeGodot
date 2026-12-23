@@ -1,0 +1,72 @@
+{
+	"title": "Deep forest",
+	"outdoors": true,
+	"after": {
+		"scatter": 0,
+		"mist": 0,
+		"haze": "#6fa08c",
+		"light": {
+			"sun": "#ffd488",
+			"sun_power": 1.9,
+			"sky": "#6fa898",
+			"sky_power": 0.55,
+			"height": -36,
+			"side": -46
+		},
+		"colours": {
+			"vine": "#3f8a4a",
+			"bloom_a": "#e0603c",
+			"bloom_b": "#f0a0b4",
+			"bloom_c": "#f2f2e0",
+			"pollen_b": "#ffd860",
+			"bark": "#6a4a4c",
+			"rock_a": "#94877e",
+			"rock_b": "#d6c4ae",
+			"far_leaf_core": "#163c34"
+		},
+		"background": [
+			{ "factor": 0.1, "rise": 0.03, "items": [
+				{"shape": "cloud", "x": 5, "y": 359, "w": 85, "h": 17, "drift": 0.13, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 155, "y": 316, "w": 114, "h": 28, "drift": 0.15, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 232, "y": 338, "w": 111, "h": 25, "drift": 0.16, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 353, "y": 306, "w": 79, "h": 19, "drift": 0.17, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 431, "y": 345, "w": 71, "h": 17, "drift": 0.13, "every": 512, "z": -40},
+				{"shape": "cloud", "x": 88, "y": 404, "w": 86, "h": 50, "drift": 0.03, "every": 256, "haze": 0.3, "z": -24},
+				{"shape": "cloud", "x": 82, "y": 384, "w": 60, "h": 44, "drift": 0.03, "every": 256, "haze": 0.3, "z": -24},
+				{"shape": "cloud", "x": 96, "y": 366, "w": 40, "h": 34, "drift": 0.03, "every": 256, "haze": 0.3, "z": -24},
+				{"shape": "cloud", "x": 2, "y": 426, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -18},
+				{"shape": "cloud", "x": 53, "y": 422, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -18},
+				{"shape": "cloud", "x": 103, "y": 424, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -18},
+				{"shape": "cloud", "x": 153, "y": 420, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -18},
+				{"shape": "cloud", "x": 210, "y": 421, "w": 100, "h": 46, "drift": 0.04, "every": 256, "haze": 0.45, "z": -18},
+				{"shape": "cloud", "x": 23, "y": 452, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -12},
+				{"shape": "cloud", "x": 75, "y": 448, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -12},
+				{"shape": "cloud", "x": 149, "y": 453, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -12},
+				{"shape": "cloud", "x": 208, "y": 446, "w": 120, "h": 60, "drift": 0.06, "every": 256, "haze": 0.23, "z": -12},
+				{"shape": "cloud", "x": 31, "y": 484, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -6},
+				{"shape": "cloud", "x": 95, "y": 481, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -6},
+				{"shape": "cloud", "x": 158, "y": 480, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -6},
+				{"shape": "cloud", "x": 231, "y": 476, "w": 140, "h": 74, "drift": 0.08, "every": 256, "haze": 0.05, "z": -6} ] },
+			{ "factor": 0.25, "rise": 0.08, "items": [
+				{"shape": "tree", "x": 48, "y": 500, "seed": 1, "size": 1.05, "look": "far_leaf", "every": 256, "z": -4},
+				{"shape": "tree", "x": 176, "y": 500, "seed": 3, "size": 1.05, "look": "far_leaf", "every": 256, "z": -12},
+				{"shape": "bush", "x": 30, "y": 330, "look": "far_leaf", "leaf": [6.0, 0.09], "balls": [[-60, 8, 0, 26], [-24, 0, 8, 30], [14, 6, 0, 28], [50, 2, 6, 27], [84, 8, 0, 24], [-90, 6, 2, 24]], "every": 170, "z": 10},
+				{"shape": "bush", "x": 110, "y": 318, "look": "far_leaf", "leaf": [6.0, 0.09], "balls": [[-60, 8, 0, 26], [-24, 0, 8, 30], [14, 6, 0, 28], [50, 2, 6, 27], [84, 8, 0, 24], [-90, 6, 2, 24]], "every": 170, "z": 0},
+				{"shape": "bush", "x": 70, "y": 300, "look": "far_leaf", "leaf": [6.0, 0.09], "balls": [[-60, 8, 0, 26], [-24, 0, 8, 30], [14, 6, 0, 28], [50, 2, 6, 27], [84, 8, 0, 24], [-90, 6, 2, 24]], "every": 170, "z": -8},
+				{"shape": "vines", "x": 100, "y": 340, "w": 40, "h": 70, "seed": 100, "look": "near", "colour": "vine", "every": 256, "z": 16},
+				{"shape": "vines", "x": 222, "y": 340, "w": 40, "h": 90, "seed": 222, "look": "near", "colour": "vine", "every": 256, "z": 16},
+				{"shape": "bush", "x": 40, "y": 512, "look": "far_leaf", "leaf": [5.0, 0.13], "balls": [[-30, 16, 0, 17], [-6, 24, 4, 20], [22, 18, 0, 18], [44, 10, 4, 15], [-52, 8, 4, 15]], "every": 128, "z": 6},
+				{"shape": "sun_flower", "x": 20, "y": 470, "r": 11, "look": "near", "colour": "bloom_a", "colour2": "pollen_b", "seed": 0, "every": 256, "z": 14},
+				{"shape": "sun_flower", "x": 120, "y": 458, "r": 10, "look": "near", "colour": "bloom_b", "colour2": "pollen_b", "seed": 1, "every": 256, "z": 14},
+				{"shape": "sun_flower", "x": 150, "y": 476, "r": 8, "look": "near", "colour": "bloom_c", "colour2": "pollen_b", "seed": 2, "every": 256, "z": 14},
+				{"shape": "sun_flower", "x": 236, "y": 466, "r": 11, "look": "near", "colour": "bloom_b", "colour2": "pollen_b", "seed": 3, "every": 256, "z": 14} ] }
+		],
+		"background_more": 0,
+		"materials": {
+			"sky": {"high": "#2c6f9c", "middle": "#8cc0b0", "horizon": "#ffe0a0"},
+			"near": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.1},
+			"far": {"shader": "solid", "rough": 0.85, "gloss": 0.2, "blotch": 0.1, "grain": 0.12, "s_shade_min": 0.55, "s_rim": 0.12, "haze": 0.5},
+			"far_leaf": {"light": "#7cb86a", "mid": "#2c7458", "dark": "#12403c", "haze": 0.14}
+		}
+	}
+}

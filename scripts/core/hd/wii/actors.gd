@@ -13,9 +13,12 @@ const Library := preload("library.gd")
 const Character := preload("character.gd")
 const Reader := preload("sprite_reader.gd")
 const Players := preload("players.gd")
+const Frozen := preload("frozen.gd")
 
 ## Items: number of the DS picture -> [model, height in pixels]. Number 3 (lightning) and 4 (shell of the versus game) keep it.
 const ITEMS := {0: ["x:mushroom", 16.0], 1: ["x:star", 16.0], 2: ["x:flower", 16.0], 20: ["x:mushroom_mini", 9.0]}
+## Deluxe mode: what a flower really is, by ExtraPower (core/deluxe/deluxe.h).
+const EXTRAS := {1: ["x:flower_ice", 16.0], 2: ["x:propeller", 17.0], 3: ["x:acorn", 16.0]}
 const WING_PLACE := Vector3(0, 9.0, -2.5)
 const FIRST := ["kuribo_model", "nokonoko", "shell_green_b", "noko_shell_red"]
 const PLAYERS := ["small_model", "small_head_cap", "mario_model", "mario_head_cap", "s_luigi_model", "s_luigi_head_c", "luigi_model", "luigi_head_cap"]
@@ -23,6 +26,8 @@ const TURN_STEPS := 7.0          # a figure turns around in this many steps, the
 
 var library := Library.new()
 var players := Players.new()
+var frozen := Frozen.new()
+var _extras := {}                 # object id of an item -> ExtraPower
 var _rom
 var _clip_ids := {}
 var _flat := {}                   # object id -> row state
@@ -47,6 +52,7 @@ func open(rom: PackedByteArray) -> void:
 		players.clip_id = _clip_id
 		players.face_keys = _face_keys
 		add_child(players)
+		add_child(frozen)
 		if library.available("wiiu") or library.available("wii"): _first = PLAYERS + FIRST + ["x:koopa_red", "x:koopa_fly", "x:wing", "x:mushroom", "x:mushroom_1up", "x:mushroom_mini", "x:flower", "x:star", "x:coin", "x:piece", "coin", "blie_coin"] + Library.Table.SAME_BONES.keys() + Library.Table.BY_CLIPS.keys()
 		_reader.open(r.get_file, Library.Packs.unpack)
 
@@ -65,6 +71,8 @@ func step(feed) -> Dictionary:
 	if turn < _step: _gone = 1                # back to an earlier moment
 	_step = turn
 	var done := {}
+	_extras = Frozen.rows(feed.lists, Frozen.ITEM)
+	frozen.step(feed)
 	if _rom: players.step(feed)
 	_pictures(feed, done)
 	return done
@@ -112,6 +120,7 @@ func show_moment(feed, t: float) -> void:
 			var at: Vector3 = _flat[id].place
 			_flat[id].character.position += feed.move_of(id >> 12 if id > 0 else 0, Rect2(at.x - 8.0, at.y - 4.0, 16.0, 24.0))
 	players.show_moment(feed, t)
+	frozen.show_moment(t)
 
 
 # ---------------------------------------------------------------- flat pictures of the DS
@@ -146,6 +155,7 @@ func _pictures(feed, done: Dictionary) -> void:
 		now = Vector2(now.x, -now.y) + foot; last = Vector2(last.x, -last.y) + foot
 		var r := _row(s[k + 1], w[0], now, last)
 		r.seen = true
+		r.extra = _extras.get(s[k + 1], 0)
 		r.name = w[0]; r.number = w[1]; r.color = w[4]; r.shade = w[7]
 		r.grow = grow; r.right = right
 		r.last_roll = r.get("roll", roll); r.roll = roll
@@ -245,7 +255,7 @@ func _pose(r: Dictionary) -> bool:
 			r.turn = -TAU * n / 32.0                         # the DS has 8 pictures of a turning piece
 			r.up = 0.0
 		"item":
-			var e: Array = ITEMS.get(n, [])
+			var e: Array = EXTRAS[r.extra] if n == 2 and EXTRAS.has(r.extra) else ITEMS.get(n, [])
 			if e.is_empty(): return false
 			figure = e[0]; tall = e[1]
 			if figure == "x:mushroom" and r.shade == "green": figure = "x:mushroom_1up"

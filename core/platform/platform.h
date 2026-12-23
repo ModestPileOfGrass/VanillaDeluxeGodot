@@ -25,6 +25,7 @@ void host_low_memory_goes_on(void *context);                     // for another 
 void host_print_stack(const char *reason);
 void host_install_crash_reports(void);  // test programs only
 void hw_panic(const char *fmt, ...);                             // reports and ends the program
+void sound_connect(void);                                        // sys_sound.cpp
 extern void (*hw_panic_hook)(const char *text);                  // called first, may not return
 void host_clock(int out[7]);                                     // year month day weekday hour minute second
 void host_name_of(const void *address, char *out, int size);     // function name, for reports

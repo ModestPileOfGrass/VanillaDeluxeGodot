@@ -47,7 +47,8 @@ static int prepare(const char *settings) {
     if (hw_boot(rom, size)) return 3;
     CoopSession s = {COOP_VERSUS, 2, net_host_own_character(), COOP_START_VERSUS, 1, 0, {}};
     if (campaign) {
-        const CoopSession together = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
+        CoopSession together = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
+        together.rules.deluxe = strstr(settings, "\"deluxe\":true") != nullptr;
         net::net_ahead_versus(false);
         if (core_start(0, 0, goes_on ? CORE_START_CONTINUE : CORE_START_NEW)) return 6;
         return coop_start(&together) ? 5 : 0;

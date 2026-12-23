@@ -163,6 +163,7 @@ func _material(i: int, hidden: int, s: Dictionary) -> ShaderMaterial:
 		var e: Dictionary = data.materials[i].textures[b.samplers[t]]
 		m.set_shader_parameter(t, texture(e.name, e.palette))
 	m.set_shader_parameter("hd_hidden", hidden)
+	if hidden < 0 and s.bone < data.bone_shown.size() and data.bone_shown[s.bone] == 0: m.set_shader_parameter("hd_off", 1.0)      # a second face, for example
 	if b.soft: m.render_priority = clampi(int(s.order) / 4 + 1, 1, 100)
 	return m
 

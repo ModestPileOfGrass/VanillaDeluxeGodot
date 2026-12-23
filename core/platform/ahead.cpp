@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 #include "ahead.h"
+#include "host_sound.h"
 #include "platform.h"
 #include "state.h"
 
@@ -179,9 +180,11 @@ void run_step(uint32_t step, bool shown) {
     const int writes = hw_save_writes;
     if (sConfig.before) sConfig.before(step, shown);
     QueryPerformanceCounter(&t0);
+    if (sConfig.remote) sound_log_begin(step);
     if (sConfig.run) sConfig.run(step, &in);
     else hw_step(in.pad[0] & 0xfff, in.touch_x, in.touch_y);
     QueryPerformanceCounter(&t1);
+    if (sConfig.remote) sound_log_end();
     sLive = step;
     sStats.runs++;
     const double us = (double) (t1.QuadPart - t0.QuadPart) * 1e6 / (double) sConfig.rate;
@@ -277,6 +280,7 @@ int ahead_start(const AheadConfig *config, int64_t now) {
     sKeepFrom = NONE;
     reset_all(now);
     sRunning = true;
+    if (sConfig.remote) sound_show_start();
     return 0;
 }
 
@@ -288,6 +292,7 @@ uint32_t ahead_settle(void) {
 void ahead_stop(void) {
     ahead_settle();  // the game must stand at a step that really happened, not at a preview
     sRunning = false;
+    sound_show_stop();
 }
 
 void ahead_restart(int64_t now) {
@@ -295,6 +300,7 @@ void ahead_restart(int64_t now) {
     memcpy(sSave, hw_save, SAVE_SIZE);
     sSaveNumber++;
     reset_all(now);
+    if (sRunning && sConfig.remote) sound_show_start();
 }
 
 void ahead_pause(int on, int64_t now) {
@@ -439,6 +445,10 @@ int ahead_work(int64_t now) {
 
     // Steps whose time has come and that ran with the right buttons
     for (uint32_t k = sSounded + 1; (int32_t) (due - k) >= 0 && (int32_t) (sLive - k) >= 0; k++) {
+        if (sConfig.remote) {
+            Record &heard = record_of(k);  // the game's own sound of the step makes room for what may be heard of it
+            heard.sound_frames = sound_show(k, partner_limit(k), heard.sound, AHEAD_SOUND);
+        }
         queue_sound(record_of(k));
         sSounded = k;
         sStats.steps++;

@@ -67,6 +67,10 @@ class Gate extends RefCounted:
 	func load_rom(rom: PackedByteArray) -> bool: return core.load_rom(rom)
 	func start_file(file: int, character: int, new_game: bool) -> bool: return core.start_file(file, character, new_game)
 	func stop() -> void: core.stop()
+	func open_sound() -> bool: return core.open_sound()
+	func close_sound() -> void: core.close_sound()
+	func set_sound_volume(thousandths: int) -> void: core.set_sound_volume(thousandths)
+	func sound_info() -> Dictionary: return core.sound_info()
 	func run(how: int, show: int) -> bool: return core.run(how, show)
 	func control_stats() -> PackedInt32Array: return core.control_stats()
 	func moment(offset: int) -> PackedFloat64Array: return core.moment(offset)
@@ -106,6 +110,7 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	CorePlayer.save_file = SaveVault.path(mode)      # Vanilla and Deluxe never share a save
 	player = (load(SCENE) as PackedScene).instantiate()
 	player.autostart = false
+	player.deluxe_mode = mode == "deluxe"
 	player.visible = false
 	host.add_child(player)
 	player.crashed.connect(_crashed)

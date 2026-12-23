@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "deluxe.h"  // PORT
 #include "ov010/content_object_pch.h"
 #include "main/sound_ids.h"
 #include "timing.h"
@@ -413,6 +414,7 @@ void ContentObject::StorePowerIfStoredAllows(s32 slotIndex, u8 power, u32 stored
         }
     }
     if (canStore) {
+        if (power == 2) deluxe_item_stored(this, slotIndex);  // PORT: Deluxe mode
         SetSlotPowerAndStartBoxState(slotIndex, power);
         return;
     }
@@ -468,6 +470,8 @@ BOOL ContentObject::TryGiveToPlayer() {
                 } else if (collisionObject->TryRequestAllowedPower(SLOT_PLAYER_STATE_POWER_BLUE_SHELL) != 0) {
                     giveResult = 1;
                 }
+            } else if (mKind == CONTENT_KIND_PROJECTILE && deluxe_item_take(this, collisionObject)) {  // PORT: Deluxe mode
+                giveResult = 1;
             } else if (mKind == CONTENT_KIND_PROJECTILE) {
                 if (currentPower == SLOT_PLAYER_STATE_POWER_GIANT ||
                     currentPower == SLOT_PLAYER_STATE_POWER_BLUE_SHELL ||
@@ -1769,6 +1773,7 @@ BOOL ContentObject::TryInitOnCreate() {
         if (slotPower == 1 || slotPower == SLOT_PLAYER_STATE_POWER_BLUE_SHELL ||
             slotPower == SLOT_PLAYER_STATE_POWER_PROJECTILE) {
             mKind = CONTENT_KIND_PROJECTILE;
+            deluxe_item_created(this, mHasFixedDepth, mSlotIndex);  // PORT: Deluxe mode
         }
     } else if (mMode == CONTENT_INVINCIBLE) {
         mKind = CONTENT_KIND_INVINCIBLE;
@@ -1782,6 +1787,7 @@ BOOL ContentObject::TryInitOnCreate() {
         mKind = CONTENT_KIND_GROW_TILE_TRAIL;
     } else if (mMode == CONTENT_PROJECTILE) {
         mKind = CONTENT_KIND_PROJECTILE;
+        deluxe_item_created(this, mHasFixedDepth, mSlotIndex);  // PORT: Deluxe mode
     } else if (mMode == CONTENT_TINY) {
         mKind = CONTENT_KIND_TINY;
         mCenterOffset.x = 0x1000;

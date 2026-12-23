@@ -73,6 +73,7 @@ public:
     BOOL DoesAnimationStepPassFrame(s32 frameIndex);
     void StartOverlayAnimation(AnimationResource *animation, u32 counterFlags, s32 speed, u16 startFrame);
     void EnableOverlayFromIndex(s32 firstMapIndex);
+    void EnableOverlayForBones(s32 first, s32 last);  // PORT: coop
     void DisableOverlay();
     void UpdateOverlayFrame();
     void RefreshNodeMatrices();

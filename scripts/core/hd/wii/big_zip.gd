@@ -52,6 +52,9 @@ func open(path: String) -> bool:
 func files() -> PackedStringArray: return PackedStringArray(_at.keys())
 
 
+func size_of(name: String) -> int: return _at[name][2] if _at.has(name) else 0
+
+
 func read(name: String) -> PackedByteArray:
 	var none := PackedByteArray()
 	var a: Array = _at.get(name, [])

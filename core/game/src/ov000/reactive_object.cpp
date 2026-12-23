@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov000/reactive_object.h"
+#include "deluxe.h"  // PORT
 #include "fixed12.h"
 #include "main/sound_requests.h"
 #include "main/slot_players.h"
@@ -1796,6 +1797,7 @@ BOOL ReactiveObject::TryPassExecuteGate() {
         ((gIsExecuteHoldActive | mIsExecuteHoldLatched) && mIsExecuteHoldSkipped == 0)) {
         return FALSE;
     }
+    if (deluxe_frozen(this)) return FALSE;  // PORT: Deluxe mode
     topContact = mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK;
     pendingReactions = mPendingReactions;
     firstKnockUpBits = pendingReactions & 10;
@@ -1838,6 +1840,7 @@ BOOL ReactiveObject::TryPassExecuteGate() {
         ReactToEnemyContact();
     } else if (pendingReactions & PENDING_REACTION_PROJECTILE) {
         mPendingReactions &= ~PENDING_REACTION_PROJECTILE;
+        if (deluxe_freeze(this)) return FALSE;  // PORT: Deluxe mode
         ReactToProjectile();
     } else if (pendingReactions & PENDING_REACTION_HAZARD) {
         mPendingReactions &= ~PENDING_REACTION_HAZARD;
