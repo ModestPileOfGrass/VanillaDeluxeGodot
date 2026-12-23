@@ -21,6 +21,16 @@ var _owners := PackedInt32Array()     # object id per sprite in use, 0 = not kno
 var _quad := QuadMesh.new()
 
 
+## New pictures of the lists. HdScene calls it with every step.
+func receive(l: Dictionary) -> void:
+	var s: PackedInt32Array = l.get("w_sprite", PackedInt32Array())
+	var key: PackedInt64Array = l.get("w_sprite_key", PackedInt64Array())
+	for i in key.size():
+		var o := i * Col.SIZE
+		if s[o + Col.PIXELS] >= 0:
+			_take_picture(key[i], s[o + Col.W], s[o + Col.H], s[o + Col.PIXELS], l.w_sprite_pixels)
+
+
 func update(feed: HdFeed) -> void:
 	var s: PackedInt32Array = feed.lists.get("w_sprite", PackedInt32Array())
 	var key: PackedInt64Array = feed.lists.get("w_sprite_key", PackedInt64Array())
@@ -29,8 +39,6 @@ func update(feed: HdFeed) -> void:
 	var n := 0
 	for i in key.size():
 		var o := i * Col.SIZE
-		if s[o + Col.PIXELS] >= 0:
-			_take_picture(key[i], s[o + Col.W], s[o + Col.H], s[o + Col.PIXELS], feed.lists.w_sprite_pixels)
 		var flags := s[o + Col.FLAGS]
 		if flags & (Flag.SCREEN | Flag.WINDOW) or hidden_objects.has(s[o + Col.OBJECT]) and s[o + Col.OBJECT] != 0 or not _pictures.has(key[i]):
 			continue

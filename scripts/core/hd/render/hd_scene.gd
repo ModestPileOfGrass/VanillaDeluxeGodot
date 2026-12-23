@@ -31,12 +31,15 @@ var sprites := HdSprites.new()
 var world: HdWorld
 var liquids := HdLiquids.new()
 var map := HdMap.new()
+var panel := HdPanel.new()
 var _on_map := false
 var actors: Node3D
 var quality := HdLight.Quality.HIGH
 var _rom: NdsRom
 var _area := ""
 var _worlds := {}               # area -> HdWorld, null = there is none
+const KEEP := 2                 # areas that stay ready: this one and the one the player came from
+var _visited: Array[String] = []
 var _tasks := {}                # area -> number of the thread task that builds it
 var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
@@ -51,8 +54,10 @@ func _init() -> void:
 	add_child(light)
 	add_child(stage)
 	add_child(map)
+	add_child(panel)
 	map.visible = false
 	map.sun.visible = false
+	map.pieces._pictures = pieces._pictures     # one store: the core sends every picture only once
 	stage.add_child(pieces)
 	stage.add_child(liquids)
 	pieces.hide_liquids = true
@@ -181,6 +186,7 @@ func _choose_place(on_map: bool) -> void:
 	_on_map = on_map
 	map.visible = on_map
 	map.sun.visible = on_map
+	panel.visible = on_map and panel.shown
 	stage.visible = not on_map
 	light.sun.visible = not on_map
 	light.show_finish(not on_map and is_visible_in_tree())
@@ -194,9 +200,11 @@ func step(core: RefCounted) -> void:
 	if feed.area_name != _area:
 		_area = feed.area_name
 		_open_area()
+	_receive()
 	var here := HdMap.on_map(feed)
 	if here:
 		map.step(feed)
+		panel.update(feed, sprites)
 	_choose_place(here and map.can_show)
 	if here:
 		return
@@ -209,6 +217,17 @@ func step(core: RefCounted) -> void:
 	sprites.hidden_objects = pieces.hidden_objects
 	sprites.update(feed)
 	_place_shadows()
+
+
+## The core sends a picture only with the first lists that show it. Everybody who will ever need it gets it now, no matter which place
+## is shown at the moment.
+func _receive() -> void:
+	var l := feed.lists
+	if l.has("d3_tex_i"):
+		pieces._take_pictures(l)
+	sprites.receive(l)
+	if actors:
+		actors.receive(l)
 
 
 func show_moment(t: float, window: Vector2) -> void:
@@ -351,6 +370,13 @@ func _show_world(area: String) -> void:
 	world = _worlds[area]
 	if world == null:
 		return
+	_visited.erase(area)
+	_visited.append(area)
+	while _visited.size() > KEEP:   # rooms left long ago give their memory back
+		var gone: String = _visited.pop_front()
+		if _worlds.get(gone) and not _tasks.has(gone):
+			_worlds[gone].queue_free()
+		_worlds.erase(gone)
 	add_child(world)
 	for n: VisualInstance3D in world.find_children("*", "VisualInstance3D", true, false):
 		n.layers = HdLight.SCENERY
@@ -363,6 +389,7 @@ func _forget_worlds() -> void:
 		if _worlds[area]:
 			_worlds[area].queue_free()
 	_worlds.clear()
+	_visited.clear()
 
 
 func _exit_tree() -> void:

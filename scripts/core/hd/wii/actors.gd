@@ -64,6 +64,12 @@ func _process(_dt: float) -> void:        # one model after the other, the impor
 		_asked += 1
 
 
+## New pictures of the lists: called with every step, also while something else is shown.
+func receive(l: Dictionary) -> void:
+	var keys: PackedInt64Array = l.get("w_sprite_key", PackedInt64Array())
+	if _rom and not keys.is_empty(): _reader.learn(l.w_sprite, keys, l.get("w_sprite_pixels", PackedByteArray()))
+
+
 func step(feed) -> Dictionary:
 	# The same step can come again with corrected content (run-ahead), and steps can be left out: count by the game's turn.
 	var state: PackedInt32Array = feed.lists.get("state", PackedInt32Array())
@@ -74,6 +80,8 @@ func step(feed) -> Dictionary:
 	var done := {}
 	_extras = Frozen.rows(feed.lists, Frozen.ITEM)
 	frozen.step(feed)
+	if _rom and feed.lists.get("deluxe", PackedInt32Array()).size():
+		for e in EXTRAS.values(): library.prepare(e[0])          # before the first one comes out of a block
 	if _rom: players.step(feed)
 	_pictures(feed, done)
 	return done
@@ -130,7 +138,6 @@ func _pictures(feed, done: Dictionary) -> void:
 	hidden_sprites.clear()
 	var s: PackedInt32Array = feed.lists.get("w_sprite", PackedInt32Array())
 	var keys: PackedInt64Array = feed.lists.get("w_sprite_key", PackedInt64Array())
-	if not keys.is_empty(): _reader.learn(s, keys, feed.lists.get("w_sprite_pixels", PackedByteArray()))
 	for r in _flat.values(): r.seen = false
 	var extra := []
 	for i in keys.size():
@@ -173,7 +180,9 @@ func _pictures(feed, done: Dictionary) -> void:
 			if r.seen and r.character != null and Vector2(r.place.x, r.place.y).distance_to(p) < 48.0:
 				var part: int = _reader.what(keys[e[0]])[1]
 				if r.name == "goomba" and part <= -27:           # wings of the flying one: the DS ones stay if there are no better
-					if r.character.model.data.source != "wiiu" or library._models.get("x:wing") == null: continue
+					if r.character.model.data.source != "wiiu" or library._models.get("x:wing") == null:
+						done.erase(s[e[1] + 1])          # else all pictures of this object are left out
+						continue
 					r.flown = _step; r.flap = (-27 - part) / 8.0
 				hidden_sprites[e[0]] = true
 				if r.wings and r.name == "koopa": r.flap = clampf((-30 - _reader.what(keys[e[0]])[1]) / 8.0, 0.0, 0.875)      # wings up or down, for the next step

@@ -19,7 +19,8 @@ var sun := DirectionalLight3D.new()
 var pieces := Pieces.new()
 var _now := PackedFloat32Array()
 var _last := PackedFloat32Array()
-var _sky := MeshInstance3D.new()
+var _back := HdMapBack.new()
+var _number := -1
 var _plants := {}      # key of a group of trees -> node
 var _shapes: HdShapes
 var _look: HdTheme
@@ -30,18 +31,34 @@ class Pieces extends HdPieces:
 	const MAP_SHADERS := [preload("shaders/hd_map_solid.gdshader"), preload("shaders/hd_map_cut.gdshader"), preload("shaders/hd_map_soft.gdshader")]
 	var trees := {}     # texture key -> it is a tree
 	var skip := {}      # texture key -> drawn as real plants
+	var unseen := {}    # translucent batches the DS never shows, see _find_unseen
+	var rank := {}      # translucent batch -> its place in the order of the game: water lies in several sheets
 
 	func _prepare_map(node: MeshInstance3D) -> void: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 	func _is_block(feed: HdFeed, b: PackedInt32Array, _f: PackedFloat32Array, i: int) -> bool:
-		var t := b[i * HdFeed.Batch.SIZE + HdFeed.Batch.TEXTURE]
-		return t >= 0 and skip.has(feed.lists.d3_tex[t * 3])
+		var o := i * HdFeed.Batch.SIZE
+		if unseen.has(o): return true
+		var t := b[o + HdFeed.Batch.TEXTURE]
+		if t >= 0 and skip.has(feed.lists.d3_tex[t * 3]): return true
+
+		var place: PackedByteArray = feed.lists.d3_place
+		var low := Vector3.ONE * 1e9
+		var high := -low
+		for v in b[o + HdFeed.Batch.VERTICES]:
+			var at := b[o] + v * 12
+			var z := place.decode_float(at + 8)
+			if z > -90.0: return false
+			var p := Vector3(place.decode_float(at), 0, z)
+			low = low.min(p)
+			high = high.max(p)
+		return HdMapBack.hides(low, high)
 
 	func _material(l: Dictionary, b: PackedInt32Array, o: int) -> ShaderMaterial:
 		var t := b[o + HdFeed.Batch.TEXTURE]
 		var key: int = l.d3_tex[t * 3] if t >= 0 else 0
 		var kind := b[o + HdFeed.Batch.KIND]
-		var order := mini(b[o + HdFeed.Batch.ORDER] / 4, 100) if kind == Kind.SOFT else 0
+		var order: int = rank.get(o, 0)
 		var name := [key, kind, b[o + HdFeed.Batch.WRAP_S], b[o + HdFeed.Batch.WRAP_T], b[o + HdFeed.Batch.LIT], b[o + HdFeed.Batch.DEPTH_EQUAL], order]
 		if _materials.has(name): return _materials[name]
 		var m := ShaderMaterial.new()
@@ -52,7 +69,7 @@ class Pieces extends HdPieces:
 		m.set_shader_parameter("lit", float(name[4]))
 		m.set_shader_parameter("nearer", 0.4 if name[5] else 0.0)
 		m.render_priority = order
-		_materials[name] = m
+		if key == 0 or _pictures.has(key): _materials[name] = m
 		return m
 
 	func show_map(t: float) -> void:
@@ -65,6 +82,7 @@ class Pieces extends HdPieces:
 func _init() -> void:
 	add_child(camera)
 	add_child(pieces)
+	add_child(_back)
 	pieces.hide_blocks = true  # asks _is_block for every piece
 	camera.near = 40.0
 	camera.far = 4000.0
@@ -95,15 +113,10 @@ func _init() -> void:
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = Color("#f0b894")
-	e.fog_depth_begin = 480.0
+	e.fog_depth_begin = 520.0
 	e.fog_depth_end = 1100.0
-	e.fog_density = 0.75
+	e.fog_density = 0.35
 	e.fog_sky_affect = 0.0
-	_sky.mesh = QuadMesh.new()
-	_sky.mesh.size = Vector2(12000, 6000)
-	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	camera.add_child(_sky)
-	_sky.position = Vector3(0, 0, -3900)
 
 
 static func on_map(feed: HdFeed) -> bool: return feed.scene == MAP and feed.lists.has("d3_camera")
@@ -111,28 +124,47 @@ static func on_map(feed: HdFeed) -> bool: return feed.scene == MAP and feed.list
 
 func step(feed: HdFeed) -> void:
 	var cam: PackedFloat32Array = feed.lists.get("d3_camera", PackedFloat32Array())
-	if cam.size() < 32 or feed.lists.get("d3_batch", PackedInt32Array()).is_empty() or _message(feed):
+	if cam.size() < 32 or feed.lists.get("d3_batch", PackedInt32Array()).is_empty():
 		can_show = false
 		return
 	if _look == null:
 		_look = HdTheme.open(["base", "open_air"])
 		_look.data.materials.leaf.merge({"light": "#86b83c", "mid": "#3f8a34", "dark": "#123c26"}, true)
 		_shapes = HdShapes.new(_look)
-		_sky.material_override = _look.material("sky")
 	can_show = true
 	_last = _now if _now.size() == cam.size() and _place(_now).origin.distance_to(_place(cam).origin) < 60.0 else cam
 	_now = cam
-	pieces._take_pictures(feed.lists)
-	_grow(feed)
+	var number := int((feed.lists.get("w_info", PackedInt32Array([0, 0, 0, 0])) as PackedInt32Array)[3])
+	if feed.lists.d3_names.contains("\tw"): number = int(feed.lists.d3_names.get_slice("\tw", 1).left(1)) - 1   # the model says which map it is
+	if number != _number and number >= 0 and number < 8:
+		_number = number
+		_back.build(number, _look, _shapes)
+	if _number == 0: _grow(feed)   # only the first map has flat bushes, the others have trees of their own
+	pieces.rank.clear()
+	var b: PackedInt32Array = feed.lists.d3_batch
+	for i in b.size() / HdFeed.Batch.SIZE:
+		if b[i * HdFeed.Batch.SIZE + HdFeed.Batch.KIND] == HdPieces.Kind.SOFT: pieces.rank[i * HdFeed.Batch.SIZE] = mini(pieces.rank.size() + 1, 120)
+	_find_unseen(feed.lists)
 	pieces.update(feed)
 
 
-# "Save?" and the like: a dark panel of large sprites. Then the original picture is shown, it can be read and answered there.
-static func _message(feed: HdFeed) -> bool:
-	var s: PackedInt32Array = feed.lists.get("w_sprite", PackedInt32Array())
-	for i in range(0, s.size() - HdSprites.Col.SIZE + 1, HdSprites.Col.SIZE):
-		if s[i + HdSprites.Col.W] >= 64 and s[i + HdSprites.Col.H] >= 32: return true
-	return false
+# The DS paints a polygon number only once per pixel. The game lays plain sheets over the water that therefore never show:
+# four corners, a tiny picture, and an earlier translucent piece with the same number everywhere around them.
+func _find_unseen(l: Dictionary) -> void:
+	pieces.unseen.clear()
+	var b: PackedInt32Array = l.d3_batch
+	var place: PackedByteArray = l.d3_place
+	var before := []   # [number, box on the ground]
+	for o: int in pieces.rank:
+		var box := Rect2()
+		for v in b[o + HdFeed.Batch.VERTICES]:
+			var p := Vector2(place.decode_float(b[o] + v * 12), place.decode_float(b[o] + v * 12 + 8))
+			box = Rect2(p, Vector2.ZERO) if v == 0 else box.expand(p)
+		var picture: ImageTexture = pieces._pictures.get(l.d3_tex[b[o + HdFeed.Batch.TEXTURE] * 3]) if b[o + HdFeed.Batch.TEXTURE] >= 0 else null
+		if b[o + HdFeed.Batch.VERTICES] == 4 and picture and picture.get_width() <= 8 and picture.get_height() <= 8:
+			for x in before:
+				if x[0] == b[o + HdFeed.Batch.ID] and (x[1] as Rect2).grow(70.0).encloses(box): pieces.unseen[o] = true
+		before.append([b[o + HdFeed.Batch.ID], box])
 
 
 static func _place(c: PackedFloat32Array) -> Transform3D:  # the view matrix, turned round: where the camera is
@@ -237,3 +269,4 @@ func forget() -> void:
 	pieces.trees.clear()
 	pieces.skip.clear()
 	_now = PackedFloat32Array()
+	_number = -1

@@ -340,7 +340,7 @@ const EXTRA := {
 	"x:mushroom_mini": {"what": "Mini Mushroom", "find": ["I_kinoko"], "picture": {"mat_kinoko": "I_kinoko.2"}, "seen": 1},
 	"x:flower": {"what": "Fire Flower", "find": ["I_fireflower"], "seen": 1},
 	"x:flower_ice": {"what": "Ice Flower", "find": ["I_iceflower"], "seen": 0},
-	"x:propeller": {"what": "Propeller Mushroom", "find": ["I_propeller"], "seen": 0},
+	"x:propeller": {"what": "Propeller Mushroom", "pack": ["I_propeller"], "find": ["I_propeller_model"], "seen": 0},
 	"x:acorn": {"what": "Super Acorn", "find": ["I_musasabi"], "seen": 0},
 	"x:star": {"what": "Super Star", "find": ["I_star"], "seen": 1},
 	"x:coin": {"what": "coin", "find": ["obj_coin"], "seen": 1},
@@ -416,7 +416,7 @@ const NEEDS := {
 	"Bowser": ["koopa_model", "koopa"],
 }
 ## Copied too when they are there, for later versions.
-const NICE := ["obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl"]
+const NICE := ["I_iceflower", "I_propeller", "I_musasabi", "P_rcha", "obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl"]
 
 ## Suits of the Deluxe game mode, by ExtraPower (core/deluxe/deluxe.h): 2 propeller, 3 acorn. Same bones as the usual body.
 ## 1 (ice) is the usual body with the third set of colours. "name@2" is the model in that suit.

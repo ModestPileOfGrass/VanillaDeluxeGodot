@@ -11,8 +11,11 @@ void fragment() {
 	vec3 n = lit > 0.5 ? normalize(FRONT_FACING ? NORMAL : -NORMAL) : face;
 	vec3 up = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec2 p = abs(up.y) > 0.5 ? at.xz : vec2(at.x + at.z, at.y);
+	// what the game paints black is the bottom of a pit: dark earth instead
+	float black = (1.0 - smoothstep(0.0, 0.03, dot(c, vec3(0.34)))) * (1.0 - lit);
+	c = mix(c, vec3(0.050, 0.030, 0.020) * (0.4 + 1.6 * texture(noise, at.xz / 34.0).g), black);
 	float grass = smoothstep(1.02, 1.25, c.g / max(c.r, 0.02)) * smoothstep(1.1, 1.5, c.g / max(c.b, 0.02)) * (1.0 - lit);
-	float water = smoothstep(1.05, 1.35, c.b / max(c.r, 0.02)) * smoothstep(0.75, 1.0, c.b / max(c.g, 0.02)) * (1.0 - lit) * smoothstep(0.7, 0.95, up.y);
+	float water = smoothstep(1.05, 1.35, c.b / max(c.r, 0.02)) * smoothstep(0.75, 1.0, c.b / max(c.g, 0.02)) * (1.0 - lit) * smoothstep(0.7, 0.95, up.y) * smoothstep(0.60, 0.80, 1.0 - c.r / max(c.b, 0.02));
 	float fine = texture(noise, p / 21.0).b, soft = texture(noise, p / 90.0).r;
 	float blades = texture(noise, p * vec2(1.0, 0.35) / 11.0).b;
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.22 * (1.0 - lit));
@@ -24,7 +27,7 @@ void fragment() {
 		vec2 w = p / 46.0;
 		float a = texture(noise, w + TIME * vec2(0.010, 0.006)).r, b2 = texture(noise, w * 1.7 - TIME * vec2(0.008, 0.012)).r;
 		g += vec2(a - b2, b2 - 0.5) * 1.2 * water;
-		c = mix(c, c * 0.72 + vec3(1.0, 0.72, 0.45) * smoothstep(0.62, 0.74, (a + b2) * 0.62) * 0.55, water);
+		c = mix(c, c * 0.72 + vec3(1.0, 0.72, 0.45) * smoothstep(0.56, 0.86, (a + b2) * 0.62) * 0.12, water);
 	}
 	NORMAL = normalize(n - (VIEW_MATRIX * vec4(g.x, 0.0, g.y, 0.0)).xyz * 0.55 * (1.0 - lit));
 	ALBEDO = c;

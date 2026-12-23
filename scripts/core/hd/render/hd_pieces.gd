@@ -66,7 +66,6 @@ func update(feed: HdFeed) -> void:
 	var l := feed.lists
 	if not l.has("d3_batch"):
 		return
-	_take_pictures(l)
 	RenderingServer.mesh_clear(mesh.get_rid())
 	for t: Thing in objects.values():
 		t.seen = false
@@ -165,7 +164,8 @@ func _material(l: Dictionary, b: PackedInt32Array, o: int) -> ShaderMaterial:
 	m.set_shader_parameter("picture", _pictures.get(key))
 	m.set_shader_parameter("wrap", Vector4(wrap_s, wrap_t, 1.0 if _pictures.has(key) else 0.0, 0.0))
 	m.set_shader_parameter("lit", float(lit))
-	_materials[name] = m
+	if key == 0 or _pictures.has(key):      # else its picture may still come
+		_materials[name] = m
 	return m
 
 
@@ -174,5 +174,4 @@ func forget() -> void:
 	for t: Thing in objects.values():
 		t.node.queue_free()
 	objects.clear()
-	_pictures.clear()
 	_materials.clear()

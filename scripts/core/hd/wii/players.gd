@@ -65,6 +65,11 @@ func step(feed) -> void:
 	var power := state[POWER] if state.size() > POWER else 0
 	var skins := _skins_of(l, bodies, power)
 	var suits: Dictionary = Frozen.rows(l, Frozen.PLAYER)       # Deluxe game mode: what the fire form really is
+	if l.has("deluxe") and l.deluxe.size():      # read the suits before the first one is picked up
+		for b in bodies:
+			for k in Library.Table.SUITS:
+				for n: String in Library.Table.SUITS[k]:
+					if n.begins_with(b.name.get_slice("_", 0)) or b.name.begins_with("small") and n.begins_with("mario") or b.name.begins_with("s_luigi") and n.begins_with("luigi"): library.prepare("%s@%d" % [n, k])
 	var drawn := {}                   # the game leaves somebody who was hit out of every other picture
 	var parts_now: PackedInt32Array = l.d3_batch
 	for i in range(10, parts_now.size(), 20): drawn[parts_now[i]] = true

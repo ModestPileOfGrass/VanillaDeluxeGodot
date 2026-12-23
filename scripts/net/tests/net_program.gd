@@ -3,6 +3,7 @@ extends Node
 ##   VD_ROLE=host|guest  VD_OUT=folder of this copy  VD_MEET=file for the invitation  VD_ROM=path of the ROM
 ##   VD_MAILBOX="http://127.0.0.1:8787"  only for a mailbox on this PC
 ##   VD_BAD="75 5 0.02"  simulated connection: one way delay ms, average jitter ms, loss
+##   VD_DELUXE=1              co-op in the Deluxe mode
 ##   VD_CASE=match (default)  menu to result, rematch to the second result, leave
 ##           wrong_code full version rom   the guest must be told why; needs VD_MAILBOX for the first two
 ##           quit                    the guest's program ends in the match: the host must be told
@@ -37,6 +38,7 @@ var app: UiApp
 var pad := FakePad.new()
 var failed := 0
 var last_status := {}
+var files := "deluxe" if OS.get_environment("VD_DELUXE") != "" else "vanilla"      # co-op: whose files, and so which mode
 var what := OS.get_environment("VD_CASE") if OS.get_environment("VD_CASE") != "" else "match"
 var matches := maxi(1, int(OS.get_environment("VD_MATCHES")))
 var worst_memory := []
@@ -133,13 +135,13 @@ func _play() -> void:
 		return
 	if role == "host" and what == "coop":
 		if OS.get_environment("VD_SAVE") != "":
-			DirAccess.make_dir_recursive_absolute(SaveVault.path("vanilla").get_base_dir())
-			DirAccess.copy_absolute(OS.get_environment("VD_SAVE"), SaveVault.path("vanilla"))
-			check(SaveVault.copy_file("vanilla", 0, 1) and SaveVault.file_text("vanilla", 1) != "", "file 2 of the host holds a game")
+			DirAccess.make_dir_recursive_absolute(SaveVault.path(files).get_base_dir())
+			DirAccess.copy_absolute(OS.get_environment("VD_SAVE"), SaveVault.path(files))
+			check(SaveVault.copy_file(files, 0, 1) and SaveVault.file_text(files, 1) != "", "file 2 of the host holds a game")
 		menu.sel = 2
-		o.nav(&"right")
-		o.nav(&"right")
-		check(o.game == 1 and o.file == 1, "co-op with file 2 is chosen")
+		for k in 5 if files == "deluxe" else 2:
+			o.nav(&"right")
+		check(o.game == 1 and o.file == 1 and o.deluxe == (files == "deluxe"), "co-op with file 2 is chosen")
 	if role == "host":
 		menu.sel = 0
 		o.nav(&"accept")
@@ -194,7 +196,9 @@ func _play() -> void:
 	if not await until("the game runs", 30.0, func() -> bool: return app.view.game != null and app.view.game.state().has("kind")):
 		return say("problem: %s %s" % [o.problem, o.p.link.status()])
 	if what == "coop":
+		check(app.mode_now == files, "the mode is " + files)
 		await _together()
+		check(app.view.game.player.core.get_lists().has("deluxe") == (files == "deluxe"), "the core plays this mode")
 		_look()
 		await shot("4_coop")
 		var link: NetLink = app.online_with.link if app.online_with else null

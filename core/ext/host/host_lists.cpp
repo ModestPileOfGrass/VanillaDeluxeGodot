@@ -80,17 +80,21 @@ void *host_array(LinkFrame *f, const char *name, uint32_t type, uint32_t count) 
 // Pictures (textures, sprites) go out with the lists until the display has read lists that contained them. It may skip
 // lists when the game runs on its own clock, so sending each picture once would leave holes.
 struct Sending {
-    enum { PLACES = 4096 };
-    struct Entry { uint64_t key; uint32_t first; bool done; } entry[PLACES];
+    enum { PLACES = 4096, KEPT = 16 };
+    struct Entry { uint64_t key; uint32_t sent[KEPT]; bool done; } entry[PLACES];
     // Must this picture be in the lists with this number?
     bool wanted(uint64_t key, uint32_t number) {
         uint32_t at = (uint32_t) (key * 0x9e3779b97f4a7c15ull >> 52);
         for (int i = 0; i < 8 && entry[at].key && entry[at].key != key; i++) at = (at + 1) % PLACES;
         Entry &e = entry[at];
-        if (e.key != key) e = {key, number, false};  // new, or the place of an old one: that one is sent again when it comes back
-        // All lists from `first` on had it, so having read any of them is enough
-        if (!e.done && (int32_t) (host_link->lists_seen - e.first) >= 0 && e.first != number) e.done = true;
-        return !e.done;
+        if (e.key != key) e = {}, e.key = key;  // new, or the place of an old one: that one is sent again when it comes back
+        if (e.done) return false;
+        // It has arrived only if lists were read that really had it. Steps can be left out, and a thing can be seen for one step
+        const uint32_t seen = host_link->lists_seen;
+        for (int i = 0; i < KEPT && seen != 0; i++)  // 0 = nothing was read yet
+            if (e.sent[i] == seen && seen != number) return !(e.done = true);
+        e.sent[number % KEPT] = number;
+        return true;
     }
 };
 static Sending textures, sprite_pictures;
@@ -469,10 +473,11 @@ static void pack_masks(LinkFrame *f) {
 // ----------------------------------------------------------------
 static const bool scene_has_layers = state_column_count > 0;  // false in the test picture core
 void host_lists_want(const LinkCommand *c) {
-    static int on = -1;
-    const int want = (c->want & (LINK_LIST_3D | LINK_CLASSIC)) != 0;
+    static uint32_t on = 1u << 31;
+    const uint32_t want = c->want & (LINK_LIST_3D | LINK_CLASSIC);
     if (want != on) {
-        gfx3d_list_enable(on = want);
+        on = want;
+        gfx3d_list_enable(want != 0);
         memset(&textures, 0, sizeof textures);  // whoever reads the lists from now on may be new
         memset(&sprite_pictures, 0, sizeof sprite_pictures);
     }
