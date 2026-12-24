@@ -24,7 +24,7 @@ var _moving := []  # [node, first x, pixels per second, period]
 var tiles: HdTiles   # finished pictures of all that stands still here, see keep()
 var _sheets := []    # [sheet, layer, pixels per second, period, depth in the layer]
 const SAME_DEPTH := 4.0    # things that far apart get cards of their own, a tile's relief cannot jump
-static var keeps := true   # false: everything is drawn again in every picture, for comparisons
+static var keeps := false  # OFF until far pyramids (2-1) and stems (1-3) sit exactly: everything is drawn again in every picture
 
 
 ## width: level width in pixels. home: height of the camera (y) for which the picture is as in the original.

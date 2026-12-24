@@ -32,7 +32,7 @@ class Lot:
 	var left := 0               # pages that are not there yet
 	var materials := [ShaderMaterial.new(), ShaderMaterial.new()]
 
-static var allowed := true
+static var allowed := false     # OFF until water glints and shadows of trees and figures are back: the map is drawn as before
 var made := 0                   # finished parts, for tests
 var wanted := 0
 var _world: SubViewport
