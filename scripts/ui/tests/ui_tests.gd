@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _online_texts, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -1150,6 +1150,15 @@ func _menu_flow() -> void:
 		key(KEY_ESCAPE)
 		ok(app.top() is PauseScreen, "Back returns to the menu")
 		eq(app.top().focused().id, page[0], "with the focus where it was")
+	# The HUD moves its Star Coins and the stored item as the game does (Seimy, first demo)
+	var coins_seen := GameState.new()
+	coins_seen.update({"scene": "level", "star_coins": [true, false, true], "panel": [0, 4096, 4096, 4096, 0, 0]})
+	eq(coins_seen.star_coins, [false, false, true] as Array[bool], "a Star Coin that still flies is not in the HUD yet")
+	var came := coins_seen.update({"scene": "level", "star_coins": [true, false, true], "panel": [4300, 4096, 4096, 4096, 0, 0]})
+	ok(coins_seen.star_coins[0] and came.has("star0"), "and appears when the game puts it there")
+	eq(CoreNames.default_bindings(CoreNames.ADAPTER).swap_screens, ["", ""], "the C-stick opens no second screen")
+	eq(CoreNames.default_bindings(CoreNames.KEYBOARD).graphics, ["", ""], "no letter changes the graphics")
+	eq(CoreOptions.DEFAULTS.graphics, CoreOptions.Graphics.CLASSIC, "a new player starts with Classic")
 	# Report a bug: from the menu and with F1, typed like in every text field
 	var got: Array[String] = []
 	app.bug.post = func(body: String) -> bool: got.append(body); return got.size() > 1
@@ -1493,7 +1502,7 @@ func _online_flow() -> void:
 	f.friend(true)
 	pad(JOY_BUTTON_A)
 	ok(app.game_running() and game.online == f and app.stack.is_empty(), "the host starts the game, and the game gets the service")
-	game.friend = {"name": "Anna", "ping": 40.0, "loss": 0.0, "relay": false, "message": "Waiting for Anna"}
+	game.friend = {"name": "Anna", "ping": 40.0, "loss": 0.0, "message": "Waiting for Anna"}
 	await frames(2)
 	var d := MenuDraw.recorder(1.0)
 	app.view.hud.draw_with(d)
@@ -1562,6 +1571,83 @@ func _online_flow() -> void:
 	pad(JOY_BUTTON_B)
 	pad(JOY_BUTTON_B)
 	eq(m.state, MainMenu.S.GAME, "Back to Select a Game")
+
+
+## Friends without a service: what each of them has to do next, with a made-up clipboard.
+func _online_texts() -> void:
+	const INVITE := "VD3JdkqWn2mVx7Qp4RtYb81LsZc6Ua"
+	const ANSWER := "VD9fKw3LmPq5XzT2bN"
+	var f := FakeDirect.new()
+	app.make_providers = func() -> Array[NetProvider]: return [f]
+	# The friend
+	var m := _open("online") as MainMenu
+	var o: MenuOnline = m.online
+	o.board = ["something private"]
+	m.sel = 1
+	pad(JOY_BUTTON_A)
+	ok(app.top() is AskScreen and o.page == MenuOnline.Page.TEXT and o.clip == -1, "Join asks before it looks into the clipboard")
+	m.now += 9.0
+	o.poll()
+	ok(not f.ways.has("join") and o._taken == "", "and does not look before somebody says Yes")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	pad(JOY_BUTTON_A)
+	eq(o.clip, 1, "Yes")
+	await _room_check(m, "text get")
+	o.poll()
+	ok(not f.ways.has("join"), "another text in the clipboard is left alone")
+	o.board[0] = "Max: here it is " + INVITE + " come in!"
+	m.now += 1.0
+	o.poll()
+	eq(f.ways.get("join"), INVITE, "the invitation is taken out of the message by itself")
+	eq(o.step(), MenuOnline.Step.WAIT, "a moment without anything to do")
+	f.text = ANSWER
+	m.now += 3.0
+	o.poll()
+	ok(o.board[0] == ANSWER and o.step() == MenuOnline.Step.SENT, "the answer is copied by itself")
+	await _room_check(m, "text sent")
+	f.now.own = "hard"
+	f.now.friend = "hard"
+	m.now += 21.0
+	o.poll()
+	ok(o.ways_out().contains("Both") and o.ways_out().contains("47653") and o.ways_out().contains("192.168.0.5"), "two difficult routers: says what one of them can do")
+	await _room_check(m, "text ways out")
+	f.opened(false)
+	eq(o.page, MenuOnline.Page.ROOM, "the room opens")
+	f.leave()
+	# The host
+	f = FakeDirect.new()
+	app.make_providers = func() -> Array[NetProvider]: return [f]
+	m = _open("online") as MainMenu
+	o = m.online
+	o.board = ["something private"]
+	pad(JOY_BUTTON_A)
+	f.opened()
+	eq(o._status(), UiText.t("online.host.0"), "the host waits for the invitation")
+	pad(JOY_BUTTON_A)
+	eq(o.board[0], "something private", "and cannot copy one that is not complete")
+	f.text = INVITE
+	o.poll()
+	eq(o._status(), UiText.t("online.host.1"), "then copies it")
+	await _room_check(m, "room invitation")
+	pad(JOY_BUTTON_A)
+	ok(o.board[0] == INVITE and app.top() is AskScreen, "A copies it and asks about the clipboard")
+	pad(JOY_BUTTON_A)
+	eq(o.clip, -1, "No is the safe answer")
+	o.board[0] = ANSWER
+	m.now += 9.0
+	o.poll()
+	ok(not f.answered and o._status() == UiText.t("online.host.2b"), "after No the clipboard is left alone")
+	await _room_check(m, "room answer")
+	pad(JOY_BUTTON_A)
+	ok(f.answered and f.ways.answer == ANSWER, "a press takes the answer")
+	f.now.friend = "hard"
+	m.now += 60.0
+	o.poll()
+	ok(app.top() is AskScreen and (app.top() as AskScreen).text.contains("friend's router"), "no way yet: says which router is the difficult one")
+	pad(JOY_BUTTON_A)
+	f.arrive()
+	ok(not o._can_start(), "the friend is there")
+	f.leave()
 
 
 func _room_check(m: MainMenu, what: String) -> void:

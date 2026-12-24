@@ -122,14 +122,14 @@ bool Address::find(const char *host, uint16_t port, bool v6, Address *out) {
     return found;
 }
 
-bool Udp::open(uint16_t port, bool only_v4) {
+bool Udp::open(uint16_t port, bool only_v4, int memory) {
     close();
     if (!start()) return false;
     for (const bool v6 : {true, false}) {
         if (v6 && only_v4) continue;
         const auto s = ::socket(v6 ? AF_INET6 : AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if ((intptr_t) s == -1) continue;
-        int off = 0, size = 1 << 20;
+        int off = 0, size = memory;
         bool ok = !v6 || setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *) &off, sizeof off) == 0;
         setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char *) &size, sizeof size);
         setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char *) &size, sizeof size);
@@ -146,6 +146,10 @@ bool Udp::open(uint16_t port, bool only_v4) {
             p->sin_port = htons(port);
             n = sizeof *p;
         }
+#ifdef _WIN32
+        BOOL alone = TRUE;                   // else Windows lets a second program take the same port, and packets go to either
+        setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *) &alone, sizeof alone);
+#endif
         ok = ok && bind(s, (const sockaddr *) &a, n) == 0;
 #ifdef _WIN32
         u_long on = 1;
@@ -166,6 +170,10 @@ bool Udp::open(uint16_t port, bool only_v4) {
             return true;
         }
         closesocket(s);
+        if (port && v6 && !ok) {                     // taken, or no IPv6 at all on this PC?
+            Udp free;
+            if (free.open(0) && free.v6_) return false;
+        }
     }
     return false;
 }
@@ -180,7 +188,18 @@ void Udp::close() {
     socket_ = -1;
 }
 
-bool Udp::send(const Address &to, const void *data, int size) { return to.ok() && send_any(to, data, size); }
+Address Udp::lab;
+enum { LAB_HEAD = 18 };
+
+bool Udp::send(const Address &to, const void *data, int size) {
+    if (!lab.port) return to.ok() && send_any(to, data, size);
+    uint8_t b[LAB_HEAD + 2048];
+    if (!to.ok() || size > 2048) return false;
+    memcpy(b, to.ip, 16);
+    b[16] = (uint8_t) to.port, b[17] = (uint8_t) (to.port >> 8);
+    memcpy(b + LAB_HEAD, data, (size_t) size);
+    return send_any(lab, b, size + LAB_HEAD);
+}
 bool Udp::send_any(const Address &to, const void *data, int size) {
     if (socket_ == -1) return false;
     sockaddr_storage a = {};
@@ -190,6 +209,7 @@ bool Udp::send_any(const Address &to, const void *data, int size) {
         p->sin6_family = AF_INET6;
         p->sin6_port = htons(to.port);
         memcpy(&p->sin6_addr, to.ip, 16);
+        p->sin6_scope_id = to.zone;
         n = sizeof *p;
     } else {
         if (!to.v4()) return false;
@@ -233,6 +253,14 @@ int Udp::receive(Address *from, void *out, int room) {
             const auto *p = (const sockaddr_in *) &a;
             *from = from_v4(p->sin_addr, ntohs(p->sin_port));
         }
+        if (lab.port) {
+            if (!(*from == lab) || size < LAB_HEAD) continue;
+            uint8_t *b = (uint8_t *) out;
+            memcpy(from->ip, b, 16);
+            from->port = (uint16_t) (b[16] | b[17] << 8);
+            memmove(b, b + LAB_HEAD, (size_t) (size - LAB_HEAD));
+            return size - LAB_HEAD;
+        }
         return size;
     }
     return 0;
@@ -249,15 +277,83 @@ bool Udp::wait(int ms) {
 #endif
 }
 
+// The address that this PC uses towards the internet. Nothing is sent: connecting a UDP socket only looks up the way.
+static bool used(bool v6, Address *out) {
+    Address there;
+    Address::parse(v6 ? "[2001:4860:4860::8888]:9" : "8.8.8.8:9", &there);
+    const auto s = ::socket(v6 ? AF_INET6 : AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if ((intptr_t) s == -1) return false;
+    sockaddr_in6 six = {};
+    sockaddr_in four = {};
+    six.sin6_family = AF_INET6;
+    four.sin_family = AF_INET;
+    six.sin6_port = four.sin_port = htons(9);
+    memcpy(&six.sin6_addr, there.ip, 16);
+    memcpy(&four.sin_addr, there.ip + 12, 4);
+    socklen n = v6 ? sizeof six : sizeof four;
+    sockaddr *a = v6 ? (sockaddr *) &six : (sockaddr *) &four;
+    const bool ok = connect(s, a, n) == 0 && getsockname(s, a, &n) == 0;
+    closesocket(s);
+    if (!ok) return false;
+    if (v6) memcpy(out->ip, &six.sin6_addr, 16);
+    else *out = from_v4(four.sin_addr, 0);
+    return true;
+}
+
+bool Udp::router(bool v6, Address *router, Address *own) {
+    if (!start() || !used(v6, own)) return false;
+#ifdef _WIN32
+    ULONG size = 65536;
+    std::vector<uint8_t> buffer(size);
+    auto *list = (IP_ADAPTER_ADDRESSES *) buffer.data();
+    if (GetAdaptersAddresses(v6 ? AF_INET6 : AF_INET, GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, nullptr, list, &size)) return false;
+    for (auto *a = list; a; a = a->Next) {
+        bool here = false;
+        for (auto *u = a->FirstUnicastAddress; u; u = u->Next)
+            here |= v6 ? !memcmp(&((const sockaddr_in6 *) u->Address.lpSockaddr)->sin6_addr, own->ip, 16) : !memcmp(&((const sockaddr_in *) u->Address.lpSockaddr)->sin_addr, own->ip + 12, 4);
+        if (!here || !a->FirstGatewayAddress) continue;
+        const sockaddr *g = a->FirstGatewayAddress->Address.lpSockaddr;
+        if (v6) {
+            *router = Address();
+            memcpy(router->ip, &((const sockaddr_in6 *) g)->sin6_addr, 16);
+            router->zone = ((const sockaddr_in6 *) g)->sin6_scope_id;
+            if (!router->zone) router->zone = a->Ipv6IfIndex;
+        } else *router = from_v4(((const sockaddr_in *) g)->sin_addr, 0);
+        return true;
+    }
+    return false;
+#else
+    FILE *f = v6 ? nullptr : fopen("/proc/net/route", "r");
+    if (!f) return false;
+    char line[256];
+    bool found = false;
+    while (!found && fgets(line, sizeof line, f)) {
+        unsigned to, by;
+        if (sscanf(line, "%*s %x %x", &to, &by) != 2 || to || !by) continue;
+        in_addr a;
+        a.s_addr = by;
+        *router = from_v4(a, 0);
+        found = true;
+    }
+    fclose(f);
+    return found;
+#endif
+}
+
 std::vector<Address> Udp::own(uint16_t port) {
     std::vector<Address> out;
     if (!start()) return out;
+    // The one in use comes first. Of IPv6, only that one: a firewall opens for the address that packets come from.
+    Address first;
+    for (const bool v6 : {false, true})
+        if (used(v6, &first) && (first.port = port, first.ok()) && first.v4() != v6 && (first.v4() ? first.ip[12] != 127 : !first.home())) out.push_back(first);
     auto add = [&](const sockaddr *s) {
         Address a;
         if (s && s->sa_family == AF_INET) a = from_v4(((const sockaddr_in *) s)->sin_addr, port);
         else if (s && s->sa_family == AF_INET6) {
             memcpy(a.ip, &((const sockaddr_in6 *) s)->sin6_addr, 16);
             a.port = port;
+            for (auto &o : out) if (!o.v4()) return;
             if (a.home()) return;     // link-local addresses need a zone, the IPv4 one serves the home network
         } else return;
         if (!a.ok() || (a.v4() && (a.ip[12] == 127 || (a.ip[12] == 169 && a.ip[13] == 254)))) return;
@@ -276,6 +372,9 @@ std::vector<Address> Udp::own(uint16_t port) {
     }
     for (auto *a = list; a; a = a->Next) {
         if (a->OperStatus != IfOperStatusUp || a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
+        bool made_up = false;                // networks of virtual machines: no friend is there
+        for (const wchar_t *name : {L"Hyper-V", L"VirtualBox", L"VMware", L"WSL"}) made_up |= a->Description && wcsstr(a->Description, name);
+        if (made_up) continue;
         for (auto *u = a->FirstUnicastAddress; u; u = u->Next) add(u->Address.lpSockaddr);
     }
 #else

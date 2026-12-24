@@ -18,12 +18,9 @@ static func use(values: ConfigFile) -> void:
 	_file = values
 
 
-static func meeting_server() -> String:
-	return str(_get_value("direct", "meeting_server", "")).strip_edges()
-
-
-static func mailbox() -> String:
-	return str(_get_value("direct", "mailbox", "")).strip_edges()
+## Tests on one PC: address of made-up routers (core/net/tests/net_lab.cpp), only from user://online.cfg
+static func lab() -> String:
+	return str(_get_value("direct", "lab", "")).strip_edges()
 
 
 static func upnp() -> bool:

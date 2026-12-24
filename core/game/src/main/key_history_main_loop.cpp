@@ -100,7 +100,7 @@ void InitSystemBeforeMainLoop(void) {
     if (isMultiBootChild == 0) {
         LoadBuildtimeText();
     }
-    CreateProcessHeap(0x3b000, NULL);
+    CreateProcessHeap(0x5b000, NULL);  // PORT: was 0x3b000
     InitDisplayAndG3x();
     ClearElapsedFramesAndWord();
     gKindRecordsByNumber = (KindTableRecord **) gKindRecordTable;

@@ -55,16 +55,15 @@ void *OS_GetArenaLo(OSArenaId id) {
 
 extern u8 gWordBase[];
 // PORT: the free memory of the main arena, as large as on the DS (0x021901e0 to 0x023e0000).
-// The campaign for several players gets 384 KB more, see sys_boot.cpp.
+// and 384 KB more, see sys_boot.cpp.
 extern u8 hw_main_arena[0x2afe20];
-extern int coop_campaign(void);
 enum { SDK_SYS_STACKSIZE = 0 };  // PORT: was a linker symbol
 enum { SDK_IRQ_STACKSIZE = 0x600 };  // PORT: was a linker symbol
 
 void *OS_GetInitArenaHi(s32 id) {
     switch (id) {
         case 0:
-            return hw_main_arena + (coop_campaign() ? sizeof hw_main_arena : 0x24fe20);  // PORT: was 0x023e0000
+            return hw_main_arena + sizeof hw_main_arena;  // PORT: was 0x023e0000
 
         case 2:
             if (OSi_MainExArenaEnabled == 0 || (OS_GetConsoleType() & 3) == 1) {

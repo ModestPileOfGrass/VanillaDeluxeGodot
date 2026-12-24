@@ -1,5 +1,6 @@
 // See net_api.h
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,7 @@ Hub sHub;
 Room sRoom(sHub);
 Upnp sRouter;
 Upnp::State sRouterWas;
+Address sOutside;
 Micros sTestAt;
 int sNotesCut;                          // how many old lines of the log were dropped
 Seats sSeats(sHub, sRoom);
@@ -45,9 +47,8 @@ CoreGame sGame;
 std::unique_ptr<Session> sSession;
 std::unique_ptr<NetAhead> sAhead;
 Config sConfig;
-Address sMeet;
-bool sHasMeet, sOwnRoom;
-std::string sSettings, sError, sCode, sStatus, sBuildText;
+bool sOwnRoom;
+std::string sSettings, sError, sStatus, sBuildText;
 std::vector<std::string> sLog;
 HANDLE sThread, sWake;
 char (*sOut)[16384];                    // see net_publish
@@ -121,11 +122,12 @@ DWORD WINAPI pump_thread(void *) {
         if (sSession && sSession->wants_work()) SetEvent(sWake);
         if (sRouter.state() != sRouterWas) {
             sRouterWas = sRouter.state();
-            if (sRouterWas == Upnp::Open) {
-                sHub.notes.push_back(sRouter.behind_another() ? "the router opened the port, but another router or the provider is in between" : "the router opened the port");
-                sHub.add_outside(sRouter.outside());
-            } else if (sRouterWas == Upnp::Failed) sHub.notes.push_back("the router did not open the port: " + sRouter.why());
+            if (sRouterWas == Upnp::Open) sHub.notes.push_back("the router opened the port (" + sRouter.how() + ")" + (sRouter.behind_another() ? ", but another router or the provider is in between" : ""));
+            else if (sRouterWas == Upnp::Failed) sHub.notes.push_back("the router did not open the port: " + sRouter.why());
         }
+        const Address outside = sRouter.outside();
+        sRoom.open_router = outside.port && !sRouter.behind_another();
+        if (sRoom.open_router && !(outside == sOutside)) sHub.add_outside(sOutside = outside);
         if (now - sSaid > 100000) publish(now);
     }
     CloseHandle(timer);
@@ -158,22 +160,14 @@ void stop_game() {
 }
 
 int fail(const char *why) { sError = why; return 1; }
-void use_server(bool meet, const Address &a) {
-    std::lock_guard<std::recursive_mutex> hold(sLock);
-    if (meet) sMeet = a, sHasMeet = true;
-    else sHub.ask_outside(a);
-}
-DWORD WINAPI lookup(void *p) {           // "meet HOST:PORT" or "stun HOST:PORT"
+DWORD WINAPI lookup(void *p) {           // "stun HOST:PORT"
     const std::string *line = (const std::string *) p, text = line->substr(5);
-    const bool meet = (*line)[0] == 'm';
     delete line;
     const size_t colon = text.rfind(':');
     Address a;
-    if (colon != std::string::npos && Address::find(text.substr(0, colon).c_str(), (uint16_t) atoi(text.c_str() + colon + 1), false, &a)) use_server(meet, a);
-    else {
-        std::lock_guard<std::recursive_mutex> hold(sLock);
-        if (meet) fail("The meeting server's address could not be found. Is this PC online?");
-    }
+    if (colon == std::string::npos || !Address::find(text.substr(0, colon).c_str(), (uint16_t) atoi(text.c_str() + colon + 1), false, &a)) return 0;
+    std::lock_guard<std::recursive_mutex> hold(sLock);
+    sHub.ask_outside(a);
     return 0;
 }
 }  // namespace
@@ -190,17 +184,19 @@ int net_command(const char *line) {
 static int command(const char *line) {
     std::string all(line), word = all.substr(0, all.find(' ')), rest = all.size() > word.size() ? all.substr(word.size() + 1) : "";
     // A name lookup may take seconds: in the background, the display waits for this command
-    if (word == "meet" || word == "stun") {
+    if (word == "stun") {
         Address a;
-        if (Address::parse(rest.c_str(), &a)) use_server(word == "meet", a);
-        else if (HANDLE t = CreateThread(nullptr, 0, lookup, new std::string(all), 0, nullptr)) CloseHandle(t);
+        if (Address::parse(rest.c_str(), &a)) {
+            std::lock_guard<std::recursive_mutex> hold(sLock);
+            sHub.ask_outside(a);
+        } else if (HANDLE t = CreateThread(nullptr, 0, lookup, new std::string(all), 0, nullptr)) CloseHandle(t);
         return 0;
     }
     std::lock_guard<std::recursive_mutex> hold(sLock);
     if (word != "peer") sError.clear();
     if (word == "open") {
         if (sThread) return 0;
-        if (!sHub.open((uint16_t) atoi(rest.c_str())) && !sHub.open(0)) return fail("This PC does not allow a network connection.");
+        if (!sHub.open((uint16_t) (rest.empty() ? GAME_PORT : atoi(rest.c_str()))) && !sHub.open(0)) return fail("This PC does not allow a network connection.");
         if (!sWake) sWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         sStop = false;
         sConfig.build = state_build_id();
@@ -213,7 +209,7 @@ static int command(const char *line) {
         for (size_t i = 0; i < 20 && i * 2 + 1 < rest.size(); i++) sConfig.rom[i] = (uint8_t) strtoul(rest.substr(i * 2, 2).c_str(), nullptr, 16);
         memcpy(&sRoom.rom, sConfig.rom, 4);
     } else if (word == "delay") sConfig.setup.delay = atoi(rest.c_str()) > 3 ? 3 : atoi(rest.c_str());
-    else if (word == "relay-only") sHub.relay_only(rest == "1");
+    else if (word == "lab") Address::parse(rest.c_str(), &Udp::lab);
     else if (word == "display") {
         if (sSession) sSession->hold_start(rest == "0");
     }
@@ -238,11 +234,11 @@ static int command(const char *line) {
         sHub.close();
         sOwnRoom = false;
     } else if (word == "upnp") {
-        if (rest == "1" && sRouter.state() == Upnp::Off) sRouter.open(sHub.port());
+        if (rest == "1" && sRouter.state() == Upnp::Off && !Udp::lab.port) sRouter.open(sHub.port());
     } else if (word == "test") {
         sTestAt = now_us();
         if (sRouter.state() == Upnp::Failed) sRouter.close();
-        if (sRouter.state() == Upnp::Off) sRouter.open(sHub.port());
+        if (sRouter.state() == Upnp::Off && !Udp::lab.port) sRouter.open(sHub.port());
     } else if (word == "leave") {
         const Micros now = now_us();
         if (sSession) {
@@ -254,29 +250,8 @@ static int command(const char *line) {
         if (sOwnRoom) sRoom.leave(now);
         stop_game();
         sOwnRoom = false;
-        sCode.clear();
     } else if (sSession) return fail("A game is already running.");
-    else if (word == "host-code" || word == "join-code") {
-        if (!sHasMeet) return fail("No meeting server is set. Use an invitation instead.");
-        sRoom.build = sConfig.build;
-        memcpy(&sRoom.rom, sConfig.rom, 4);
-        char code[16] = "";
-        if (word == "host-code" ? !sRoom.host_code(sMeet, code) : !sRoom.join_code(sMeet, rest.c_str())) return fail(sRoom.error.c_str());
-        sCode = code;
-        sOwnRoom = true;
-        sRoom.settings = sSettings;
-    } else if (word == "host-mail" || word == "join-mail") {
-        sRoom.build = sConfig.build;
-        memcpy(&sRoom.rom, sConfig.rom, 4);
-        char code[16] = "";
-        if (word == "host-mail" ? !sRoom.host_mail(code) : !sRoom.join_mail(rest.c_str())) return fail(sRoom.error.c_str());
-        sCode = code;
-        sOwnRoom = true;
-        sRoom.settings = sSettings;
-    } else if (word == "mail-place") sRoom.mail_place(atoi(rest.c_str()));
-    else if (word == "mail-card") {
-        if (rest.size() < 3 || !sRoom.mail_take(atoi(rest.c_str()), rest.c_str() + 2)) return fail(sRoom.error.c_str());
-    } else if (word == "host-direct" || word == "join-direct") {
+    else if (word == "host-direct" || word == "join-direct") {
         sRoom.build = sConfig.build;
         memcpy(&sRoom.rom, sConfig.rom, 4);
         if (word == "host-direct") sRoom.host_direct();
@@ -335,13 +310,15 @@ const char *net_status_json(void) {
         add_text(o, c.text);
         o += "}";
     }
-    if (sOwnRoom && !sRoom.mail_tag().empty()) {
-        o += ",\"mail\":{\"box\":";
-        add_text(o, sRoom.mail_tag());
-        o += ",\"card\":";
-        add_text(o, sRoom.mail_card());
-        o += "}";
-    }
+    // What the menu needs to tell the players what to do: both routers, and the numbers for a port that is forwarded by hand
+    static const char *kinds[] = {"", "easy", "hard", "steps"};
+    const int other = sOwnRoom && sRoom.place() > 0 ? 0 : 1;
+    Address home;
+    for (auto &a : sThread ? sRoom.home() : std::vector<Address>()) if (a.v4() && !home.port) home = a;
+    std::string home_text = home.port ? home.text() : "";
+    home_text.resize(std::min(home_text.size(), home_text.find(':')));
+    add(o, ",\"router_kind\":\"%s\",\"router_open\":%s,\"friend_router\":\"%s\",\"home\":\"%s\",\"tried\":%d", kinds[(int) sHub.router().kind], sRoom.open_router ? "true" : "false",
+        kinds[(int) sHub.peer_router(other).kind], home_text.c_str(), sHub.tried());
     // The newest lines of the log, numbered so that the reader misses none
     while (sHub.notes.size() > 200) sHub.notes.erase(sHub.notes.begin()), sNotesCut++;
     const size_t notes = sHub.notes.size(), first_note = notes > 25 ? notes - 25 : 0;
@@ -350,12 +327,13 @@ const char *net_status_json(void) {
         if (i > first_note) o += ",";
         add_text(o, sHub.notes[i]);
     }
-    o += "],\"code\":";
-    add_text(o, sCode);
+    o += "]";
     if (sOwnRoom) {
-        if (sRoom.place() == 0 && sCode.empty())
+        const bool ready = sRoom.text_ready(now_us(), sRouter.state() == Upnp::Working);
+        if (sRoom.place() == 0 && ready)
             for (int p = 1; p < MAX_PLAYERS; p++) add(o, ",\"invitation%d\":", p), add_text(o, sRoom.invitation(p));
-        if (sRoom.place() > 0 && sCode.empty()) o += ",\"answer\":", add_text(o, sRoom.answer());
+        if (sRoom.place() > 0 && ready) o += ",\"answer\":", add_text(o, sRoom.answer());
+        add(o, ",\"friend_open\":%s", sRoom.friend_open() ? "true" : "false");
         add(o, ",\"room\":{\"place\":%d,\"started\":%s,\"settings\":", sRoom.place(), sRoom.started() ? "true" : "false");
         add_text(o, sRoom.settings);
         o += ",\"members\":[";
@@ -364,7 +342,7 @@ const char *net_status_json(void) {
             const bool own = p == sRoom.place();
             add(o, "%s{\"place\":%d,\"here\":%s,\"ready\":%s,\"way\":", p ? "," : "", p, own || m.here ? "true" : "false",
                 (own ? sRoom.ready : m.ready) ? "true" : "false");
-            add_text(o, sHub.relayed(p) ? "relay" : sHub.up(p) ? "direct" : "");
+            add_text(o, sHub.up(p) ? "direct" : "");
             o += ",\"name\":";
             add_text(o, own ? sRoom.name : m.name);
             o += "}";
@@ -382,8 +360,8 @@ const char *net_status_json(void) {
             s.waiting_for, s.delay, s.back, s.step, s.solid, s.differences, s.repairs, s.stalls, a.corrections);
         for (int p = 0; p < sConfig.players; p++) {
             const PeerStatus &q = s.peer[p];
-            add(o, "%s{\"place\":%d,\"up\":%s,\"gone\":%s,\"ping\":%.1f,\"loss\":%.3f,\"ahead\":%.2f,\"relay\":%s,\"name\":", p ? "," : "", p,
-                q.up ? "true" : "false", q.gone ? "true" : "false", q.ping_ms, q.loss, q.ahead, sHub.relayed(sOwnRoom ? sRoom.place_of(p) : p) ? "true" : "false");
+            add(o, "%s{\"place\":%d,\"up\":%s,\"gone\":%s,\"ping\":%.1f,\"loss\":%.3f,\"ahead\":%.2f,\"name\":", p ? "," : "", p,
+                q.up ? "true" : "false", q.gone ? "true" : "false", q.ping_ms, q.loss, q.ahead);
             add_text(o, q.name);
             o += "}";
         }

@@ -6,6 +6,7 @@ extends TextureRect
 const FIRST := 8               # steps with the DS picture after switching on: the core's 3D list starts a little later
 const LEVEL := 3               # core/hw/wide.h: WIDE_LEVEL and WIDE_WIDEN, a level with something beside the DS picture
 const WIDE_PLAIN := 8          # and no layers this time
+const BATCHES := 128           # place of ClassicHead.batch_count: pieces of the 3D picture
 const DS := Vector2i(256, 192)
 const COUNTERS := [Rect2i(0, 0, 96, 24), Rect2i(160, 0, 96, 24)]   # where the game writes coins and time
 
@@ -28,7 +29,15 @@ func parts(lists: Dictionary) -> PackedByteArray:
 		_blocks = 0
 		return PackedByteArray()
 	_blocks += 1
-	return block if _blocks > FIRST and not block.decode_u32(12) & WIDE_PLAIN else PackedByteArray()
+	# After Deluxe the 3D list is there from the first step on
+	var complete := _blocks > FIRST or block.decode_u32(12) & LEVEL == LEVEL and block.decode_s32(BATCHES) > 0
+	return block if complete and not block.decode_u32(12) & WIDE_PLAIN else PackedByteArray()
+
+
+## The parts of this step are missing although the level goes on: the last picture may stay for a moment.
+static func only_missing(lists: Dictionary) -> bool:
+	var block: PackedByteArray = lists.get("classic", PackedByteArray())
+	return block.size() < 256 or block.decode_u32(12) & 1 != 0
 
 
 ## True when there is more of the level than the DS picture shows.

@@ -2,39 +2,10 @@
 #include "room.h"
 #include <stdio.h>
 #include <algorithm>
-extern "C" {
-#include "third_party/monocypher/monocypher.h"
-}
 
 namespace net {
 
 namespace {
-const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-std::string to_text(const uint8_t *d, int n) {
-    std::string s;
-    for (int i = 0; i < n; i += 3) {
-        const uint32_t v = (uint32_t) d[i] << 16 | (i + 1 < n ? d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
-        s += B64[v >> 18];
-        s += B64[v >> 12 & 63];
-        if (i + 1 < n) s += B64[v >> 6 & 63];
-        if (i + 2 < n) s += B64[v & 63];
-    }
-    return s;
-}
-std::vector<uint8_t> from_text(const char *s) {
-    std::vector<uint8_t> out;
-    uint32_t v = 0;
-    int bits = 0;
-    for (; *s; s++) {
-        if (*s == ' ' || *s == '\n' || *s == '\r' || *s == '\t') continue;
-        const char *p = strchr(B64, *s);
-        if (!p) return {};
-        v = v << 6 | (uint32_t) (p - B64);
-        bits += 6;
-        if (bits >= 8) out.push_back((uint8_t) (v >> (bits -= 8)));
-    }
-    return out;
-}
 void write_addresses(Writer &w, const std::vector<Address> &list) {
     const int n = (int) std::min(list.size(), (size_t) 6);
     w.u8((uint32_t) n);
@@ -73,24 +44,32 @@ std::string read_text(Reader &r, size_t most) {
     for (char &c : s) if ((uint8_t) c < 32) c = ' ';
     return s;
 }
-// A checksum in the invitation: finds typing and copying mistakes
-uint16_t short_sum(const uint8_t *d, int n) {
-    uint32_t h = 2166136261u;
-    for (int i = 0; i < n; i++) h = (h ^ d[i]) * 16777619u;
-    return (uint16_t) (h ^ h >> 16);
-}
 }  // namespace
 
-std::vector<Address> Room::own() const {
-    if (hub_.relay_only()) return {};           // the others must not see them
-    std::vector<Address> a = hub_.seen();       // how it looks from outside comes first
+Card Room::own_card() const {
+    Card c;
+    c.place = place_ > 0 ? place_ : 1;
+    c.open = open_router;
+    c.router = hub_.router();
+    c.port = hub_.port();
+    memcpy(c.key, short_, sizeof c.key);
+    c.tag = key_[0];
     const Micros now = now_us();
     if (!home_at_ || now - home_at_ > 5000000) home_ = Udp::own(hub_.port()), home_at_ = now;
-    int six = 0;                                // Windows has several IPv6 addresses for one line: two are enough
-    for (auto &o : home_)
-        if (std::find(a.begin(), a.end(), o) == a.end() && (o.v4() || o.home() || ++six <= 2)) a.push_back(o);
-    return a;
+    c.outside.clear();
+    for (auto &a : hub_.seen()) if (a.v4() && !(a.ip[12] == 100 && (a.ip[13] & 0xc0) == 64)) c.outside.push_back(a);
+    // One address of each router: the port that comes from the own one is found out by itself
+    for (size_t k = 1; k < c.outside.size();) {
+        if (!memcmp(c.outside[k].ip, c.outside[0].ip, 16)) c.outside.erase(c.outside.begin() + (long) k);
+        else k++;
+    }
+    for (auto &a : home_) {
+        if (!a.v4()) c.six.push_back(a);
+        else if (std::find(c.outside.begin(), c.outside.end(), a) == c.outside.end()) c.home.push_back(a);
+    }
+    return c;
 }
+std::vector<Address> Room::own() const { return own_card().all(); }
 
 void Room::begin(const uint8_t key[32], int place) {
     memcpy(key_, key, 32);
@@ -98,189 +77,68 @@ void Room::begin(const uint8_t key[32], int place) {
     open_ = true;
     started_ = false;
     error.clear();
-    box_[0] = 0;
-    mail_card_.clear();
     for (auto &m : member_) m = RoomMember();
-    hub_.members.clear();
-    hub_.place_given = -1;
-    hub_.relay_error.clear();
     if (place >= 0) hub_.room(key, place);
     opened_ = now_us();
-    card_at_ = 0;
-    card_known_ = 99;
 }
 
-// ---------------------------------------------------------------- with a meeting server
-bool Room::host_code(const Address &server, char code[16]) {
-    char place[5];
-    uint8_t key[32], tag[32];
-    make_code(code);
-    if (!read_code(code, place, key)) return false;
-    begin(key, 0);
-    with_server_ = true;
-    static const uint8_t none[32] = {};
-    hash_key(tag, none, "room tag", place, 4);      // the server sees only this, never the rest of the code
-    hub_.relay(server, tag, true);
-    return true;
-}
-bool Room::join_code(const Address &server, const char *code) {
-    char place[5];
-    uint8_t key[32], tag[32];
-    if (!read_code(code, place, key)) {
-        error = "This is not a complete code. It has 12 letters and digits.";
-        return false;
-    }
-    begin(key, -1);
-    with_server_ = true;
-    static const uint8_t none[32] = {};
-    hash_key(tag, none, "room tag", place, 4);
-    hub_.relay(server, tag, false);
-    return true;
-}
-
-// The card tells the others how to reach this PC. Sealed: the server cannot read it.
-void Room::make_card() {
-    const std::vector<uint8_t> c = sealed_card();
-    hub_.card(c.data(), (int) c.size());
-}
-std::vector<uint8_t> Room::sealed_card() const {
-    uint8_t plain[400], sealed[460];
-    Writer w(plain, sizeof plain);
-    write_text(w, name, 32);
-    write_addresses(w, own());
-    random_bytes(sealed, 24);
-    crypto_aead_lock(sealed + 40, sealed + 24, key_, sealed, nullptr, 0, plain, (size_t) w.at);
-    return std::vector<uint8_t>(sealed, sealed + 40 + w.at);
-}
-bool Room::read_card(int place, const std::vector<uint8_t> &c) {
-    uint8_t plain[700];
-    if (c.size() < 41 || c.size() > 700) return false;
-    if (crypto_aead_unlock(plain, c.data() + 24, key_, c.data(), nullptr, 0, c.data() + 40, c.size() - 40)) {
-        if (place == 0) error = "The code is not right. The first part fits a room, the rest does not.";
-        return false;
-    }
-    Reader r(plain, (int) c.size() - 40);
-    const std::string who = read_text(r, 32);
-    const auto list = read_addresses(r);
-    if (r.bad) return false;
-    if (member_[place].name.empty()) member_[place].name = who;
-    hub_.add_player(place);
-    for (auto &a : list) hub_.add_address(place, a);
-    member_[place].addresses = list;
-    return true;
-}
-
-// ---------------------------------------------------------------- with a mailbox
-bool Room::host_mail(char code[16]) {
-    char place[5];
-    uint8_t key[32];
-    make_code(code);
-    if (!read_code(code, place, key)) return false;
-    begin(key, 0);
-    with_server_ = false;
-    memcpy(box_, place, 5);
-    for (int p = 1; p < MAX_PLAYERS; p++) hub_.add_player(p);
-    return true;
-}
-bool Room::join_mail(const char *code) {
-    char place[5];
-    uint8_t key[32];
-    if (!read_code(code, place, key)) {
-        error = "This is not a complete code. It has 12 letters and digits.";
-        return false;
-    }
-    begin(key, -1);
-    with_server_ = false;
-    memcpy(box_, place, 5);
-    return true;
-}
-std::string Room::mail_tag() const {
-    if (!open_ || with_server_) return "";
-    static const uint8_t none[32] = {};
-    uint8_t h[32];
-    if (box_[0]) hash_key(h, none, "mailbox code", box_, 4);       // the first four letters of the code
-    else hash_key(h, key_, "mailbox invitation", "", 0);
-    char t[33];
-    for (int i = 0; i < 16; i++) snprintf(t + i * 2, 3, "%02x", h[i]);
-    return t;
-}
-std::string Room::mail_card() {
-    const auto now = own();
-    if (mail_card_.empty() || now != mail_of_) {
-        mail_of_ = now;
-        std::vector<uint8_t> c = sealed_card();
-        mail_card_ = to_text(c.data(), (int) c.size());
-    }
-    return mail_card_;
-}
-void Room::mail_place(int place) {
-    if (place_ >= 0 || place < 1 || place >= MAX_PLAYERS) return;
-    place_ = place;
-    hub_.room(key_, place);
-}
-bool Room::mail_take(int place, const char *card) {
-    if (!open_ || place < 0 || place >= MAX_PLAYERS || place == place_ || strlen(card) > 1000) return false;
-    const std::vector<uint8_t> c = from_text(card);
-    return !c.empty() && read_card(place, c);
-}
-
-// ---------------------------------------------------------------- without a server
+// ---------------------------------------------------------------- the two texts
 void Room::host_direct() {
     random_bytes(short_, sizeof short_);
     uint8_t key[32], zero[32] = {};
     hash_key(key, zero, "invitation", short_, sizeof short_);
     begin(key, 0);
-    with_server_ = false;
     for (int p = 1; p < MAX_PLAYERS; p++) hub_.add_player(p);     // whoever has an invitation may come
 }
+bool Room::text_ready(Micros now, bool router_busy) const {
+    if (!open_) return false;
+    const Micros since = now - opened_;
+    if (since > 12000000) return true;                            // offline, or nobody answers: the home network is left
+    if (!hub_.router_known(now) || (router_busy && since < 7000000)) return false;
+    return place_ == 0 || hub_.doors_laid(0);
+}
 std::string Room::invitation(int place) const {
-    uint8_t d[300];
-    Writer w(d, sizeof d);
-    w.u8((uint32_t) place);
-    w.raw(short_, sizeof short_);
-    write_addresses(w, own());
-    w.u16(short_sum(d, w.at));
-    return "VD1" + to_text(d, w.at);
+    Card c = own_card();
+    c.place = place;
+    return write_card(c);
+}
+static const char *what_is_wrong(CardError e) {
+    return e == CardError::OtherVersion ? "This text comes from another version of the game. You both need the same version." :
+           e == CardError::Incomplete ? "This text is not complete. Copy the whole text." : "";
 }
 bool Room::join_invitation(const char *text) {
-    while (*text == ' ' || *text == '\n') text++;
-    const std::vector<uint8_t> d = strncmp(text, "VD1", 3) ? std::vector<uint8_t>() : from_text(text + 3);
-    Reader r(d.data(), (int) d.size() - 2);
-    const int place = (int) r.u8();
-    uint8_t code[16];
-    r.raw(code, sizeof code);
-    const auto list = d.size() > 20 ? read_addresses(r) : std::vector<Address>();
-    if (d.size() <= 20 || r.bad || place < 1 || place >= MAX_PLAYERS || short_sum(d.data(), (int) d.size() - 2) != (d[d.size() - 2] | d[d.size() - 1] << 8)) {
-        error = "This invitation is not complete. Copy the whole text.";
+    Card c;
+    const CardError e = read_card(text, &c);
+    if (e != CardError::None || c.answer) {
+        error = e == CardError::None ? "This is an answer. It belongs into the room of the friend who made the invitation." :
+                e == CardError::NotOurs ? "This is not an invitation. It is one long word that begins with VD." : what_is_wrong(e);
         return false;
     }
     uint8_t key[32], zero[32] = {};
-    memcpy(short_, code, sizeof short_);
+    memcpy(short_, c.key, sizeof short_);
     hash_key(key, zero, "invitation", short_, sizeof short_);
-    begin(key, place);
-    with_server_ = false;
-    for (auto &a : list) hub_.add_address(0, a);
+    begin(key, c.place);
+    friend_open_ = c.open;
+    for (auto &a : c.all()) hub_.add_address(0, a);
+    hub_.peer_router(0, c.router);
     return true;
 }
 std::string Room::answer() const {
-    uint8_t d[300];
-    Writer w(d, sizeof d);
-    w.u8((uint32_t) place_);
-    write_addresses(w, own());
-    w.u16(short_sum(d, w.at));
-    return "VR1" + to_text(d, w.at);
+    Card c = own_card();
+    c.answer = true;
+    return write_card(c);
 }
 bool Room::take_answer(const char *text) {
-    while (*text == ' ' || *text == '\n') text++;
-    const std::vector<uint8_t> d = strncmp(text, "VR1", 3) ? std::vector<uint8_t>() : from_text(text + 3);
-    Reader r(d.data(), (int) d.size() - 2);
-    const int place = (int) r.u8();
-    const auto list = d.size() > 4 ? read_addresses(r) : std::vector<Address>();
-    if (d.size() <= 4 || r.bad || place < 1 || place >= MAX_PLAYERS || short_sum(d.data(), (int) d.size() - 2) != (d[d.size() - 2] | d[d.size() - 1] << 8)) {
-        error = "This answer is not complete. Copy the whole text.";
+    Card c;
+    const CardError e = read_card(text, &c);
+    if (e != CardError::None || !c.answer || c.tag != key_[0]) {
+        error = e == CardError::NotOurs ? "This is not an answer. It is one long word that begins with VD." : e != CardError::None ? what_is_wrong(e) :
+                !c.answer ? "This is an invitation. Here belongs the answer that your friend gets after pasting it." :
+                "This answer belongs to an older invitation. Send your friend the new one.";
         return false;
     }
-    for (auto &a : list) hub_.add_address(place, a);
+    for (auto &a : c.all()) hub_.add_address(c.place, a);
+    hub_.peer_router(c.place, c.router);
     return true;
 }
 
@@ -316,22 +174,6 @@ void Room::leave(Micros now) {
 
 void Room::tick(Micros now) {
     if (!open_) return;
-    if (with_server_) {
-        if (!hub_.relay_error.empty()) error = hub_.relay_error;
-        if (place_ < 0 && hub_.place_given >= 0) {
-            place_ = hub_.place_given;
-            hub_.room(key_, place_);
-        }
-        if (now - opened_ > 8000000 && hub_.place_given < 0 && error.empty()) error = "The meeting server does not answer.";
-        // The own addresses become known one after the other
-        const size_t known = hub_.seen().size();
-        if (known != card_known_ || now - card_at_ > 10000000) make_card(), card_known_ = known, card_at_ = now;
-        if (place_ >= 0) {
-            for (auto &m : hub_.members)
-                if (m.place != place_) read_card(m.place, m.card);
-            hub_.members.clear();
-        }
-    }
     // What the others say
     uint8_t d[MAX_PACKET];
     int q;
@@ -388,7 +230,7 @@ void Room::tick(Micros now) {
         w.u8((uint32_t) (started_ ? players_ : 0));
         for (const int v : seat_) w.u8((uint32_t) v);
         write_text(w, settings, 900);
-        // Addresses of the players for each other: only those that do not hide behind the relay
+        // Addresses of the players for each other: where their packets come from, comes first
         for (int p = 0; p < MAX_PLAYERS; p++) {
             std::vector<Address> l = member_[p].addresses;
             Address a;

@@ -1,6 +1,6 @@
 // Protection of the packets between two players: nobody else can read, change or invent them.
 //
-// Everybody in a room has the same room key (32 bytes, from the code or from the provider, see docs/ONLINE.md). With it
+// Everybody in a room has the same room key (32 bytes, from the invitation or from the provider, see docs/ONLINE.md). With it
 // both prove who they are and agree on fresh keys for this connection (X25519, BLAKE2b, XChaCha20-Poly1305 from
 // Monocypher). A recorded connection cannot be read later, even with the room key.
 #pragma once
@@ -9,14 +9,10 @@
 namespace net {
 
 enum { KEY_SIZE = 32, HELLO_SIZE = 64, PACKET_EXTRA = 23, NET_VERSION = 1 };
-enum : uint8_t { FIRST_HELLO = 0xd0, FIRST_DATA = 0xd1, FIRST_RELAY = 0xd2 };   // first byte of a packet on the wire
+enum : uint8_t { FIRST_HELLO = 0xd0, FIRST_DATA = 0xd1 };   // first byte of a packet on the wire
 
 void random_bytes(void *out, int size);                      // from the system, for keys
 void hash_key(uint8_t out[32], const uint8_t key[32], const char *what, const void *data, int size);
-// A code that people read to each other: 12 characters, "ABCD-EFGH-JKMN". The first four find the room (`place`), the
-// other eight never leave the PCs. Slow on purpose, so that nobody can try all codes.
-void make_code(char out[16]);
-bool read_code(const char *text, char place[5], uint8_t room_key[32]);
 
 class Secure {
 public:

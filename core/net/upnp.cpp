@@ -1,13 +1,17 @@
 // See upnp.h
 #include "upnp.h"
+#include "secure.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <thread>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <winsock2.h>
 #include <ws2tcpip.h>
 typedef SOCKET Sock;
@@ -24,19 +28,43 @@ typedef int Sock;
 
 namespace net {
 
-Address Upnp::search_at;
+Address Upnp::search_at, Upnp::ask_at;
+int Upnp::renew_seconds;
+
+namespace {
+enum How { NONE, PCP, PMP, IGD };
+struct Service { std::string host, path, type; uint16_t port = 0; };       // the page of a router that takes UPnP commands
+struct Opening {                       // one router that lets us in
+    How how = NONE;
+    Address router, client, outside;   // client: who the packets are for, as this router sees it
+    uint16_t inside = 0;               // the port there
+    uint8_t nonce[12] = {};
+    Service at;                        // UPnP only
+    int seconds = 0;                   // how long it stays, 0 = for ever
+    Micros next = 0;                   // when to ask again
+};
+}  // namespace
 
 struct Upnp::Job {
     std::mutex lock;
     std::thread thread;
     State state = Working;
-    std::string why, host, path, service;
-    uint16_t port = 0, http_port = 0;
+    std::string why, how;
+    uint16_t port = 0;
     Address outside;
     std::atomic<bool> stop{false};
+    std::vector<Opening> open;         // only used by the thread, and by close() after it
+    bool refused = false, found = false;
     void run();
-    bool describe(const std::string &location, const Address &from);
-    std::string soap(const char *action, const std::string &args, int *code);
+    bool first();
+    void second();
+    void six();
+    bool add(Opening &o, int life);
+    bool pcp(Opening &o, int life);
+    bool igd(Opening &o, int life);
+    bool search(const Address &where, bool group, Service *out);
+    bool describe(const std::string &location, const Address &from, Service *out);
+    void tell();
 };
 
 namespace {
@@ -111,7 +139,7 @@ bool split(const std::string &url, std::string *host, uint16_t *port, std::strin
 }
 }  // namespace
 
-bool Upnp::Job::describe(const std::string &location, const Address &from) {
+bool Upnp::Job::describe(const std::string &location, const Address &from, Service *out) {
     std::string where, way;
     uint16_t at;
     if (!split(location, &where, &at, &way)) return false;
@@ -124,49 +152,41 @@ bool Upnp::Job::describe(const std::string &location, const Address &from) {
         if (i == std::string::npos) continue;
         std::string control = between(xml, "<controlURL>", "</controlURL>", i);
         if (control.empty()) continue;
-        host = where;
-        http_port = at;
+        out->host = where;
+        out->port = at;
         if (control.compare(0, 7, "http://") == 0) {
             std::string h;
             uint16_t p;
             if (!split(control, &h, &p, &control) || h != where) continue;
-            http_port = p;
+            out->port = p;
         }
-        path = control[0] == '/' ? control : "/" + control;
-        service = type;
+        out->path = control[0] == '/' ? control : "/" + control;
+        out->type = type;
         return true;
     }
     return false;
 }
 
-std::string Upnp::Job::soap(const char *action, const std::string &args, int *code) {
+static std::string soap(const Service &s, const char *action, const std::string &args, int *code) {
     const std::string body = std::string("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" ") +
-        "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + action + " xmlns:u=\"" + service + "\">" + args + "</u:" + action +
+        "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:" + action + " xmlns:u=\"" + s.type + "\">" + args + "</u:" + action +
         "></s:Body></s:Envelope>";
-    const std::string head = "POST " + path + " HTTP/1.1\r\nHost: " + host + ":" + std::to_string(http_port) + "\r\nContent-Type: text/xml; charset=\"utf-8\"\r\nSOAPAction: \"" +
-        service + "#" + action + "\"\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n";
-    const std::string answer = http(host, http_port, head + body, nullptr);
+    const std::string head = "POST " + s.path + " HTTP/1.1\r\nHost: " + s.host + ":" + std::to_string(s.port) + "\r\nContent-Type: text/xml; charset=\"utf-8\"\r\nSOAPAction: \"" +
+        s.type + "#" + action + "\"\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n";
+    const std::string answer = http(s.host, s.port, head + body, nullptr);
     *code = answer.size() > 12 ? atoi(answer.c_str() + 9) : 0;
     return answer;
 }
 
-void Upnp::Job::run() {
-    auto finish = [&](State s, const char *text) {
-        std::lock_guard<std::mutex> hold(lock);
-        state = s;
-        why = text;
-    };
-    // Who is the router?
-    Udp u;
-    if (!u.open(0, true)) return finish(Failed, "no socket");
-    Address group = search_at;
-    if (!group.port) Address::parse("223.255.255.250:1900", &group), group.ip[12] = 239;
+// Who takes UPnP commands? group: everybody in the home network is asked, else only one address
+bool Upnp::Job::search(const Address &where, bool group, Service *out) {
     static const char ask[] = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\n\r\n";
-    bool found = false;
-    for (int tries = 0; tries < 3 && !found && !stop; tries++) {
-        u.send_any(group, ask, sizeof ask - 1);
+    Udp u;
+    if (!u.open(0, true)) return false;
+    for (int tries = 0; tries < (group ? 3 : 1) && !stop; tries++) {
+        u.send_any(where, ask, sizeof ask - 1);
         const Micros end = now_us() + 1300000;
-        while (!found && !stop && now_us() < end) {
+        while (!stop && now_us() < end) {
             if (!u.wait(100)) continue;
             char b[2048];
             Address from;
@@ -179,25 +199,200 @@ void Upnp::Job::run() {
             if (i == std::string::npos) continue;
             size_t s = i + 10, e = text.find_first_of("\r\n", s);
             while (s < text.size() && text[s] == ' ') s++;
-            found = describe(text.substr(s, e == std::string::npos ? e : e - s), from);
+            if (describe(text.substr(s, e == std::string::npos ? e : e - s), from, out)) return true;
         }
     }
-    if (!found) return finish(Failed, "the router does not offer it");
-    std::string own;
-    http(host, http_port, "GET / HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n", &own);
+    return false;
+}
+
+// UPnP: opens for `life` seconds, or closes (0)
+bool Upnp::Job::igd(Opening &o, int life) {
     int code = 0;
-    const std::string p = std::to_string(port);
-    for (const char *lease : {"7200", "0"}) {      // some routers only know "for ever"
-        soap("AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort><NewProtocol>UDP</NewProtocol><NewInternalPort>" + p +
-             "</NewInternalPort><NewInternalClient>" + own + "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>Vanilla Deluxe</NewPortMappingDescription><NewLeaseDuration>" +
-             lease + "</NewLeaseDuration>", &code);
-        if (code == 200 || stop) break;
+    auto ports = [&](int outside) { return "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + std::to_string(outside) + "</NewExternalPort><NewProtocol>UDP</NewProtocol>"; };
+    if (!life) return soap(o.at, "DeletePortMapping", ports(o.outside.port), &code), true;
+    std::string client = o.client.text();
+    client.resize(client.rfind(':'));
+    // Another PC of this home may have the same port already: then the next one
+    const int from = o.outside.port ? o.outside.port : o.inside, to = o.outside.port ? from : from + 3;
+    for (int p = from; p <= to && !stop; p++)
+        for (const int lease : {life, 0}) {                // some routers only know "for ever"
+            soap(o.at, "AddPortMapping", ports(p) + "<NewInternalPort>" + std::to_string(o.inside) + "</NewInternalPort><NewInternalClient>" + client +
+                 "</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>Vanilla Deluxe</NewPortMappingDescription><NewLeaseDuration>" + std::to_string(lease) +
+                 "</NewLeaseDuration>", &code);
+            if (code != 200) continue;
+            o.seconds = lease;
+            std::string ip = between(soap(o.at, "GetExternalIPAddress", "", &code), "<NewExternalIPAddress>", "</NewExternalIPAddress>");
+            Address a;
+            if (Address::parse((ip + ":" + std::to_string(p)).c_str(), &a)) o.outside = a;
+            else o.outside.port = (uint16_t) p;
+            return true;
+        }
+    refused = true;
+    return false;
+}
+
+// PCP, or NAT-PMP when the router only knows the older one. life 0 closes.
+bool Upnp::Job::pcp(Opening &o, int life) {
+    Udp u;
+    if (!u.open(0, o.router.v4())) return false;
+    bool old = o.how == PMP;
+    auto put = [](uint8_t *p, uint32_t v, int n) { for (int i = n; i-- > 0; v >>= 8) p[i] = (uint8_t) v; };
+    auto get = [](const uint8_t *p, int n) { uint32_t v = 0; for (int i = 0; i < n; i++) v = v << 8 | p[i]; return v; };
+    Address router_ip;
+    bool mapped = false;
+    int wait = 200;
+    for (int tries = 0; tries < 4 && !(stop && life); tries++, wait *= 2) {
+        uint8_t q[60] = {};
+        if (!old) {
+            q[0] = 2, q[1] = 1;
+            put(q + 4, (uint32_t) life, 4);
+            memcpy(q + 8, o.client.ip, 16);
+            memcpy(q + 24, o.nonce, 12);
+            q[36] = 17;
+            put(q + 40, o.inside, 2);
+            put(q + 42, life ? (o.outside.port ? o.outside.port : o.inside) : 0, 2);
+            if (o.router.v4()) q[54] = q[55] = 0xff;
+            u.send_any(o.router, q, 60);
+        } else {
+            u.send_any(o.router, q, 2);                    // which address does the router have outside?
+            q[1] = 1;
+            put(q + 4, o.inside, 2);
+            put(q + 6, life ? (o.outside.port ? o.outside.port : o.inside) : 0, 2);
+            put(q + 8, (uint32_t) life, 4);
+            u.send_any(o.router, q, 12);
+        }
+        const Micros end = now_us() + wait * 1000;
+        while (now_us() < end) {
+            if (!u.wait(20)) continue;
+            uint8_t a[1100];
+            Address from;
+            const int n = u.receive(&from, a, sizeof a);
+            if (n < 4 || !(from == o.router)) continue;
+            found = true;
+            if (!old && a[0] == 0) { old = true, wait = 100; break; }      // "I only know version 0"
+            if (!old && a[0] == 2 && a[1] == 0x81) {
+                if (a[3] || n < 60 || memcmp(a + 24, o.nonce, 12)) { if (a[3]) return refused = true, false; continue; }
+                o.how = PCP;
+                if (!life) return true;
+                o.seconds = (int) std::min(get(a + 4, 4), 86400u);
+                memcpy(o.outside.ip, a + 44, 16);
+                o.outside.port = (uint16_t) get(a + 42, 2);
+                return o.seconds > 0;
+            }
+            if (old && a[0] == 0 && a[1] == 128 && n >= 12 && !get(a + 2, 2)) router_ip.ip[10] = router_ip.ip[11] = 0xff, memcpy(router_ip.ip + 12, a + 8, 4), router_ip.port = 1;
+            if (old && a[0] == 0 && a[1] == 129 && n >= 16) {
+                if (get(a + 2, 2)) return refused = true, false;
+                o.how = PMP;
+                if (!life) return true;
+                o.seconds = (int) std::min(get(a + 12, 4), 86400u);
+                o.outside.port = (uint16_t) get(a + 10, 2);
+                mapped = o.seconds > 0;
+            }
+            if (mapped && router_ip.port) { memcpy(o.outside.ip, router_ip.ip, 16); return true; }
+        }
     }
-    if (code != 200) return finish(Failed, "the router refused");
-    const std::string ip = between(soap("GetExternalIPAddress", "", &code), "<NewExternalIPAddress>", "</NewExternalIPAddress>");
+    return false;
+}
+
+bool Upnp::Job::add(Opening &o, int life) {
+    if (!(o.how == IGD ? igd(o, life) : pcp(o, life))) return false;
+    const int again = renew_seconds ? renew_seconds : o.seconds ? std::max(30, o.seconds / 2) : 1 << 30;
+    o.next = now_us() + (Micros) again * 1000000;
+    return true;
+}
+
+bool Upnp::Job::first() {
+    Opening o;
+    o.inside = port;
+    random_bytes(o.nonce, 12);
+    const bool known = ask_at.port ? Address::parse("127.0.0.1:1", &o.client) : Udp::router(false, &o.router, &o.client);
+    if (ask_at.port) o.router = ask_at;
+    else o.router.port = 5351;
+    if (known && o.router.home() && add(o, 7200)) return open.push_back(o), true;
+    if (stop) return false;
+    Address group = search_at;
+    if (!group.port) Address::parse("223.255.255.250:1900", &group), group.ip[12] = 239;
+    if (!search(group, true, &o.at)) return false;
+    found = true;
+    std::string own;                   // of several adapters: the address that this router sees
+    http(o.at.host, o.at.port, "GET / HTTP/1.1\r\nHost: " + o.at.host + "\r\nConnection: close\r\n\r\n", &own);
+    Address::parse((own + ":1").c_str(), &o.client);
+    Address::parse((o.at.host + ":1").c_str(), &o.router);
+    o.how = IGD;
+    o.outside = Address();
+    if (!add(o, 7200)) return false;
+    open.push_back(o);
+    return true;
+}
+
+// The own router's outside address is in another home network: a second router. Most have the number 1 or 254 there.
+void Upnp::Job::second() {
+    const Opening &a = open[0];
+    if (!a.outside.v4() || !a.outside.home() || (a.outside.ip[12] == 127 && !ask_at.port)) return;
+    for (const int last : {1, 254}) {
+        Opening o;
+        o.inside = a.outside.port;
+        o.client = a.outside;
+        o.router = a.outside;
+        o.router.ip[15] = (uint8_t) last;
+        o.router.port = ask_at.port ? ask_at.port : 5351;
+        random_bytes(o.nonce, 12);
+        bool ok = add(o, 7200);
+        if (!ok && !stop) {
+            Address where = o.router;
+            where.port = search_at.port ? search_at.port : 1900;
+            o.how = IGD;
+            o.outside = Address();
+            ok = search(where, false, &o.at) && add(o, 7200);
+        }
+        if (ok) return open.push_back(o);
+        if (stop) return;
+    }
+}
+
+// IPv6 has no other address outside, but a firewall in the router
+void Upnp::Job::six() {
+    Opening o;
+    if (ask_at.port || !Udp::router(true, &o.router, &o.client) || o.client.home()) return;
+    o.router.port = 5351;
+    o.inside = port;
+    random_bytes(o.nonce, 12);
+    if (add(o, 7200)) open.push_back(o);
+}
+
+void Upnp::Job::tell() {
     std::lock_guard<std::mutex> hold(lock);
-    Address::parse((ip + ":" + p).c_str(), &outside);
-    state = Open;
+    outside = Address();
+    how.clear();
+    static const char *names[] = {"", "PCP", "NAT-PMP", "UPnP"};
+    int routers = 0;
+    for (auto &o : open) {
+        if (o.router.v4()) outside = o.outside, routers++;
+        how += (how.empty() ? "" : ", ") + std::string(names[o.how]) + (o.router.v4() ? routers > 1 ? " for the second router" : "" : " for IPv6");
+    }
+    if (!routers) outside = Address();
+    state = open.empty() ? Failed : Open;
+    why = !open.empty() ? "" : refused ? "the router refused" : found ? "the router did not do it" : "the router does not offer it";
+}
+
+void Upnp::Job::run() {
+    while (!stop) {
+        const bool ok = first();
+        if (ok && !stop) tell(), second();
+        if (!stop) six();
+        tell();
+        Micros again = now_us() + 60000000;             // refused or not there: perhaps the switch is turned on in the meantime
+        bool lost = false;
+        while (!stop && !lost && (!open.empty() || now_us() < again)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            for (auto &o : open)
+                if (now_us() > o.next) {
+                    if (add(o, 7200)) tell();
+                    else lost = true;                   // the router was started again: from the beginning
+                }
+        }
+        if (lost && !stop) open.clear();
+    }
 }
 
 void Upnp::open(uint16_t port) {
@@ -210,10 +405,7 @@ void Upnp::close() {
     if (!job_) return;
     job_->stop = true;
     job_->thread.join();
-    if (job_->state == Open) {
-        int code;
-        job_->soap("DeletePortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + std::to_string(job_->port) + "</NewExternalPort><NewProtocol>UDP</NewProtocol>", &code);
-    }
+    for (size_t i = job_->open.size(); i-- > 0;) job_->add(job_->open[i], 0);      // the farthest first: the way there leads through the others
     delete job_;
     job_ = nullptr;
 }
@@ -230,7 +422,12 @@ std::string Upnp::why() const {
 Address Upnp::outside() const {
     if (!job_) return Address();
     std::lock_guard<std::mutex> hold(job_->lock);
-    return job_->state == Open ? job_->outside : Address();
+    return job_->outside;
+}
+std::string Upnp::how() const {
+    if (!job_) return "";
+    std::lock_guard<std::mutex> hold(job_->lock);
+    return job_->how;
 }
 bool Upnp::behind_another() const {
     const Address a = outside();

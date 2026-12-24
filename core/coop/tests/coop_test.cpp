@@ -21,6 +21,7 @@
 //   --save FILE        save memory at the start (never written)
 //   --no-draw          skips drawing
 //   --watch            fails when a player is held still for ever, nobody plays any more or the clock of the level stands
+//   --hold STEP        player 2 is held still from this step on, for ever: the game must let him go
 //   --power N          both wear this when the level starts
 //   --tour E0,E1,...   goes through all areas of the level by the game's own way through doors, and to the first two again. En is an
 //                      entrance of area n. Prints the least free memory of every area
@@ -205,7 +206,19 @@ static void flowers(int step) {
     }
 }
 
+extern "C" int coop_bot_hold(int slot);
 extern "C" void coop_bot_memory_free(uint32_t out[4]);
+
+// What this program does to the game between two steps. Going back does it again.
+struct Outside { int step, what, a, b; };
+static std::vector<Outside> sOutside;
+static int outside(int step, int what, int a, int b, bool again = false) {
+    if (!again) sOutside.push_back({step, what, a, b});
+    if (what == 0) return coop_bot_hold(1);
+    if (what == 1) coop_bot_power(a);
+    else coop_bot_go(a, b);
+    return 1;
+}
 
 // Doors: 260 steps in every area. The least free memory while it was there.
 static std::vector<int> sTour;
@@ -216,7 +229,7 @@ static void tour_line(const char *what) {
     fflush(stdout);
     for (auto &f : sFree) f = 0xffffffff;
 }
-static void tour(void) {
+static void tour(int step) {
     if (sTour.empty() || sTourDone) return;
     if (state_scene() != 3) {
         if (sTourSteps > 0 && state_scene() == 9) tour_line("left the level"), sTourDone = 1;
@@ -228,7 +241,7 @@ static void tour(void) {
     if (++sTourSteps % 260) return;
     tour_line("ok");
     if (++sTourAt == (int) sTour.size() + 2 || sTour.size() == 1) sTourDone = 2;  // no door leads into its own area
-    else coop_bot_go(sTourAt % (int) sTour.size(), sTour[sTourAt % sTour.size()]);
+    else outside(step, 2, sTourAt % (int) sTour.size(), sTour[sTourAt % sTour.size()]);
 }
 
 static int sWear, sItems[4], sFrozen;
@@ -261,7 +274,7 @@ int main(int argc, char **argv) {
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
     bool verbose = false, twice = false, watch = false;
-    int power = -1;
+    int power = -1, hold = -1;
     int objectsAt = -1;
     std::string prefix, hashPath, savePath;
     std::vector<std::pair<int, std::string>> shots;
@@ -302,6 +315,7 @@ int main(int argc, char **argv) {
         else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
         else if (a == "--flowers") r.deluxe = 1, sFlowers = true;  // picks up, swaps, stores, gets hurt, uses the box
         else if (a == "--watch") watch = true;
+        else if (a == "--hold") hold = atoi(next());
         else if (a == "--power") power = atoi(next());
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--twice") twice = true;
@@ -366,6 +380,8 @@ int main(int argc, char **argv) {
                 if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
                 coop_step(kept[i].pads);
                 hw_no_draw = draw;
+                for (size_t k = i + 1 < back ? sOutside.size() : 0; k > 0 && sOutside[k - 1].step >= step - back + 1 + i;)
+                    if (const Outside &o = sOutside[--k]; o.step == step - back + 1 + i) outside(o.step, o.what, o.a, o.b, true);
             }
             if (state_hash() != want && bad++ < 5) {
                 static char text[3000];
@@ -382,8 +398,9 @@ int main(int argc, char **argv) {
             }
             state_copy_free(copy);
         }
-        if (power >= 0 && state_scene() == 13) coop_bot_power(power);
-        tour();
+        if (hold >= 0 && step >= hold && outside(step, 0, 0, 0)) printf("step %d: player 2 is held\n", step), hold = -1;
+        if (power >= 0 && state_scene() == 13) outside(step, 1, power, 0);
+        tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer
         int kind = state_scene();

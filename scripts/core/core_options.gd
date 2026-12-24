@@ -24,8 +24,8 @@ const FPS_MAX := 1000
 const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
-	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
-	"fits_itself": true, "deluxe_share": 100,
+	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
+	"asked": 0, "fits_itself": true, "deluxe_share": 100,
 }
 ## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
 const CHOSEN: Array[String] = ["graphics", "deluxe_quality", "upscale", "rays", "neural"]
@@ -203,6 +203,9 @@ static func read_file() -> void:
 		var v: Variant = file.get_value(SECTION, key, DEFAULTS[key])
 		if typeof(v) == typeof(DEFAULTS[key]):
 			_values[key] = v
+	if _values.asked < 1:         # 0.9.1 began with Deluxe, which was too much for some PCs: everybody starts with Classic once
+		_values.asked = 1
+		_values.graphics = Graphics.CLASSIC
 	_values.fps_mode = clampi(_values.fps_mode, 0, Fps.size() - 1)
 	_values.layout = clampi(_values.layout, 0, Layout.size() - 1)
 	_values.graphics = clampi(_values.graphics, 0, Graphics.size() - 1)

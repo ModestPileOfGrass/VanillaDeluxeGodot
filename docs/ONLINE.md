@@ -67,52 +67,59 @@ Mario vs. Luigi, two real cores, 30 seconds each: every ping with 0, 2, 5 and 10
 
 Early inputs at 160 ms, measured one after the other: the partner's press is right on the other screen after 89 ms with them and 101 ms without, and 112 corrections per minute are visible instead of 207.
 
-### Which routers can connect directly
-Made-up routers, both sides know each other's address:
+### Which routers can connect
+Made-up routers in simulated time, core/net/tests/net_test.cpp: 0 to 5 % loss, 40 to 250 ms ping, 200 tries for each pair, answer after 12 seconds. Number connected, and seconds from the answer until connected (half of them, 95 of 100).
 
-| | open or full cone | restricted | port restricted | symmetric |
+| Host down, friend across | easy (any of 4 kinds) | difficult, ports go up by 1 or 2 | difficult, any port of a block of 2048 | difficult, any port |
 |---|---|---|---|---|
-| open or full cone | yes | yes | yes | yes |
-| restricted | yes | yes | yes | yes |
-| port restricted | yes | yes | yes | **no** |
-| symmetric | yes | yes | **no** | **no** |
+| open or full cone | all, 0.3 / 0.4 | all, 0.3 / 0.4 | all, 0.3 / 0.4 | all, 0.3 / 0.4 |
+| restricted | all, 0.4 / 0.6 | all, 0.5 / 0.6 | all, 0.5 / 0.6 | all, 0.5 / 0.8 |
+| port restricted (most homes) | all, 0.4 / 0.6 | all, 0.6 / 0.7 | all, 0.5 / 0.7 | all, 0.9 / 1.9 |
+| difficult, ports go up by 1 or 2 | all, 0.5 / 0.6 | all, 0.8 / 1.1 | **no** | **no** |
+| difficult, any port of a block | all, 0.5 / 0.7 | **no** | **no** | **no** |
+| difficult, any port | all, 0.6 / 0.7 | **no** | **no** | **no** |
 
-IPv6 on both sides, or UPnP on one side, makes the missing ones possible, too. When only the friend knows the host's address (no mailbox, no answer), only an open host can be reached.
+"Difficult" = the router uses another door for every friend (symmetric). Where the table says no, one of these on **one** side makes it work: UPnP, PCP or NAT-PMP, one port forwarded by hand (every pair, 2560 of 2560 tries), or IPv6 on both sides. Without the answer only a host whose router lets everybody in can be reached.
 
 ## What players will still notice at 160 ms
 - The partner's jump starts about a tenth of a second late. The display lets it start on the ground and catch up (`partner_view.h`).
 - When both reach for the same thing (a star, a stomp), a guess can show it wrong for a moment, a few times per minute. `core/platform/partner_view.h` holds such results back until they are certain.
 - A sound that belongs to a wrong guess can stop early, and one that starts late lacks its beginning.
 
-## Playing (Mario vs. Luigi)
-1. Host: Play a Friend, Mario Vs. Luigi, Create a Room, then Copy. Send the text to your friend.
-2. Friend: Join a Room, paste the text. If nothing happens within about 5 seconds, copy the answer and send it back; the host pastes it in the room.
-3. Both press Ready, the host presses Start. The match begins when the graphics of both PCs are prepared.
+## Playing with a friend
+1. Host: Play Together, Online, Create a Room, then Copy. Send the invitation: one word that begins with `VD`, about 30 letters, up to 60 with IPv6 and a VPN.
+2. Friend: Join a Room, then copy the invitation in the chat. The game asks once whether it may take the text from the clipboard. It looks only while this page waits, and leaves everything alone that is not an invitation. The answer is copied at once: send it back.
+3. Host: copy the answer in the chat. Both are in the room.
+4. Both press Ready, the host presses Start.
 
-The menu over the game does not stop a match. Online games start with an empty save memory and never touch the player's save file.
+The menu over the game does not stop a match. Mario vs. Luigi starts with an empty save memory and never touches the player's save file. In co-op the host's file goes on.
 
 ## Playing (minigames)
 Play Together, Online, Game: Minigames. As above, for 2 to 4 players: with invitations as text every friend needs his own (Copy gives the next one). When one leaves, the match ends for all, as on the DS.
 
 ## Getting connected
-All addresses of a player are tried at the same time: home network, IPv6, and the address the router shows outside. Both sides knock, which opens most home routers. The fastest way is used, the others stay ready in case it breaks. Published measurements of this technique find a direct way in about 70 % of cases, so a relay is needed for the rest.
+The PCs talk only to each other. There is no server of ours, no account and nothing in between.
 
-| Way | Needs |
+| Step | What it does |
 |---|---|
-| Invitation as text, and an answer back if the first does not connect | nothing |
-| Code of 12 letters | the mailbox `tools/mailbox`, a small web service. It cannot read the players' addresses. Not online yet |
-| The same, with a relay | the meeting server `core/net/relay`, on any small server with a public UDP port. It also relays |
-| YouGame | see [YOUGAME.md](YOUGAME.md) |
+| Own address | Two public STUN servers say how the PC looks from outside, only when somebody opens a room or tests the connection. Two answers also show what kind of router it is, three more questions whether its ports go up in steps |
+| Own router | PCP, NAT-PMP and UPnP are asked to let the game in, also a second router behind the first. PCP opens the firewall for IPv6, too. Renewed while the game is open, taken back at the end |
+| Two texts | Invitation and answer carry the addresses, the kind of router, and the secret of the room (80 bits). The answer is needed because most routers let nobody in whom their own PC has not called first |
+| Knocking | Both PCs send to all addresses of the other one at the same time: home network, IPv6, internet, and the game's own port 47653 in case it was forwarded by hand |
+| Many ports | One difficult router: its PC opens 256 sockets, the other one tries 300 ports per second, after 10 seconds 64 per second. Two difficult ones whose ports go up in steps: both calculate the next ports (`ports.cpp`) |
+| Ways out | No connection after 20 to 45 seconds: the game says which router is the difficult one and what helps, with the port and the address for forwarding |
 
-The game asks the own router to let it through (UPnP) and takes that back afterwards. It asks two public STUN servers (Google's and Nextcloud's) how the PC looks from outside, only when somebody opens a room or tests the connection. Everything is set in `scripts/net/online.cfg`.
+**When it breaks in the middle of a game:** a break of up to 30 seconds is waited for. A router that is started again and then uses another port is found again in 4 to 8 seconds (made-up routers, an event every five minutes for hours). It cannot be found again when that router gives out random ports and the friend's router is a difficult one, or when the provider also gives a new address and the friend's router lets only known addresses in: then the game ends with a message, and a new invitation is needed.
 
-**What fails without a relay:** two routers that both open another door for every friend, without IPv6 and without UPnP on either side. For that pair there is no direct way.
+The fastest way is used, the others stay ready in case it breaks. Everything is set in `scripts/net/online.cfg`.
+
+**Windows' firewall** asks once about "Vanilla Deluxe" (`nsmb_core.exe`). Who refuses can still play when both texts were exchanged: Windows lets the answers to own packets in. This follows from how the firewall is documented, it was not tried here. Only a forwarded port or an invitation without an answer needs the permission.
 
 First test between two homes: [FIRST_ONLINE_TEST.md](FIRST_ONLINE_TEST.md).
 
 ## Security and privacy
-- All packets are encrypted and authenticated with a fresh key per connection (X25519, XChaCha20-Poly1305). Changed, invented and repeated packets are refused. The key comes from the code; the meeting server sees only its first four letters.
-- **A direct connection shows the players' IP addresses to each other.** With `relay-only` they see only the relay's.
+- All packets are encrypted and authenticated with a fresh key per connection (X25519, XChaCha20-Poly1305). Changed, invented and repeated packets are refused. The key comes from the secret in the invitation, which is never sent over the connection.
+- **A direct connection shows the players' IP addresses to each other.**
 - Everybody needs the same game file and the same core program. This is checked before the start, and the message says what differs.
 
 ## For programmers
@@ -121,14 +128,16 @@ First test between two homes: [FIRST_ONLINE_TEST.md](FIRST_ONLINE_TEST.md).
 | `session` | the protocol, the clock, start, checksums, leaving |
 | `latch.h`, `net_ahead`, `timeline` | early inputs; the scheduler of the real game; the scheduler of the tests |
 | `hub`, `udp`, `secure` | ways to the others, sockets, encryption |
+| `ports` | difficult routers |
+| `card` | the two texts |
+| `upnp` | PCP, NAT-PMP and UPnP |
 | `room` | rooms without a service |
 | `net_api` | commands as text for the core process |
 | `net_host` | the same inside the game's process: `LINK_NET` in `core/ext/link.h`, status in `net_status` |
-| `relay/relay.cpp` | the meeting server |
 
 Tests without the game: `python core/net/build.py`, then `core/build/net/net_test`. With the game: `core/net/tests/net_pair.py`, then `net_report.py`. `net_state_diff.py` names every variable that differs between two final states. Providers: `scripts/net/tests/net_tests.gd`. The whole program from the menu to the result: `scripts/net/tests/net_program.tscn`, started twice.
 
-The mailbox (`tools/mailbox`) gives short codes and carries the encrypted cards of the players, see its README.
+Two whole programs behind made-up routers: `core/net/tests/net_lab.cpp`. Home with PCP, NAT-PMP, UPnP and two routers: `core/net/tests/fake_home.py`.
 
 A new service is one script that extends `scripts/net/net_provider.gd`.
 

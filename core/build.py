@@ -285,7 +285,7 @@ def write_ninja(opt, ubsan, stubs):
     rest += [p for p in (HW_FOLDER[0] / "wide.cpp",) if p.exists()]
     rest += [CORE / "coop/group_host.cpp"]   # the other consoles of the minigames, outside the saved state, too
     # Online play. Not part of the saved state: its memory must not go back with the game.
-    net = [CORE / "net" / f"{n}.cpp" for n in ("timeline", "session", "secure", "udp", "hub", "room", "upnp", "check", "net_ahead", "net_api", "net_host")]
+    net = [CORE / "net" / f"{n}.cpp" for n in ("timeline", "session", "secure", "udp", "hub", "ports", "card", "room", "upnp", "check", "net_ahead", "net_api", "net_host")]
     net = net if all(p.exists() for p in net) else []
     rest += net
     if net:

@@ -1041,6 +1041,8 @@ void SubScreenPanel::DrawScoreDigits() {
     AddSubOamEntriesAtEntryPos(10, gScoreDigitEntries, 0, 0, 0, 0, 0, NULL, 0, -gSubBgScrollHorizontal, 0);
 }
 
+extern "C" u16 hw_star_size[3];  // PORT: what is drawn here, for the HUD of the PC (platform/sys_state.cpp)
+
 void SubScreenPanel::DrawCollectiblesAndStartPulses() {
     s32 i;
     s32 j;
@@ -1050,6 +1052,7 @@ void SubScreenPanel::DrawCollectiblesAndStartPulses() {
     if ((gSceneStateFlags & 0x20) != 0) {
         return;
     }
+    for (i = 0; i < 3; i++) hw_star_size[i] = mCollectiblePulseIndex[i] == 0 ? 0 : mCollectibleScales[i].mX;  // PORT
     collectibleScale = mCollectibleScales;
     for (i = 0; i < 3; i++, collectibleScale++) {
         if ((u8) (gPendingCourseLowBits & (1 << i)) == 0 && GetCurrentCourseLowBit(i) == 0) {

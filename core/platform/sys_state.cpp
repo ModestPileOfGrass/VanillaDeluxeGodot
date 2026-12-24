@@ -6,6 +6,7 @@
 #include "ov127/common.h"
 #include "autoload_2/approach_target_values.h"
 #include "autoload_2/object_lists.h"
+#include "heap_block_free_and_resize.h"
 #include "autoload_2/process_create_delete.h"
 #include "main/process_lists.h"
 #include "autoload_3/course_and_remembered_game_state.h"
@@ -20,6 +21,7 @@
 #include "ov000/course_scene.h"
 #include "ov000/tile_contact_find.h"
 #include "ov000/sub_screen_panel.h"
+#include "ov000/sub_screen.h"
 #include "ov000/tile_map_view_display_layers.h"
 #include "autoload_3/sleep_and_startup_state.h"
 #include "main/common.h"
@@ -172,6 +174,9 @@ static BOOL box_ready(u32 slot) {
     return p != NULL && ((SubScreenPanel *) hw_main_arena)->IsBoxActive(slot) != 0 && p->SlotPlayerState::AreActionsOpenForKind() != 0;
 }  // the exact function: between two areas the object of a player can be gone already, and with it the way to a virtual one
 
+extern "C" u16 hw_star_size[3];
+u16 hw_star_size[3] = {0x1000, 0x1000, 0x1000};  // 4096 = at rest, 0 = the coin is not there yet
+
 // Values for that screen. The conditions are those of the game's own drawing (ov000/sub_screen_panel.cpp).
 static s32 write_panel(char *out, u32 size) {
     BOOL level = gCurrentKind == 3;
@@ -195,6 +200,11 @@ static s32 write_panel(char *out, u32 size) {
                   progress < 0 ? "-" : "", abs_of(progress) / 10000, abs_of(progress) % 10000, flag < 0 ? "-" : "",
                   abs_of(flag) / 10000, abs_of(flag) % 10000, YES(ready), gSaveCache.mUnk_38, YES(gStuckWatchMode != 0),
                   YES(level && gMenuOpen != 0));
+    // How the game draws the Star Coins and the stored item at this moment: size (4096 = 1), turn (65536 = a full one), DS pixels
+    if (level) {
+        const s32 own = own_slot();
+        n += snprintf(out + n, size - n, "\"panel\":[%u,%u,%u,%d,%u,%d],", hw_star_size[0], hw_star_size[1], hw_star_size[2], gBoxScales[own].mX, gBoxAngles[own], (s32) gBoxYOffsets[own]);
+    }
 #undef YES
     return n;
 }
@@ -291,6 +301,10 @@ extern "C" uint32_t state_ds_address(uint32_t pc) {
                   {hw_io, sizeof hw_io, 0x04000000},   {hw_pal, sizeof hw_pal, 0x05000000},
                   {hw_vram, sizeof hw_vram, 0x06000000}, {hw_oam, sizeof hw_oam, 0x07000000}};
     for (u32 i = 0; i < sizeof blocks / sizeof blocks[0]; i++)
-        if (pc - (u32) blocks[i].base < blocks[i].size) return pc - (u32) blocks[i].base + blocks[i].ds;
+        if (pc - (u32) blocks[i].base < blocks[i].size) {
+            // The heap of the objects is 128 KB longer than on the DS and gives out its memory from the end
+            bool behind = i == 0 && gProcessHeap != NULL && pc >= (u32) gProcessHeap + 0x20000;
+            return pc - (u32) blocks[i].base + blocks[i].ds - (behind ? 0x20000 : 0);
+        }
     return 0;
 }

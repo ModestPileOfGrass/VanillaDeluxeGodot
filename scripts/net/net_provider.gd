@@ -20,7 +20,7 @@ enum State { OFF, WORKING, IN_ROOM, PLAYING }
 
 var link: NetLink
 var state := State.OFF
-## One Dictionary per player: id (String), name, ready (bool), host (bool), me (bool), way ("", "direct", "relay")
+## One Dictionary per player: id (String), name, ready (bool), host (bool), me (bool), way ("", "direct")
 var members: Array[Dictionary] = []
 var settings := {}                  ## of the host: mode, level and so on. Plain values only
 var code := ""                      ## what a friend has to type, empty = this provider uses something else

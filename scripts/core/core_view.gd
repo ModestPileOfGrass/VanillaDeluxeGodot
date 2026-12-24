@@ -24,6 +24,8 @@ var pixels := Vector2.ZERO
 var _touch := Vector2i(-1, -1)
 var _touching := false
 var _touch_used := true         # false: this press was not part of a game step yet
+const HOLD := 6                 # steps that a wide picture stays when its parts are missing
+var _held := 0
 var _before := {}               # layers of the step before the last one
 var _now := {}
 
@@ -64,7 +66,8 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 		if _clean == null:
 			_clean = ClassicView.new()
 			add_child(_clean)
-		var block := _clean.parts(lists if not lists.is_empty() else core.get_lists())
+		if lists.is_empty(): lists = core.get_lists()
+		var block := _clean.parts(lists)
 		wide = wide and ClassicView.is_wide(block)
 		if wide: logical_size = Vector2(width_for(_place()), DS.y)
 		if not block.is_empty() and (wide or look > 0):
@@ -83,6 +86,12 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 				shown = _clean.show_parts(block, look, Vector2i(to), core.get_screen(main) if look == 0 else PackedByteArray(), hosted and wide)
 	elif _clean:
 		_clean.rest()
+	# Inside a level the picture never jumps to the small one because of a few steps without parts
+	if not shown and wants_wide() and before.x > DS.x and _clean and _clean.visible and _held < HOLD and ClassicView.only_missing(lists):
+		_held += 1
+		logical_size = before
+		return
+	_held = 0
 	if not shown: logical_size = DS
 	if _clean: _clean.visible = shown
 	if before != logical_size: queue_redraw()

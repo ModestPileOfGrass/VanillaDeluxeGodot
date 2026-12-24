@@ -206,6 +206,8 @@ BOOL KoopaJrDemo::AdvanceUntilPlayerNear() {
         if (distance < 0) {
             distance = -distance;
         }
+        // PORT: coop. One who runs ahead can come here before the tank is awake: the scene waits for it
+        if (coop_campaign() && mKind == KOOPA_JR_DEMO_KIND_CHOROTANK && FindNextObjectOfKind(PROCESS_KIND_CHOROTANK, NULL) == NULL) distance = 0x7fffffff;
         if (distance < gTriggerDistances[mKind]) {
             nearestPlayer->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
             nearestPlayer->mMoveSpeed = 0;

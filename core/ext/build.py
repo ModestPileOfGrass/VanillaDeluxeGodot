@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 EXT = Path(__file__).resolve().parent
+sys.path.insert(0, str(EXT))              # python -I leaves it out
 CORE = EXT.parent
 BUILD = CORE / "build"
 PRIORITY = 0x08000000 if os.name == "nt" else 0  # no console window
@@ -75,6 +76,15 @@ HOST = [EXT / "host" / f for f in ("core_host.cpp", "host_step.cpp", "host_lists
 QUIET = ["-Wl,/subsystem:windows", "-Wl,/entry:mainCRTStartup"]  # a program that never gets a console window
 
 
+def version_file():
+    """What Windows shows about nsmb_core.exe, for example when the firewall asks whether it may use the network."""
+    from version_info import version_resource
+    version = (CORE.parent / "tools/package/VERSION").read_text(encoding="utf-8").strip()
+    out = BUILD / "link" / "nsmb_core.res"
+    out.write_bytes(version_resource("Vanilla Deluxe", "nsmb_core.exe", version))
+    return out
+
+
 def build_game(lib):
     """Links the objects listed in core.lib one by one, with the same settings and in the same order as core_test.exe in
     core/build.py. The game finds its modules by their place between marker objects, and a linker that takes the files
@@ -101,7 +111,7 @@ def build_game(lib):
         names = [n for n in names if Path(n).stem not in ("gfx2d", "gfx3d", "wide")]
     listing = BUILD / "link" / "nsmb_core.rsp"
     listing.write_text("\n".join(f'"{folder / n}"' for n in names))
-    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", EXT / "host" / "classic_feed.cpp", *fresh], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
+    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", EXT / "host" / "classic_feed.cpp", *fresh, version_file()], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
           "-Wl,/base:0x10000000", "-Wl,/dynamicbase:no", "-Wl,/largeaddressaware:no", "-Wl,/safeseh:no", "-Wl,/opt:noref",
           "-Wl,/opt:noicf"])
 

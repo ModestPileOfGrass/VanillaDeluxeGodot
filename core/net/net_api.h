@@ -14,18 +14,14 @@
 //   stun HOST:PORT         a server that tells how this PC looks from outside. May be given more than once
 //   upnp 0|1               asks the router to let this port through
 //   test                   "Test my connection", the answer is in status().check
-//   relay-only 0|1         play only through the relay, never show the own address to the others
 //   delay N                0..3 steps, host only. -1 = automatic (0)
 //   leave
 //   display 0|1            0 before the game begins: this PC still prepares its graphics, everybody waits. 1 = go
 //   simulate MS JITTER LOSS   tests: a bad connection for everything this PC sends (one way)
 //   pretend HEX               tests: another number of the game program
+//   lab HOST:PORT             tests: made-up routers instead of the network (tests/net_lab.cpp), before stun
 // Without a service (direct):
-//   meet HOST:PORT         the meeting server for codes (core/net/relay)
-//   host-code   join-code CODE        a room with a short code, needs a meeting server
-//   host-mail   join-mail CODE        a room with a short code, needs a mailbox (tools/mailbox). The scripts carry the cards:
-//   mail-place N    mail-card PLACE CARD      status().mail has the box and the own card
-//   host-direct   join-direct TEXT   answer TEXT      invitations as text, need no server at all
+//   host-direct   join-direct TEXT   answer TEXT      the two texts that friends send each other (card.h)
 //   ready 0|1    settings TEXT (host)    start (host)
 // With a service that has rooms of its own (YouGame ...):
 //   room KEY PLACE         KEY: 64 hex digits, the same for everybody in the room. PLACE: 0 = host

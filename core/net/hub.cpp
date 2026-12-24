@@ -48,16 +48,6 @@ void Hub::add_address(int place, const Address &a) {
         note("player %d: address %d (%s)", place + 1, (int) t.size(), kind_of(a));
     }
 }
-void Hub::relay(const Address &server, const uint8_t tag[8], bool create) {
-    relay_ = server;
-    has_relay_ = true;
-    relay_create_ = create;
-    joined_ = false;
-    memcpy(tag_, tag, 8);
-    random_bytes(member_, 8);
-    memset(cookie_, 0, 8);
-    relay_sent_ = 0;
-}
 void Hub::ask_outside(const Address &server) {
     for (auto &o : stun_) if (o.server == server) return;
     if (stun_.size() >= 6) return;
@@ -68,28 +58,21 @@ void Hub::ask_outside(const Address &server) {
 }
 
 // ---------------------------------------------------------------- sending
-void Hub::raw(const Address &to, const uint8_t *data, int size, Micros now) {
+void Hub::out(int door, const Address &to, const uint8_t *data, int size) {
+    if (wire) return wire->send(door, to, data, size);
+    if (!door) return (void) udp_.send(to, data, size);
+    for (auto &d : doors_) if (d.id == door) return (void) (d.udp && d.udp->send(to, data, size));
+}
+void Hub::raw(int door, const Address &to, const uint8_t *data, int size, Micros now) {
     const BadNetSettings &b = bad.set;
     if (b.delay_ms <= 0 && b.jitter_ms <= 0 && b.loss <= 0 && b.burst <= 0 && b.break_every_s <= 0 && b.copies <= 0) {
-        out(to, data, size);
+        out(door, to, data, size);
         return;
     }
     size_t i = 0;
-    while (i < bad_to_.size() && !(bad_to_[i] == to)) i++;
-    if (i == bad_to_.size()) bad_to_.push_back(to);
+    while (i < bad_to_.size() && (bad_to_[i].first != door || !(bad_to_[i].second == to))) i++;
+    if (i == bad_to_.size()) bad_to_.push_back({door, to});
     bad.put((int) i, data, size, now);
-}
-
-void Hub::to_way(int peer, const HubPeer::Way &w, const uint8_t *data, int size, Micros now) {
-    if (!w.relay) return raw(w.to, data, size, now);
-    uint8_t b[MAX_PACKET + 128];
-    Writer o(b, sizeof b);
-    o.u8(FIRST_RELAY);
-    o.u8(RELAY_TO);
-    o.raw(tag_, 8);
-    o.u8((uint32_t) peer);
-    o.raw(data, size);
-    if (!o.bad) raw(relay_, b, o.at, now);
 }
 
 void Hub::send_kind(int peer, uint8_t kind, const uint8_t *data, int size, Micros now) {
@@ -102,11 +85,11 @@ void Hub::send_kind(int peer, uint8_t kind, const uint8_t *data, int size, Micro
     const int n = p.secure.lock(out, sizeof out, plain, size + 1);
     if (!n) return;
     const HubPeer::Way &w = p.ways[(size_t) p.best];
-    to_way(peer, w, out, n, now);
+    raw(w.door, w.to, out, n, now);
     // The way in use went quiet: try all of them at once. The other side takes the first copy.
     if (now - w.heard > 150000)
         for (size_t i = 0; i < p.ways.size(); i++)
-            if ((int) i != p.best) to_way(peer, p.ways[i], out, n, now);
+            if ((int) i != p.best) raw(p.ways[i].door, p.ways[i].to, out, n, now);
 }
 
 void Hub::probe(int peer, HubPeer::Way &w, uint8_t kind, uint32_t stamp, Micros now) {
@@ -116,17 +99,26 @@ void Hub::probe(int peer, HubPeer::Way &w, uint8_t kind, uint32_t stamp, Micros 
     o.u8(kind);
     o.u32(stamp);
     const int n = peer_[peer].secure.lock(out, sizeof out, plain, o.at);
-    if (n) to_way(peer, w, out, n, now);
+    if (n) raw(w.door, w.to, out, n, now);
 }
 
 // ---------------------------------------------------------------- ways
-int Hub::way_of(HubPeer &p, const Address &a, bool relay) {
+int Hub::way_of(HubPeer &p, int door, const Address &a, Micros now) {
     for (size_t i = 0; i < p.ways.size(); i++)
-        if (p.ways[i].relay == relay && (relay || p.ways[i].to == a)) return (int) i;
-    if (p.ways.size() >= 16) return -1;
+        if (p.ways[i].door == door && p.ways[i].to == a) return (int) i;
+    if (p.ways.size() >= 16) {                          // full: the one that is quiet for the longest time makes room
+        size_t old = 0;
+        for (size_t i = 0; i < p.ways.size(); i++)
+            if ((int) i != p.best && ((int) old == p.best || p.ways[i].heard < p.ways[old].heard)) old = i;
+        if (now - p.ways[old].heard < 10000000) return -1;
+        p.ways[old] = HubPeer::Way();
+        p.ways[old].to = a;
+        p.ways[old].door = door;
+        return (int) old;
+    }
     HubPeer::Way w;
     w.to = a;
-    w.relay = relay;
+    w.door = door;
     p.ways.push_back(w);
     return (int) p.ways.size() - 1;
 }
@@ -137,22 +129,26 @@ void Hub::choose(HubPeer &p, Micros now) {
     for (size_t i = 0; i < p.ways.size(); i++) {
         const auto &w = p.ways[i];
         if (!w.heard) continue;
-        double cost = (w.rtt > 0 ? w.rtt : 400000) + (w.relay ? 15000 : 0);
+        double cost = (w.rtt > 0 ? w.rtt : 400000);
         const Micros quiet = now - w.heard;
         if (quiet > 700000) cost += 2e6 + (double) quiet;       // probes come every 250 ms
         if ((int) i == p.best) cost = cost * 0.85 - 3000;       // stay unless another one is clearly better
         if (cost < best_cost) best_cost = cost, best = (int) i;
     }
-    if (p.best >= 0 && best >= 0 && best != p.best && p.told)
-        note("another way: %s", p.ways[(size_t) best].relay ? "relay" : kind_of(p.ways[(size_t) best].to));
     p.best = best;
+    if (best < 0 || !p.told) return;
+    // One line for each real change. Two equally good ways take turns many times per minute: that says nothing.
+    const std::string on = kind_of(p.ways[(size_t) best].to);
+    if (on != p.way_now) p.way_now = on, p.way_since = now;
+    if (p.way_now == p.way_said || now - p.way_since < 5000000) return;
+    if (!p.way_said.empty()) note("another way: %s", on.c_str());
+    p.way_said = p.way_now;
 }
 
 std::string Hub::way(int peer) const {
     const HubPeer &p = peer_[peer];
     if (p.best < 0) return "";
-    const auto &w = p.ways[(size_t) p.best];
-    return w.relay ? "relay" : "direct " + w.to.text();
+    return "direct " + p.ways[(size_t) p.best].to.text();
 }
 int Hub::refused() const {
     int n = 0;
@@ -161,22 +157,20 @@ int Hub::refused() const {
 }
 
 // ---------------------------------------------------------------- receiving
-void Hub::arrived(const Address &from, const uint8_t *d, int size, Micros now, int relay_place) {
+void Hub::arrived(int door, const Address &from, const uint8_t *d, int size, Micros now) {
     if (size < 2) return;
-    const bool relay = relay_place >= 0;
     if (d[0] == FIRST_HELLO && size == HELLO_SIZE) {
         const int place = d[2];
-        if (place >= MAX_PLAYERS || !peer_[place].on || (relay && place != relay_place)) return;
-        if (relay_only_ && !relay) return;
+        if (place >= MAX_PLAYERS || !peer_[place].on) return;
         HubPeer &p = peer_[place];
         bool answer;
         if (!p.secure.take_hello(d, size, &answer)) return;
-        const int i = way_of(p, from, relay);
+        const int i = way_of(p, door, from, now);
         if (i < 0) return;
         if (answer) {
             uint8_t h[HELLO_SIZE];
             p.secure.hello(h);
-            to_way(place, p.ways[(size_t) i], h, HELLO_SIZE, now);
+            raw(door, from, h, HELLO_SIZE, now);
         }
         probe(place, p.ways[(size_t) i], 1, (uint32_t) now | 1, now);
         return;
@@ -189,7 +183,7 @@ void Hub::arrived(const Address &from, const uint8_t *d, int size, Micros now, i
             uint8_t plain[MAX_PACKET + 16];
             const int n = p.secure.open(plain, sizeof plain, d, size);
             if (n < 1) return;
-            const int i = way_of(p, from, relay);
+            const int i = way_of(p, door, from, now);
             if (i < 0) return;
             HubPeer::Way &w = p.ways[(size_t) i];
             w.heard = now;
@@ -210,12 +204,16 @@ void Hub::arrived(const Address &from, const uint8_t *d, int size, Micros now, i
         }
         return;
     }
-    if (d[0] == FIRST_RELAY && has_relay_ && !relay && from == relay_) return from_relay(d, size, now);
-    // STUN answer (RFC 8489)
+    stun_answer(door, from, d, size);
+}
+
+// STUN answer (RFC 8489)
+void Hub::stun_answer(int door, const Address &from, const uint8_t *d, int size) {
     if (d[0] == 1 && d[1] == 1 && size >= 20 && !stun_.empty()) {
         static const uint8_t cookie[4] = {0x21, 0x12, 0xa4, 0x42};
         Outside *of = nullptr;
-        for (auto &o : stun_) if (!memcmp(d + 8, o.id, 12) && o.server == from) of = &o;
+        for (auto &o : stun_) if (!door && !memcmp(d + 8, o.id, 12) && o.server == from) of = &o;
+        for (auto &o : measured_) if (o.door == door && !memcmp(d + 8, o.id, 12) && o.server == from) of = &o;
         if (memcmp(d + 4, cookie, 4) || !of) return;
         const int end = std::min(size, 20 + (d[2] << 8 | d[3]));
         for (int at = 20; at + 4 <= end;) {
@@ -229,50 +227,12 @@ void Hub::arrived(const Address &from, const uint8_t *d, int size, Micros now, i
                     a.ip[10] = a.ip[11] = 0xff;
                     for (int i = 0; i < 4; i++) a.ip[12 + i] = v[4 + i] ^ cookie[i];
                 } else for (int i = 0; i < 16; i++) a.ip[i] = v[4 + i] ^ (i < 4 ? cookie[i] : of->id[i - 4]);
-                if (!of->seen.port) note("server %d says how this PC looks from outside (%s)", (int) (of - stun_.data()) + 1, a.v4() ? "IPv4" : "IPv6");
+                if (!of->seen.port && !door) note("server %d says how this PC looks from outside (%s)", (int) (of - stun_.data()) + 1, a.v4() ? "IPv4" : "IPv6");
                 of->seen = a;
-                add_outside(a);
+                if (!door) add_outside(a);         // the others only measure
             }
             at += 4 + (n + 3) / 4 * 4;
         }
-    }
-}
-
-void Hub::from_relay(const uint8_t *d, int size, Micros now) {
-    Reader r(d + 2, size - 2);
-    switch (d[1]) {
-        case RELAY_COOKIE:
-            r.raw(cookie_, 8);
-            relay_sent_ = 0;
-            break;
-        case RELAY_WELCOME: {
-            const int place = (int) r.u8();
-            Address a;
-            r.raw(a.ip, 16);
-            a.port = (uint16_t) r.u16();
-            if (r.bad || place >= MAX_PLAYERS) return;
-            joined_ = true;
-            place_given = place;
-            if (a.ok() && seen_.size() < 6 && std::find(seen_.begin(), seen_.end(), a) == seen_.end()) seen_.push_back(a);
-            break;
-        }
-        case RELAY_MEMBER: {
-            const int place = (int) r.u8();
-            if (r.bad || place >= MAX_PLAYERS || r.left() > 700) return;
-            const std::vector<uint8_t> c(d + 3, d + size);
-            for (auto &m : members)
-                if (m.place == place) { m.card = c; return; }
-            if (members.size() < MAX_PLAYERS) members.push_back({place, c});
-            break;
-        }
-        case RELAY_FROM: {
-            const int place = (int) r.u8();
-            if (!r.bad && place < MAX_PLAYERS) arrived(relay_, d + 3, size - 3, now, place);
-            break;
-        }
-        case RELAY_NO:
-            relay_error = std::string((const char *) d + 2, (size_t) std::min(size - 2, 120));
-            break;
     }
 }
 
@@ -290,96 +250,83 @@ int Hub::take(int kind, int *peer, uint8_t *out, int room, Micros *arrived) {
     return 0;
 }
 
+
+void Hub::hello(int peer, int door, const Address &to, Micros now) {
+    uint8_t h[HELLO_SIZE];
+    peer_[peer].secure.hello(h);
+    raw(door, to, h, HELLO_SIZE, now);
+}
+
 void Hub::tick(Micros now) {
     BadNet::Packet late;
-    while (bad.take(now, &late)) out(bad_to_[(size_t) late.to], late.data.data(), (int) late.data.size());
+    while (bad.take(now, &late)) out(bad_to_[(size_t) late.to].first, bad_to_[(size_t) late.to].second, late.data.data(), (int) late.data.size());
     uint8_t data[2048];
     Address from;
     for (int i = 0; i < 500; i++) {
-        const int n = (wire ? wire->receive(&from, data, sizeof data) : udp_.receive(&from, data, sizeof data));
+        int door = 0;
+        const int n = (wire ? wire->receive(&door, &from, data, sizeof data) : udp_.receive(&from, data, sizeof data));
         if (!n) break;
-        arrived(from, data, n, now, -1);
+        arrived(door, from, data, n, now);
     }
-    // How do we look from outside? Asked again every 20 seconds, which also keeps the router's opening alive.
-    for (auto &o : stun_) {
-        if (o.asked && now - o.asked < (o.seen.port ? 20000000 : o.times < 8 ? 400000 : 5000000)) continue;
-        o.asked = now;
-        if (++o.times == 8 && !o.seen.port) note("server %d does not answer", (int) (&o - stun_.data()) + 1);
-        uint8_t q[20] = {0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42};
-        memcpy(q + 8, o.id, 12);
-        out(o.server, q, 20);
+    // Many sockets at once are only open while a way is searched. A quarter of them is looked at every time.
+    turn_++;
+    for (size_t i = 0; i < doors_.size(); i++) {
+        if (doors_[i].udp && (doors_.size() < 40 || (int) (i & 3) == (turn_ & 3)))
+            for (int k = 0; k < 50; k++) {
+                const int n = doors_[i].udp->receive(&from, data, sizeof data);
+                if (!n) break;
+                arrived(doors_[i].id, from, data, n, now);
+            }
     }
-    // The meeting server hears from us often until it answers, then every 5 seconds.
-    if (has_relay_ && now - relay_sent_ > (joined_ ? 5000000 : 300000)) {
-        relay_sent_ = now;
-        uint8_t b[900];
-        Writer w(b, sizeof b);
-        w.u8(FIRST_RELAY);
-        w.u8(RELAY_JOIN);
-        w.raw(tag_, 8);
-        w.raw(member_, 8);
-        w.raw(cookie_, 8);
-        w.u8(relay_create_);
-        w.u16((uint32_t) card_.size());
-        w.raw(card_.data(), (int) card_.size());
-        while (w.at < 64) w.u8(0);                 // never smaller than an answer: useless for attacks on others
-        raw(relay_, b, w.at, now);
-    }
+    // How do we look from outside? Asked again every 10 seconds, which keeps the opening and with it the port alive: some routers close it after 15.
+    if (!stun_.empty() && !first_ask_) first_ask_ = now;
+    for (auto *list : {&stun_, &measured_})
+        for (auto &o : *list) {
+            const bool main = list == &stun_;
+            if (o.asked && (main || !o.seen.port || !o.door) && now - o.asked < (o.seen.port ? 10000000 : o.times < 8 ? 400000 : 5000000)) continue;
+            if (!main && (o.seen.port || o.times > 10)) continue;
+            o.asked = now;
+            if (++o.times == 8 && !o.seen.port && main) note("server %d does not answer", (int) (&o - stun_.data()) + 1);
+            uint8_t q[20] = {0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42};
+            memcpy(q + 8, o.id, 12);
+            out(o.door, o.server, q, 20);
+        }
+    find_router(now);
     for (int k = 0; k < MAX_PLAYERS; k++) {
         HubPeer &p = peer_[k];
         if (!p.on) continue;
         if (!p.first) p.first = now;
         // Knock on every known address. Both sides do this, that opens the way through both routers.
-        const bool ready = p.secure.ready();
+        const bool ready = p.secure.ready() && p.best >= 0;
+        const bool quiet = ready && now - p.ways[(size_t) p.best].heard > 3000000;      // broken in the middle of a game
         const Micros pause = now - p.first < 10000000 ? 50000 : 400000;
-        if ((!ready || p.best < 0) && now - p.last_hello > pause) {
+        if (!ready && now - p.last_hello > pause) {
             p.last_hello = now;
-            uint8_t h[HELLO_SIZE];
-            p.secure.hello(h);
-            if (!relay_only_)
-                for (auto &a : p.tries) raw(a, h, HELLO_SIZE, now);
-            if (has_relay_ && joined_) {
-                HubPeer::Way w;
-                w.relay = true;
-                to_way(k, w, h, HELLO_SIZE, now);
-            }
+            for (auto &a : p.tries) hello(k, 0, a, now);
         }
-        // Some routers give every friend another port, often the next one: knock on the neighbours, too.
-        if (!ready && !relay_only_ && now - p.first > 3000000 && now - p.last_near > 300000) {
-            p.last_near = now;
-            uint8_t h[HELLO_SIZE];
-            p.secure.hello(h);
-            for (auto &a : p.tries)
-                for (const int by : {1, 2, 3, -1}) {
-                    Address n = a;
-                    n.port = (uint16_t) (a.port + by);
-                    if (!a.home() && a.v4() && n.ok()) raw(n, h, HELLO_SIZE, now);
-                }
-        }
+        if (!ready || quiet) many_ports(k, now);
+        else if (p.told && p.many && now - p.ways[(size_t) p.best].heard < 500000 && now - p.lost > 2000000) close_doors(k, now);
+        if (!ready || quiet) p.lost = now;
         if (!ready) continue;
-        if (!p.told && p.best >= 0) {
+        if (!p.told) {
             p.told = true;
             const auto &w = p.ways[(size_t) p.best];
             size_t which = 0;
             while (which < p.tries.size() && !(p.tries[which] == w.to)) which++;
-            if (w.relay) note("player %d: connected through the relay after %.1f s", k + 1, (now - p.first) / 1e6);
-            else note("player %d: connected after %.1f s, %s, %s", k + 1, (now - p.first) / 1e6, kind_of(w.to),
-                      which < p.tries.size() ? "one of the known addresses" : "an address that was not in the list");
+            note("player %d: connected after %.1f s, %s, %s", k + 1, (now - p.first) / 1e6, kind_of(w.to),
+                 w.door ? "one of many ports of this PC" : which < p.tries.size() ? "one of the known addresses" : "an address that was not in the list");
         }
         // Late ways: addresses that did not answer in the first moment get more chances while the game already runs.
-        if (now - p.last_hello > (now - p.first < 20000000 ? 250000 : 3000000)) {
+        if (now - p.last_hello > (now - p.first < 20000000 || quiet ? 250000 : 3000000)) {
             p.last_hello = now;
-            uint8_t h[HELLO_SIZE];
-            p.secure.hello(h);
-            if (!relay_only_)
-                for (auto &a : p.tries) {
-                    bool known = false;
-                    for (auto &w : p.ways) known |= !w.relay && w.to == a && w.heard;
-                    if (!known) raw(a, h, HELLO_SIZE, now);
-                }
+            for (auto &a : p.tries) {
+                bool known = false;
+                for (auto &w : p.ways) known |= !w.door && w.to == a && now - w.heard < 3000000;
+                if (!known) hello(k, 0, a, now);
+            }
         }
         for (auto &w : p.ways)
-            if (now - w.asked > (w.relay ? 1000000 : 250000)) {
+            if (now - w.asked > 250000) {
                 w.asked = now;
                 probe(k, w, 1, (uint32_t) now | 1, now);
             }

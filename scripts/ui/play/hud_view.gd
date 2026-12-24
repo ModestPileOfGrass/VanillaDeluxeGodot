@@ -55,7 +55,7 @@ func happened(events: Array[String], old_item: int) -> void:
 func _process(delta: float) -> void:
 	now += delta
 	if visible and how != "none" and st:
-		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.second, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
@@ -145,7 +145,7 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 		for i in 3:
 			var got: bool = st.star_coins[i]
 			d.icon("im_collectionCoin_01" if got else "im_collectionOff_00", Vector2(EDGE + 21 + i * 44, y), 38, Color.WHITE)
-			var g := _star_scale(i) if got else 1.0
+			var g := (float(st.panel[i]) / 4096.0 if not st.panel.is_empty() else _star_scale(i)) if got else 1.0
 			if g > 1.0:
 				d.icon("im_collectionCoin_01", Vector2(EDGE + 21 + i * 44, y), 38 * g)
 	if st.has_course():                        # up here, because the players start above the road at the bottom
@@ -165,7 +165,7 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 		d.text(level_name(), Vector2(EDGE, v.y - EDGE - 14), 0.36, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	if st.challenge:
 		d.info(UiText.t("hud.challenge"), Rect2(EDGE, v.y - EDGE - 118, 150, 38), 0.3, MenuDraw.GOLD)
-	var low := v.y - EDGE - 48 - (40.0 if st.reserve_ready or st.second.get("ready", false) else 0.0)
+	var low := v.y - EDGE - 88.0               # room for the button below it is always there: the box never moves
 	_item(d, Vector2(right - 46, low))
 	if not st.second.is_empty():               # two on this PC: each has an item, with his face beside it
 		_second(d, Vector2(right - 158 if how == "over" else right - 46, low if how == "over" else low - 136.0))
@@ -254,7 +254,10 @@ func _item(d: MenuDraw, m: Vector2) -> void:
 	var full := st.reserve > 0 or f < 40.0
 	var r := _frame(d, m, full, st.reserve_kind)
 	var h := 58.0
-	if item_gone > 0 and f < 31.0:
+	if not st.panel.is_empty():                # exactly as the game moves it: it grows in, wobbles, and turns while it flies up
+		if st.reserve > 0:
+			_turned(d, ITEMS[st.reserve], m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), h * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
+	elif item_gone > 0 and f < 31.0:
 		var up := maxf(0.0, f - 10.0)
 		d.icon(ITEMS[item_gone], m - Vector2(0, up * 13.0), h * (0.8 + 0.2 * absf(f - 5.0) / 5.0 if f < 10.0 else 1.0), Color(1, 1, 1, clampf((31.0 - f) / 6.0, 0.0, 1.0)))
 	elif st.reserve > 0:
@@ -266,6 +269,20 @@ func _item(d: MenuDraw, m: Vector2) -> void:
 	areas["item"] = d.px(r)
 	if st.reserve_ready:
 		_key(d, "touch", Vector2(m.x, m.y + 50), 34.0, 1)
+
+
+func _turned(d: MenuDraw, what: String, at: Vector2, h: float, angle: float) -> void:
+	if h < 2.0:
+		return
+	if d.ci == null or is_zero_approx(angle):
+		d.icon(what, at, h)
+		return
+	var t := MenuDraw.pic(what, maxi(4, roundi(h * d.k)))
+	if t:
+		var s := Vector2(MenuDraw.icon_w(what, h), h) * d.k
+		draw_set_transform(d.at_px(at), angle)
+		draw_texture_rect(t, Rect2(-s / 2.0, s), false)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## Button picture `h` units high. align: 0 left, 1 centre.

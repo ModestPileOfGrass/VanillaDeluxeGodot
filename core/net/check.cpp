@@ -21,7 +21,7 @@ Check check_connection(const Hub &hub, const Upnp &router, Micros since, Micros 
         for (auto &a : home) open_here |= a == o.seen;       // no router in between
     }
     const Upnp::State r = router.state();
-    c.done = s > 9 || (r != Upnp::Working && (answered == asked || s > 4));
+    c.done = s > 12 || (r != Upnp::Working && ((answered == asked && hub.router_known(now)) || s > 7));
     if (!c.done) return c;
     const std::string six = v6 ? " Your line also has IPv6, which helps when your friend has it, too." : "";
     if (!asked) {
@@ -35,7 +35,7 @@ Check check_connection(const Hub &hub, const Upnp &router, Micros since, Micros 
         c.text = "Very good. Friends can reach you directly." + six;
     } else if (!same) {
         c.verdict = "hard";
-        c.text = "Difficult. Your router opens another door for every friend. It works when your friend's test says very good. You can also switch on UPnP in your router and test again." + six;
+        c.text = "Difficult router. It still works with most friends, but not when both of you have one. UPnP in your router's settings makes it very good." + six;
     } else {
         c.verdict = "likely";
         c.text = std::string("Good. A direct connection will probably work.") + (answered < 2 ? " Only one test server answered, so this is less sure." : "") + six;

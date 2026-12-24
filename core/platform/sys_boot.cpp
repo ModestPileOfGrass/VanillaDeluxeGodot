@@ -23,8 +23,8 @@ u8 gMessageCommonArchiveMemory[0x4dd4];
 u8 gSoundArchiveMemory[0x1d20];
 // The free main memory of the DS: 0x021901e0 to 0x023e0000.
 extern "C" {
-// 0x24fe20 bytes as on the DS. The rest is only used by the campaign for several players: a second player with his models, and
-// everything both of them wake up, did not fit into every level (the boss of the first castle).
+// 0x24fe20 bytes on the DS. The game gets 384 KB more in every mode: two players with all they wake up did not fit into every level,
+// and nothing should be missing for want of memory. No rule of the game reads how much is free.
 alignas(32) u8 hw_main_arena[0x2afe20];
 }
 

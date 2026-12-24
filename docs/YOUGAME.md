@@ -17,10 +17,10 @@ YouGame brings the players together: the private room, names, the invitation lin
    ```json
    { "version": 1, "net": "internet" }
    ```
-   `"internet"` is needed. With `"yougame"` the app allows no connection between the PCs, and everything would have to go through its text relay (at most 120 messages per second); the game does not support that.
+   `"internet"` is needed. With `"yougame"` the app allows no connection between the PCs, and the game does not support that: it plays only from PC to PC.
 4. **Upload the build** under Manage, Desktop builds, as a **test build**, not as a release. Do not put the ROM or anything made from it into the build.
 5. **Try it alone first**: start the test build from the YouGame app, choose Online, YouGame, Create room. You must see your own YouGame name and an invitation link.
-6. **Try it with a friend**: send the link. Your friend starts the same test build from the YouGame app and joins with the link. Both press Ready, then you press Start. Under Connection the game shows `direct` or `relay` and the ping.
+6. **Try it with a friend**: send the link. Your friend starts the same test build from the YouGame app and joins with the link. Both press Ready, then you press Start. Under Connection the game shows whether they are connected, and the ping.
 7. **Publish** only after 6 worked between two homes.
 
 **Before step 5 for the first time:** that is the first contact with the real service. Agents have to ask first.
@@ -35,7 +35,6 @@ YouGame brings the players together: the private room, names, the invitation lin
 |---|---|---|
 | Starting the game without the YouGame app and still using YouGame rooms | The app holds the account and gives out the tickets. A game outside of it gets none | Use a direct code or invitation. Another way in needs an agreement with YouGame |
 | Guests without a YouGame account | Decided by YouGame. The game takes the name it gets, also "Player" | |
-| YouGame's TURN relay when two routers allow no direct way | The game reads the STUN servers from the ticket, but speaks no TURN | The own meeting server ([ONLINE.md](ONLINE.md)) passes packets on |
 | Public matchmaking and ranked | Left out on purpose. Playing with friends comes first | |
 
 ## Not known until the first real test

@@ -1,11 +1,10 @@
 extends Node
 ## Plays a friend match with the whole program, from the menu to the result screen. Start it twice:
 ##   VD_ROLE=host|guest  VD_OUT=folder of this copy  VD_MEET=file for the invitation  VD_ROM=path of the ROM
-##   VD_MAILBOX="http://127.0.0.1:8787"  only for a mailbox on this PC
 ##   VD_BAD="75 5 0.02"  simulated connection: one way delay ms, average jitter ms, loss
 ##   VD_DELUXE=1              co-op in the Deluxe mode
 ##   VD_CASE=match (default)  menu to result, rematch to the second result, leave
-##           wrong_code full version rom   the guest must be told why; needs VD_MAILBOX for the first two
+##           wrong_text version rom   the guest's text has a mistake, or the programs do not fit: the players must be told why
 ##           quit                    the guest's program ends in the match: the host must be told
 ##           cable2 cable20 cable40  nothing gets through for so many seconds in the match
 ##           crash                   the guest's program is killed in the match, without a goodbye
@@ -98,11 +97,10 @@ func shot(name: String) -> void:
 
 
 func _ready() -> void:
-	# Nothing may leave this PC: no STUN server, no request to the router, a mailbox only when one runs here
+	# Nothing may leave this PC: no STUN server, no request to the router
 	var offline := ConfigFile.new()
 	offline.set_value("direct", "upnp", false)
 	offline.set_value("direct", "stun", [])
-	offline.set_value("direct", "mailbox", OS.get_environment("VD_MAILBOX"))
 	NetConfig.use(offline)
 	UiSettings.path = out + "/user/settings.json"
 	RomCheck.keep_path = OS.get_environment("VD_ROM")
@@ -157,7 +155,7 @@ func _play() -> void:
 			return
 		menu.sel = 1
 		var text := FileAccess.get_file_as_string(meet)
-		if what == "wrong_code":
+		if what == "wrong_text":
 			text = text.left(6) + ("B" if text[6] == "A" else "A") + text.substr(7)
 		o.paste(text)
 		if text.length() <= MenuOnline.LONGEST:
@@ -167,12 +165,12 @@ func _play() -> void:
 			o.p.link.command("pretend 12345678")
 		if what == "rom":
 			o.p.link.command("rom 00112233445566778899aabbccddeeff00112233")
-	if what in ["wrong_code", "full"] and role != "host":
+	if what == "wrong_text" and role != "host":
 		await until("the guest is told why: ", 40.0, func() -> bool: return o.problem != "")
 		say("message: " + o.problem)
 		check(app.view.game == null, "no game runs")
 		return
-	if what == "wrong_code":
+	if what == "wrong_text":
 		await get_tree().create_timer(25.0).timeout
 		check(o.p.members.size() == 1 and o.page == MenuOnline.Page.ROOM, "the host's room is still open and empty")
 		return
@@ -239,7 +237,7 @@ func _play() -> void:
 
 
 func _bad(o: MenuOnline) -> void:
-	if what in ["wrong_code", "full"]:
+	if what == "wrong_text":
 		return
 	if OS.get_environment("VD_BAD") != "":
 		check(o.p.link.command("simulate " + OS.get_environment("VD_BAD")), "simulated connection " + OS.get_environment("VD_BAD"))

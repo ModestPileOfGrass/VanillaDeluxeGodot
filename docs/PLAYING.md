@@ -22,8 +22,8 @@ It has to be an extracted dump (folders named `code`, `content`, `meta`). Encryp
 ## NVIDIA DLSS and DLSS 5 (optional)
 There are two downloads. They hold the same game and play together online.
 
-- **VanillaDeluxe-0.9.1.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Video.
-- **VanillaDeluxe-0.9.1-DLSS5.zip** also has NVIDIA's own DLSS 5 library. It is a bigger download. DLSS 5 is off until you turn it on.
+- **VanillaDeluxe-0.9.2.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Video.
+- **VanillaDeluxe-0.9.2-DLSS5.zip** also has NVIDIA's own DLSS 5 library. It is a bigger download. DLSS 5 is off until you turn it on.
 
 Without an RTX card, take the first one. Everything else works the same.
 
@@ -47,7 +47,8 @@ Without an RTX card, take the first one. Everything else works the same.
 | Esc | Menu over the game: options, back to the title, quit |
 | Q | Use the stored item |
 | Tab | Show the other DS screen |
-| F8 | Switch between Classic and Deluxe graphics |
+| F8 | Switch between Classic (the start) and Deluxe graphics |
+| F1 | Report a bug: type what happened, press Enter |
 | F11 or Alt + Enter | Full screen and back |
 | Mouse | The stylus |
 
@@ -62,11 +63,12 @@ The game saves by itself when the original game saves. Your files are here, past
 
 A new version of the game uses the same folder, so your progress stays. Delete the folder to start from zero.
 
-## Good to know about version 0.9.1
+## Good to know about version 0.9.2
 - This is the first full version. Programs checked it against recordings of the DS, but nobody has played it from start to finish by hand yet.
 - Online was tested between two copies on one PC with made-up delay and loss, not between two homes yet.
+- The game starts with Classic graphics. Deluxe is one press of F8 away. On a PC without a graphics card of its own it can still be slow.
 - Controllers were tested with simulated devices only.
-- The first start with Deluxe graphics takes longer, because the graphics driver prepares everything once.
+- The first use of Deluxe graphics takes longer, because the graphics driver prepares everything once.
 
 ## When something goes wrong
 In the folder above, open `reports`:

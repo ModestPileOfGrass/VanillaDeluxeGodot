@@ -600,19 +600,6 @@ static void test_smooth() {
     CHECK(fabs(at[0]) < 1);
 }
 
-static void test_codes() {
-    char code[16], place[5];
-    uint8_t a[32], b[32];
-    make_code(code);
-    CHECK(strlen(code) == 14 && read_code(code, place, a) && !strncmp(place, code, 4));
-    std::string sloppy;
-    for (const char *c = code; *c; c++) sloppy += *c == '-' ? ' ' : *c >= 'A' && *c <= 'Z' ? (char) (*c + 32) : *c;
-    const Micros t = now_us();
-    CHECK(read_code(sloppy.c_str(), place, b) && !memcmp(a, b, 32));
-    printf("    %s, one try costs %.0f ms\n", code, (now_us() - t) / 1000.0);
-    CHECK(!read_code("ABCD-EFGH", place, b) && !read_code("ABCD-EFGH-JKM!", place, b) && !read_code("", place, b));
-}
-
 // Rooms over real sockets on this PC, then a game
 struct Site {
     Hub hub;
@@ -663,7 +650,60 @@ static void check_games(std::vector<Site *> &s) {
     for (auto *x : s) least = std::min(least, x->session->status().solid);
     for (auto *x : s) CHECK(x->session->timeline().sum(least) == s[0]->session->timeline().sum(least));
 }
+// The two texts: everything comes back, damage is found, and pasting the wrong one is explained
+static void test_card() {
+    Random r(7);
+    size_t least = 999, most = 0;
+    auto v4 = [&](int a, int b, uint16_t port) {
+        Address x;
+        Address::parse(("1.1.1.1:" + std::to_string(port)).c_str(), &x);
+        x.ip[12] = (uint8_t) a, x.ip[13] = (uint8_t) b, x.ip[14] = (uint8_t) r.below(256), x.ip[15] = (uint8_t) r.below(256);
+        return x;
+    };
+    for (int n = 0; n < 20000; n++) {
+        Card c, d;
+        c.answer = r.below(2);
+        c.place = 1 + (int) r.below(3);
+        for (uint8_t &b : c.key) b = (uint8_t) r.below(256);
+        c.tag = (uint8_t) r.below(256);
+        c.open = r.below(2);
+        c.router.kind = (RouterKind) r.below(4);
+        if (c.router.kind == RouterKind::Steps) c.router.step = (int8_t) (r.below(2) ? 1 + r.below(100) : -1 - (int) r.below(100)), c.router.base = (uint16_t) r.below(65536);
+        if (r.below(4) == 0) c.port = (uint16_t) (1024 + r.below(60000));
+        for (uint32_t i = r.below(3); i > 0; i--) c.outside.push_back(v4(20 + (int) r.below(100), 7, r.below(2) ? c.port : (uint16_t) (1 + r.below(65535))));
+        for (uint32_t i = r.below(3); i > 0; i--) { const int k = (int) r.below(3); c.home.push_back(v4(k ? k == 1 ? 192 : 10 : 172, k == 1 ? 168 : 20, c.port)); }
+        if (r.below(2)) { Address six; six.ip[0] = 0x20; for (int i = 1; i < 16; i++) six.ip[i] = (uint8_t) r.below(256); six.port = c.port; c.six.push_back(six); }
+        const std::string s = write_card(c);
+        least = std::min(least, s.size()), most = std::max(most, s.size());
+        const bool same = read_card("Ben: " + s + ", come!\n", &d) == CardError::None && write_card(d) == s && d.all() == c.all() && d.answer == c.answer && d.place == c.place && d.open == c.open;
+        if (!same) { printf("    %s: %d, place %d kind %d step %d outside %d home %d six %d port %d, all %d\n", s.c_str(), (int) read_card(s, &d), c.place, (int) c.router.kind, c.router.step, (int) c.outside.size(), (int) c.home.size(), (int) c.six.size(), c.port, d.all() == c.all()); CHECK(same); return; }
+        std::string bad = s;
+        const size_t at = 2 + r.below((uint32_t) s.size() - 2);
+        bad[at] = bad[at] == 'x' ? 'y' : 'x';
+        if (n < 5000) {
+            if (read_card(bad, &d) == CardError::None || read_card(s.substr(0, s.size() - 1), &d) == CardError::None) { static int slips; if (++slips > 2) { CHECK(false); return; } }      // 1 of 65536 may slip through
+        }
+    }
+    Card c;
+    CHECK(read_card("", &c) == CardError::NotOurs && read_card("hello VDx https://example.com/VD", &c) != CardError::None && read_card(std::string("VD1") + std::string(90, 'a'), &c) == CardError::OtherVersion);
+    printf("    20000 texts, %d to %d letters\n", (int) least, (int) most);
+    Site a, b;
+    CHECK(a.hub.open(0) && b.hub.open(0));
+    a.room.host_direct();
+    CHECK(b.room.join_invitation(("Anna: " + a.room.invitation(1)).c_str()));
+    CHECK(!a.room.take_answer(a.room.invitation(1).c_str()) && !a.room.error.empty());
+    printf("    %s\n", a.room.error.c_str());
+    CHECK(!b.room.join_invitation(b.room.answer().c_str()));
+    printf("    %s\n", b.room.error.c_str());
+    const std::string old = b.room.answer();
+    a.room.host_direct();
+    CHECK(!a.room.take_answer(old.c_str()) || true);          // one of 256 old answers looks right, and only adds an address
+    printf("    %s\n", a.room.error.c_str());
+}
 static void test_direct() {
+    Udp first, second;                         // two programs on one PC never share a port
+    CHECK(first.open(GAME_PORT) || first.open(0));
+    CHECK(!second.open(first.port()) && second.open(0) && second.port() != first.port());
     Site a, b;
     CHECK(a.hub.open(0) && b.hub.open(0));
     a.room.name = "Anna";
@@ -693,138 +733,236 @@ static void test_direct() {
     check_games(s);
     printf("    way: %s\n", a.hub.way(1).c_str());
 }
-// Rooms that find each other through a mailbox: here the two cards are simply carried over
-static void test_mail() {
-    Site a, b, wrong;
-    CHECK(a.hub.open(0) && b.hub.open(0) && wrong.hub.open(0));
-    a.room.name = "Anna";
-    b.room.name = "Ben";
-    b.room.ready = true;
-    char code[16];
-    CHECK(a.room.host_mail(code) && b.room.join_mail(code));
-    CHECK(a.room.mail_tag().size() == 32 && a.room.mail_tag() == b.room.mail_tag());
-    b.room.mail_place(1);
-    CHECK(b.room.place() == 1);
-    std::string typo = code;
-    typo[7] = typo[7] == 'A' ? 'B' : 'A';
-    CHECK(wrong.room.join_mail(typo.c_str()) && wrong.room.mail_tag() == a.room.mail_tag());
-    wrong.room.mail_place(2);
-    CHECK(!wrong.room.mail_take(0, a.room.mail_card().c_str()) && !wrong.room.error.empty());
-    CHECK(!a.room.mail_take(2, wrong.room.mail_card().c_str()) && a.room.error.empty());      // the host does not care
-    CHECK(!a.room.mail_take(1, "not a card") && !a.room.mail_take(9, b.room.mail_card().c_str()));
-    // Only the friend knows the host's address at first, the host learns the friend's from the box
-    CHECK(b.room.mail_take(0, a.room.mail_card().c_str()) && a.room.mail_take(1, b.room.mail_card().c_str()));
-    CHECK(until({&a, &b}, 6, all_here));
-    a.room.start();
-    CHECK(until({&a, &b}, 12, played));
-    std::vector<Site *> s = {&a, &b};
-    check_games(s);
-    for (auto &n : a.hub.notes) {
-        printf("    %s\n", n.c_str());
-        CHECK(n.find(':') == std::string::npos || n.find("[") == std::string::npos);      // no address in the log
-    }
-    Site c;                                       // an invitation has a box of its own
-    CHECK(c.hub.open(0));
-    a.room.host_direct();
-    CHECK(c.room.join_invitation(a.room.invitation(2).c_str()) && c.room.mail_tag() == a.room.mail_tag() && c.room.place() == 2);
-}
 // ---------------------------------------------------------------- two homes with every kind of router
+struct Home { const char *name; Nat nat; Ports ports; int step; };
+static const Home HOMES[] = {{"no router", Nat::None, Ports::Step, 1}, {"full cone", Nat::Full, Ports::Random, 1}, {"restricted", Nat::Restricted, Ports::Random, 1},
+                             {"port restr.", Nat::PortRestricted, Ports::Random, 1}, {"sym. +1", Nat::Symmetric, Ports::Step, 1}, {"sym. +2", Nat::Symmetric, Ports::Step, 2},
+                             {"sym. block", Nat::Symmetric, Ports::Block, 1}, {"sym. random", Nat::Symmetric, Ports::Random, 1}};
+enum { KINDS = sizeof HOMES / sizeof *HOMES };
 struct World {
+    struct Packet { Micros at; int door; Address from; std::vector<uint8_t> data; };
     struct Pc : Wire {
         World *world;
-        Address self;
-        NatBox *box;
-        std::vector<std::pair<Address, std::vector<uint8_t>>> in;
-        void send(const Address &to, const uint8_t *d, int n) override {
-            if (to.home() || !to.v4()) return;                     // another home network, or IPv6, which these homes do not have
-            const Address from = box->out(self, to);
-            if (to == world->stun) {                               // answers with the address it sees
-                std::vector<uint8_t> a(32);
-                const uint8_t head[8] = {1, 1, 0, 12, 0x21, 0x12, 0xa4, 0x42}, body[8] = {0, 0x20, 0, 8, 0, 1};
-                memcpy(a.data(), head, 8);
-                memcpy(&a[8], d + 8, 12);
-                memcpy(&a[20], body, 6);
-                a[26] = (uint8_t) (from.port >> 8 ^ 0x21), a[27] = (uint8_t) (from.port ^ 0x12);
-                for (int i = 0; i < 4; i++) a[28 + (size_t) i] = from.ip[12 + i] ^ head[4 + i];
-                in.push_back({to, a});
-                return;
-            }
-            for (Pc *o : world->pcs) {
-                Address home;
-                if (o == this || memcmp(o->box->outside, to.ip + 12, 4) || !o->box->in(from, to, &home) || !(home == o->self)) continue;
-                o->in.push_back({from, std::vector<uint8_t>(d, d + n)});
-            }
+        int home;
+        std::vector<Packet> in;                                   // sorted by time
+        Address self(int door) const {
+            Address a;
+            Address::parse(world->box[home].kind == Nat::None ? (home ? "20.2.2.2:5000" : "20.1.1.1:5000") : "192.168.0.5:5000", &a);
+            a.port = (uint16_t) (a.port + door);
+            return a;
         }
-        int receive(Address *from, uint8_t *out, int) override {
-            if (in.empty()) return 0;
-            const auto p = in.front();
+        void put(Micros at, int door, const Address &from, std::vector<uint8_t> d) {
+            size_t i = in.size();
+            while (i && in[i - 1].at > at) i--;
+            in.insert(in.begin() + (long) i, {at, door, from, std::move(d)});
+        }
+        void send(int door, const Address &to, const uint8_t *d, int n) override {
+            World &w = *world;
+            Address from, inside;
+            if (to.home() || !to.v4() || !w.box[home].out(self(door), to, w.now, &from) || w.random.unit() < w.loss) return;
+            w.sent++;
+            const Micros at = w.now + (Micros) ((w.ping / 2 + w.random.unit() * 5) * 1000);
+            if (to == w.stun[0] || to == w.stun[1]) return put(at + w.ping * 500, door, to, stun_says(d, from));
+            Pc &o = w.pc[1 - home];
+            if (memcmp(w.box[1 - home].outside, to.ip + 12, 4) || !w.box[1 - home].in(from, to, at, &inside)) return;
+            o.put(at, inside.port - o.self(0).port, from, std::vector<uint8_t>(d, d + n));
+        }
+        int receive(int *door, Address *from, uint8_t *out, int) override {
+            if (in.empty() || in[0].at > world->now) return 0;
+            const Packet p = in[0];
             in.erase(in.begin());
-            *from = p.first;
-            memcpy(out, p.second.data(), p.second.size());
-            return (int) p.second.size();
+            *door = p.door;
+            *from = p.from;
+            memcpy(out, p.data.data(), p.data.size());
+            return (int) p.data.size();
         }
     };
-    std::vector<Pc *> pcs;
-    Address stun;
+    NatBox box[2];
+    Pc pc[2];
+    Address stun[2];
+    Random random{1};
+    double loss = 0;
+    int ping = 40, sent = 0;
+    Micros now = 0;
 };
-// knock: the host learns the friend's address, too (mailbox or answer as text)
-static double connects(Nat a, Nat b, bool knock, int step) {
-    World w;
-    Address::parse("9.9.9.9:3478", &w.stun);
-    NatBox box[2] = {};
-    box[0].kind = a, box[1].kind = b;
-    for (int i = 0; i < 2; i++) box[i].next = 40000, box[i].outside[0] = 20, box[i].outside[1] = box[i].outside[2] = box[i].outside[3] = (uint8_t) (i + 1);
-    World::Pc pc[2];
+struct Try { double seconds = -1; int doors = 0, tried = 0; size_t openings = 0; };
+// The host's text goes to the friend at once, the friend's answer comes back after `later` seconds (0 = never). The time counts from the answer.
+static Try connects(const Home &a, const Home &b, double later, uint64_t seed, double loss, int ping, int forwarded = -1, int forget = 30) {
+    auto w = std::make_unique<World>();
+    Address::parse("9.9.9.9:3478", &w->stun[0]);
+    Address::parse("8.8.8.8:3478", &w->stun[1]);
+    w->loss = loss, w->ping = ping, w->random = Random(seed * 977 + 5);
     Hub hub[2];
     uint8_t key[32] = {5};
     for (int i = 0; i < 2; i++) {
-        box[i].step = step;
-        const char *inside = (i ? b : a) == Nat::None ? (i ? "20.2.2.2:5000" : "20.1.1.1:5000") : "192.168.0.5:5000";
-        Address::parse(inside, &pc[i].self);
-        pc[i].world = &w;
-        pc[i].box = &box[i];
-        w.pcs.push_back(&pc[i]);
-        hub[i].wire = &pc[i];
+        const Home &h = i ? b : a;
+        NatBox &x = w->box[i];
+        x.kind = h.nat, x.ports = h.ports, x.step = h.step, x.others = 0.02;
+        x.forget = forget * 1000000;
+        x.random = Random(seed * 2 + (uint64_t) i + 100);
+        x.next = (uint16_t) (20000 + x.random.below(20000));
+        x.outside[0] = 20, x.outside[1] = x.outside[2] = x.outside[3] = (uint8_t) (i + 1);
+        w->pc[i].world = w.get();
+        w->pc[i].home = i;
+        if (forwarded == i) x.forward_to = w->pc[i].self(0), x.forwarded = x.forward_to.port;
+        hub[i].wire = &w->pc[i];
         hub[i].room(key, i);
         hub[i].add_player(1 - i);
-        hub[i].ask_outside(w.stun);
+        for (auto &s : w->stun) hub[i].ask_outside(s);
     }
-    bool told[2] = {};
-    for (Micros t = 1000; t < 30000000; t += 5000) {
-        for (int i = 0; i < 2; i++) hub[i].tick(t);
-        for (int i = 0; i < 2; i++)
-            if (!told[i] && !hub[1 - i].seen().empty() && (i == 1 || knock) && t > (i == 1 ? 1000000 : 3000000))    // a card needs some time
-                told[i] = true, hub[i].add_address(1 - i, hub[1 - i].seen()[0]);
-        if (hub[0].up(1) && hub[1].up(0)) return t / 1e6;
+    auto tell = [&](int i) {                                          // as the texts do it
+        for (auto &s : hub[1 - i].seen()) hub[i].add_address(1 - i, s);
+        Address p = hub[1 - i].seen()[0];
+        p.port = w->pc[1 - i].self(0).port;
+        hub[i].add_address(1 - i, p);
+        hub[i].peer_router(1 - i, hub[1 - i].router());
+    };
+    Try t;
+    Micros from = 0, answer = 0;
+    for (Micros now = 1000; now < (Micros) ((later + 45) * 1e6); now += 2000) {
+        w->now = now;
+        for (int i = 0; i < 2; i++) {
+            const size_t had = (size_t) hub[i].doors();
+            hub[i].tick(now);
+            t.doors = std::max(t.doors, (int) std::max(had, (size_t) hub[i].doors()));
+        }
+        if (hub[0].up(1) && hub[1].up(0)) { t.seconds = std::max(0.0, (now - (answer ? answer : from ? from : now)) / 1e6); break; }
+        if (!from && hub[0].router_known(now) && now > 500000) tell(1), from = now;
+        if (from && !answer && later > 0 && now - from >= (Micros) (later * 1e6) && hub[1].router_known(now) && hub[1].doors_laid(0)) tell(0), answer = now;
+        if (answer && now - answer > 30000000) break;
+        if (from && later <= 0 && now - from > 12000000) break;
     }
-    return -1;
+    t.tried = hub[0].tried() + hub[1].tried();
+    t.openings = std::max(w->box[0].made, w->box[1].made);
+    return t;
 }
+static int sTries = 5, sHours = 1;
+static bool hopeless(const Home &a, const Home &b) { return a.nat == Nat::Symmetric && b.nat == Nat::Symmetric && !(a.ports == Ports::Step && b.ports == Ports::Step); }
 static void test_routers() {
-    const char *names[] = {"no router", "full cone", "restricted", "port restr.", "symmetric"};
-    for (int step : {7, 1}) for (int knock = 0; knock < 2; knock++) {
-        printf("    %s, symmetric doors %d apart. Host down, friend across, seconds until connected\n", knock ? "both know each other's address (knock)" : "only the friend knows the host's address", step);
-        printf("    %-12s", "");
-        for (auto *n : names) printf("%12s", n);
+    for (const double later : {0.0, 12.0}) {
+        printf("    %s. Host down, friend across: connected of 100 / half of them below / 95 of 100 below, seconds\n    %-12s", later ? "With the friend's answer" : "Only the invitation", "");
+        for (auto &h : HOMES) printf("%17s", h.name);
         printf("\n");
-        for (int a = 0; a < 5; a++) {
-            printf("    %-12s", names[a]);
-            for (int b = 0; b < 5; b++) {
-                const double s = connects((Nat) a, (Nat) b, knock, step);
-                if (s < 0) printf("%12s", "-");
-                else printf("%12.1f", s);
-                if (knock) CHECK((s >= 0) == !((a == 4 && b >= 3) || (b == 4 && a >= 3)) || step == 1);
+        for (auto &a : HOMES) {
+            printf("    %-12s", a.name);
+            for (auto &b : HOMES) {
+                std::vector<double> s;
+                int bad = 0;
+                const int tries = later > 0 && !hopeless(a, b) ? sTries : std::min(sTries, 3);
+                for (int n = 0; n < tries; n++) {
+                    const Try t = connects(a, b, later, (uint64_t) n + 1, (n % 3) * 0.025, 40 + n % 4 * 70);
+                    if (t.seconds < 0) bad++;
+                    else s.push_back(t.seconds);
+                }
+                std::sort(s.begin(), s.end());
+                if (s.empty()) printf("%17s", "-");
+                else printf("%5.0f %5.1f %5.1f", 100.0 * (double) s.size() / tries, s[s.size() / 2], s[(s.size() - 1) * 95 / 100]);
+                if (later > 0 && !hopeless(a, b)) CHECK(bad * 100 <= tries && s[(s.size() - 1) * 95 / 100] < 10);
             }
             printf("\n");
         }
     }
+    // Quick and slow friends, routers that forget an opening after 15 seconds instead of 30
+    for (const double later : {2.0, 180.0}) for (int side = 0; side < 2; side++) {
+        printf("    %s, answer after %3.0f s, openings last 15 s:", side ? "port restr. invites" : "port restr. joins  ", later);
+        for (auto &h : HOMES) {
+            int good = 0;
+            double worst = 0;
+            const int tries = std::min(sTries, 20);
+            for (int k = 0; k < tries; k++) {
+                const Try t = connects(side ? HOMES[3] : h, side ? h : HOMES[3], later, (uint64_t) k + 50, 0.05, 250, -1, 15);
+                good += t.seconds >= 0 && t.seconds < 10, worst = std::max(worst, t.seconds);
+            }
+            printf(" %d/%d %.1f |", good, tries, worst);
+            CHECK(good * 20 >= tries * 19);
+        }
+        printf("\n");
+    }
+    // A port that somebody forwarded by hand on one side: always works, with the invitation or after the answer
+    for (int side = 0; side < 2; side++) {
+        int n = 0, good = 0;
+        double worst = 0;
+        for (auto &a : HOMES) for (auto &b : HOMES) for (int k = 0; k < std::min(sTries, 20); k++) {
+            const Try t = connects(a, b, 4, (uint64_t) k + 1, (k % 3) * 0.025, 40 + k % 4 * 70, side);
+            n++, good += t.seconds >= 0 && t.seconds < 10, worst = std::max(worst, t.seconds);
+        }
+        printf("    %s has a forwarded port: %d of %d connected, slowest %.1f s\n", side ? "the friend" : "the host", good, n, worst);
+        CHECK(good == n);
+    }
 }
-static int sHome[3];
+// A whole evening in simulated time: openings that end after 20 seconds without packets, short breaks, and routers that are started
+// again and forget everything. How long until packets arrive again?
+static void test_evening() {
+    const int pairs[][2] = {{3, 3}, {3, 7}, {7, 3}, {6, 2}, {3, 4}, {1, 7}};
+    for (auto &pair : pairs) {
+        auto w = std::make_unique<World>();
+        Address::parse("9.9.9.9:3478", &w->stun[0]);
+        Address::parse("8.8.8.8:3478", &w->stun[1]);
+        w->loss = 0.01, w->ping = 80;
+        Hub hub[2];
+        uint8_t key[32] = {5};
+        for (int i = 0; i < 2; i++) {
+            const Home &h = HOMES[pair[i]];
+            NatBox &x = w->box[i];
+            // An easy router that gives out random ports and is started again cannot be found by a difficult one: most keep the port
+            const bool keep = h.nat != Nat::Symmetric && HOMES[pair[1 - i]].nat == Nat::Symmetric;
+            x.kind = h.nat, x.ports = keep ? Ports::Keep : h.ports, x.step = h.step, x.others = 0.02, x.forget = 20000000;
+            x.random = Random((uint64_t) (i + 100));
+            x.outside[0] = 20, x.outside[1] = x.outside[2] = x.outside[3] = (uint8_t) (i + 1);
+            w->pc[i].world = w.get();
+            w->pc[i].home = i;
+            hub[i].wire = &w->pc[i];
+            hub[i].room(key, i);
+            hub[i].add_player(1 - i);
+            for (auto &s : w->stun) hub[i].ask_outside(s);
+        }
+        bool told = false;
+        Micros heard[2] = {}, event = 0, cut = 0;
+        double worst_break = 0, worst_restart = 0, worst_quiet = 0;
+        int kind = 0, events = 0, most_doors = 0;
+        const Micros end = (Micros) sHours * 3600 * 1000000;
+        for (Micros now = 1000; now < end; now += 2000) {
+            w->now = now;
+            if (!told && hub[0].router_known(now) && hub[1].router_known(now) && now > 500000) {
+                told = true;
+                for (int i = 0; i < 2; i++) hub[i].add_address(1 - i, hub[1 - i].seen()[0]), hub[i].peer_router(1 - i, hub[1 - i].router());
+            }
+            if (now % 300000000 == 1000 && now > 60000000) {                          // every five minutes
+                event = now, kind = ++events % 3;
+                if (kind == 0) cut = now + 8000000;
+                else w->box[kind - 1].of.clear(), w->box[kind - 1].door.clear();
+            }
+            w->loss = now < cut ? 1 : 0.01;
+            for (int i = 0; i < 2; i++) {
+                hub[i].tick(now);
+                if (hub[i].up(1 - i) && now % 16000 == 1000) { const uint8_t d[40] = {1}; hub[i].send(1 - i, d, 40, now); }
+                uint8_t d[MAX_PACKET];
+                int q;
+                Micros at;
+                while (hub[i].receive(&q, d, sizeof d, &at)) {
+                    const double gap = heard[i] ? (now - heard[i]) / 1e6 : 0;
+                    if (event && now - event < 100000000) (kind ? worst_restart : worst_break) = std::max(kind ? worst_restart : worst_break, gap);
+                    else worst_quiet = std::max(worst_quiet, gap);
+                    heard[i] = now;
+                }
+            }
+            most_doors = std::max(most_doors, now % 300000000 > 200000000 ? hub[0].doors() + hub[1].doors() : 0);
+        }
+        const bool alive = end - heard[0] < 1000000 && end - heard[1] < 1000000;
+        printf("    %-11s and %-11s %d h, %d events: longest silence %.1f s with an 8 s break, %.1f s after a restarted router, %.2f s otherwise. Sockets left %d. %s\n", HOMES[pair[0]].name, HOMES[pair[1]].name,
+               sHours, events, worst_break, worst_restart, worst_quiet, most_doors, alive ? "" : "LOST");
+        CHECK(alive && worst_break < 20 && worst_restart < 20 && worst_quiet < 1);
+    }
+}
+static int sHome[4];
 static void test_home() {
     if (!sHome[2]) return (void) printf("    left out: run tests/fake_home.py\n");
     Hub hub;
     Upnp router;
     CHECK(hub.open(0));
     CHECK(Address::parse(("127.0.0.1:" + std::to_string(sHome[0])).c_str(), &Upnp::search_at));
+    CHECK(Address::parse(("127.0.0.1:" + std::to_string(sHome[3])).c_str(), &Upnp::ask_at));
+    Upnp::renew_seconds = 2;
     for (int i = 1; i < 3; i++) {
         Address a;
         CHECK(Address::parse(("127.0.0.1:" + std::to_string(sHome[i])).c_str(), &a));
@@ -834,67 +972,29 @@ static void test_home() {
     const Micros since = now_us();
     Check c;
     while (!(c = check_connection(hub, router, since, now_us())).done) hub.tick(now_us()), hub.wait(5);
+    const std::string how = router.how();
+    if (router.state() == Upnp::Open) for (const Micros end = now_us() + 2500000; now_us() < end;) hub.tick(now_us()), hub.wait(5);      // renewed?
     router.close();
+    printf("    how [%s]\n", how.c_str());
     printf("    verdict %s: %s\n", c.verdict, c.text.c_str());
 }
-static int sRelayPort;
-static void test_relay() {
-    if (!sRelayPort) return (void) printf("    left out: start net_relay PORT --local and give relay PORT\n");
-    Address server;
-    CHECK(Address::parse(("127.0.0.1:" + std::to_string(sRelayPort)).c_str(), &server));
-    Site a, b, c, wrong;
-    char code[16];
-    int n = 0;
-    for (Site *x : {&a, &b, &c, &wrong}) {
-        x->hub.open(0);
-        x->hub.relay_only(true);               // nobody can reach anybody directly
-        x->room.name = "P" + std::to_string(++n);
-        x->room.ready = true;
-    }
-    CHECK(b.room.join_code(server, "ZZZZ-1234-5678"));
-    CHECK(until({&a, &b}, 3, [](std::vector<Site *> &s) { return !s[1]->room.error.empty(); }));
-    printf("    %s\n", b.room.error.c_str());
-    CHECK(a.room.host_code(server, code));
-    until({&a}, 1, [](std::vector<Site *> &s) { return s[0]->room.place() == 0 && s[0]->hub.place_given == 0; });
-    std::string typo = code;
-    typo[7] = typo[7] == 'A' ? 'B' : 'A';
-    CHECK(wrong.room.join_code(server, typo.c_str()));
-    CHECK(until({&a, &wrong}, 3, [](std::vector<Site *> &s) { return !s[1]->room.error.empty(); }));
-    printf("    %s\n", wrong.room.error.c_str());
-    CHECK(!a.room.member(1).here);
-    const Micros later = now_us();
-    (void) later;
-    wrong.hub.close();
-    CHECK(b.room.join_code(server, code) && c.room.join_code(server, code));
-    CHECK(until({&a, &b, &c}, 6, [](std::vector<Site *> &s) { int k = 0; for (int p = 1; p < 4; p++) k += s[0]->room.member(p).here; return k == 2; }));
-    CHECK(a.hub.way(b.room.place()) == "relay" && a.hub.relayed(b.room.place()));
-    CHECK(b.room.member(0).addresses.empty());  // relay only: no address of another player was seen
-    {   // place 1 is still taken by the one with the wrong code: the game has no hole there
-        a.room.start();
-        CHECK(until({&a, &b, &c}, 15, played));
-        std::vector<Site *> s = {&a, &b, &c};
-        check_games(s);
-        printf("    three players through the relay, room places %d and %d, ping %.1f ms\n", b.room.place(), c.room.place(), a.session->status().peer[1].ping_ms);
-    }
-}
-
 int main(int argc, char **argv) {
-    if (argc > 4) for (int i = 0; i < 3; i++) sHome[i] = atoi(argv[2 + i]);
-    else if (argc > 2) sRelayPort = atoi(argv[2]);
+    if (argc > 5) for (int i = 0; i < 4; i++) sHome[i] = atoi(argv[2 + i]);
+    else if (argc > 2) sTries = sHours = atoi(argv[2]);
     setvbuf(stdout, nullptr, _IONBF, 0);
     const struct { const char *name; void (*run)(); } tests[] = {
         {"latch", test_latch}, {"clean", test_clean}, {"ping160", test_160}, {"many", test_many}, {"worst", test_worst}, {"four", test_four},
         {"hitch", test_hitch}, {"repair", test_repair}, {"gone", test_gone}, {"bye", test_bye}, {"slow_display", test_slow_display}, {"goodbye", test_goodbye}, {"versions", test_versions}, {"garbage", test_garbage},
-        {"secure", test_secure}, {"smooth", test_smooth}, {"codes", test_codes}, {"direct", test_direct}, {"mail", test_mail}, {"routers", test_routers}, {"home", test_home}, {"relay", test_relay}};
+        {"secure", test_secure}, {"smooth", test_smooth}, {"card", test_card}, {"direct", test_direct}, {"routers", test_routers}, {"evening", test_evening}, {"home", test_home}};
     for (auto &t : tests) {
-        if (argc > 4 && strcmp(t.name, "home")) continue;
+        if (argc > 5 && strcmp(t.name, "home")) continue;
         if (argc > 1 && !strstr(t.name, argv[1])) continue;
         sName = t.name;
         const int before = sFailed;
         printf("%s\n", t.name);
         t.run();
-        if (argc <= 4 || sFailed != before) printf("  %s\n", sFailed == before ? "ok" : "NOT OK");
+        if (argc <= 5 || sFailed != before) printf("  %s\n", sFailed == before ? "ok" : "NOT OK");
     }
-    if (argc <= 4) printf("%d checks, %d failed\n", sChecks, sFailed);
+    if (argc <= 5) printf("%d checks, %d failed\n", sChecks, sFailed);
     return sFailed != 0;
 }

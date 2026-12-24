@@ -5,15 +5,17 @@ About 20 minutes. Talk to each other while doing it. No router setup is needed.
 ## Before
 - Both use **the same package** and the USA game file. The game checks both and says what differs.
 - Cable is better than Wi-Fi. Close downloads.
-- When Windows asks, allow Vanilla Deluxe in private **and** public networks.
+- Windows' firewall asks once about **Vanilla Deluxe** (the program is `nsmb_core.exe`): allow it in private **and** public networks.
 
 ## 1. Test (each alone)
-Select a Game, Play a Friend, press the button for **Test My Connection**. Whoever gets "Very good" is the host. "Difficult" on both sides: one of you uses a phone's hotspot.
+Select a Game, Play Together, Online, press the button for **Test My Connection**. One "Difficult" is fine. "Difficult" on both sides: one of you switches on UPnP in the router first, or uses a phone's hotspot.
 
 ## 2. Connect
-1. Host: Create a Room, **Copy**, send the text. It contains your internet address, so send it only to your friend.
-2. Friend: copy it, **Join a Room**.
-3. Nothing after 5 seconds? Friend: press the button for **Answer** and send that text back. Host: copy it and press the button for **Answer** in the room. Wait up to a minute.
+1. Host: Create a Room, **Copy the invitation**, send it. It is one word that begins with `VD`. It contains your internet address, so send it only to your friend. When the game asks about the clipboard, say Yes.
+2. Friend: **Join a Room**, say Yes, then copy the invitation in the chat. The game takes it and copies the **answer**. Send that back.
+3. Host: copy the answer in the chat. The game takes it, and you are connected within a few seconds.
+
+Whoever said No presses the button on the page instead: Paste the Invitation, Copy the Answer, Paste the Answer.
 
 ## 3. Play
 1. Both Ready, host Start. One match to the result, then **swap the host** and play another.
@@ -28,9 +30,9 @@ Both: `online_log.txt` from `%APPDATA%\VanillaDeluxe`, the ping that was shown, 
 ## If it does not work
 | You see | Do |
 |---|---|
-| Not complete | Copy the whole text, it begins with `VD1` |
+| Not complete | Copy the whole word, it begins with `VD` |
 | Another version or game file | Same package, USA game file |
-| Still trying after a minute | The other one creates the room, then try a hotspot |
+| No connection yet | The game says which router is the difficult one and what helps. The shown port can be forwarded in that router: UDP, to the shown address |
 | Often "Waiting for ..." | Cable, stop downloads |
 
 ## What only this test can show

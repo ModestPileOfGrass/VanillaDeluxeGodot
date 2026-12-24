@@ -33,45 +33,6 @@ void hash_key(uint8_t out[32], const uint8_t key[32], const char *what, const vo
     crypto_blake2b_final(&c, out);
 }
 
-// ---------------------------------------------------------------- codes
-static const char LETTERS[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";  // without I, L, O, U
-void make_code(char out[16]) {
-    uint8_t r[12];
-    random_bytes(r, sizeof r);
-    int at = 0;
-    for (int i = 0; i < 12; i++) {
-        if (i == 4 || i == 8) out[at++] = '-';
-        out[at++] = LETTERS[r[i] & 31];
-    }
-    out[at] = 0;
-}
-
-bool read_code(const char *text, char place[5], uint8_t room_key[32]) {
-    char c[12];
-    int n = 0;
-    for (; *text; text++) {
-        char k = *text;
-        if (k == '-' || k == ' ' || k == '\t' || k == '\r' || k == '\n') continue;
-        if (k >= 'a' && k <= 'z') k = (char) (k - 32);
-        if (k == 'O') k = '0';                             // easily mixed up
-        if (k == 'I' || k == 'L') k = '1';
-        if (!strchr(LETTERS, k) || n >= 12) return false;
-        c[n++] = k;
-    }
-    if (n != 12) return false;
-    memcpy(place, c, 4);
-    place[4] = 0;
-    crypto_argon2_config config = {CRYPTO_ARGON2_ID, 16384, 3, 1};  // 16 MB, three rounds
-    uint8_t salt[16] = "vd online room ";
-    memcpy(salt + 12, place, 4);
-    crypto_argon2_inputs in = {(const uint8_t *) c + 4, salt, 8, sizeof salt};
-    void *work = malloc((size_t) config.nb_blocks * 1024);
-    if (!work) return false;
-    crypto_argon2(room_key, 32, work, config, in, crypto_argon2_no_extras);
-    free(work);
-    return true;
-}
-
 // ---------------------------------------------------------------- hello
 // 0 first byte, 1 version, 2 own place, 3 place of the other, 4 public key, 36 connection number, 38 zero,
 // 40 first 8 bytes of the other's public key when it is known, 48 proof (keyed hash of everything before it)

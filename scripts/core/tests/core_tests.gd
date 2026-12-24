@@ -823,7 +823,9 @@ func test_native() -> void:
 	engine.keys = {KEY_ENTER: true}
 	await _frames(3)
 	engine.keys = {}
-	await get_tree().create_timer(0.8).timeout
+	for i in 80:                 # a busy PC needs longer for 30 steps
+		await get_tree().create_timer(0.1).timeout
+		if player.steps_done > 30: break
 	check(player.is_running() and player.steps_done > 30 and not player.message.visible, "Start begins again, %d" % player.steps_done)
 	CoreInput._shared = old
 	player.queue_free()

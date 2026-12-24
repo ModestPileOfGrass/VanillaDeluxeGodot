@@ -1,9 +1,10 @@
-// The room before the game, for playing without any online service: a code or an invitation text, who is there, who is
+// The room before the game, for playing without any online service: the two texts that bring friends together, who is there, who is
 // ready, the host's settings, and the start. Services with rooms of their own (YouGame) do not use it, they only give
 // the hub a key and addresses. See docs/ONLINE.md.
 #pragma once
 #include <string>
 #include <vector>
+#include "card.h"
 #include "hub.h"
 
 namespace net {
@@ -25,24 +26,18 @@ public:
     std::string settings;                    // text of the host, up to 900 bytes. For the others: what the host has
     uint32_t build = 0, rom = 0;
 
-    // With a meeting server: a short code. server: found by the caller.
-    bool host_code(const Address &server, char code[16]);
-    bool join_code(const Address &server, const char *code);
-    // With a mailbox (tools/mailbox, a small web service): the scripts carry the cards. host_mail makes a short code;
-    // invitations use the mailbox by themselves when there is one.
-    bool host_mail(char code[16]);
-    bool join_mail(const char *code);
-    std::string mail_tag() const;                // name of the box, tells nothing about the players. "" = no room
-    std::string mail_card();                     // the own card, sealed. New when an address was found
-    void mail_place(int place);                  // given by the mailbox to the one who joined with a code
-    bool mail_take(int place, const char *card);
+    bool open_router = false;                // the own router lets everybody in (UPnP, PCP)
 
-    // Without any server: an invitation with the own addresses. place: which player it is for (1..3).
+    // The host's invitation has the own addresses in it. place: which player it is for (1..3).
     void host_direct();
-    std::string invitation(int place) const;     // give it to the friend. Changes while addresses are still being found
+    std::string invitation(int place) const;
     bool join_invitation(const char *text);
-    std::string answer() const;                  // only when the invitation alone does not connect: back to the host
+    // The friend's answer, back to the host: most routers let nobody in whom their own PC has not called first.
+    std::string answer() const;
     bool take_answer(const char *text);
+    // The own addresses are known, the text can be copied. router_busy: UPnP or PCP is still being asked
+    bool text_ready(Micros now, bool router_busy) const;
+    bool friend_open() const { return friend_open_; }       // joining: the host can be reached without an answer
 
     void start();                                // host: everybody who is here plays
     void leave(Micros now);
@@ -59,22 +54,17 @@ public:
     const RoomMember &member(int place) const { return member_[place]; }
     std::string error;                           // plain words, empty = fine
     std::vector<Address> own() const;
+    const std::vector<Address> &home() const { own(); return home_; }    // of this PC, inside the home network
 
 private:
     void begin(const uint8_t key[32], int place);
-    void make_card();
-    bool read_card(int place, const std::vector<uint8_t> &sealed);
-    std::vector<uint8_t> sealed_card() const;
+    Card own_card() const;
     Hub &hub_;
-    bool open_ = false, started_ = false, with_server_ = false;
+    bool open_ = false, started_ = false, friend_open_ = false;
     int place_ = -1, players_ = 0, seat_[MAX_PLAYERS] = {0, 1, 2, 3};
-    uint8_t key_[32] = {}, short_[16] = {};      // key_ comes from short_ (invitation) or from the code
+    uint8_t key_[32] = {}, short_[CARD_KEY] = {};      // key_ comes from short_, the secret in the invitation
     RoomMember member_[MAX_PLAYERS];
-    Micros said_ = 0, card_at_ = 0, opened_ = 0;
-    size_t card_known_ = 99;
-    char box_[5] = {};                           // mailbox: the first letters of the code, "" = an invitation
-    std::string mail_card_;
-    std::vector<Address> mail_of_;
+    Micros said_ = 0, opened_ = 0;
     mutable std::vector<Address> home_;          // of this PC, asked every 5 seconds: Windows takes some time for it
     mutable Micros home_at_ = 0;
 };

@@ -54,7 +54,9 @@ struct Cell {
     int x, y, w, h;      // with margin, sizes rounded up
     u32 used;            // turn of the last use
 };
-enum { MAX_CELLS = 1024, MAX_ATLAS_H = 2048, FIRST_ATLAS_H = 256 };
+// 1024 lines are 4 MB, the backgrounds of a wide picture up to 2 MB. All lists of a step together have LINK_BLOB (8 MB): with
+// 2048 lines the block never fitted again, and the picture stayed 4:3 until the program was closed.
+enum { MAX_CELLS = 1024, MAX_ATLAS_H = 1024, FIRST_ATLAS_H = 256 };
 struct Atlas {
     Cell cell[MAX_CELLS];
     int count, height;
@@ -62,9 +64,10 @@ struct Atlas {
     int shelves, bottom;
     u32 turn;
     u32 *px;             // CLASSIC_ATLAS_W * MAX_ATLAS_H
+    bool full;           // something found no place in this picture
 } at_;
 
-void atlas_clear() { at_.count = at_.shelves = at_.bottom = 0; }
+void atlas_clear() { at_.count = at_.shelves = at_.bottom = 0, at_.height = FIRST_ATLAS_H; }
 
 int size_class(int v) {  // 8 16 24 32 48 64 96 128 192 256 ..
     int s = 8;
@@ -85,12 +88,12 @@ Cell *atlas_place(u64 key, int w, int h, bool *fresh) {
     }
     *fresh = true;
     if (!old) {
-        if (at_.count == MAX_CELLS) return nullptr;
+        if (at_.count == MAX_CELLS) return at_.full = true, nullptr;
         Atlas::Shelf *s = nullptr;
         for (int i = 0; i < at_.shelves && !s; i++)
             if (at_.shelf[i].h == H && at_.shelf[i].x + W <= CLASSIC_ATLAS_W) s = &at_.shelf[i];
         if (!s) {
-            if (at_.shelves == 256 || at_.bottom + H > MAX_ATLAS_H || W > CLASSIC_ATLAS_W) return nullptr;
+            if (at_.shelves == 256 || at_.bottom + H > MAX_ATLAS_H || W > CLASSIC_ATLAS_W) return at_.full = true, nullptr;
             s = &at_.shelf[at_.shelves++];
             s->y = at_.bottom, s->h = H, s->x = 0, at_.bottom += H;
             while (at_.height < at_.bottom) at_.height *= 2;
@@ -363,7 +366,7 @@ extern "C" void classic_feed_reset(void) {
     memset(g_layer_w, 0, sizeof g_layer_w), memset(g_layer_h, 0, sizeof g_layer_h);
 }
 
-extern "C" const void *classic_feed(int extra, uint32_t *size) {
+static const void *make_block(int extra, uint32_t *size) {
     const WideFrame *f = wide_frame();
     if (!f) return *size = 0, nullptr;
     if (!at_.px) {
@@ -374,9 +377,8 @@ extern "C" const void *classic_feed(int extra, uint32_t *size) {
     if (f->scene != g_scene) memset(g_layer_w, 0, sizeof g_layer_w), memset(g_layer_h, 0, sizeof g_layer_h), g_scene = f->scene;
     if (extra < 0) extra = 0;
     if (extra > WIDE_MAX_EXTRA) extra = WIDE_MAX_EXTRA;
-    // Start over when the atlas is nearly full of old pictures
-    if (at_.count > MAX_CELLS - 200 || at_.bottom > MAX_ATLAS_H - 300) atlas_clear();
     at_.turn++;
+    at_.full = false;
     blk.n = 0;
     blk.room(sizeof(ClassicHead));
     memset(&head(), 0, sizeof(ClassicHead));
@@ -413,4 +415,12 @@ extern "C" const void *classic_feed(int extra, uint32_t *size) {
     h.cover = f->wipe.active && f->wipe.mode == 2;
     *size = (u32) blk.n;
     return blk.p;
+}
+
+extern "C" const void *classic_feed(int extra, uint32_t *size) {
+    const void *block = make_block(extra, size);
+    if (!block || !at_.full) return block;
+    // Full of old pictures: start over with those of this moment
+    atlas_clear();
+    return make_block(extra, size);
 }

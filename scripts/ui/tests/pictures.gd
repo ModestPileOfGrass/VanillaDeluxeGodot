@@ -121,7 +121,7 @@ func _all(size: Vector2i) -> void:
 	CoreOptions.set_deluxe_style("golden")
 	if _want("online_game"):
 		_fresh(size, "level", true)
-		(app.view.game as FakeGame).friend = {"name": "Anna", "ping": 190.0, "loss": 0.01, "relay": false, "message": "Waiting for Anna"}
+		(app.view.game as FakeGame).friend = {"name": "Anna", "ping": 190.0, "loss": 0.01, "message": "Waiting for Anna"}
 		await _shot("online_game")
 	for i in MainMenu.CATS.size():
 		await _menu(size, "options%d" % i, MainMenu.S.OPTIONS, func(m): m._choose_cat(i))

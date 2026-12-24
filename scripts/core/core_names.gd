@@ -105,24 +105,24 @@ static func default_bindings(kind: String, raw := false) -> Dictionary:
 	if raw:
 		return {"up": ["b11", "a1-"], "down": ["b12", "a1+"], "left": ["b13", "a0-"], "right": ["b14", "a0+"], "a": ["b2", ""],
 			"b": ["b1", ""], "x": ["b3", ""], "y": ["b0", ""], "l": ["b4", "b6"], "r": ["b5", "b7"], "start": ["b9", ""],
-			"select": ["b8", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""], "graphics": ["", ""]}
+			"select": ["b8", ""], "use_item": ["a3-", ""], "swap_screens": ["", ""], "menu": ["", ""], "graphics": ["", ""]}
 	match kind:
 		KEYBOARD:
 			return {"up": _keys(KEY_UP, KEY_W), "down": _keys(KEY_DOWN, KEY_S), "left": _keys(KEY_LEFT, KEY_A),
 				"right": _keys(KEY_RIGHT, KEY_D), "b": _keys(KEY_SPACE, KEY_Z), "y": _keys(KEY_SHIFT, KEY_X), "a": _keys(KEY_C),
 				"x": _keys(KEY_V), "l": _keys(KEY_COMMA), "r": _keys(KEY_PERIOD), "start": _keys(KEY_ENTER),
-				"select": _keys(KEY_BACKSPACE), "use_item": _keys(KEY_Q), "swap_screens": _keys(KEY_TAB), "menu": _keys(KEY_ESCAPE), "graphics": _keys(KEY_G)}
+				"select": _keys(KEY_BACKSPACE), "use_item": _keys(KEY_Q), "swap_screens": _keys(KEY_TAB), "menu": _keys(KEY_ESCAPE), "graphics": ["", ""]}
 		ADAPTER:
 			return {"up": ["b7", "a1-"], "down": ["b6", "a1+"], "left": ["b4", "a0-"], "right": ["b5", "a0+"], "a": ["b0", ""],
 				"y": ["b1", ""], "b": ["b2", ""], "x": ["b3", ""], "l": ["a4+", "b11"], "r": ["a5+", "b10"], "start": ["b8", ""],
-				"select": ["b9", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""], "graphics": ["", ""]}
+				"select": ["b9", ""], "use_item": ["a3-", ""], "swap_screens": ["", ""], "menu": ["", ""], "graphics": ["", ""]}
 		GC_PAD:
 			return {"up": ["b11", "a1-"], "down": ["b12", "a1+"], "left": ["b13", "a0-"], "right": ["b14", "a0+"], "a": ["b0", ""],
 				"y": ["b2", ""], "b": ["b1", ""], "x": ["b3", ""], "l": ["a4+", ""], "r": ["a5+", ""], "start": ["b6", ""],
-				"select": ["b10", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""], "graphics": ["", ""]}
+				"select": ["b10", ""], "use_item": ["a3-", ""], "swap_screens": ["", ""], "menu": ["", ""], "graphics": ["", ""]}
 	return {"up": ["b11", "a1-"], "down": ["b12", "a1+"], "left": ["b13", "a0-"], "right": ["b14", "a0+"], "a": ["b1", ""],
 		"b": ["b0", ""], "x": ["b3", ""], "y": ["b2", ""], "l": ["b9", "a4+"], "r": ["b10", "a5+"], "start": ["b6", ""],
-		"select": ["b4", ""], "use_item": ["b8", "a3-"], "swap_screens": ["b7", "a3+"], "menu": ["", ""], "graphics": ["", ""]}
+		"select": ["b4", ""], "use_item": ["b8", "a3-"], "swap_screens": ["b7", ""], "menu": ["", ""], "graphics": ["", ""]}
 
 
 static func _keys(first: Key, second := KEY_NONE) -> Array:

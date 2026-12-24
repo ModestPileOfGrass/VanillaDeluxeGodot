@@ -1,15 +1,16 @@
 class_name NetProviderDirect
 extends NetProvider
-## Plays without any online service. With a meeting server (scripts/net/online.cfg): a short code. Without one: the host
-## sends an invitation as text; if that alone does not connect, the friend sends an answer back.
+## Plays without any service: two texts bring the PCs together. The host sends an invitation, the friend sends an answer back.
+## The answer is needed because most routers let nobody in whom their own PC has not called first.
 
 const Config := preload("res://scripts/net/net_config.gd")
 
-var mail := NetMail.new()
+## What an invitation or an answer looks like, anywhere in a copied message
+static var _word := RegEx.create_from_string("\\bVD[0-9A-Za-z]{10,120}\\b")
+
 var _host := false
-var _by_code := false
 var _begun := false
-var _since := 0                 # when joining began, milliseconds
+var answered := false           # host: a friend's answer was taken
 var log_file := NetLog.new()
 
 
@@ -36,15 +37,20 @@ func _open(as_name: String) -> bool:
 		_fail(link.error())
 		return false
 	link.command("name " + NetLink.clean(as_name if player_name == "Player" else player_name))
-	for server in Config.stun():
-		link.command("stun " + server)
+	_ask_outside()
 	if Config.upnp():
 		link.command("upnp 1")
-	var meet := Config.meeting_server()
-	_by_code = meet != "" and link.command("meet " + meet)
 	state = State.WORKING
 	_begun = false
+	answered = false
 	return true
+
+
+func _ask_outside() -> void:
+	if Config.lab() != "":
+		link.command("lab " + Config.lab())
+	for server in Config.stun():
+		link.command("stun " + server)
 
 
 func create_room(values := {}, _public := false) -> void:
@@ -53,50 +59,60 @@ func create_room(values := {}, _public := false) -> void:
 	_host = true
 	settings = values
 	link.command("settings " + JSON.stringify(values))
-	var boxed := Config.mailbox() != ""
-	if not link.command("host-mail" if boxed else "host-code" if _by_code else "host-direct"):
+	if not link.command("host-direct"):
 		_fail(link.error())
-	elif boxed:
-		mail.start(link, Config.mailbox(), true)
 	poll()
 
 
-## A code of 12 letters, or an invitation that begins with VD1
+## text: the invitation, or a whole message with it
 func join(text: String) -> void:
-	text = text.strip_edges()
 	if not _open("Luigi"):
 		return
 	_host = false
-	var by_text := text.begins_with("VD1")
-	var boxed := Config.mailbox() != ""
-	if not by_text and not boxed and not _by_code:
-		_fail("Codes do not work in this version yet. Ask your friend for the invitation text.")
-	elif not link.command(("join-direct " if by_text else "join-mail " if boxed else "join-code ") + text):
-		_fail(link.error())
-	elif boxed:
-		mail.start(link, Config.mailbox(), false, int(link.status().get("room", {}).get("place", -1)))
-	_since = Time.get_ticks_msec()
+	var word := find_text(text)
+	if not link.command("join-direct " + (word if word != "" else text.strip_edges().left(300))):
+		var why := link.error()          # leave() clears it
+		leave()
+		_fail(why)
+		return
 	poll()
 
 
+## The invitation or answer in a text, "" = there is none
+static func find_text(text: String) -> String:
+	var found := _word.search(text.left(4000))
+	return found.get_string() if found else ""
+
+
 ## Host: the text that the friend got under "answer"
-func take_answer(text: String) -> void:
-	if not link.command("answer " + text.strip_edges()):
+func take_answer(text: String) -> bool:
+	var word := find_text(text)
+	if not link.command("answer " + (word if word != "" else text.strip_edges().left(300))):
 		_fail(link.error(), true)
+		return false
+	answered = true
+	return true
 
 
+## "" as long as the own addresses are not known yet
 func invitation(place := 1) -> String:
-	var s := link.status()
-	return code if code != "" else s.get("invitation%d" % place, "")
+	return link.status().get("invitation%d" % place, "")
 
 
-## Friend: only needed when the connection does not come up after some seconds
+## Friend: for the host. "" as long as it is not ready
 func answer() -> String:
-	return link.status().get("answer", "")
+	return link.status().get("answer", "") if not _host else ""
+
+
+## Why it does not connect, for the menu: {own, friend: "easy", "hard", "steps" (difficult, too) or "" (not known); open, friend_open:
+## that router lets everybody in; port, home: numbers for a port that is forwarded by hand}
+func routers() -> Dictionary:
+	var s := link.status()
+	return {"own": s.get("router_kind", ""), "friend": s.get("friend_router", ""), "open": s.get("router_open", false), "friend_open": s.get("friend_open", false),
+		"port": int(s.get("port", 0)), "home": s.get("home", "")}
 
 
 func leave() -> void:
-	mail.stop()
 	if state != State.OFF:
 		link.command("leave")
 	state = State.OFF
@@ -121,22 +137,12 @@ func start() -> void:
 func poll() -> void:
 	if state == State.OFF or not link:
 		return
-	if state != State.PLAYING:
-		mail.poll()
 	log_file.take(link.status())
 	var s := link.status()
 	var room: Dictionary = s.get("room", {})
-	if mail.error != "" and mail.error != error and (mail.url == "" or not mail.reached or state == State.WORKING):
-		var why := mail.error            # leave() clears it
-		var final := mail.url == ""
-		if final:
-			leave()
-		_fail(why, not final)
-		return
 	if s.get("error", "") != "" and s.error != error:
 		_fail(s.error, room.get("place", -1) >= 0)
 		return
-	code = s.get("code", "")
 	var now: Array[Dictionary] = []
 	for m: Dictionary in room.get("members", []):
 		if m.here:
@@ -164,28 +170,11 @@ func playing() -> void:
 	log_file.take(link.status())
 
 
-## One sentence about where joining stands, for the waiting page. "" = nothing to say.
-func progress() -> String:
-	if state != State.WORKING or _host:
-		return ""
-	var seconds := (Time.get_ticks_msec() - _since) / 1000.0
-	if seconds < 6.0:
-		return "Connecting..."
-	if seconds < 20.0:
-		return "Still trying, on every way there is. Keep the game open on both PCs."
-	if mail.reached:
-		return "Your friend's game knows that you are knocking. Still trying."
-	if seconds < 60.0:
-		return "Send your friend the answer: it opens the way from the other side."
-	return "No connection yet. Both of you: choose Test My Connection. If one says Difficult, switch on UPnP in that router, or let the other one be the host."
-
-
 ## "Test My Connection": needs no friend. The answer comes with connection_test() after some seconds.
 func test_connection() -> bool:
 	if why_not() != "" or not link.command("open"):
 		return false
-	for server in Config.stun():
-		link.command("stun " + server)
+	_ask_outside()
 	return link.command("test")
 
 

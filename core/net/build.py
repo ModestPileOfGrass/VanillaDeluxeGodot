@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the parts of core/net that need no game: net_test (tests) and net_relay (the meeting server).
+"""Builds the parts of core/net that need no game: net_test (tests) and net_lab (made-up routers for two whole programs).
 
-Usage: build.py [--out DIR] [net_test] [net_relay]      default: both, in core/build/net
+Usage: build.py [--out DIR] [net_test] [net_lab]      default: both, in core/build/net
 Works with clang++ on Windows (CORE_CLANG = its folder) and Linux. The game itself takes the same sources, see core/build.py.
 """
 import os
@@ -12,8 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 NET = Path(__file__).resolve().parent
-COMMON = ["timeline.cpp", "session.cpp", "secure.cpp", "udp.cpp", "hub.cpp", "room.cpp", "upnp.cpp", "check.cpp", "third_party/monocypher/monocypher.c"]
-TARGETS = {"net_test": COMMON + ["tests/net_test.cpp"], "net_relay": ["udp.cpp", "secure.cpp", "relay/relay.cpp", "third_party/monocypher/monocypher.c"]}
+COMMON = ["timeline.cpp", "session.cpp", "secure.cpp", "udp.cpp", "hub.cpp", "ports.cpp", "card.cpp", "room.cpp", "upnp.cpp", "check.cpp", "third_party/monocypher/monocypher.c"]
+TARGETS = {"net_test": COMMON + ["tests/net_test.cpp"], "net_lab": ["udp.cpp", "tests/net_lab.cpp"]}
 
 
 def main():
