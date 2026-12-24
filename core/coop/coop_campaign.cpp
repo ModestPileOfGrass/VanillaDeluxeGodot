@@ -27,6 +27,7 @@ enum {
     SCROLL_ZONE_MARKER = 0x11a,
     PIXEL = 0x1000,
     CAMERA_STEP = 0x6000,   // the shared camera moves at most this much faster than the players
+    CAMERA_FAR = 384 * PIXEL,
     EDGE = 24 * PIXEL,      // the leader stays this far from the border
 };
 
@@ -37,6 +38,7 @@ int coop_menu_player;
 static struct {
     s32 x, y;
     s32 valid;
+    u32 frames;  // steps in this part of the level: fewer than before means a new part
 } sCamera;
 
 int coop_campaign(void) { return coop_mode == COOP_CAMPAIGN && coop_players > 1; }
@@ -167,6 +169,10 @@ void coop_view_center(int slot) {
                 }
                 goal.y = a->mPos.y / 2 + b->mPos.y / 2;
             }
+            // Another part of the level, or a pipe to a place far away: there at once. Nothing wakes up before the camera sees it.
+            s32 far_x = goal.x - sCamera.x, far_y = goal.y - sCamera.y;
+            if ((u32) gCourseFrames < sCamera.frames || far_x > CAMERA_FAR || far_x < -CAMERA_FAR || far_y > CAMERA_FAR || far_y < -CAMERA_FAR) sCamera.valid = FALSE;
+            sCamera.frames = gCourseFrames;
             if (!sCamera.valid) {
                 sCamera.x = goal.x, sCamera.y = goal.y, sCamera.valid = TRUE;
             } else {

@@ -114,7 +114,7 @@ BOOL TileClearSwitch::AdvanceReadKindUntilContact(s32 handlerArg) {
 BOOL TileClearSwitch::AdvanceContactThenEnterClear(s32 handlerArg) {
     s16 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
-        SlotPlayer *player = ((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)));  // PORT: coop, was GetObjectBySlot(0)
+        SlotPlayer *player = ((SlotPlayer *) coop_near_player());  // PORT: coop, the one who stands on it. Was GetObjectBySlot(0)
         player->mStompChainCount = 0;
         gSharedSlotIndex = 0;
         gCourseEndFlags |= COURSE_END_SLOT0_BIT;
