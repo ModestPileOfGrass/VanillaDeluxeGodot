@@ -103,7 +103,7 @@ func _friend(d: MenuDraw, v: Vector2) -> void:
 	if n in [1, 2]:
 		word += ": " + UiText.t("online.quality%d" % n)
 	var w := MenuDraw.text_w(word, 0.3) + 78.0
-	var r := Rect2((v.x - w) / 2.0, 14, w, 38)
+	var r := Rect2((v.x - w) / 2.0, 14 if st.battle.is_empty() else 66, w, 38)      # Mario vs. Luigi has a sign of its own up there
 	d.plate(r, MenuDraw.DARK, 0.6)
 	MenuOnline.draw_bars(d, Vector2(r.position.x + 18, r.end.y - 9), 20.0, n)
 	d.text(word, Vector2(r.position.x + 58, r.get_center().y), 0.3, MenuDraw.WHITE2, 0, 1)
