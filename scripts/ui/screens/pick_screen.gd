@@ -118,6 +118,8 @@ func nav(a: StringName, repeat := false) -> void:
 
 
 func _take(n: int) -> void:
+	if _top + n >= _names.size():       # an empty row, as in a folder without a fitting file
+		return
 	var e: Array = _names[_top + n]
 	if e[2]:
 		_came_from = ""

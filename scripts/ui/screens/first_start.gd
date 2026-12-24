@@ -15,6 +15,7 @@ var maybe: Dictionary = {}          # the right game, but changed. May be used a
 var can_leave := false              # opened from Options: Back is possible
 var wiiu := ASK                     # step 2
 var wiiu_message := ""
+var _resting := false               # reading: nobody has chosen a button yet
 var _work: Thread
 var _result: Dictionary = {}
 var _ready_at := 0.0
@@ -176,8 +177,18 @@ func use_anyway() -> void:
 		return r)
 
 
+## While the game file is read the focus stands on the Wii U step by itself. OK works there only after the player went to it.
+func nav(a: StringName, repeat := false) -> void:
+	if a == &"accept" and _resting:
+		return
+	if a in [&"left", &"right", &"up", &"down"]:
+		_resting = false
+	super(a, repeat)
+
+
 func _begin(work: Callable) -> void:
 	state = CHECK
+	_resting = true
 	maybe = {}
 	_result = {}
 	place()
@@ -214,6 +225,7 @@ func _process(delta: float) -> void:
 
 
 func _done(r: Dictionary) -> void:
+	_resting = false
 	var key: String = r.get("saved", r.key)
 	if r.has("saved") and key == "":
 		MenuDraw.refresh()

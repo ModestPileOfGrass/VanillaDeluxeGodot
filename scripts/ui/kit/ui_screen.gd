@@ -125,7 +125,7 @@ func nav(a: StringName, _repeat := false) -> void:
 		&"up": set_focus(neighbour(Vector2.UP))
 		&"down": set_focus(neighbour(Vector2.DOWN))
 		&"accept":
-			if focused():
+			if focused() and can_focus(focused()):       # a hidden button is never pressed
 				accept(focused())
 		&"back": back()
 

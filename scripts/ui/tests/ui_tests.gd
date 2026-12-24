@@ -643,6 +643,9 @@ func _first_start_flow() -> void:
 	next_file = ""
 	app._dropped(PackedStringArray([OS.get_environment("VD_ROM")]))
 	eq((app.top() as FirstStart).state, FirstStart.CHECK, "a dropped file is taken")
+	var before := picked.size()
+	for n in 3: pad(JOY_BUTTON_A)
+	ok(app.top() is FirstStart and picked.size() == before, "OK while the game file is read opens nothing")
 	var t := Time.get_ticks_msec()
 	var worst := 0
 	while (app.top() as FirstStart).state == FirstStart.CHECK and Time.get_ticks_msec() - t < 60000:
@@ -1831,6 +1834,19 @@ func _pick_flow() -> void:
 	s.nav(&"down")
 	s.nav(&"accept")
 	ok(got == [home.path_join("game.nds")] and app.top() is FirstStart, "the file is given to who asked: %s" % str(got))
+	app.pick_file("rom", func(p: String): got.append(p))
+	await frames(1)
+	s = app.top()
+	s.folder = home.path_join("a folder/part 3")
+	s._read()
+	for n in 3: s.nav(&"accept")
+	s._take(0)
+	ok(app.top() == s and got.size() == 1 and s._names.is_empty(), "OK in a folder without a fitting file does nothing")
+	s.nav(&"back")
+	ok(s.focused().label == "part 3", "back leaves the empty folder")
+	s._finish("")
+	PickScreen.last["rom"] = home
+	got.pop_back()
 	app.pick_file("save_out", func(p: String): got.append(p))
 	await frames(1)
 	s = app.top()
