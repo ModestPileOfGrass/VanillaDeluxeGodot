@@ -30,6 +30,7 @@ static BOOL sActive;   // this game was started by core_start
 static BOOL sPending;  // the first scene is still to come
 static BOOL sLeft;
 static s32 sFile, sCharacter, sNew;
+static s32 sMinigames;  // 1 = started with the minigames, 2 = their list was shown
 
 extern "C" {
 
@@ -46,6 +47,7 @@ static int start(u32 value) {
     sActive = TRUE;
     sPending = value == RESET_TO_TITLE;
     sLeft = FALSE;
+    sMinigames = 0;
     return 0;
 }
 
@@ -58,7 +60,11 @@ int core_start(int file, int character, int mode) {
     return error;
 }
 
-int core_start_minigames(void) { return start(RESET_TO_MINIGAMES); }
+int core_start_minigames(void) {
+    const int error = start(RESET_TO_MINIGAMES);
+    sMinigames = 1;
+    return error;
+}
 
 static void leave(void) {
     if (sLeft) return;
@@ -103,6 +109,20 @@ static u32 check_save(void) {
     if (unwritable != 0) return 8;
     if (broken != 0) return broken | ((broken & 0x1000) != 0 ? 7 : 5);
     return 0;
+}
+
+// A new save memory gets its parts here when the game starts with the minigames.
+extern "C" void start_make_save(void) {
+    if (sActive) check_save();
+}
+
+// The first page of the minigames (one console or several) was already answered in the menu. 1 = go on to the list, 2 = the
+// player came back from the list: the menu takes over, 0 = the page is shown as in the original.
+extern "C" int start_minigames_page(void) {
+    if (!sActive || sMinigames == 0) return 0;
+    if (sMinigames++ == 1) return 1;
+    leave();
+    return 2;
 }
 
 static u32 sOptions;

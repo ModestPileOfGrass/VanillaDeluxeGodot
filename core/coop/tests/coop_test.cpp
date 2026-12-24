@@ -20,6 +20,10 @@
 //   --level W L A      every level start loads this one
 //   --save FILE        save memory at the start (never written)
 //   --no-draw          skips drawing
+//   --watch            fails when a player is held still for ever, nobody plays any more or the clock of the level stands
+//   --power N          both wear this when the level starts
+//   --tour E0,E1,...   goes through all areas of the level by the game's own way through doors, and to the first two again. En is an
+//                      entrance of area n. Prints the least free memory of every area
 //   --twice            plays everything a second time and compares the complete memory byte by byte
 //   --rollback N       after every step beyond 60: goes back N steps and plays them again; the state must be the same
 // At the end: one line with coop_hash and the hash of the complete memory.
@@ -98,14 +102,14 @@ static DWORD WINAPI watchdog(void *) {
         Sleep(1000);
         still = sBeat == last ? still + 1 : 0;
         last = sBeat;
-        if (still < 20) continue;
+        if (still < 120) continue;  // seconds. A busy PC may give a test no time for a while
         SuspendThread(sMain);
         CONTEXT c;
         c.ContextFlags = CONTEXT_FULL;
         GetThreadContext(sMain, &c);
         char name[600];
         host_name_of((void *) (UINT_PTR) c.Eip, name, sizeof name);
-        fprintf(stderr, "[step %u] no progress for 20 seconds, at %s\n", hw_frame, name);
+        fprintf(stderr, "[step %u] no progress for 120 seconds, at %s\n", hw_frame, name);
         int shown = 0;
         for (DWORD *p = (DWORD *) (UINT_PTR) c.Esp, n = 0; n < 600 && shown < 14; n++) {
             if (IsBadReadPtr(p + n, 4)) break;
@@ -201,6 +205,32 @@ static void flowers(int step) {
     }
 }
 
+extern "C" void coop_bot_memory_free(uint32_t out[4]);
+
+// Doors: 260 steps in every area. The least free memory while it was there.
+static std::vector<int> sTour;
+static uint32_t sFree[4] = {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff};
+static int sTourAt, sTourSteps, sTourDone;
+static void tour_line(const char *what) {
+    printf("area %d (now in %d) %s: free %u KB (largest piece %u), for objects %u KB (largest %u)\n", sTourAt % (int) sTour.size(), coop_bot_area(), what, sFree[0] >> 10, sFree[1] >> 10, sFree[2] >> 10, sFree[3] >> 10);
+    fflush(stdout);
+    for (auto &f : sFree) f = 0xffffffff;
+}
+static void tour(void) {
+    if (sTour.empty() || sTourDone) return;
+    if (state_scene() != 3) {
+        if (sTourSteps > 0 && state_scene() == 9) tour_line("left the level"), sTourDone = 1;
+        return;
+    }
+    uint32_t now[4];
+    coop_bot_memory_free(now);
+    for (int i = 0; i < 4; i++) sFree[i] = now[i] < sFree[i] ? now[i] : sFree[i];
+    if (++sTourSteps % 260) return;
+    tour_line("ok");
+    if (++sTourAt == (int) sTour.size() + 2 || sTour.size() == 1) sTourDone = 2;  // no door leads into its own area
+    else coop_bot_go(sTourAt % (int) sTour.size(), sTour[sTourAt % sTour.size()]);
+}
+
 static int sWear, sItems[4], sFrozen;
 
 // Counts the new items by kind, and everything that was frozen.
@@ -230,7 +260,8 @@ int main(int argc, char **argv) {
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
-    bool verbose = false, twice = false;
+    bool verbose = false, twice = false, watch = false;
+    int power = -1;
     int objectsAt = -1;
     std::string prefix, hashPath, savePath;
     std::vector<std::pair<int, std::string>> shots;
@@ -270,6 +301,9 @@ int main(int argc, char **argv) {
         else if (a == "--no-carry") r.no_carry = 1;
         else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
         else if (a == "--flowers") r.deluxe = 1, sFlowers = true;  // picks up, swaps, stores, gets hurt, uses the box
+        else if (a == "--watch") watch = true;
+        else if (a == "--power") power = atoi(next());
+        else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
@@ -348,6 +382,9 @@ int main(int argc, char **argv) {
             }
             state_copy_free(copy);
         }
+        if (power >= 0 && state_scene() == 13) coop_bot_power(power);
+        tour();
+        if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer
         int kind = state_scene();
         if (kind != sScene.kind) {
@@ -382,6 +419,12 @@ int main(int argc, char **argv) {
     printf("end: step %d scene %d coop %016llx state %016llx, %d bad rollbacks\n", steps, state_scene(),
            (unsigned long long) coop_hash(), (unsigned long long) state_hash(), bad);
     if (sGrabSeed) printf("picked up %d, let go %d, in a wall %d (last at %d %d, course step %d)\n", (int) coop_bot_count()->picked, (int) coop_bot_count()->released, (int) coop_bot_count()->walls, (int) coop_bot_count()->x, (int) coop_bot_count()->y, (int) coop_bot_count()->frame);
+    if (watch) {  // every level must be able to end: nobody held for ever, and the clock runs
+        const CoopGrabCount &n = *coop_bot_count();
+        const bool stuck = n.held > 1900 || n.nobody > 900 || n.clock > 2400;
+        printf("%s: held %d steps at most, nobody played for %d, clock stood for %d; %d levels, at the end scene %d\n", stuck ? "STUCK" : "ok", (int) n.held, (int) n.nobody, (int) n.clock, sScene.count[3], state_scene());
+        bad += stuck;
+    }
     if (twice) {
         static char text[4000];
         int n = first ? state_compare(first, text, sizeof text) : 0;

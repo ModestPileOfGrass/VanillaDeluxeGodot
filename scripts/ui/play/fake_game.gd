@@ -5,6 +5,10 @@ extends GameSource
 
 var d := {}
 var t := 0.0
+var blown := []                          # player and strength of the last blow()
+var versus := false
+var minigames := 0                       # players of open_minigames
+var pens: Array[Vector2i] = []           # of the last frame
 var touches: Array[Vector2i] = []       # every new touch, for tests
 var inputs := 0                          # frames in which the game was allowed to see buttons
 var auto := true
@@ -48,11 +52,47 @@ func open_file(file: int, who: int) -> bool:
 	return can_open
 
 
+func open_minigames(players: int) -> bool:
+	minigames = players
+	CoreInput.shared().party = players
+	show_scene("minigame")
+	return true
+
+
+func open_versus() -> bool:
+	versus = true
+	CoreInput.shared().party = 2
+	show_scene("level")
+	return true
+
+
+func is_versus() -> bool:
+	return versus
+
+
+func consoles() -> int:
+	return 2 if versus else maxi(1, minigames)
+
+
+func console_screens(_player: int) -> Array[Texture2D]:
+	return [main_picture(), sub_picture()]
+
+
+func blow(who: int, strength: int) -> void:
+	blown = [who, strength]
+
+
 func stop(keep_save := true) -> void:
 	stopped = "kept" if keep_save else "dropped"
 
 
-func advance(delta: float, touch: Vector2i, input: bool) -> void:
+## In `touches` player 2 has 256 more in x, player 3 has 512 more ...
+func advance(delta: float, list: Array[Vector2i], input: bool) -> void:
+	pens = list.duplicate()
+	var touch := NO_TOUCH
+	for i in 4:
+		if pens[i] != NO_TOUCH:
+			touch = pens[i] + Vector2i(256 * i, 0)
 	if paused:
 		return
 	inputs += 1 if input else 0
@@ -69,7 +109,7 @@ func advance(delta: float, touch: Vector2i, input: bool) -> void:
 
 
 func _touched(p: Vector2i) -> void:
-	if d.scene == "level" and p.x >= 184 and p.y >= 120:
+	if d.scene == "level" and p.x >= 184 and p.y >= 120 and p.x >> 8 < d.players.size():
 		d.players[p.x >> 8].reserve = 0
 	elif d.scene == "map":
 		for i in 8:

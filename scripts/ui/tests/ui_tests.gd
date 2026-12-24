@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -700,7 +700,7 @@ func extra(button: int, hold := 2) -> void:
 
 ## The wallpapers bought with Star Coins: beside a 4:3 picture and behind the world list.
 func _wallpapers() -> void:
-	for i in 5:
+	for i in 4:
 		var img := MenuWall.image(i)
 		ok(img != null and img.get_size() == Vector2i(256, 192), "wallpaper %d is read from the ROM" % i)
 		for j in i:
@@ -729,6 +729,179 @@ func _wallpapers() -> void:
 	game.d.battle = [0, 0, 5]
 	await frames(3)
 	eq(app.view.side_paper(), -1, "a match of Mario vs. Luigi has no wallpaper, as on the DS")
+
+
+## A made-up microphone. The real one is never opened in tests.
+class MadeUpMic extends RefCounted:
+	var log: Array[String] = []
+	var loud := true
+	func names() -> PackedStringArray: return PackedStringArray(["Default", "Headset"])
+	func open(name: String) -> bool:
+		log.append("open " + name)
+		return true
+	func close() -> void: log.append("close")
+	func rate() -> float: return 48000.0
+	func take() -> PackedVector2Array:
+		var out := PackedVector2Array()
+		var low := 0.0
+		for i in 800:
+			low += (randfn(0.0, 1.0) - low) * 0.04
+			out.append(Vector2.ONE * (clampf(low * 5.0, -0.9, 0.9) if loud else 0.0))
+		return out
+
+
+## The microphone: off at first, open only while a minigame listens, its strength goes into the buttons of the step.
+func _microphone() -> void:
+	await _make(Vector2i(1920, 1080), "minigame")
+	var m := MadeUpMic.new()
+	CoreMic.shared().source = m
+	eq(UiSettings.num("mic"), 0, "off until the player turns it on")
+	game.d.blow = true
+	await _hold_frames()
+	ok(m.log.is_empty() and app.view.st.mic, "not opened while it is off, although the game listens")
+	game.d.blow = false
+	await _hold_frames()
+	UiSettings.put("mic", 1)
+	await _hold_frames()
+	ok(m.log.is_empty(), "not opened in a game that does not listen")
+	game.d.blow = true
+	await _until(func(): return game.blown.size() == 2 and game.blown[1] > 0, 6000)
+	eq(m.log, ["open "] as Array[String], "opened once")
+	ok(game.blown.size() == 2 and game.blown[0] == 0 and game.blown[1] > 0, "a breath reaches player 1")
+	m.loud = false
+	await _until(func(): return game.blown[1] == 0, 6000)
+	eq(game.blown, [0, 0], "and ends")
+	app.open_menu()
+	await frames(3)
+	eq(m.log[-1], "close", "closed while the menu is open")
+	app.resume()
+	await _hold_frames()
+	eq(m.log[-1], "open ", "open again")
+	app.leave_game()
+	eq(m.log[-1], "close", "closed when the game ends")
+	app.show_only(MainMenu.at_state(MainMenu.S.OPTIONS))
+	_menu()._choose_cat(1)
+	UiSettings.put("micdev", 1)
+	eq(UiSettings.values.micname, "Headset", "another microphone is kept by its name")
+	var rows := _menu()._rows_of(1)
+	var at := rows.find_custom(func(r: Dictionary) -> bool: return r.id == "mictest")
+	rows[at].act.call()
+	await frames(4)
+	eq(m.log[-1], "open Headset", "the test opens the chosen one")
+	_menu()._choose_cat(0)
+	await frames(3)
+	eq(m.log[-1], "close", "leaving the page closes it")
+	var gate := RunnerSource.Gate.new()
+	gate.blow[2] = 5
+	var pads := PackedInt32Array([1, 0, 8, 0])
+	gate.core = GateCore.new()
+	gate.send_input(pads, GameSource.NO_TOUCH)
+	eq(gate.core.got, PackedInt32Array([1, 0, 8 | 5 << 12, 0]), "bits 12 to 14 of the buttons")
+	gate.blocked = true
+	gate.send_input(pads, GameSource.NO_TOUCH)
+	eq(gate.core.got, PackedInt32Array([0, 0, 0, 0]), "nothing while a menu is open")
+	CoreMic.shared().source = null
+
+
+class GateCore extends RefCounted:
+	var got := PackedInt32Array()
+	func send_input(pads: PackedInt32Array, _touch: Vector2i) -> void: got = pads.duplicate()
+	func set_pens(_list: PackedInt32Array) -> void: pass
+	func set_controls(_list: PackedInt32Array, _on: bool) -> void: pass
+
+
+## Play Together, and Mario vs. Luigi for two on this PC: two views, the buttons go to the game, each has a button for his item.
+func _versus_here() -> void:
+	for split in 2:
+		for v: Vector2 in SIZES.map(func(s): return Vector2(s)):
+			var p := ConsolesView.plan_two(v, split)
+			var parts: Array[Rect2] = [p[0].top, p[0].bottom, p[1].top, p[1].bottom]
+			for i in 4:
+				ok(Rect2(Vector2.ZERO, v).encloses(parts[i]), "view %d of split %d at %s fits" % [i, split, v])
+				for j in i:
+					ok(not parts[i].intersects(parts[j]), "nothing covers anything")
+			ok(p[0].top.size == p[1].top.size and p[0].top.size.x >= v.x * 0.24, "both views are equally large at %s: %s" % [v, p[0].top.size])
+	_fake_input()
+	fake.names = ["Xbox Controller", "PS5 Controller"]
+	await _make(Vector2i(1920, 1080), "level")
+	app.leave_game()
+	app.show_only(MainMenu.at_state(MainMenu.S.GAME))
+	_menu()._hover(1)
+	_menu()._accept()
+	eq(_menu().state, MainMenu.S.WITH, "Play Together asks where")
+	for i in 4:
+		eq(_menu().sel, i, "four ways")
+		key(KEY_DOWN)
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	await _hold_frames()
+	eq([game.versus, app.view.many.visible, app.view.many.versus, CoreInput.shared().party], [true, true, true, 2], "two views")
+	game.touches.clear()
+	fake.down["1 b0"] = true
+	await frames(3)
+	eq(game.pens[1], GameSource.NO_TOUCH, "a jump is no touch")
+	fake.down = {"1 b8": true}
+	await _hold_frames()
+	eq(game.touches, [HudView.ITEM_SPOT + Vector2i(256, 0)] as Array[Vector2i], "the Touch button of the second controller is one tap on Luigi's item")
+	fake.down.clear()
+	await frames(3)
+	app.leave_game()
+	CoreInput.shared().party = 1
+
+
+## Minigames for several players on this PC: a console each, a pointer each, also with one mouse for all.
+func _consoles() -> void:
+	for n in [2, 3, 4]:
+		for v: Vector2 in SIZES.map(func(s): return Vector2(s)):
+			var last := Rect2()
+			for p in ConsolesView.plan(v, n, 0.0) + ConsolesView.plan(v, n, 66.0):
+				var all := (p.head as Rect2).merge(p.bottom)
+				ok(Rect2(Vector2.ZERO, v).encloses(all) and p.top.size.x >= 110.0 and absf(p.top.size.x / p.top.size.y - 4.0 / 3.0) < 0.02, "%d consoles at %s fit" % [n, v])
+				ok(p.bottom.position == p.top.position + Vector2(0, p.top.size.y) and not all.intersects(last), "the lower screen is below the upper one, consoles side by side")
+				last = all if p != ConsolesView.plan(v, n, 0.0)[-1] else Rect2()
+	_fake_input()
+	fake.names = ["Xbox Controller", "PS5 Controller", "Xbox Controller"]
+	await _make(Vector2i(1920, 1080), "level")
+	app.leave_game()
+	app.show_only(MainMenu.at_state(MainMenu.S.MINI))
+	await frames(2)
+	for i in 4:
+		eq(_menu().sel, i, "four choices")
+		ok(MenuDraw.text_w(UiText.t(MainMenu.MINI_INFO[i]), 0.24) < 1200.0, "short words")
+		key(KEY_DOWN)
+	for i in 3:
+		key(KEY_DOWN)
+	key(KEY_ENTER)
+	await _hold_frames()
+	eq([game.minigames, app.view.many.visible, app.view.many.players(), CoreInput.shared().party], [4, true, 4, 4], "4 Players starts four consoles")
+	var many := app.view.many
+	game.touches.clear()
+	fake.down["1 b0"] = true
+	fake.down["2 b0"] = true
+	await frames(3)
+	eq(game.pens, [GameSource.NO_TOUCH, Vector2i(128, 96), Vector2i(128, 96), GameSource.NO_TOUCH] as Array[Vector2i], "the second and the third controller touch at the same time")
+	fake.down.clear()
+	fake.down["1 a0"] = 1.0
+	await _hold_frames()
+	ok(many.pointer[1].x > 140.0 and many.pointer[0] == Vector2(128, 96) and many.pointer[2] == Vector2(128, 96), "a stick moves only the pointer of its player")
+	fake.down.clear()
+	await frames(3)
+	eq(game.pens[1], GameSource.NO_TOUCH, "let go")
+	for i in 4:
+		var r: Rect2 = many.places[i].bottom
+		many.click(r.position + r.size * 0.25, true)
+		await frames(2)
+		eq(game.pens[i], Vector2i(64, 48), "the mouse touches the console it is on")
+		many.mouse(r.end + Vector2(500, 500))
+		await frames(2)
+		eq(game.pens[i], Vector2i(255, 191), "and stays there while the button is held")
+		many.click(r.end, false)
+		await frames(2)
+	app.open_menu()
+	await frames(2)
+	eq(game.pens, [GameSource.NO_TOUCH, GameSource.NO_TOUCH, GameSource.NO_TOUCH, GameSource.NO_TOUCH] as Array[Vector2i], "nobody touches while the menu is open")
+	app.leave_game()
+	CoreInput.shared().party = 1
 
 
 ## Two on this PC: two item boxes, each with the button of its own controller. A controller that is pulled out stops the game.
@@ -818,7 +991,7 @@ func _play_flow() -> void:
 		v.tap(Vector2i(5, 5))
 		var down := 0.0
 		for i in int(fps):
-			if v._touch(1.0 / fps) != GameSource.NO_TOUCH:
+			if v._touch(1.0 / fps).x >= 0:
 				down += 1.0 / fps
 		ok(down >= 0.03 and down < 0.08, "a tap at %d FPS lasts %.3f s" % [fps, down])
 		v.free()
@@ -1285,7 +1458,9 @@ func _online_flow() -> void:
 	var m := _open("game") as MainMenu
 	pad(JOY_BUTTON_DPAD_DOWN)
 	pad(JOY_BUTTON_A)
-	eq(m.state, MainMenu.S.ONLINE, "the second entry opens Play a Friend")
+	eq(m.state, MainMenu.S.WITH, "the second entry asks how to play together")
+	pad(JOY_BUTTON_A)
+	eq(m.state, MainMenu.S.ONLINE, "Online opens Play a Friend")
 	ok(m.online.p == f, "the first service that can be used is chosen")
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_DPAD_RIGHT)
@@ -1365,6 +1540,25 @@ func _online_flow() -> void:
 	pad(JOY_BUTTON_A)
 	m.online.paste("VD1" + "x".repeat(200))
 	eq((f.ways.join as String).length(), 203, "a whole invitation is used at once")
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_B)
+	eq(m.state, MainMenu.S.WITH, "Back to Play Together")
+	pad(JOY_BUTTON_A)
+	m.online.game = 0
+	m.online._change(2, -1)
+	eq([m.online.game, m.online._settings().mode, m.online._settings().has("luck")], [2, "minigames", true], "the minigames can be chosen for a room")
+	m.sel = 0
+	pad(JOY_BUTTON_A)
+	f.opened()
+	await _room_check(m, "minigames alone")
+	for i in 3:
+		f.members.append({"id": "x%d" % i, "name": "Friend %d" % i, "ready": true, "host": false, "me": false, "way": "direct"})
+		f.changed.emit()
+		await _room_check(m, "minigames with %d friends" % (i + 1))
+	ok(m.online._can_start(), "and started with four")
+	pad(JOY_BUTTON_B)
+	key(KEY_LEFT)
+	key(KEY_ENTER)
 	pad(JOY_BUTTON_B)
 	pad(JOY_BUTTON_B)
 	eq(m.state, MainMenu.S.GAME, "Back to Select a Game")

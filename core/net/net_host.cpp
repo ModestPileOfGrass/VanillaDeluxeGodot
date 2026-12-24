@@ -1,8 +1,10 @@
 // See net_host.h
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <stdlib.h>
 #include <string.h>
 #include "coop.h"
+#include "group.h"
 #include "platform.h"
 #include "net_ahead.h"
 #include "net_api.h"
@@ -35,6 +37,14 @@ static int prepare(const char *settings) {
     memset(blank, 0xff, sizeof blank);
     const uint8_t *rom = hw_rom;
     const uint32_t size = hw_rom_size;
+    if (strstr(settings, "\"mode\":\"minigames\"")) {   // every PC runs the console of every player
+        CoopSession all = {COOP_MINIGAMES, net_players(), net_own_place(), 0, 1, 0, {}, {}};
+        const char *luck = strstr(settings, "\"luck\":");
+        if (luck) all.seed = strtoul(luck + 7, nullptr, 10);
+        net::net_ahead_versus(true);
+        return group_start(&all, 0) ? 7 : 0;
+    }
+    group_end();
     hw_shutdown();
     const bool campaign = strstr(settings, "\"mode\":\"coop\"") != nullptr;
     static char file[SAVE_TEXT];
@@ -65,6 +75,7 @@ int net_host_command(const char *line) { return net_command(line); }
 void net_host_close(void) {
     net_command("leave");
     net_command("close");
+    group_end();
 }
 int net_host_own_character(void) { return net_own_place(); }
 }

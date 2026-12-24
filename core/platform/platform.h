@@ -55,6 +55,7 @@ void vram_reset(void);
 // ---------------------------------------------------------------- sys_services.cpp: the second CPU
 void services_reset(void);
 void services_frame(uint32_t pad_bits, int touch_x, int touch_y);
+extern uint8_t hw_mic_level;         // how strong somebody blows in this step, 0 to 255, from bits 12 to 14 of the buttons
 extern uint8_t hw_save[0x2000];      // the 8 KB save chip
 extern int hw_save_writes;           // counts writes
 extern int hw_save_ready;            // 1 = the host has filled the chip, 0 = still the program's zeros

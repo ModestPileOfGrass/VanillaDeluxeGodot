@@ -13,13 +13,15 @@ static var folder := "user://core/controls"   # tests use another one
 
 var id := ""
 var kind := CoreNames.GENERIC
+var raw := false             # a pad without a button table in the engine
 var bindings := {}        # action -> [code, code], "" = nothing
 var deadzone := DEADZONE
 var rumble := true
 
 
-static func open(profile_id: String, device_kind: String) -> CoreProfile:
+static func open(profile_id: String, device_kind: String, raw_pad := false) -> CoreProfile:
 	var p := CoreProfile.new()
+	p.raw = raw_pad
 	p.id = profile_id.validate_filename().left(100)
 	p.kind = device_kind
 	p.reset()
@@ -28,7 +30,7 @@ static func open(profile_id: String, device_kind: String) -> CoreProfile:
 
 
 func reset() -> void:
-	bindings = CoreNames.default_bindings(kind).duplicate(true)
+	bindings = CoreNames.default_bindings(kind, raw).duplicate(true)
 	deadzone = DEADZONE
 	rumble = true
 

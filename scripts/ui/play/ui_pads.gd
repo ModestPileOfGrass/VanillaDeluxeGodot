@@ -82,6 +82,26 @@ static func stick(both: bool) -> Vector2:
 	return best
 
 
+## For several consoles on this PC: what the controllers of each player do, {stick, down}. The D-pad and the keys move the
+## pointer, too. A, B and the Touch button hold it down: these games read no buttons.
+static func hands(players: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in players:
+		out.append({"stick": Vector2.ZERO, "down": false, "item": false})
+	for d in CoreInput.shared().devices:
+		var h := out[mini(CoreInput.shared().seat(d), players - 1)]
+		for first in [0, 2]:
+			var v := Vector2(d.axis(first), d.axis(first + 1)) if d.kind != CoreNames.KEYBOARD else Vector2.ZERO
+			if v.length() > h.stick.length():
+				h.stick = v
+		var keys := Vector2(int(d.action_pressed("right")) - int(d.action_pressed("left")), int(d.action_pressed("down")) - int(d.action_pressed("up")))
+		if keys != Vector2.ZERO and h.stick.length() < 0.3:
+			h.stick = keys.normalized() * 0.75
+		h.item = h.item or d.action_pressed("use_item")
+		h.down = h.down or d.action_pressed("a") or d.action_pressed("b") or d.action_pressed("use_item")
+	return out
+
+
 ## Names of the extra buttons for the button line, for the kind of device used last.
 static func words(kind: String) -> Dictionary:
 	var out := {}

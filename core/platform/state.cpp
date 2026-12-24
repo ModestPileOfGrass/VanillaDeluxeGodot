@@ -45,6 +45,15 @@ void __cdecl state_no_module(int slot) { (void) slot; }
 
 namespace {
 
+int sTelling;                // one call inside another one is not told
+struct Told {
+    Told(int what, uint32_t value) {
+        if (state_told && sTelling == 0) state_told(what, value);
+        sTelling++;
+    }
+    ~Told() { sTelling--; }
+};
+
 const StateModule GFX3D = {"gfx3d", nullptr, gfx3d_state_save, gfx3d_state_load, gfx3d_state_drop, nullptr, nullptr};
 const StateModule GFX2D = {"gfx2d", nullptr, gfx2d_state_save, gfx2d_state_load, gfx2d_state_drop, nullptr, nullptr};
 const StateModule WIDE = {"wide", nullptr, wide_state_save, wide_state_load, wide_state_drop, nullptr, nullptr};
@@ -373,6 +382,8 @@ bool is_first_copy(const uint8_t *p) { return p >= sShadows && p < sShadows + (s
 
 extern "C" {
 
+void (*state_told)(int what, uint32_t value);
+
 void state_add(void *begin, size_t size) { add_block(begin, (uint8_t *) begin + size); }
 
 void state_skip(void *begin, size_t size) {
@@ -393,6 +404,7 @@ int state_has(uint32_t step) { return find_save(step) >= 0; }
 
 int state_open(int saves) {
     if (saves < 1 || saves > STATE_MAX_SAVES) return 1;
+    const Told told(STATE_OPENED, (uint32_t) saves);
     state_close();
     state_add_module(&GFX2D);
     state_add_module(&GFX3D);
@@ -446,6 +458,7 @@ int state_open(int saves) {
 
 void state_close(void) {
     if (!sOpen) return;
+    const Told told(STATE_CLOSED, 0);
     for (int i = 0; i < sPages; i++)
         if (!sPage[i].warm) protect(sPage[i].address, PAGE, false);
     sOpen = false;
@@ -480,6 +493,7 @@ void state_close(void) {
 
 uint32_t state_save(void) {
     if (!sOpen) return 0;
+    const Told told(STATE_SAVED, hw_frame);
     const double t = now_us();
     const uint32_t number = hw_frame;
     if (sCount && state_newest() >= number) state_drop_after(number - 1);
@@ -544,6 +558,7 @@ int state_load(uint32_t step) {
     if (!sOpen) return 1;
     const int wanted = find_save(step);
     if (wanted < 0) return 1;
+    const Told told(STATE_LOADED, step);
     const double t = now_us();
     static uint32_t *list;
     static int room;
@@ -637,10 +652,14 @@ int state_try_pages(const StateTry **list) {
 }
 
 void state_drop_before(uint32_t step) {
+    if (!sCount || save_at(0).number >= step) return;
+    const Told told(STATE_DROPPED_BEFORE, step);
     while (sCount && save_at(0).number < step) drop_oldest();
 }
 
 void state_drop_after(uint32_t step) {
+    if (!sCount || state_newest() <= step) return;
+    const Told told(STATE_DROPPED_AFTER, step);
     for (; sCount && state_newest() > step; sCount--) {
         Save &s = save_at(sCount - 1);
         for (int i = 0; i < s.changes; i++) {
@@ -793,6 +812,7 @@ int state_import(const void *in, size_t size) {
 
 int state_restart(void) {
     if (!core_wants_restart()) return 0;
+    const Told told(STATE_RESTARTED, 0);
     state_drop_after(0);
     core_restart();
     return 1;

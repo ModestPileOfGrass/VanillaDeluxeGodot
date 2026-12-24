@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov000/sub_screen.h"
 #include "registers.h"
 #include "ov000/sub_screen_panel.h"
@@ -325,6 +326,10 @@ void SubScreenPanel::RefreshSlotPanel(s32 slot) {
     s32 currentSlot;
     BOOL isLinkSession;
 
+    if (slot != 0 && coop_campaign()) {  // PORT: coop, the second player has a stored item, too. The rest of the panel is shared
+        AdvanceBoxState(slot);
+        goto boxTouch;
+    }
     if (!IsLinkSessionForSlotPanel()) {
         WriteDecimalDigitTiles(gScoreDigitEntries, gDecimalDigitEntryLists, GetScore(slot), 8, 1);
         WriteDecimalDigitTiles(gLivesDigitEntriesByCharacter[gCharacterIndex], gDecimalDigitEntryLists,
@@ -358,6 +363,7 @@ void SubScreenPanel::RefreshSlotPanel(s32 slot) {
     }
     UploadSubObjPalettes(this);
     CycleSubBg1ScreenAndPalette();
+boxTouch:  // PORT: coop
     if (IsTouchDownChangedAtSlot(slot) == 0) {
         return;
     }
@@ -407,7 +413,7 @@ void SubScreenPanel::RefreshSlotPanel(s32 slot) {
         currentSlot = gCurrentSlot;
         gBoxStates[slot] = SUB_SCREEN_PANEL_BOX_SHRINK_FROM_NORMAL;
         gBoxStateTimers[slot] = 5;
-        if (slot == currentSlot) {
+        if (slot == currentSlot || coop_campaign()) {  // PORT: coop
             StartSoundId(SE_SYS_STOCK_ITEM_USE, NULL);
         }
     }

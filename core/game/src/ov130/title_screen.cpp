@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov130/title_screen.h"
 #include "main/scene_hooks.h"
 #include "ov127/common.h"
@@ -43,6 +44,9 @@
 #include "main/oam_source_entry_tables.h"
 #include "main/input_repeat.h"
 #include "timing.h"
+
+extern "C" int start_minigames_page(void);
+extern "C" void start_make_save(void);  // PORT: core/platform/sys_start.cpp
 #include "ov130/entry_cell_tables.h"
 
 #define TITLE_SCREEN_STATE_START_BUTTONS_MOVE 0
@@ -123,6 +127,7 @@ s32 TitleScreen::TryInitOnCreate() {
     SetIrqsPerFrame(1);
     mState = TITLE_SCREEN_STATE_START_BUTTONS_MOVE;
     if (gHasReadBlocks == 0) {
+        start_make_save();  // PORT: the start-up screen did this on the way here
         s32 valueTableReadResult = ReadValueTableBlock(&gSaveCache.mValueTableBlock);
         s32 slotIndexReadResult = ReadSlotIndexBlock(&gSaveCache.mSlotIndexBlock);
         if (valueTableReadResult != 0 || slotIndexReadResult != 0) {
@@ -157,7 +162,24 @@ s32 TitleScreen::AdvanceOnExecute() {
     if (gLastSetObjectFade->IsFadeClear() == 0) {
         return 1;
     }
+    if (coop_linked) {  // PORT: coop, the players are already there: on to the page where the consoles find each other
+        SetMenuLevel(2);
+        gObjectIdToRequest = 0x14a;
+        RequestObjectIfChangedWithValue(0x14e, 1, 0x7fff);
+        return 1;
+    }
     if (mState == TITLE_SCREEN_STATE_START_BUTTONS_MOVE) {
+        const int page = start_minigames_page();  // PORT: chosen in the menu, the same as a press on the second button
+        if (page == 1) {
+            RequestObjectIfChangedWithValue(0x153, 0, 0x7fff);
+            SetMenuLevel(1);
+            StopMusic(30);
+            gIsSoundGroupSetUp = 0;
+        }
+        if (page != 0) {
+            mState = TITLE_SCREEN_STATE_UNTIL_BUTTONS_ARRIVE + 100;
+            return 1;
+        }
         PlaneVector buttonPos(0x6c000, 0x34000);
         {
             PlaneVector firstButtonPosCopy(buttonPos);

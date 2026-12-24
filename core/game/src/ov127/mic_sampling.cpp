@@ -8,17 +8,21 @@
 #include "cache_range_operations.h"
 #include "power_management_commands.h"
 
+extern "C" u8 hw_mic_level;  // PORT: core/platform/platform.h
+
 MicState gMicState;
 
 void InitMicSampleAnalysisFromState() {
     (GetMicStateIfSetup())->InitMicSampleAnalysis();
 }
 
-// PORT: a PC has no microphone that everybody has. The minigames read no buttons, so holding X, Y, L or R is blowing: 48 is a
-// steady breath (the original gives 1 to 255). As a button it goes through run-ahead, saved states and recordings like all others.
+// PORT: the strength of a breath comes in with the buttons of the step (hw_mic_level, from the player's microphone if it is
+// turned on), so run-ahead, saved states, recordings and online play have it exactly. Without a microphone: these minigames
+// read no buttons, so holding X, Y, L or R is blowing. 48 is a steady breath, the original gives 1 to 255.
 u8 ComputeMicLevel() {
     const u8 level = ComputeMicLevelFromSamples();
     const u16 blow = DOWN_AND_PRESSED_BITS_X | DOWN_AND_PRESSED_BITS_Y | DOWN_AND_PRESSED_BITS_R_AND_L;
+    if (level == 0 && hw_mic_level != 0) return hw_mic_level;
     return level == 0 && (gParticipantInputBits[gOwnParticipantInputIndex & 3].mDownBits & blow) != 0 ? 48 : level;
 }
 

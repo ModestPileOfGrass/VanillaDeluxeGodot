@@ -39,7 +39,7 @@ const NAMES := {
 	ADAPTER: {"b0": "A", "b1": "B", "b2": "X", "b3": "Y", "b4": "D-pad left", "b5": "D-pad right", "b6": "D-pad down",
 		"b7": "D-pad up", "b8": "Start", "b9": "Z", "b10": "R click", "b11": "L click", "a4+": "L", "a5+": "R",
 		"a2-": "C-stick left", "a2+": "C-stick right", "a3-": "C-stick up", "a3+": "C-stick down"},
-	# GUESS: button places of the engine's GameCube mapping (A south, X east, B west, Y north, Z right shoulder).
+	# Button places of the engine's GameCube mapping (A south, X east, B west, Y north, Z right shoulder), seen with the adapter's signals.
 	GC_PAD: {"b0": "A", "b1": "X", "b2": "B", "b3": "Y", "b6": "Start", "b10": "Z", "a4+": "L", "a5+": "R",
 		"a2-": "C-stick left", "a2+": "C-stick right", "a3-": "C-stick up", "a3+": "C-stick down"},
 	XBOX: {"b0": "A", "b1": "B", "b2": "X", "b3": "Y", "b4": "View", "b5": "Xbox", "b6": "Menu", "b7": "LS", "b8": "RS",
@@ -99,7 +99,13 @@ static func kind_of(name: String, vendor: int, product: int) -> String:
 
 ## Two bindings per action. On a pad the buttons are taken by place: DS A is the right one, B the lower one.
 ## On a GameCube controller A and X jump, B and Y run.
-static func default_bindings(kind: String) -> Dictionary:
+## raw: the engine has no table for this pad, so its buttons come in the order of the maker. Old pads agree on this much: the two
+## in the middle (2, 3) are the lower and the right one, 5 to 8 are at the shoulders, 9 is Select, 10 is Start.
+static func default_bindings(kind: String, raw := false) -> Dictionary:
+	if raw:
+		return {"up": ["b11", "a1-"], "down": ["b12", "a1+"], "left": ["b13", "a0-"], "right": ["b14", "a0+"], "a": ["b2", ""],
+			"b": ["b1", ""], "x": ["b3", ""], "y": ["b0", ""], "l": ["b4", "b6"], "r": ["b5", "b7"], "start": ["b9", ""],
+			"select": ["b8", ""], "use_item": ["a3-", ""], "swap_screens": ["a3+", ""], "menu": ["", ""], "graphics": ["", ""]}
 	match kind:
 		KEYBOARD:
 			return {"up": _keys(KEY_UP, KEY_W), "down": _keys(KEY_DOWN, KEY_S), "left": _keys(KEY_LEFT, KEY_A),

@@ -22,6 +22,7 @@ typedef enum {
     COOP_OFF = 0,
     COOP_VERSUS = 1,    // Mario vs. Luigi over a direct link. Two players
     COOP_CAMPAIGN = 2,  // the normal game with several players
+    COOP_MINIGAMES = 3, // the minigames for 2 to 4 consoles. Start it with group_start() of group.h
 } CoopMode;
 
 typedef enum {
@@ -51,7 +52,7 @@ typedef struct CoopPad {
 
 typedef struct CoopSession {
     int32_t mode;      // CoopMode
-    int32_t players;   // 1..2 now
+    int32_t players;   // 1..2, minigames 2..4
     int32_t view;      // the player whose view this core shows, 0..players-1
     int32_t start;     // CoopStart
     uint32_t seed;     // for the random numbers that depend on the clock in the original. Same on all cores
@@ -81,6 +82,9 @@ int coop_link_bars(void);
 int coop_link_is_child(void);     // connected and not the first player: the screens of the second console
 uint32_t coop_seed(void);
 void coop_link_opponent(void);    // the name on the result screen
+// coop_minigames.cpp
+int coop_minigames(void);         // 1 while several consoles play the minigames
+uint32_t coop_minigames_share(void *own_record);
 
 
 // Campaign, coop_campaign.cpp and coop_player.cpp. All do nothing unless coop_mode is COOP_CAMPAIGN.

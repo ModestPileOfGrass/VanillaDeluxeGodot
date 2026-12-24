@@ -19,16 +19,22 @@ const SUPER_RESOLUTION := 0
 const NEURAL_RENDERING := 2
 const FRAME_BYTES := 160
 const PLACE := &"nsmb_upscale"
+const JUMP := 64.0                    # DS pixels between two pictures: more than that is a cut, not a movement
+const TRIES := 12                     # pictures without DLSS until it is given up
 
 var quality := Quality.DLAA
 var preset := 0                       # 0 = NVIDIA's choice for the mode
 var neural := 0                       # neural rendering after DLSS: 0 off, 1..3 = NVIDIA's style A, B, C
 var active := 0                       # pictures made by DLSS so far
 var state := ""                       # why the last one was not
+var failed := ""                      # it was tried and does not work here: the reason. Then the normal picture is back
 
 var _viewport: Viewport
 var _camera: Camera3D
 var _kept := {}
+var own_colour := 1.0                 # share of the game's own colours in the neural picture
+var _mix: RID
+var _mix_pipe: RID
 var _slot: GfxSlot
 var _neural_slot: GfxSlot
 var _rd: RenderingDevice
@@ -38,10 +44,13 @@ var _sampler: RID
 var _reset := true
 var _last_view := Transform3D()
 var _last_flat := Projection()        # the camera's projection without the tiny shift
-var _wrong := 0
+var _wrong := 0                       # pictures in a row that DLSS did not make
 
+static var trouble := ""                # for the options: what went wrong when DLSS was last tried
+static var _preparing := false
 static var _ngx: RefCounted
 static var test_shift := Vector2.ONE    # tests only: other signs must look worse
+static var test_why := ""               # tests only: another PC's answer
 static var test_motion := Vector2.ONE
 
 
@@ -58,11 +67,40 @@ static func ngx() -> RefCounted:
 	if _ngx == null and GfxNative.load_ngx():
 		_ngx = ClassDB.instantiate(&"NsmbNgx")
 		_ngx.set_folders(GfxNative.nvidia_folder(), ProjectSettings.globalize_path("user://core"))
+		# A static variable lives longer than the library: it must be empty before the program unloads that.
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree: tree.root.tree_exiting.connect(func() -> void:
+			if _ngx: _ngx.shutdown()
+			_ngx = null)
 	return _ngx
+
+
+## NVIDIA's software needs up to some seconds for its start. Called behind the title, so that the options open at once later.
+static func begin_early() -> void:
+	if RenderingServer.get_current_rendering_method() == "forward_plus" and GfxNative.is_vulkan() and ngx(): ngx().begin()
+
+
+static func is_preparing() -> bool: return _preparing and not ngx().dlss_prepare(0, 0, 0, 0, 0, 0)
+## NVIDIA's software is on its way (it is begun here if nobody did). Asking why_not() now would stop the picture.
+static func is_starting() -> bool:
+	if ngx() == null: return false
+	ngx().begin()
+	return ngx().is_starting()
+
+
+## true when DLSS can start now without stopping the picture. false: its network is being built on a thread, ask again.
+static func is_prepared(viewport: Viewport, q: Quality) -> bool:
+	if why_not() != "": return true
+	if _preparing: return ngx().dlss_prepare(0, 0, 0, 0, 0, 0)
+	_preparing = true
+	var target := Vector2i(viewport.get_visible_rect().size) if not viewport is Window else (viewport as Window).size
+	var small := render_size(target, q)
+	return ngx().dlss_prepare(small.x, small.y, target.x, target.y, q, 0)
 
 
 ## "" when this PC can use DLSS, else the reason in plain English.
 static func why_not() -> String:
+	if test_why != "": return test_why
 	if RenderingServer.get_current_rendering_method() != "forward_plus": return "Needs the Forward+ renderer."
 	if not GfxNative.is_vulkan(): return "Needs the Vulkan renderer."
 	if ngx() == null: return "This build has no NVIDIA features."
@@ -76,6 +114,18 @@ static func neural_why_not() -> String:
 	if not [GfxNative.nvidia_folder(), ProjectSettings.globalize_path("user://core")].any(func(f: String) -> bool: return FileAccess.file_exists(f.path_join("nvngx_dlssnr.dll"))):
 		return "NVIDIA's file nvngx_dlssnr.dll is not there."
 	return ngx().why_not(NEURAL_RENDERING)
+
+
+## Something the player can change. Everything else is not mentioned in the options at all.
+static func worth_telling(why: String) -> bool:
+	return why.contains("driver") or why.contains("memory")
+
+
+## "" or why neural rendering is on but does nothing.
+static func neural_trouble() -> String:
+	if CoreOptions.neural() == 0 or ngx() == null: return ""
+	var why: String = ngx().neural_state()
+	return "" if why in ["", "It has not run yet."] else why + " The picture stays without it."
 
 
 ## Size of the small picture for a full size one.
@@ -101,7 +151,9 @@ func use(viewport: Viewport, camera: Camera3D, q: Quality) -> bool:
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	fit()
 	enabled = true
+	trouble = ""
 	_reset = true
+	_wrong = 0
 	return true
 
 
@@ -113,6 +165,9 @@ func fit() -> void:
 	_viewport.scaling_3d_scale = clampf(float(small.x) / maxi(target.x, 1) + 0.0001, 0.25, 1.0) if small != target else 1.0
 
 
+func is_for(camera: Camera3D) -> bool: return _camera == camera
+
+
 ## Another place or a cut: nothing of the last pictures may shine through.
 func reset() -> void: _reset = true
 
@@ -121,6 +176,9 @@ func reset() -> void: _reset = true
 func keep_msaa(value: Viewport.MSAA) -> void:
 	_kept.msaa = value
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED
+
+
+func keep_scale(value: float) -> void: _kept.scale = value
 
 
 func stop() -> void:
@@ -144,7 +202,7 @@ func stop() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for r: RID in [_shader, _sampler]: if r.is_valid(): _rd.free_rid(r)
+		for r: RID in [_shader, _sampler, _mix]: if r.is_valid(): _rd.free_rid(r)
 		if _slot: _slot.free_all()
 		if _neural_slot: _neural_slot.free_all()
 
@@ -212,6 +270,7 @@ func _run(b: RenderSceneBuffersRD, scene: RenderSceneDataRD) -> void:
 	flat.z.x = 0.0
 	flat.z.y = 0.0
 	var view := scene.get_cam_transform()
+	if Vector2(view.origin.x, view.origin.y).distance_to(Vector2(_last_view.origin.x, _last_view.origin.y)) > JUMP: _reset = true
 	if _reset or _last_flat == Projection():
 		_last_view = view
 		_last_flat = flat
@@ -251,9 +310,21 @@ func _run(b: RenderSceneBuffersRD, scene: RenderSceneDataRD) -> void:
 	_reset = false
 	_last_view = view
 	_last_flat = flat
+	# The number belongs to the picture before: the card's work is written down when this one is handed over.
 	var runs: int = ngx().dlss_runs()
 	state = ngx().dlss_state()
+	_wrong = 0 if runs != active else _wrong + 1
 	active = runs
+	if _wrong > TRIES: _give_up.call_deferred(state)
+
+
+## Better the normal picture than a black one.
+func _give_up(why: String) -> void:
+	if not enabled: return
+	failed = why if why != "" else "DLSS did not run."
+	trouble = failed + " The normal picture is shown."
+	push_warning("DLSS was switched off: " + failed)
+	stop()
 
 
 ## Off means off: then nothing of this is called and the picture is DLSS's, bit for bit.
@@ -270,7 +341,16 @@ func _run_neural(b: RenderSceneBuffersRD, v: PackedByteArray, depth: RID, motion
 	_neural_slot.run([out, depth, motion], fresh, ngx().neural_values(n))
 	# The first picture may fail: only show the result when the last run worked
 	if before > 0 and ngx().neural_state() == "":
-		_rd.texture_copy(fresh, out, Vector3.ZERO, Vector3.ZERO, Vector3(target.x, target.y, 1), 0, 0, 0, 0)
+		if not _mix.is_valid():
+			_mix = _rd.shader_create_from_spirv((load("res://scripts/core/gfx/shaders/neural_mix.glsl") as RDShaderFile).get_spirv())
+			_mix_pipe = _rd.compute_pipeline_create(_mix)
+		var pc := PackedFloat32Array([target.x, target.y, own_colour, 0.0]).to_byte_array()
+		var c := _rd.compute_list_begin()
+		_rd.compute_list_bind_compute_pipeline(c, _mix_pipe)
+		_rd.compute_list_bind_uniform_set(c, UniformSetCacheRD.get_cache(_mix, 0, [_sampled(0, fresh), _image(1, out)]), 0)
+		_rd.compute_list_set_push_constant(c, pc, pc.size())
+		_rd.compute_list_dispatch(c, ceili(target.x / 8.0), ceili(target.y / 8.0), 1)
+		_rd.compute_list_end()
 
 
 func _sampled(binding: int, texture: RID) -> RDUniform:

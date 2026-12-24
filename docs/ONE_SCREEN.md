@@ -41,7 +41,8 @@ Everything is on the bottom screen and works by touch or with D-pad, A and B. Th
 ## Minigames (`ov126` to `ov130`)
 The game scenes read **no buttons at all**, only the stylus. The lists before them too, except B for Back. Start pauses. At least one game also listens to the microphone (`ov128/climb_scene.cpp`, `ComputeMicLevel`).
 **One screen:** both pictures, the bottom one larger. Mouse, or a pointer moved with either stick, with A or the Touch button held as the stylus. The Screens button switches between large bottom, same size and stacked. Stacked suits games in which things move from one screen to the other.
-**Open:** a button for the microphone needs an input in the core first.
+**Blowing:** hold X, Y, L or R, a line on the screen names the button. Or a real microphone: Options, Audio, Microphone. It is off at first, only open while such a game runs or during the test in the options, and nothing is stored or sent. `scripts/core/mic` decides by the original's own rules whether it is a breath. The game gets a strength from 0 to 7 with the buttons of the step (bits 12 to 14).
+**Several players on this PC:** Minigames, 2 to 4 Players. Everybody has both screens and a pointer in the colour of his player (stick or D-pad, A or B touches). The mouse touches any of the lower screens. In the card games everybody can see the hand of the others: play those online if that matters. Mario vs. Luigi for two on this PC: Play Together, two views side by side or one above the other (Options, Game, Two Views). `scripts/ui/play/consoles_view.gd`.
 
 ## Credits (`ov008/fixed_orthographic_camera.cpp`)
 Touching the letters makes ripples. Both pictures are shown, touch works.

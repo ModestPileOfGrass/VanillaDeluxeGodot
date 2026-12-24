@@ -1,6 +1,7 @@
 // The session: who plays, whose view is shown, and the buttons of every player for the current step. See coop.h.
 #include "coop.h"
 #include "deluxe.h"
+#include "group.h"
 #include "platform.h"
 #include "types.h"
 #include "wireless_system_commands.h"
@@ -48,14 +49,14 @@ u32 coop_name(s32 player, u16 *out) {
 int coop_start(const CoopSession *s) {
     coop_mode = COOP_OFF, coop_players = 1, coop_own = 0, coop_linked = 0;
     if (s == NULL || s->mode == COOP_OFF) return 0;
-    if (s->mode != COOP_VERSUS && s->mode != COOP_CAMPAIGN) return 1;
-    if (s->players < 1 || s->players > 2 || (s->mode == COOP_VERSUS && s->players != 2)) return 2;
+    if (s->mode != COOP_VERSUS && s->mode != COOP_CAMPAIGN && s->mode != COOP_MINIGAMES) return 1;
+    if (s->players < (s->mode == COOP_MINIGAMES ? 2 : 1) || s->players > (s->mode == COOP_MINIGAMES ? 4 : 2) || (s->mode == COOP_VERSUS && s->players != 2)) return 2;
     if (s->view < 0 || s->view >= s->players) return 3;
     sSession = *s;
     coop_mode = s->mode;
     coop_players = s->players;
     coop_own = s->view;
-    coop_linked = s->mode == COOP_VERSUS;
+    coop_linked = s->mode != COOP_CAMPAIGN;
     coop_rules = s->rules;
     deluxe_reset(coop_mode == COOP_CAMPAIGN && coop_rules.deluxe);
     if (coop_mode == COOP_CAMPAIGN && coop_rules.camera == COOP_CAMERA_SHARED) coop_own = 0;  // one picture for all
@@ -86,6 +87,19 @@ void coop_step(const CoopPad *pads) {
     if (coop_campaign()) {  // the views of the level ask the connection how many play and who sits here
         gParticipantCount = coop_players;
         gOwnParticipantIndex = coop_own;
+    }
+    if (coop_minigames()) {  // every console reads its own buttons and sends them to the others
+        const CoopPad own = coop_pads[coop_own];
+        group_before_step(coop_pads);
+        hw_step(own.buttons, own.touch_x, own.touch_y);
+        group_after_step();
+        return;
+    }
+    if (group_running()) {   // Mario vs. Luigi on one PC: the second console only shows the other view
+        group_before_step(coop_pads);
+        hw_step(coop_pads[0].buttons, coop_pads[0].touch_x, coop_pads[0].touch_y);
+        group_after_step();
+        return;
     }
     hw_step(coop_pads[0].buttons, coop_pads[0].touch_x, coop_pads[0].touch_y);
 }
@@ -172,6 +186,7 @@ u64 coop_hash_part(int part) {
 }
 
 u64 coop_hash(void) {
+    if (coop_minigames()) return group_hash();
     u64 all = 0;
     for (s32 i = 0; i < COOP_HASH_PARTS; i++) all = (all ^ coop_hash_part(i)) * 0x9e3779b97f4a7c15ull;
     return all;

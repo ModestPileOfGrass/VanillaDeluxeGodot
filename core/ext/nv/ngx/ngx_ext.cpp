@@ -50,8 +50,14 @@ void neural(void *, const void *const *a, Var &ret) {
     memcpy(&f, b.data, sizeof f);
     ret = Var::integer(neural_values(&f));
 }
+void strength(void *, const void *const *a, Var &) { neural_strength((int) gd::to_int(a[0]), (int) gd::to_int(a[1]), (int) gd::to_int(a[2]), (int) gd::to_int(a[3])); }
 void neural_text(void *, const void *const *, Var &ret) { ret = Var::text(neural_state()); }
 void neural_count(void *, const void *const *, Var &ret) { ret = Var::integer(neural_runs()); }
+void prepare(void *, const void *const *a, Var &ret) {
+    ret = Var::boolean(dlss_prepare((uint32_t) gd::to_int(a[0]), (uint32_t) gd::to_int(a[1]), (uint32_t) gd::to_int(a[2]), (uint32_t) gd::to_int(a[3]), (int) gd::to_int(a[4]), (int) gd::to_int(a[5])));
+}
+void starting(void *, const void *const *, Var &ret) { ret = Var::boolean(ngx_starting()); }
+void begin(void *, const void *const *, Var &) { ngx_begin(); }
 void state(void *, const void *const *, Var &ret) { ret = Var::text(dlss_state()); }
 void runs(void *, const void *const *, Var &ret) { ret = Var::integer(dlss_runs()); }
 void shutdown(void *, const void *const *, Var &) { ngx_shutdown(); }
@@ -61,9 +67,13 @@ const gd::MethodDef methods[] = {
     {"why_not", why_not, 1, {INT}, STRING},               // NgxFeature. "" = available
     {"render_size", render_size, 4, {INT, INT, INT, INT}, DICT},
     {"dlss_values", values, 1, {BYTES}, INT},             // struct DlssFrame, 160 bytes
+    {"begin", begin, 0, {}, NIL},                         // starts NVIDIA's software on a thread, so a later question is quick
+    {"is_starting", starting, 0, {}, GDEXTENSION_VARIANT_TYPE_BOOL},
+    {"dlss_prepare", prepare, 6, {INT, INT, INT, INT, INT, INT}, GDEXTENSION_VARIANT_TYPE_BOOL},   // width, height, full width, height, quality, preset
     {"dlss_state", state, 0, {}, STRING},
     {"dlss_runs", runs, 0, {}, INT},
     {"neural_values", neural, 1, {BYTES}, INT},
+    {"neural_strength", strength, 4, {INT, INT, INT, INT}, NIL},   // structure, tone, skin, all of it, in percent
     {"neural_state", neural_text, 0, {}, STRING},
     {"neural_runs", neural_count, 0, {}, INT},
     {"shutdown", shutdown, 0, {}, NIL},                   // before the program ends

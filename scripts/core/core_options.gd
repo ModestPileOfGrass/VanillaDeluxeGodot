@@ -25,7 +25,10 @@ const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.DELUXE, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
+	"fits_itself": true, "deluxe_share": 100,
 }
+## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
+const CHOSEN: Array[String] = ["graphics", "deluxe_quality", "upscale", "rays", "neural"]
 
 
 class Bus extends RefCounted:
@@ -86,6 +89,13 @@ static func set_graphics(value: int) -> void: _write("graphics", clampi(value, 0
 ## 0 low (integrated graphics) .. 3 ultra. Shadows, edge smoothing, ambient occlusion.
 static func deluxe_quality() -> int: return _read("deluxe_quality")
 static func set_deluxe_quality(value: int) -> void: _write("deluxe_quality", clampi(value, 0, QUALITY_NAMES.size() - 1))
+## GfxFit may still make Deluxe easier for this PC. false: the player chose.
+static func fits_itself() -> bool: return _read("fits_itself")
+## Size of the 3D picture in percent, below 100 only when GfxFit found this PC too slow for the full one.
+static func deluxe_share() -> int: return _read("deluxe_share")
+## For GfxFit alone.
+static func fit(values: Dictionary) -> void:
+	for key: String in values: _write(key, values[key], false)
 ## Look of the Deluxe scenery: "golden" (evening sun, the normal one), "natural", ... or a mix like "golden, sky=meadow".
 ## Can be changed while the game runs. deluxe_styles() lists the names, the two favourites first.
 static func deluxe_style() -> String: return _read("deluxe_style")
@@ -176,6 +186,7 @@ static func set_rom_path(file: String) -> void: _write("rom_path", file)
 # ---------------------------------------------------------------- storage
 static func reset() -> void:
 	_values = DEFAULTS.duplicate()
+	_values.merge(GfxFit.first_values(), true)
 	_save()
 	for key: String in DEFAULTS:
 		changed().emit(key)
@@ -186,6 +197,7 @@ static func read_file() -> void:
 	_values = DEFAULTS.duplicate()
 	var file := ConfigFile.new()
 	if file.load(settings_file) != OK:
+		_values.merge(GfxFit.first_values(), true)
 		return
 	for key: String in DEFAULTS:
 		var v: Variant = file.get_value(SECTION, key, DEFAULTS[key])
@@ -198,6 +210,12 @@ static func read_file() -> void:
 	_values.run_ahead = clampi(_values.run_ahead, 0, AHEAD_NAMES.size() - 1)
 	_values.fps_cap = clampi(_values.fps_cap, FPS_MIN, FPS_MAX)
 	_values.volume = clampf(_values.volume, 0.0, 1.0)
+	_values.classic_look = clampi(_values.classic_look, 0, 2)
+	_values.low_delay = clampi(_values.low_delay, 0, 2)
+	_values.upscale = clampi(_values.upscale, 0, 4)
+	_values.neural = clampi(_values.neural, 0, 3)
+	_values.rays = clampi(_values.rays, 0, 3)
+	_values.deluxe_share = clampi(_values.deluxe_share, 50, 100)
 
 
 static func _read(key: String) -> Variant:
@@ -206,10 +224,13 @@ static func _read(key: String) -> Variant:
 	return _values[key]
 
 
-static func _write(key: String, value: Variant) -> void:
+static func _write(key: String, value: Variant, chosen := true) -> void:
 	if _read(key) == value:
 		return
 	_values[key] = value
+	if chosen and key in CHOSEN:
+		_values.fits_itself = false
+		_values.deluxe_share = 100
 	_save()
 	changed().emit(key)
 

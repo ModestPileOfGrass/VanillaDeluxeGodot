@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../../coop/coop.h"
+#include "../../coop/group.h"
 #include "../../deluxe/deluxe.h"
 #include "../../platform/platform.h"
 #include "../link_os.h"
@@ -45,9 +46,24 @@ int host_no_net(const char *) { return 2; }
 #pragma comment(linker, "/alternatename:_net_host_command=_host_no_net")
 extern "C" int host_no_coop(const CoopSession *) { return 1; }
 #pragma comment(linker, "/alternatename:_coop_start=_host_no_coop")
+extern "C" {
+int host_no_group(int, char **) { return -1; }
+void host_no_rom(void *, uint32_t) {}
+int host_no_group_start(const CoopSession *, int) { return 1; }
+const char *host_no_error(void) { return ""; }
+int host_no_minigames(void) { return 1; }
+}
+#pragma comment(linker, "/alternatename:_group_main=_host_no_group")
+extern "C" int host_not_running(void) { return 0; }
+#pragma comment(linker, "/alternatename:_group_running=_host_not_running")
+#pragma comment(linker, "/alternatename:_group_rom=_host_no_rom")
+#pragma comment(linker, "/alternatename:_group_end=_host_no_stop")
+#pragma comment(linker, "/alternatename:_group_start=_host_no_group_start")
+#pragma comment(linker, "/alternatename:_group_error=_host_no_error")
+#pragma comment(linker, "/alternatename:_core_start_minigames=_host_no_minigames")
 extern "C" void host_no_deluxe(int) {}
 #pragma comment(linker, "/alternatename:_deluxe_reset=_host_no_deluxe")
-extern "C" void host_play_one(const uint32_t *pad, int touch_x, int touch_y) { hw_step(pad[0] & 0xfffff, touch_x, touch_y); }
+extern "C" void host_play_one(const LinkInput *in) { hw_step(in->pad[0] & 0xfffff, in->pen[0][0], in->pen[0][1]); }
 #pragma comment(linker, "/alternatename:_host_play=_host_play_one")
 #pragma comment(linker, "/alternatename:_net_host_close=_host_no_stop")
 #pragma comment(linker, "/alternatename:_net_host_open=_host_no_stop")
@@ -61,6 +77,7 @@ static int run(const LinkCommand *c) {
     switch (c->type) {
         case LINK_BOOT: {
             if (!rom_map.data) return -1;
+            group_end();
             const int result = host_boot((const uint8_t *) rom_map.data, host_link->rom_size, c);
             if (result == 0) host_link->status = LINK_RUNNING;
             return result;
@@ -76,7 +93,23 @@ static int run(const LinkCommand *c) {
             if (played && !net_playing()) host_ahead_stop();   // the online game is over, nothing runs until the next LINK_RUN
             return result;
         }
+        case LINK_MINIGAMES: {
+            host_ahead_stop();
+            group_end();
+            int result;
+            if (c->arg[0] < 2) {
+                coop_start(nullptr);
+                result = core_start_minigames();
+            } else {                       // a console for each player: this process shows all of them and plays the first
+                CoopSession all = {c->arg[2] ? COOP_VERSUS : COOP_MINIGAMES, c->arg[0], 0, c->arg[2] ? COOP_START_VERSUS : 0, (uint32_t) c->arg[1], 0, {}, {}};
+                result = group_start(&all, 1);
+                if (result) snprintf(host_link->message, sizeof host_link->message, "%s", group_error());
+            }
+            if (result == 0) host_link->status = LINK_RUNNING;
+            return result;
+        }
         case LINK_START: {
+            group_end();
             host_ahead_stop();  // its saves belong to the game that ends here. The display sends LINK_RUN again
             const bool both = c->arg[1] == 2;  // Mario and Luigi play the campaign together on this PC
             int result = core_start(c->arg[0], both ? 0 : c->arg[1], c->arg[2]);
@@ -95,6 +128,8 @@ static int run(const LinkCommand *c) {
 
 // Arguments, all hexadecimal: memory, ROM memory, request event, answer event, size of the ROM memory, parent process
 int main(int argc, char **argv) {
+    const int console = group_main(argc, argv);  // one more console for the minigames, started by the first one
+    if (console >= 0) return console;
     if (argc < 7) return 3;
     uint32_t a[6];
     for (int i = 0; i < 6; i++) a[i] = (uint32_t) strtoul(argv[i + 1], nullptr, 16);
@@ -106,6 +141,7 @@ int main(int argc, char **argv) {
     host_link = (LinkMemory *) memory_map.data;
     if (host_link->magic != LINK_MAGIC || host_link->version != LINK_VERSION || host_link->size != sizeof(LinkMemory)) return 5;
     if (!link_map_open(&rom_map, a[1], a[4], false)) return 4;
+    group_rom((void *) (uintptr_t) a[1], a[4]);
     link_event_open(&request_event, a[2]);
     link_event_open(&answer_event, a[3]);
     void *parent = link_open_parent(a[5]);
@@ -128,6 +164,7 @@ int main(int argc, char **argv) {
     }
     net_host_close();
     host_ahead_stop();
+    group_end();
     hw_shutdown();
     return 0;
 }

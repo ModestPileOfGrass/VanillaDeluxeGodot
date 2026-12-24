@@ -39,6 +39,7 @@ u32 coop_link_start(void) {
 }
 
 u32 coop_link_share(const void *own) {
+    if (coop_minigames()) return coop_minigames_share((void *) own);  // every console really runs
     memset(gParticipantPresent, 0, 16);
     gParticipantCount = 0;
     if (gWirelessSessionActive == 0) return 0;

@@ -25,8 +25,8 @@ enum : uint32_t {
 // ---------------------------------------------------------------- input
 typedef struct LinkInput {
     int64_t time;       // when the devices were read (link_now)
-    uint32_t pad[4];    // DS buttons of the 4 players, PADB_*
-    int32_t touch_x, touch_y;  // touch_x < 0: no touch. Two players on one PC: + 256 when it is player 2's
+    uint32_t pad[4];    // DS buttons of the 4 players, PADB_*, and in bits 12 to 14 how strong the player blows (0 to 7)
+    int16_t pen[4][2];  // where each player touches the lower screen: x, y. x < 0: no touch
     uint32_t number;    // counts up
     uint32_t reserved;
 } LinkInput;
@@ -40,6 +40,8 @@ enum : uint32_t {
     LINK_QUIT,
     LINK_RUN,       // the game runs on its own clock, see link_show.h. arg[0]: 0 = off, 1 = run, 2 = hold. arg[1]: AheadConfig.show
     LINK_NET,       // online play: the text in net_line, see core/net/net_api.h
+    LINK_MINIGAMES, // arg: number of players 1..4, a number for the luck, 1 = Mario vs. Luigi instead of the minigames. With 2 or more players
+                    // everybody has a console of his own on this PC
     LINK_START,     // arg: save file 0..2, character 0..1 or 2 = both players together, 0 = continue 1 = new: starts on the world map (core_start)
 };
 enum : uint32_t {
@@ -164,5 +166,5 @@ typedef struct LinkMemory {
 } LinkMemory;
 
 // Both sides must agree about every byte.
-static_assert(sizeof(LinkInput) == 40 && sizeof(LinkCommand) == 88 && sizeof(LinkArray) == 40, "link.h");
+static_assert(sizeof(LinkInput) == 48 && sizeof(LinkCommand) == 96 && sizeof(LinkArray) == 40, "link.h");
 static_assert(sizeof(AheadSteer) == 16 && sizeof(AheadPicture) == 32 + 2 * (8 + 96 * 16), "ahead.h");

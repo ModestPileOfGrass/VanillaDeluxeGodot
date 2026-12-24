@@ -6,7 +6,7 @@ extends RefCounted
 const Config := preload("res://scripts/net/net_config.gd")
 
 enum Page { HOME, CODE, ROOM }
-const GAMES := ["versus", "coop"]
+const GAMES := ["versus", "coop", "minigames"]
 const KEYS := ["1234567890", "abcdefghij", "klmnopqrst", "uvwxyz-<+="]       # < delete, + paste, = join
 const LONGEST := 16
 const BUTTONS := [["online.create", Color8(70, 180, 40), "im_star_02"], ["online.join", Color8(40, 120, 220), "key"], ["online.game", Color8(220, 120, 40), "vs"], ["online.service", Color8(110, 90, 210), "globe"]]
@@ -95,6 +95,8 @@ func _missing() -> String:
 ## The host's settings for the room. Co-op goes on in his own file: it travels to the friend with them.
 func _settings() -> Dictionary:
 	var s := {"mode": GAMES[game]}
+	if game == 2:
+		s.luck = randi() & 0x3fffffff
 	if game == 1:
 		s.file = SaveVault.file_text("deluxe" if deluxe else "vanilla", file)
 		if deluxe:
@@ -181,7 +183,7 @@ func _home() -> void:
 		var on: bool = i == m.sel
 		var label: String = UiText.t(b[0])
 		if i == 2:
-			label = UiText.t("online." + GAMES[game]) + ("" if game == 0 else ", " + UiText.t("mode.deluxe" if deluxe else "mode.vanilla") + " %d" % (file + 1))
+			label = UiText.t("online." + GAMES[game]) + ("" if game != 1 else ", " + UiText.t("mode.deluxe" if deluxe else "mode.vanilla") + " %d" % (file + 1))
 		elif i == 3:
 			label = p.title()
 		var usable := i > 1 or (why == "" and not working())
@@ -293,7 +295,12 @@ func _code() -> void:
 
 
 func _room() -> void:
-	m._header = UiText.t("online." + GAMES[game])
+	var many := room_mode() == "minigames"
+	m._header = UiText.t("online." + room_mode())
+	for i in range(2, 4) if many else []:       # the third and the fourth player, only in the minigames
+		var more: Dictionary = p.members[i].duplicate() if i < p.members.size() else {}
+		var side: float = m.V.x / 2.0 + [-628.0, 484.0][i - 2]
+		m._p(Rect2(side, BAND + 26, 144, 212), 1 + i, "", _small_card.bind(i, more), _toggle if more.get("me", false) else Callable()).sig = ["small", i, more]
 	for i in 2:
 		var who: Dictionary = p.members[i].duplicate() if i < p.members.size() else {}
 		var x: float = m.V.x / 2.0 + [-472.0, 190.0][i]
@@ -304,7 +311,7 @@ func _room() -> void:
 				for n in 3:
 					d.circle(Vector2(30 + n * 40, 40 - 14.0 * maxf(0.0, sin(m.now * 5.0 - n * 0.8))), 9, Color(1, 1, 1, 0.9))).live = true
 	var c: float = m.V.x / 2.0
-	m._p(Rect2(c - 100, BAND - 6, 200, 96), 4, "pulse", func(d: MenuDraw): d.text("VS" if game == 0 else "&", Vector2(100, 48), 1.15, [Color8(255, 245, 120), Color8(255, 120, 0)], 1, 1)).sig = "vs"
+	m._p(Rect2(c - 100, BAND - 6, 200, 96), 4, "pulse", func(d: MenuDraw): d.text("VS" if room_mode() != "coop" else "&", Vector2(100, 48), 1.15, [Color8(255, 245, 120), Color8(255, 120, 0)], 1, 1)).sig = "vs"
 	var code := p.code
 	m._p(Rect2(c - 165, BAND + 100, 330, 92), 3, "", func(d: MenuDraw):
 		d.plate(Rect2(0, 0, 330, 92), MenuDraw.DARK, 0.85, 22)
@@ -343,6 +350,30 @@ func _card(d: MenuDraw, i: int, who: Dictionary) -> void:
 	if who.ready and not who.host:
 		d.plate(Rect2(21, 222, 240, 56))
 		d.text(UiText.t("menu.ready"), Vector2(141, 250), 0.62, MenuDraw.GREEN, 1, 1, 220)
+
+
+## What the room plays: the host's choice.
+func room_mode() -> String:
+	var mode: String = p.settings.get("mode", GAMES[game])
+	return mode if mode in GAMES else GAMES[game]
+
+
+func _small_card(d: MenuDraw, i: int, who: Dictionary) -> void:
+	var here := not who.is_empty()
+	var col: Color = ConsolesView.COLOURS[i] if here else Color8(120, 136, 166)
+	d.soft(Rect2(0, 5, 144, 212), 16, 16, Color(0, 0, 0, 0.45))
+	d.rrect(Rect2(0, 0, 144, 212), 18, col)
+	d.fill(Rect2(8, 8, 128, 196), 12, [[0.0, Color(1, 1, 1, 0.75)], [1.0, Color(1, 1, 1, 0.35)]])
+	d.text("%dP" % (i + 1), Vector2(18, 28), 0.4, MenuDraw.ORANGE, 0, 1)
+	if not here:
+		d.text(UiText.t("online.wait"), Vector2(72, 116), 0.3, MenuDraw.WHITE2, 1, 1, 120)
+		return
+	d.icon(["im_star_02", "im_mameKinoko_02"][i - 2], Vector2(72, 92), 74)
+	d.text(short(who.name), Vector2(72, 154), 0.3, MenuDraw.WHITE2, 1, 1, 120)
+	if who.ready:
+		d.text(UiText.t("menu.ready"), Vector2(72, 184), 0.36, MenuDraw.GREEN, 1, 1, 120)
+	if who.me:
+		d.text(UiText.t("online.you"), Vector2(130, 28), 0.28, MenuDraw.WHITE2, 2, 1)
 
 
 func _way() -> String:
@@ -436,10 +467,11 @@ func _change(i: int, step: int) -> void:
 		return
 	problem = ""
 	if i == 2:
-		var pick := posmod((0 if game == 0 else 1 + file + (3 if deluxe else 0)) + step, 7)   # Mario vs. Luigi, then co-op with file 1, 2, 3 of Vanilla and of Deluxe
-		game = mini(pick, 1)
+		# Mario vs. Luigi, then co-op with file 1, 2, 3 of Vanilla and of Deluxe, then the minigames
+		var pick := posmod((0 if game == 0 else 7 if game == 2 else 1 + file + (3 if deluxe else 0)) + step, 8)
+		game = 2 if pick == 7 else mini(pick, 1)
 		file = maxi(pick - 1, 0) % 3
-		deluxe = pick > 3
+		deluxe = game == 1 and pick > 3
 	else:
 		_use(posmod(list.find(p) + step, list.size()))
 	m._moved()
@@ -535,7 +567,7 @@ func answer() -> void:
 
 
 func copy() -> void:
-	var text := p.invitation()
+	var text := p.invitation(clampi(p.members.size(), 1, 3) if room_mode() == "minigames" else 1)     # each friend gets his own
 	if text == "":
 		UiSound.play("no")
 		return
@@ -604,7 +636,7 @@ func back() -> void:
 	match page:
 		Page.HOME:
 			close()
-			m._go(m.S.GAME, 1)
+			m._go(m.S.WITH, 0)
 		Page.CODE:
 			close()
 			problem = ""

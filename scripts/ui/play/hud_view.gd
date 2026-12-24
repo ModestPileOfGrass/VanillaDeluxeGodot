@@ -338,7 +338,7 @@ func _worlds(d: MenuDraw, v: Vector2) -> void:
 	if st.wallpaper > 0:                       # the wallpaper of the lower screen, as behind the buttons on the DS
 		var inner := box.grow(-7)
 		var dot := inner.size.y / 112.0        # units per dot, the lower 112 lines
-		d.photo(MenuWall.strip(st.wallpaper), inner, 22, Rect2(0, 80.0 / 192.0, inner.size.x / dot / 1024.0, 112.0 / 192.0))
+		d.photo(MenuWall.strip(st.wallpaper), inner, 22, Rect2(0, 80.0 / 192.0, inner.size.x / dot / 1024.0, 112.0 / 192.0), MenuWall.SHADE)
 	d.text(UiText.t("hud.map"), Vector2(box.get_center().x, box.position.y + 32), 0.4, MenuDraw.ORANGE, 1, 1)
 	for i in 8:
 		var r := Rect2(box.position.x + 22 + i * step, box.position.y + 62, size.x, size.y)

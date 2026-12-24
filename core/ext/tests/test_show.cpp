@@ -35,6 +35,7 @@ static void wait_until(int64_t t) {
     }
 }
 
+static const int16_t NO_PENS[4][2] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 static DWORD WINAPI presser(void *) {
     const int64_t rate = link_clock_rate();
     bool down = false;
@@ -44,7 +45,7 @@ static DWORD WINAPI presser(void *) {
         if (!pressing && !down) continue;
         down = !down;
         const uint32_t pad[4] = {down ? 1u : 0u, 0, 0, 0};
-        link_input(pad, -1, -1, link_now());
+        link_input(pad, NO_PENS, link_now());
         if (down) InterlockedIncrement(&presses);
     }
     return 0;
@@ -54,7 +55,7 @@ static LinkWish wish = {0, 0, true};
 static void steps(int n, uint32_t pad = 0) {
     LinkInput in = {};
     in.pad[0] = pad;
-    in.touch_x = in.touch_y = -1;
+    memset(in.pen, 0xff, sizeof in.pen);
     for (int i = 0; i < n; i++)
         if (!link_step(&in, &wish, 1)) printf("%s\n", link_error()), exit(1);
 }

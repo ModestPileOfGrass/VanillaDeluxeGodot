@@ -92,25 +92,31 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	sink.add("closed normally after %d drawn frames, %d of them slow" % [frames, slow_frames])
+	var by_force := not _empty_queue()
+	sink.add("ended by force after %d s, waiting for jobs of the worker threads (shaders or scenery still being made)" % (LONGEST_END / 1000) if by_force else "closed normally after %d drawn frames, %d of them slow" % [frames, slow_frames])
 	OS.remove_logger(sink)
 	sink.close()
 	DirAccess.remove_absolute(OPEN)
-	_empty_queue()
+	if by_force:
+		if ClassDB.class_exists(&"NsmbVkHook"): ClassDB.instantiate(&"NsmbVkHook").end_program(FORCED)
+		OS.kill(OS.get_process_id())      # without the graphics library there is no own exit code, only the line above
 
 
 ## Godot 4.8 can wait forever at its end when jobs still stand in the queue of its worker threads (exit_languages_threads: a
 ## thread that falls asleep while one is queued is never counted). It happened when the game was closed while Deluxe was
 ## getting ready. Jobs are taken in order, so when this last one has run, the queue is empty. Saves are written already.
 const LONGEST_END := 5000
-func _empty_queue() -> void:
+const FORCED := 77                     # exit code, so that no test takes a forced end for a good one
+func _empty_queue() -> bool:
 	var last := WorkerThreadPool.add_task(func() -> void: pass)
 	var since := Time.get_ticks_msec()
 	while not WorkerThreadPool.is_task_completed(last):
-		if Time.get_ticks_msec() - since > LONGEST_END:       # a slow PC that still makes shaders: nobody shall wait for that
-			OS.kill(OS.get_process_id())
+		if Time.get_ticks_msec() - since > LONGEST_END: return false
+		RenderingServer.force_sync()       # a thread that makes a mesh or a picture waits for this one
 		OS.delay_msec(5)
 	WorkerThreadPool.wait_for_task_completion(last)
+	if Time.get_ticks_msec() - since > 300: sink.add("waited %d ms for jobs of the worker threads" % (Time.get_ticks_msec() - since))
+	return true
 
 
 func _process(delta: float) -> void:

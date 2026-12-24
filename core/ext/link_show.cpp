@@ -23,7 +23,7 @@ bool link_run(LinkRun mode, int show, const LinkWish *wish) {
         last_time = last_press = 0;
         AcquireSRWLockExclusive(&input_lock);
         last_input = {};
-        last_input.touch_x = last_input.touch_y = -1;
+        memset(last_input.pen, 0xff, sizeof last_input.pen);
         ReleaseSRWLockExclusive(&input_lock);
     }
     if (!link_command(LINK_RUN, arg, 2, wish)) {
@@ -36,17 +36,17 @@ bool link_run(LinkRun mode, int show, const LinkWish *wish) {
     return true;
 }
 
-void link_input(const uint32_t pad[4], int touch_x, int touch_y, int64_t time) {
+void link_input(const uint32_t pad[4], const int16_t pen[4][2], int64_t time) {
     AcquireSRWLockExclusive(&input_lock);
     LinkMemory *m = link_memory();
     if (m && m == last_memory && run_mode != LINK_RUN_OFF &&
-        (memcmp(pad, last_input.pad, sizeof last_input.pad) || touch_x != last_input.touch_x || touch_y != last_input.touch_y)) {
+        (memcmp(pad, last_input.pad, sizeof last_input.pad) || memcmp(pen, last_input.pen, sizeof last_input.pen))) {
         LinkInput &in = m->input[m->input_written % LINK_INPUTS];
         in.time = last_input.time = time;
         memcpy(in.pad, pad, sizeof in.pad);
         memcpy(last_input.pad, pad, sizeof last_input.pad);
-        in.touch_x = last_input.touch_x = touch_x;
-        in.touch_y = last_input.touch_y = touch_y;
+        memcpy(in.pen, pen, sizeof in.pen);
+        memcpy(last_input.pen, pen, sizeof last_input.pen);
         in.number = m->input_written + 1;
         in.reserved = 0;
         InterlockedIncrement((volatile LONG *) &m->input_written);

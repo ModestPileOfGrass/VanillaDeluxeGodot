@@ -21,6 +21,7 @@ NVSDK_NGX_Parameter *parameters;
 NVSDK_NGX_Handle *feature;
 uint32_t width, height;
 bool registered, broken;
+float strength[4] = {0.7f, 0.3f, 0.0f, 1.0f};   // structure, tone, skin (faces stay as they were drawn), all of it
 
 void end(void *) {
     if (feature) NVSDK_NGX_VULKAN_ReleaseFeature(feature);
@@ -57,8 +58,8 @@ void run(uint64_t command_buffer, int32_t values, void *) {
     NVSDK_NGX_Resource_VK color = resource(f.color, false), depth = resource(f.depth, false), motion = resource(f.motion, false), output = resource(f.output, true);
     NVSDK_NGX_VK_DLSSNR_Eval_Params e = {};
     e.pInColor = &color, e.pInOutput = &output, e.pInMVec = &motion, e.pInDepth = &depth;
-    e.InLocalStructureStrength = 0.7f, e.InLocalToneStrength = 0.3f, e.InSkinStructureStrength = 0.5f;
-    e.InStyle = (unsigned) f.preset, e.InUseAutoMask = 1, e.InReset = f.reset, e.InDepthInverted = 1, e.InEnabled = 1, e.InIntensity = 1;
+    e.InLocalStructureStrength = strength[0], e.InLocalToneStrength = strength[1], e.InSkinStructureStrength = strength[2];
+    e.InStyle = (unsigned) f.preset, e.InUseAutoMask = 1, e.InReset = f.reset, e.InDepthInverted = 1, e.InEnabled = 1, e.InIntensity = strength[3];
     e.InMVecScaleX = f.motion_scale_x, e.InMVecScaleY = f.motion_scale_y;
     e.InColorSubrectSize = {f.color.width, f.color.height}, e.InOutputSubrectSize = {f.output.width, f.output.height};
     e.InMVecSubrectSize = {f.motion.width, f.motion.height}, e.InDepthSubrectSize = {f.depth.width, f.depth.height};
@@ -78,10 +79,15 @@ int neural_values(const DlssFrame *f) {
     frames[number % KEEP] = *f;
     return number;
 }
+void neural_strength(int structure, int tone, int skin, int all) {
+    const int v[4] = {structure, tone, skin, all};
+    for (int i = 0; i < 4; i++) strength[i] = v[i] < 0 ? 0 : v[i] > 100 ? 1 : (float) v[i] / 100;
+}
 const char *neural_state(void) { return state; }
 int neural_runs(void) { return runs; }
 #else
 int neural_values(const DlssFrame *) { return 0; }
+void neural_strength(int, int, int, int) {}
 const char *neural_state(void) { return "Not in this build."; }
 int neural_runs(void) { return 0; }
 #endif

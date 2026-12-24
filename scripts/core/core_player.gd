@@ -20,6 +20,7 @@ signal started
 signal stopped(reason: String)
 signal crashed(reason: String)     # the game's own process ended. message shows it, restart() starts it again
 signal left_game                  # the game has left for its title: the menu takes over. start_file() begins the next one
+signal eased(what: String)         # the graphics were made easier for this PC, tell the player
 signal menu_requested             # the "menu" action was pressed
 signal item_requested             # the "use stored item" action was pressed
 
@@ -41,6 +42,12 @@ const RESERVE_USEC := 6000        # late_input: time kept free for drawing
 
 var rays: HdRtx                    # ray traced light, made when it is switched on
 var upscale: GfxUpscale           # NVIDIA DLSS, made when it is switched on
+var _upscale_asked := 0
+var _upscale_told := 0
+static var _upscale_ready := false        # DLSS has been made ready since the program started
+var _fit := GfxFit.new()          # makes Deluxe easier on a PC that is too slow for it
+var _fed := 0                     # steps that Deluxe has seen since it was switched on
+var _shown_place: Node            # scenery of the last picture: with another one nothing of the old may shine through
 var deluxe: HdScene               # the Deluxe picture, made when it is first needed
 var core: RefCounted
 var clock := CoreStepClock.new()
@@ -84,6 +91,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	stop()
+	if upscale: upscale.stop()
 
 
 func start(rom: PackedByteArray) -> bool:
@@ -128,6 +136,22 @@ func start_file(file: int, character := 0, new_game := false) -> bool:
 	_left = false
 	clock.reset()
 	ahead.begin(core, CoreOptions.run_ahead())   # a new game ends the old clock
+	_hold()
+	return true
+
+
+## The minigames for 1 to 4 players, each with a console of his own on this PC. After start(). With one player the records are
+## kept in the save file, as on the DS. The matches of several change nothing in it. versus: Mario vs. Luigi for two instead.
+func start_minigames(players: int, versus := false) -> bool:
+	var luck := randi() & 0x7fffffff
+	if core == null or not (core.start_versus(luck) if versus else core.start_minigames(players, luck)):
+		return false
+	consoles = players
+	CoreInput.shared().party = players
+	_choose_picture()
+	_left = false
+	clock.reset()
+	ahead.begin(core, CoreOptions.run_ahead())
 	_hold()
 	return true
 
@@ -257,6 +281,7 @@ func _draw_ahead() -> void:
 	if ahead.fresh:
 		if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 			deluxe.step(core)
+			_fed += 1
 			if rays: rays.step()
 			_choose_picture()
 		if view.visible:
@@ -299,6 +324,7 @@ func step() -> bool:
 	steps_done += 1
 	if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 		deluxe.step(core)
+		_fed += 1
 		if rays: rays.step()
 		_choose_picture()
 	_engine_actions(input)
@@ -322,8 +348,10 @@ func _engine_actions(input: CoreInput) -> void:
 # ---------------------------------------------------------------- Classic or Deluxe
 ## Deluxe is a 3D scene behind this control. Where it has nothing to show yet (title, map, minigames) the exact DS
 ## picture is shown, so there is always a picture.
+## Several consoles on this PC show the pictures of the DS, one pair for each.
+var consoles := 1
 func _choose_picture() -> void:
-	var wanted := CoreOptions.graphics() == CoreOptions.Graphics.DELUXE
+	var wanted := CoreOptions.graphics() == CoreOptions.Graphics.DELUXE and consoles < 2
 	if wanted and deluxe == null and DisplayServer.get_name() != "headless":
 		deluxe = HdScene.take_early(CoreOptions.deluxe_style())
 		if deluxe == null:
@@ -336,7 +364,9 @@ func _choose_picture() -> void:
 		_warming = true
 		_warm_since = Time.get_ticks_msec()
 		_hold()
-	var ready := wanted and deluxe != null and deluxe.can_show() and not _warming
+	if not wanted: _fed = 0
+	# After Classic it knows only an old moment (a level left since then, a closing mask): not before it saw the game again
+	var ready := wanted and deluxe != null and deluxe.can_show() and not _warming and _fed > 1
 	view.visible = not ready
 	if deluxe:
 		deluxe.visible = ready or _warming
@@ -352,6 +382,7 @@ func _choose_picture() -> void:
 ## Ray traced light in Deluxe, docs/RTX.md. It looks after areas, styles and characters by itself.
 func _choose_rays(ready: bool) -> void:
 	var preset := CoreOptions.rays() if ready and HdRtx.possible() else 0
+	if preset > 0 and not GfxReady.ask(self, true): preset = 0
 	if preset == 0 and rays == null: return
 	if rays == null:
 		rays = HdRtx.new()
@@ -362,18 +393,33 @@ func _choose_rays(ready: bool) -> void:
 
 ## DLSS in Deluxe. Off, or on a PC that cannot do it, nothing here touches the viewport.
 func _choose_upscale(ready: bool) -> void:
+	var share := CoreOptions.deluxe_share() / 100.0 if ready else 1.0
+	if upscale and upscale.enabled: upscale.keep_scale(share)
+	elif get_viewport().scaling_3d_scale != share: get_viewport().scaling_3d_scale = share
 	var mode := CoreOptions.upscale() if ready else 0
-	if mode == 0 and upscale == null or mode > 0 and GfxUpscale.why_not() != "":
+	if mode == 0 and upscale == null or mode > 0 and (GfxUpscale.is_starting() or GfxUpscale.why_not() != ""):
 		return
+	if mode > 0 and not GfxReady.ask(self, false): return
+	var quality: int = [-1, GfxUpscale.Quality.DLAA, GfxUpscale.Quality.QUALITY, GfxUpscale.Quality.BALANCED, GfxUpscale.Quality.PERFORMANCE][mode]
+	if mode > 0 and not _upscale_ready and online:     # nothing that could take the time of a common game
+		if _upscale_told != mode: eased.emit(tr("DLSS starts after this online game."))
+		_upscale_told = mode
+		return
+	if mode > 0 and not _upscale_ready:                # the first time NVIDIA's library builds its network, on a thread
+		if not GfxUpscale.is_prepared(get_viewport(), quality as GfxUpscale.Quality): return
+		_upscale_ready = true
 	if upscale == null:
 		upscale = GfxUpscale.new()
 		get_viewport().size_changed.connect(func() -> void: if upscale: upscale.fit())
+	if mode != _upscale_asked:
+		_upscale_asked = mode
+		upscale.failed = ""        # chosen again: another try
+	if upscale.failed != "": return
 	upscale.neural = CoreOptions.neural() if CoreOptions.neural() > 0 and GfxUpscale.neural_why_not() == "" else 0
-	var quality: int = [-1, GfxUpscale.Quality.DLAA, GfxUpscale.Quality.QUALITY, GfxUpscale.Quality.BALANCED, GfxUpscale.Quality.PERFORMANCE][mode]
 	if mode == 0:
 		if upscale.enabled: upscale.stop()
-	elif not upscale.enabled or upscale.quality != quality:
-		upscale.use(get_viewport(), deluxe.camera, quality as GfxUpscale.Quality)
+	elif not upscale.enabled or upscale.quality != quality or not upscale.is_for(deluxe.camera_now()):
+		upscale.use(get_viewport(), deluxe.camera_now(), quality as GfxUpscale.Quality)
 	elif get_viewport().msaa_3d != Viewport.MSAA_DISABLED:
 		upscale.keep_msaa(get_viewport().msaa_3d)   # the quality option was changed meanwhile
 
@@ -403,10 +449,22 @@ func _warm_up() -> void:
 func _show_deluxe() -> void:
 	if deluxe and deluxe.visible and not _warming:
 		deluxe.show_moment(ahead.share if ahead.active else clock.alpha, size)
+		if deluxe.world != _shown_place:
+			_shown_place = deluxe.world
+			_fit.rest()
+			if upscale: upscale.reset()
+		var made_easier := "" if paused else _fit.watch(get_viewport())
+		if made_easier != "": eased.emit(tr(made_easier))
 		if rays: rays.show_moment(ahead.share if ahead.active else clock.alpha)
 
 
 func _close_deluxe() -> void:
+	# The window's picture settings go back to what they were, for the menu and for the next game.
+	_fed = 0
+	if rays: rays.preset = HdRtx.Preset.OFF
+	if upscale: upscale.stop()
+	if is_inside_tree(): get_viewport().scaling_3d_scale = 1.0
+	_fit.stop()
 	if deluxe:
 		deluxe.queue_free()
 		deluxe = null

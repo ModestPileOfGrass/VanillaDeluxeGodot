@@ -5,5 +5,6 @@
 #include "dlss.h"
 // The same values as for DLSS: color and output have the full size, preset is the style 0..2.
 int neural_values(const DlssFrame *f);
+void neural_strength(int structure, int tone, int skin, int all);   // percent, from the next picture on
 const char *neural_state(void);
 int neural_runs(void);

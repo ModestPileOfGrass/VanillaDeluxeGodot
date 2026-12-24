@@ -17,7 +17,7 @@ int host_query(const LinkCommand *c);
 
 // ---------------------------------------------------------------- host_ahead.cpp: LINK_RUN, the game on its own clock
 extern "C" {
-void host_play(const uint32_t *pad, int touch_x, int touch_y);  // one step with the buttons of everybody on this PC
+void host_play(const LinkInput *in);  // one step with the buttons of everybody on this PC
 bool host_ahead_running(void);
 int host_ahead_command(const LinkCommand *c);
 bool host_ahead_run(uint32_t request, void *event, void *display);  // works until this command comes. false: display is gone

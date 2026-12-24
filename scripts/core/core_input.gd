@@ -20,6 +20,7 @@ class EngineSource extends RefCounted:
 	func pad_name(i: int) -> String: return Input.get_joy_name(i)
 	func pad_guid(i: int) -> String: return Input.get_joy_guid(i)
 	func pad_info(i: int) -> Dictionary: return Input.get_joy_info(i)
+	func pad_known(i: int) -> bool: return Input.is_joy_known(i)
 	func key(code: int) -> bool: return Input.is_physical_key_pressed(code as Key)
 	func button(i: int, n: int) -> bool: return Input.is_joy_button_pressed(i, n as JoyButton)
 	func axis(i: int, n: int) -> float: return Input.get_joy_axis(i, n as JoyAxis)
@@ -133,7 +134,7 @@ func poll() -> void:
 		seen[guid] = seen.get(guid, 0) + 1
 		var kind := CoreNames.kind_of(pad_name, vendor, product)
 		var d := _find_or_make("pad:%s:%d" % [guid, seen[guid]], kind, i, pad_name if pad_name != "" else CoreNames.KIND_NAMES[kind],
-			"%s_%s" % [kind, guid if guid != "" else pad_name])
+			"%s_%s" % [kind, guid if guid != "" else pad_name], kind == CoreNames.GENERIC and _engine.has_method("pad_known") and not _engine.pad_known(i))
 		d.index = i   # the engine may give a returning pad another number
 		d.can_rumble = true
 		list.append(d)
@@ -180,6 +181,11 @@ func seat(d: CoreDevice) -> int:
 	return 0
 
 
+## True when somebody needs the keyboard and the mouse to play: there are fewer controllers than players.
+func keyboard_plays() -> bool:
+	return devices.filter(func(d: CoreDevice) -> bool: return d.kind != CoreNames.KEYBOARD).size() < party
+
+
 func set_player(id: String, player: int) -> void:
 	_players[id] = clampi(player, 0, PLAYERS)
 	var d := find(id)
@@ -201,7 +207,7 @@ func recalibrate(d: CoreDevice) -> void:
 		_adapter.recalibrate(d.index)
 
 
-func _find_or_make(id: String, kind: String, index: int, name: String, profile_id: String) -> CoreDevice:
+func _find_or_make(id: String, kind: String, index: int, name: String, profile_id: String, raw := false) -> CoreDevice:
 	var d := find(id)
 	if d and d.kind == kind:
 		return d
@@ -213,7 +219,7 @@ func _find_or_make(id: String, kind: String, index: int, name: String, profile_i
 	d.source = _engine
 	d.player = _players.get(id, 0)
 	if not _profiles.has(profile_id):
-		_profiles[profile_id] = CoreProfile.open(profile_id, kind)
+		_profiles[profile_id] = CoreProfile.open(profile_id, kind, raw)
 	d.profile = _profiles[profile_id]
 	return d
 

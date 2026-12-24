@@ -91,6 +91,9 @@ IPv6 on both sides, or UPnP on one side, makes the missing ones possible, too. W
 
 The menu over the game does not stop a match. Online games start with an empty save memory and never touch the player's save file.
 
+## Playing (minigames)
+Play Together, Online, Game: Minigames. As above, for 2 to 4 players: with invitations as text every friend needs his own (Copy gives the next one). When one leaves, the match ends for all, as on the DS.
+
 ## Getting connected
 All addresses of a player are tried at the same time: home network, IPv6, and the address the router shows outside. Both sides knock, which opens most home routers. The fastest way is used, the others stay ready in case it breaks. Published measurements of this technique find a direct way in about 70 % of cases, so a relay is needed for the rest.
 

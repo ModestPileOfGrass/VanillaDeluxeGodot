@@ -50,13 +50,13 @@ bool unpack_setup(const std::vector<uint8_t> &in, Setup *s) {
 }
 
 void write_input(Writer &w, const Input &i) {
-    w.u16((uint32_t) (i.pad & 0xfff) | (i.touch ? 0x8000u : 0));
+    w.u16((uint32_t) (i.pad & 0x7fff) | (i.touch ? 0x8000u : 0));
     if (i.touch) w.u8(i.x), w.u8(i.y);
 }
 Input read_input(Reader &r) {
     Input i;
     const uint32_t v = r.u16();
-    i.pad = v & 0xfff;
+    i.pad = v & 0x7fff;
     if (v & 0x8000) {
         i.touch = 1;
         i.x = (uint8_t) r.u8();

@@ -4,6 +4,7 @@
 // link_client.cpp is the other end). Whoever changes when or how often the game steps, or runs previews and goes back,
 // does it here. Nothing else calls hw_step().
 #include <string.h>
+#include "../../coop/group.h"
 #include "../../platform/platform.h"
 #include "../link_os.h"
 #include "host.h"
@@ -56,7 +57,7 @@ static void publish(LinkFrame *f, const LinkCommand *c) {
     strncpy(f->state, state ? state : "{}", sizeof f->state - 1);
     uint32_t size = 0;
     const uint8_t *save = hw_save_get(&size);
-    if (save && size == LINK_SAVE && f->save_writes != (uint32_t) hw_save_writes + 1) {
+    if (save && size == LINK_SAVE && !group_running() && f->save_writes != (uint32_t) hw_save_writes + 1) {
         memcpy(f->save, save, LINK_SAVE);
         f->save_writes = (uint32_t) hw_save_writes + 1;  // 0 = this slot has no save data yet
     }
@@ -74,7 +75,7 @@ int host_step(const LinkCommand *c) {
         // Pictures cost half of the time. In Deluxe nobody looks at them.
         hw_no_draw = !(c->want & LINK_PICTURES);
         host_lists_want(c);
-        host_play(c->input.pad, c->input.touch_x, c->input.touch_y);
+        host_play(&c->input);
         publish_sound();
         publish(f, c);
         f->time_end = link_now();

@@ -47,6 +47,11 @@ void state_drop_after(uint32_t step);   // forgets newer saves without changing 
 // Returns 1 when it did, 0 when the game did not ask. Do not run further steps while core_wants_restart() is 1.
 int state_restart(void);
 
+// Called at the start of each of these calls that will do something: other processes that run the same game in step do the
+// same then (core/coop/group.h). Calls that one of them makes by itself are not told.
+enum { STATE_OPENED = 1, STATE_CLOSED, STATE_SAVED, STATE_LOADED, STATE_DROPPED_BEFORE, STATE_DROPPED_AFTER, STATE_RESTARTED };
+extern void (*state_told)(int what, uint32_t value);
+
 // ---------------------------------------------------------------- two PCs
 // A number for what matters in the game: turn, scene, the random numbers that both players share, score, coins, lives,
 // time, every running object (kind, place, speed, behaviour) and both players. No addresses, no pictures, no sound, no

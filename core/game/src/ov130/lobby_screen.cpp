@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov130/common.h"
 #include "main/scene_hooks.h"
 #include "ov130/menu_widgets.h"
@@ -78,6 +79,10 @@ s32 LobbyScreen::TryInitOnCreate() {
             startResult = SetMinigamesGgidAndTryStartFakeScan();
             mState = LOBBY_SCREEN_STATE_SLOT_PRESS;
             break;
+    }
+    if (coop_linked) {  // PORT: coop, connected without a search
+        startResult = TryCreateMessageThread();
+        mState = LOBBY_SCREEN_STATE_TAKE_START_PRESS;
     }
     if (startResult == 0) {
         mState = LOBBY_SCREEN_STATE_WAIT_FADE_CLEAR;
@@ -195,7 +200,8 @@ s32 LobbyScreen::AdvanceOnExecute() {
             PrintSlotEntryTexts();
 
             s32 playerCount = gPresentParticipantCount;
-            if (playerCount == 4 || (playerCount > 1 && mStartButton.TryTakeStartPress(0) != 0)) {
+            if (coop_linked ? playerCount == coop_players  // PORT: coop, no button needed
+                            : playerCount == 4 || (playerCount > 1 && mStartButton.TryTakeStartPress(0) != 0)) {
                 if (mKind == LOBBY_SCREEN_KIND_START_PARENT) {
                     StartParentSessionStepTimer();
                     mState = LOBBY_SCREEN_STATE_RENEW_SOUND_PARENT;
@@ -219,6 +225,7 @@ s32 LobbyScreen::AdvanceOnExecute() {
                     PrintMainScreenMessage(149);
                 }
             }
+            if (coop_linked) break;  // PORT: coop
             if (mBackButton.TryTakeBackPress(0) == 0 && mBackButton.TryTakeBackPress(-1) == 0 &&
                 (u16) (gStatusBits & 4) == 0) {
                 break;

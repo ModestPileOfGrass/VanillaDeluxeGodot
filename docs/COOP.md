@@ -6,6 +6,12 @@ Mario and Luigi in one game: Mario vs. Luigi (two views, as on two consoles) and
 - On one PC: Select a File, then **Mario & Luigi** on the page Choose a Player. The first controller is Mario, the second one Luigi. With one controller the keyboard is Luigi. A choice on the page Controls, Players always counts.
 - Online: Play a Friend, Game: **Co-op, File 1 to 3**. The host's file travels to the friend, and only the host's file keeps the progress.
 
+## Several consoles: minigames for 2 to 4, and Mario vs. Luigi on one PC
+In the minigames for several players every DS also sends what only it knows: its own result, its "ready", what its own board did. So one core cannot stand for all, as it does in Mario vs. Luigi. `core/coop/group.h` runs one core process per console on every PC. The first one leads: it has the display, the scheduler and the network, and tells the others every save, load and step through shared memory. Within a step the consoles exchange their records directly, in place of the radio. Online every PC runs all consoles of the match, so only buttons travel, as always. Everything above the wireless library is the game's own code: lobby, choice of the games, rules, times and points.
+- 26 games: 6 action, 6 puzzle, 6 table for 2 to 4 players, 8 only for two. The first player chooses first, then the one who was last.
+- `core/build/mini_test.exe ROM --players N --game 0..34` plays them with made-up players. The same number at the end with another `--view` = the same match on all consoles.
+- `net_core_test --minigames G` does it between programs (core/net/tests).
+
 ## Rules of the campaign (CoopRules in coop.h)
 | Rule | Default | Other choices |
 |---|---|---|

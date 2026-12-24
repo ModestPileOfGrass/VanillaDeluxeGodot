@@ -34,14 +34,14 @@ uint32_t actions_of(const Device &d, const State &s);   // PADB_* bits. Keyboard
 State state_of(const gc::Pad &p);
 int virtual_key(int engine_key);                        // Windows key for an engine key, 0 = unknown
 
-// send is called from the reading thread for every change: buttons of the 4 players, touch, time (QueryPerformanceCounter).
-typedef void (*Send)(const uint32_t pad[4], int touch_x, int touch_y, int64_t time);
+// send is called from the reading thread for every change: buttons of the 4 players, where each touches (x < 0: none), time (QueryPerformanceCounter).
+typedef void (*Send)(const uint32_t pad[4], const int16_t pen[4][2], int64_t time);
 void start(Send send);
 void stop(void);
 bool running(void);
 void set_devices(const Device *list, int count);
-// Buttons of the devices that only the engine can read, and the touch point (x < 0: none).
-void set_other(const uint32_t pad[4], int touch_x, int touch_y);
+// Buttons of the devices that only the engine can read, and where the 4 players touch (x < 0: none).
+void set_other(const uint32_t pad[4], const int16_t pen[4][2]);
 void set_focused(bool on);          // keyboard and Xbox controllers count only while this is true
 void on_adapter(const gc::Pad pads[4]);  // listener for gc::Service
 int xpad_index(void);               // the only connected XInput controller, -1 = none or more than one

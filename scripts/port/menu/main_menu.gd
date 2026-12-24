@@ -10,7 +10,7 @@ extends UiScreen
 const K := preload("res://scripts/port/menu/menu_kit.gd")
 const P := preload("res://scripts/port/menu/menu_paint.gd")
 
-enum S { TITLE, GAME, FILES, PLAYER, ONLINE, OPTIONS, REMAP, SOUND, LOOK }
+enum S { TITLE, GAME, FILES, PLAYER, ONLINE, OPTIONS, REMAP, SOUND, LOOK, MINI, WITH }
 
 const M := MenuDraw.M
 const BAND := MenuDraw.BAND_T
@@ -172,6 +172,8 @@ func _fill() -> void:
 		S.FILES: _build_files()
 		S.PLAYER: _build_player()
 		S.ONLINE: online.fill()
+		S.MINI: _build_mini()
+		S.WITH: _build_with()
 		S.LOOK: look.fill()
 		S.OPTIONS: _build_options()
 		S.REMAP: controls_page.fill()
@@ -581,6 +583,107 @@ func _word(key: String) -> String:
 	return ""
 
 
+# --- Play Together ------------------------------------------------------------------------------
+
+const WITH := [["with.online", Color8(40, 120, 220), "key"], ["with.versus", Color8(30, 150, 110), "vs"], ["with.coop", Color8(70, 180, 40), "im_marioIcon_01"],
+	["with.mini", Color8(40, 150, 160), "im_star_02"]]
+
+
+## Online, or one of the three ways to play together on this PC.
+func _build_with() -> void:
+	_header = UiText.t("with.title")
+	for i in 4:
+		var y := BAND + i * 78 + (0 if i == 0 else 40)
+		_p(Rect2(M, y, 470, 70), 1, "sel" if i == sel else "", func(d: MenuDraw):
+			d.button(UiText.t(WITH[i][0]), WITH[i][1], Rect2(0, 0, 470, 70), i == sel, 0.56, WITH[i][2]),
+			_accept, _hover.bind(i)).sig = [i, i == sel]
+	_p(Rect2(M, BAND + 80, 470, 34), 0, "", func(d: MenuDraw): d.text(UiText.t("with.here"), Vector2(235, 18), 0.4, MenuDraw.WHITE2, 1, 1)).sig = "here"
+	var x := V.x - M - 640
+	_p(Rect2(x, BAND - 4, 640, 276), 2, "pop", _draw_with.bind(sel), Callable(), Callable(), "with%d" % sel).live = true
+	var words := UiText.t(WITH[sel][0] + ".info")
+	_p(Rect2(x, BAND + 282, 640, 68), 2, "", func(d: MenuDraw):
+		d.plate(Rect2(0, 0, 640, 68))
+		MenuOnline._lines(d, words, Vector2(320, 34), 600, MenuDraw.WHITE2)).sig = words
+	_hints = [["updown", "select"], ["accept", "ok"]]
+
+
+func _draw_with(d: MenuDraw, i: int) -> void:
+	if i == 3:
+		_draw_mini(d, 3)
+		return
+	var r := Rect2(10, 10, 620, 256)
+	d.card(r.grow(10), 26)
+	if i == 2:
+		MenuBack.view(d, r, 0, now)
+		_draw_character(d, 0, Vector2(250, 236), 0.19, false)
+		_draw_character(d, 1, Vector2(370, 236), 0.19, false)
+	else:                              # two pictures: two views, or two PCs
+		for n in 2:
+			var q := Rect2(10 + n * 312, 10, 308, 256)
+			MenuBack.view(d, q, n if i == 0 else 1, now)
+			_draw_character(d, n, Vector2(q.get_center().x, 236), 0.19, false)
+		if i == 0:
+			MenuOnline.draw_bars(d, Vector2(292, 74), 48.0, 4)
+		else:
+			d.text("VS", Vector2(320, 120), 1.2, [Color8(255, 246, 130), Color8(255, 120, 0)], 1, 1)
+	d.line(r.grow(10), 26, 10, Color.WHITE, Color8(222, 232, 246))
+	d.line(r, 16, 2, Color(0, 0.1, 0.3, 0.35), Color(0, 0.1, 0.3, 0.12))
+
+
+# --- Minigames ----------------------------------------------------------------------------------
+
+const MINI := ["mini.1", "mini.2", "mini.3", "mini.4"]
+const MINI_INFO := ["mini.1.info", "mini.many.info", "mini.3.info", "mini.3.info"]
+
+
+func _build_mini() -> void:
+	_header = UiText.t("menu.mini")
+	for i in MINI.size():
+		_p(Rect2(M, BAND + i * 86, 470, 76), 1, "sel" if i == sel else "", func(d: MenuDraw):
+			d.button(UiText.t(MINI[i]), ConsolesView.COLOURS[i], Rect2(0, 0, 470, 76), i == sel, 0.58),
+			_accept, _hover.bind(i)).sig = [i, i == sel]
+	var x := V.x - M - 640
+	_p(Rect2(x, BAND - 4, 640, 276), 2, "pop", _draw_mini.bind(sel), Callable(), Callable(), "mini%d" % sel).live = true
+	var words := UiText.t(MINI_INFO[sel])
+	_p(Rect2(x, BAND + 282, 640, 68), 2, "", func(d: MenuDraw):
+		d.plate(Rect2(0, 0, 640, 68))
+		MenuOnline._lines(d, words, Vector2(320, 34), 600, MenuDraw.WHITE2)).sig = words
+	_hints = [["updown", "select"], ["accept", "ok"]]
+
+
+## The consoles of the players, each with his number and what he plays with.
+func _draw_mini(d: MenuDraw, i: int) -> void:
+	var r := Rect2(10, 10, 620, 256)
+	d.card(r.grow(10), 26)
+	d.fill(r, 16, [[0.0, Color8(78, 200, 240)], [1.0, Color8(24, 104, 190)]])
+	var n := i + 1
+	var step := 620.0 / n
+	for p in n:
+		var c := Vector2(10 + step * (p + 0.5), 116.0 - 5.0 * sin(now * 2.0 + p))
+		var w := 124.0
+		for s in 2:
+			var q := Rect2(c.x - w / 2.0, c.y - 88.0 + s * 90.0, w, 86)
+			d.soft(q, 10, 14, Color(0, 0.05, 0.2, 0.4))
+			d.rrect(q, 10, ConsolesView.COLOURS[p])
+			d.rrect(q.grow(-8), 5, Color8(20, 26, 50))
+			d.icon([["im_star_02", "im_kinoko_02"], ["im_fireFlower_02", "im_coin_01"], ["im_mameKinoko_02", "im_star_02"], ["im_coin_01", "im_fireFlower_02"]][p][s], q.get_center(), 48)
+		d.text("%dP" % (p + 1), Vector2(c.x, 224), 0.4, MenuDraw.WHITE2, 1, 1)
+		if n > 1:
+			d.text(_hand_of(p, n), Vector2(c.x, 250), 0.24, MenuDraw.WHITE2, 1, 1, step - 12)
+	d.line(r.grow(10), 26, 10, Color.WHITE, Color8(222, 232, 246))
+	d.line(r, 16, 2, Color(0, 0.1, 0.3, 0.35), Color(0, 0.1, 0.3, 0.12))
+
+
+## Name of the device a player would have in a game for `players`.
+func _hand_of(player: int, players: int) -> String:
+	var input := CoreInput.shared()
+	var keep := input.party
+	input.party = players
+	var word := ConsolesView.owner_of(player)
+	input.party = keep
+	return word
+
+
 # --- Select a File ------------------------------------------------------------------------------
 
 func _build_files() -> void:
@@ -745,12 +848,17 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("mix", [UiText.t("opt.open")], deluxe, func(): _go(S.LOOK, 0))
 			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), UiSettings.num("graphics") == 1)
 			# Only what this PC can really do. Nothing is said about features the card or the build does not have.
-			if GfxUpscale.why_not() == "":
-				add_row.call("dlss", t.call(["off", "opt.dlss.1", "opt.dlss.2", "opt.dlss.3", "opt.dlss.4"]), deluxe)
-			if GfxUpscale.neural_why_not() == "":
-				add_row.call("neural", t.call(["off", "opt.neural.1", "opt.neural.2", "opt.neural.3"]), deluxe and CoreOptions.upscale() > 0)
+			# The one exception: a card that could, with a newer driver.
+			var no_dlss := GfxUpscale.why_not()
+			if no_dlss == "" or GfxUpscale.worth_telling(no_dlss):
+				var why := no_dlss if no_dlss != "" else UiText.t("opt.ready.soon") if GfxReady.waiting() or CoreOptions.upscale() > 0 and GfxUpscale.is_preparing() else GfxUpscale.trouble
+				add_row.call("dlss", t.call(["off", "opt.dlss.1", "opt.dlss.2", "opt.dlss.3", "opt.dlss.4"]) if no_dlss == "" else [UiText.t("off")], deluxe and no_dlss == "", Callable(), why)
+			var no_neural := GfxUpscale.neural_why_not() if no_dlss == "" else no_dlss
+			if no_neural == "" or no_dlss == "" and GfxUpscale.worth_telling(no_neural):
+				add_row.call("neural", t.call(["off", "opt.neural.1", "opt.neural.2", "opt.neural.3"]) if no_neural == "" else [UiText.t("off")], deluxe and CoreOptions.upscale() > 0 and no_neural == "",
+					Callable(), no_neural if no_neural != "" else GfxUpscale.neural_trouble())
 			if HdRtx.possible():
-				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe)
+				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe, Callable(), UiText.t("opt.ready.soon") if GfxReady.waiting() else "")
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]))
 				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") == 0)
@@ -768,6 +876,11 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("effects", tens, UiSettings.SPLIT_SOUND, Callable(), "" if UiSettings.SPLIT_SOUND else UiText.t("opt.split.later"))
 			add_row.call("dssound", t.call(["opt.dssound.0", "opt.dssound.1", "opt.dssound.2"]), CoreDsOptions.can_change())
 			add_row.call("mute", t.call(["opt.mute.play", "opt.mute.quiet"]))
+			add_row.call("mic", t.call(["off", "on"]))
+			var mic_on := UiSettings.num("mic") == 1
+			add_row.call("micdev", Array(CoreMic.shared().names()).map(func(n: String) -> String: return UiText.t("opt.mic.default") if n == "Default" else n), mic_on)
+			add_row.call("micgain", tens, mic_on)
+			add_row.call("mictest", [UiText.t("opt.mic.try")], mic_on, func(): CoreMic.shared().testing = 0.0 if CoreMic.shared().testing > 0.0 else 20.0)
 			if not from_game:
 				add_row.call("soundtest", [UiText.t("opt.open")], true, func(): _go(S.SOUND, 0))
 		"controls":
@@ -786,6 +899,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			add_row.call("adapter", t.call(["on", "off"]))
 		"game":
 			add_row.call("wall", t.call(["opt.wall.paper", "opt.wall.black", "opt.wall.scene"]))
+			add_row.call("split", t.call(["opt.split.side", "opt.split.over"]))
 			add_row.call("touch", t.call(["opt.touch.big", "opt.touch.even", "opt.touch.stack"]))
 			add_row.call("boot", t.call(["opt.boot.title", "opt.boot.last"]))
 			add_row.call("lang", [UiText.t("opt.lang.en")])
@@ -890,7 +1004,14 @@ func _draw_row(d: MenuDraw, r: Dictionary, on: bool, w: float) -> void:
 	elif r.act.is_valid() and r.on:
 		d.triangle(Vector2(m + 134.0 + (2.0 * sin(now * 5.0) if on else 0.0), 30), 9, Vector2.RIGHT, MenuDraw.YELLOW if on else Color(1, 1, 1, 0.75), MenuDraw.LINE)
 	var cols: Array = (MenuDraw.GOLD if on else MenuDraw.WHITE2) if r.on else MenuDraw.GREY
-	if r.get("id", "") in LEVELS:
+	if r.get("id", "") == "mictest" and CoreMic.shared().is_open:      # how loud it is now, green when it counts as blowing
+		var b := CoreMic.shared().breath
+		var q := Rect2(m - 104, 20, 208, 20)
+		d.rrect(q.grow(2), 8, MenuDraw.LINE)
+		d.fill(q, 7, [[0.0, Color8(56, 66, 100)], [1.0, Color8(74, 86, 124)]])
+		if b.peak > 2:
+			d.fill(Rect2(q.position, Vector2(maxf(14.0, q.size.x * b.peak / 127.0), 20)), 7, [[0.0, Color8(170, 250, 120)], [1.0, Color8(40, 170, 50)]] if b.level > 0 else [[0.0, Color8(255, 246, 130)], [1.0, Color8(255, 176, 10)]])
+	elif r.get("id", "") in LEVELS:
 		for i in 10:
 			var q := Rect2(m - 104 + i * 17.5, 19, 13, 22)
 			d.rrect(q.grow(1.5), 5, MenuDraw.LINE)
@@ -903,7 +1024,7 @@ func _draw_row(d: MenuDraw, r: Dictionary, on: bool, w: float) -> void:
 		d.text(r.words[r.value], Vector2(m, 30), 0.4, cols, 1, 1, 234)
 
 
-const LEVELS := ["master", "music", "effects", "pointer"]        # settings with a level from 0 to 10
+const LEVELS := ["master", "music", "effects", "pointer", "micgain"]        # settings with a level from 0 to 10
 var _turn := 1.0            # last direction a value was changed in
 
 
@@ -1128,12 +1249,25 @@ func _accept() -> void:
 			match sel:
 				0: _go(S.FILES, file)
 				1:
-					online.open()
-					_go(S.ONLINE, 0)
-				2: app.play_mode("vanilla")
+					_go(S.WITH, 0)
+				2: _go(S.MINI, 0)
 				3:
 					cat = 0
 					_go(S.OPTIONS, 0)
+		S.MINI:
+			UiSound.play("decide")
+			app.start_minigames(sel + 1)
+		S.WITH:
+			UiSound.play("decide")
+			match sel:
+				0:
+					online.open()
+					_go(S.ONLINE, 0)
+				1: app.start_versus()
+				2:
+					UiSettings.put("who", 2)      # the page Choose a Player begins with both
+					_go(S.FILES, file)
+				3: _go(S.MINI, 1)
 		S.FILES:
 			if game == 1 and not DELUXE_READY:
 				UiSound.play("no")
@@ -1163,6 +1297,12 @@ func nav(a: StringName, _repeat := false) -> void:
 				UiSound.play("decide")
 				_go(S.GAME, 0)
 		S.GAME:
+			if step.has(a) and not side:
+				sel = posmod(sel + step[a], 4)
+				_moved()
+			elif a == &"accept":
+				_accept()
+		S.MINI, S.WITH:
 			if step.has(a) and not side:
 				sel = posmod(sel + step[a], 4)
 				_moved()
@@ -1221,6 +1361,8 @@ func back() -> void:
 		S.TITLE: app.push(AskScreen.ask(UiText.t("menu.quit.sure"), app.quit))
 		S.GAME: _go(S.TITLE)
 		S.FILES: _go(S.GAME, 0)
+		S.MINI: _go(S.GAME, 2)
+		S.WITH: _go(S.GAME, 1)
 		S.PLAYER: _go(S.FILES, file)
 		S.ONLINE:
 			online.back()
@@ -1286,5 +1428,10 @@ func mouse_wheel(d: int) -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	online.poll()
+	if state == S.OPTIONS and CATS[cat][0] == "audio":
+		CoreMic.shared().step(delta, false, UiSettings.values.micname, UiSettings.num("micgain"))
+	elif CoreMic.shared().testing > 0.0 or (CoreMic.shared().is_open and app.view.game == null):
+		CoreMic.shared().testing = 0.0
+		CoreMic.shared().close()
 	if state == S.REMAP:
 		controls_page.animate(delta)

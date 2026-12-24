@@ -317,13 +317,19 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
             SlotPlayer *secondSlotPlayer;
             Vector *slotPlayerPos;
             Vector *secondSlotPlayerPos;
-            // PORT: the last castle has a gate with a zone that does not exist. The original then works with what the stack
-            // happens to hold: read from it in that level, the same numbers in every turn.
+            // PORT: the last castle has a gate with a zone that does not exist. The original then works with what the object
+            // before it in the list has left on the stack. Read from it: the numbers for each kind that was met there.
             if (FindZoneRectById(mPositionZoneId, zoneRect) == NULL) {
-                zoneRect[0] = 0x140000;
-                zoneRect[1] = 0x910000;
-                zoneRect[2] = 0x20391e8;
-                zoneRect[3] = 0x21b24bc;
+                const ObjectLink *before = mLinks.mFirstPriorityLink.mPrevLink;
+                const s32 kind = before != NULL && before->mOwner != NULL ? before->mOwner->mKindNumber : 0;
+                static const s32 left[4][5] = {{65, 0x140000, 0x910000, 0x20391e8, 0x21b24bc},  // from the start of the level
+                                               {80, 0x20391e8, 0x110000, 0x110000, 0x21b08bc},
+                                               {103, 0x20391e8, 0x200000, 0x120000, 0x21b08bc},
+                                               {104, 0x110000, 0, 0x21b5fd0, 0x21b08bc}};
+                s32 i = 0;
+                while (i < 4 && left[i][0] != kind) i++;
+                if (i == 4) i = 0;  // GUESS: kinds that were never seen before it
+                for (s32 k = 0; k < 4; k++) zoneRect[k] = left[i][1 + k];
             }
             s32 rectRight = zoneRect[0] + zoneRect[2];
             s32 rectBottom = zoneRect[1] - zoneRect[3];

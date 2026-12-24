@@ -411,6 +411,7 @@ uint32_t net_confirmed(int player) {
     return sAhead->first() + (uint32_t) sSession->known(player);
 }
 
+int net_players(void) { return sConfig.players; }
 int net_own_place(void) { return sConfig.local; }
 
 int net_playing(void) { return sPlaying; }
@@ -432,7 +433,7 @@ void net_input(uint32_t pad, int touch_x, int touch_y) {
     std::lock_guard<std::recursive_mutex> hold(sLock);
     if (!sSession) return;
     Input in;
-    in.pad = (uint16_t) (pad & 0xfff);
+    in.pad = (uint16_t) (pad & 0x7fff);
     if (touch_x >= 0) in.touch = 1, in.x = (uint8_t) (touch_x > 255 ? 255 : touch_x), in.y = (uint8_t) (touch_y > 191 ? 191 : touch_y < 0 ? 0 : touch_y);
     sSession->input(in, now_us());
     if (sWake) SetEvent(sWake);

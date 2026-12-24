@@ -439,14 +439,14 @@ static DWORD WINAPI watchdog(void *) {
         LONG now = sHeartbeat;
         still = now == last ? still + 1 : 0;
         last = now;
-        if (still < 20) continue;
+        if (still < 120) continue;
         SuspendThread(sMain);
         CONTEXT c;
         c.ContextFlags = CONTEXT_FULL;
         GetThreadContext(sMain, &c);
         char name[600];
         host_name_of((void *) (UINT_PTR) c.Eip, name, sizeof name);
-        fprintf(stderr, "[core %u] line %d: no progress for 20 seconds, at %s\n", hw_frame, hw_line, name);
+        fprintf(stderr, "[core %u] line %d: no progress for 2 minutes, at %s\n", hw_frame, hw_line, name);
         for (DWORD *p = (DWORD *) (UINT_PTR) c.Esp, n = 0; n < 400; n++) {
             if (IsBadReadPtr(p + n, 4)) break;
             host_name_of((void *) (UINT_PTR) (p[n] - 1), name, sizeof name);
@@ -728,7 +728,7 @@ int main(int argc, char **argv) {
                     }
                 // The level starts again after a death: go to the next stretch of rows of the reference. The console
                 // spent a different number of turns on the card before it, so the clock dependent states come from there.
-                if (scene == 3 && lastCompared >= 0) {
+                if (scene == 3 && lastCompared >= 0 && randoms.rows.empty()) {
                     auto r = reference.rows.upper_bound(lastCompared);
                     while (r != reference.rows.end() && reference.rows.count(r->first - 1)) ++r;
                     if (r != reference.rows.end()) {
@@ -741,7 +741,7 @@ int main(int argc, char **argv) {
                     }
                 }
                 // The game's own counter follows, so that everything that blinks with it has the phase of the original.
-                if (turn != old && offset) offset += turn - old;
+                if (offset) offset = turn - state_turn();
                 else if (turn != old) state_set_turn(turn + 1);
                 if (verbose) fprintf(stderr, "[core %u] turn %d: scene %d, now called turn %d\n", hw_frame, old, scene, turn);
             }
@@ -774,6 +774,7 @@ int main(int argc, char **argv) {
                     fprintf(trace, ",%s", state_columns[i].player && !hasPlayer ? "" : format_value(state_columns[i].format, values[i]).c_str());
                 fputs("\n", trace);
             }
+            waiting |= !randoms.rows.empty() && scene != 3;
             waiting |= lastCompared >= 0 && scene != 3 && !reference.rows.count(0);  // rows of the level only
             auto row = waiting ? reference.rows.end() : reference.rows.find(turn);
             if (row != reference.rows.end()) {

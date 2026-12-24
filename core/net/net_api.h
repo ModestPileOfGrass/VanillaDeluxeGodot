@@ -48,6 +48,7 @@ void net_show(void (*before)(uint32_t step, int shown), void (*after)(uint32_t s
 // Newest step of ahead.h (hw_frame) for which this player's real buttons are known. Everything after it is a guess.
 uint32_t net_confirmed(int player);
 int net_own_place(void);                        // of the running game
+int net_players(void);                          // how many play it
 
 // Brings the game to its start: called on the game thread, the same on every PC. settings: text of the host. 0 = ok.
 extern int (*net_prepare)(const char *settings);

@@ -5,6 +5,7 @@
 // LinkMemory.input and sets the request event. Then it corrects the previews and publishes the new picture.
 #include <string.h>
 #include "../../coop/coop.h"
+#include "../../coop/group.h"
 #include "../../platform/ahead.h"
 #include "../../platform/platform.h"
 #include "../../platform/state.h"
@@ -73,6 +74,13 @@ static void after(uint32_t step, int shown) {
     const char *state = hw_state_json();
     strncpy(f->state, state ? state : "{}", sizeof f->state - 1);
     host_lists_pack(f, wish.want);
+    if ((wish.want & LINK_PICTURES) && !net_playing())
+        for (int p = 1; p < coop_players; p++) {     // minigames: the screens of the other players on this PC
+            const uint32_t *screens = group_picture(p);
+            const char name[] = {'c', 'o', 'n', 's', 'o', 'l', 'e', (char) ('1' + p), 0};
+            void *to = screens ? host_array(f, name, LINK_U8, 2 * 192 * 256 * 4) : nullptr;
+            if (to) memcpy(to, screens, 2 * 192 * 256 * 4);
+        }
     f->time_end = link_now();
     host_link->writing = slot;   // finish() gives it its times and its number
 }
@@ -103,30 +111,31 @@ static void finish(void) {
     online(f);
     f->past_number = host_link->past_written;
     // Online everybody plays on an empty save memory. It must never get into the player's own file.
-    f->save_writes = net_playing() && !(coop_campaign() && net_own_place() == 0) ? 0 : ahead_save_data(f->save);  // co-op: the host keeps it
+    f->save_writes = group_running() || (net_playing() && !(coop_campaign() && net_own_place() == 0)) ? 0 : ahead_save_data(f->save);  // co-op: the host keeps it
     MemoryBarrier();
     InterlockedExchange((volatile LONG *) &f->number, (LONG) ++published);
     host_link->newest = host_link->writing;
 }
 
+// Several players on this PC: the campaign for two, or one console each for the minigames.
+static bool several(void) { return coop_campaign() || group_running(); }
+
 // One step with the buttons of everybody on this PC.
 static void play_all(const AheadInput *in) {
-    if (!coop_campaign()) {
+    if (!several()) {
         hw_step(in->pad[0] & 0xfffff, in->touch_x, in->touch_y);
         return;
     }
+    if (coop_campaign()) start_options(in->pad[0]);
     CoopPad p[COOP_MAX_PLAYERS];
-    start_options(in->pad[0]);
-    p[0] = {(uint16_t) (in->pad[0] & 0xfff), in->touch_x, in->touch_y};
-    for (int i = 1; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) (in->pad[i] & 0xfff), in->more[i - 1].x, in->more[i - 1].y};
+    p[0] = {(uint16_t) (in->pad[0] & 0x7fff), in->touch_x, in->touch_y};
+    for (int i = 1; i < COOP_MAX_PLAYERS; i++) p[i] = {(uint16_t) (in->pad[i] & 0x7fff), in->more[i - 1].x, in->more[i - 1].y};
     coop_step(p);
 }
 static void run_together(uint32_t, const AheadInput *in) { play_all(in); }
-extern "C" void host_play(const uint32_t *pad, int touch_x, int touch_y) {
-    AheadInput in = {{pad[0], pad[1], pad[2], pad[3]}, -1, -1, {{-1, -1}, {-1, -1}, {-1, -1}}};
-    const int who = touch_x < 0 ? 0 : touch_x >> 8 & 3;  // see LinkInput
-    if (who == 0 || !coop_campaign()) in.touch_x = (int16_t) (touch_x < 0 ? -1 : touch_x & 255), in.touch_y = (int16_t) touch_y;
-    else in.more[who - 1] = {(int16_t) (touch_x & 255), (int16_t) touch_y};
+extern "C" void host_play(const LinkInput *i) {
+    const AheadInput in = {{i->pad[0], i->pad[1], i->pad[2], i->pad[3]}, i->pen[0][0], i->pen[0][1],
+                           {{i->pen[1][0], i->pen[1][1]}, {i->pen[2][0], i->pen[2][1]}, {i->pen[3][0], i->pen[3][1]}}};
     play_all(&in);
 }
 
@@ -147,11 +156,10 @@ static void take_inputs(void) {
     if (written - input_taken > LINK_INPUTS / 2) input_taken = written - LINK_INPUTS / 2;
     for (; input_taken != written; input_taken++) {
         const LinkInput in = host_link->input[input_taken % LINK_INPUTS];
-        if (net_playing()) net_input((in.pad[0] | in.pad[1] | in.pad[2] | in.pad[3]) & 0xfff,  // one player per PC, with any controller
-                                      in.touch_x < 0 ? -1 : in.touch_x & 255, in.touch_y);
+        if (net_playing()) net_input((in.pad[0] | in.pad[1] | in.pad[2] | in.pad[3]) & 0x7fff,  // one player per PC, with any controller
+                                      in.pen[0][0], in.pen[0][1]);
         else {
-            const uint32_t who = in.touch_x >= 0 && coop_campaign() ? in.touch_x >> 8 & 3 : 0;
-            for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & (p == 0 ? 0xfffff : 0xfff), p == who && in.touch_x >= 0 ? in.touch_x & 255 : -1, p == who ? in.touch_y : -1, in.time);
+            for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & (p == 0 ? 0xfffff : 0x7fff), in.pen[p][0], in.pen[p][1], in.time);
         }
     }
 }
@@ -171,8 +179,8 @@ extern "C" int host_ahead_command(const LinkCommand *c) {
         a.rate = link_clock_rate();
         a.steps_per_second = 60;
         a.show = c->arg[1];
-        a.local = coop_campaign() ? (1u << coop_players) - 1 : 1;
-        if (coop_campaign()) a.run = run_together;
+        a.local = several() ? (1u << coop_players) - 1 : 1;
+        if (several()) a.run = run_together;
         a.before = before;
         a.after = after;
         input_taken = host_link->input_written ? host_link->input_written - 1 : 0;  // what is held now

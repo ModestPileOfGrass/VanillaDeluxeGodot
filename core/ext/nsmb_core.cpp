@@ -30,6 +30,7 @@ struct Game {
     int show = 2;
     uint32_t seen_step;
     uint32_t inputs;
+    int16_t pen[4][2] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};  // where players 2 to 4 touch
     bool shown_error;
 } game;
 
@@ -106,17 +107,18 @@ LinkInput input_from(const void *const *args) {
     const gd::View pads(args[0]);
     if (pads.type == GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY)
         for (int i = 0; i < 4 && i < pads.size; i++) {
-            uint32_t b = (uint32_t) ((const int32_t *) pads.data)[i] & (i == 0 ? 0xfffff : 0xfff);  // 16..19: start_options
+            uint32_t b = (uint32_t) ((const int32_t *) pads.data)[i] & (i == 0 ? 0xfffff : 0x7fff);  // 12..14: how strong he blows, 16..19: start_options
             // Opposite directions cannot be pressed together on a DS.
             if ((b & 0x30) == 0x30) b &= ~0x30u;
             if ((b & 0xc0) == 0xc0) b &= ~0xc0u;
             in.pad[i] = b;
         }
-    in.touch_x = in.touch_y = -1;
+    memcpy(in.pen, game.pen, sizeof in.pen);
+    in.pen[0][0] = in.pen[0][1] = -1;
     if (gd::type_of(args[1]) == GDEXTENSION_VARIANT_TYPE_VECTOR2I) {
         int32_t t[2];
         gd::to_vector2i(args[1], t);
-        if (t[0] >= 0 && t[0] < 4 * SCREEN_W && t[1] >= 0 && t[1] < SCREEN_H) in.touch_x = t[0], in.touch_y = t[1];
+        if (t[0] >= 0 && t[0] < SCREEN_W && t[1] >= 0 && t[1] < SCREEN_H) in.pen[0][0] = (int16_t) t[0], in.pen[0][1] = (int16_t) t[1];
     }
     return in;
 }
@@ -136,6 +138,22 @@ void core_step(void *, const void *const *args, Var &) {
 void core_start_file(void *, const void *const *args, Var &ret) {
     const int32_t arg[4] = {(int32_t) gd::to_int(args[0]), (int32_t) gd::to_int(args[1]) & 15, gd::to_bool(args[2]), (int32_t) gd::to_int(args[1]) >> 4};
     bool ok = link_command(LINK_START, arg, 4, &game.wish);
+    if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
+    ret = Var::boolean(ok);
+}
+
+// The minigames, for 1 to 4 players on this PC. luck: any number, equal numbers give equal matches. After load_rom.
+void core_start_minigames(void *, const void *const *args, Var &ret) {
+    const int32_t arg[2] = {(int32_t) gd::to_int(args[0]), (int32_t) gd::to_int(args[1])};
+    bool ok = link_command(LINK_MINIGAMES, arg, 2, &game.wish);
+    if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
+    ret = Var::boolean(ok);
+}
+
+// Mario vs. Luigi for two on this PC, each with a view of his own: get_screen 0 and 1 are Mario's, 2 and 3 Luigi's.
+void core_start_versus(void *, const void *const *args, Var &ret) {
+    const int32_t arg[3] = {2, (int32_t) gd::to_int(args[0]), 1};
+    bool ok = link_command(LINK_MINIGAMES, arg, 3, &game.wish);
     if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
     ret = Var::boolean(ok);
 }
@@ -246,8 +264,19 @@ void core_partner_results(void *, const void *const *, Var &ret) {
 // thread does not read.
 void core_send_input(void *, const void *const *args, Var &) {
     const LinkInput in = input_from(args);
-    if (fast::running()) fast::set_other(in.pad, in.touch_x, in.touch_y);
-    else link_input(in.pad, in.touch_x, in.touch_y, in.time);
+    if (fast::running()) fast::set_other(in.pad, in.pen);
+    else link_input(in.pad, in.pen, in.time);
+}
+
+// Where players 2 to 4 touch, for the next step or send_input and all after it: x, y of each. x below 0 = no touch.
+void core_set_pens(void *, const void *const *args, Var &) {
+    memset(game.pen, 0xff, sizeof game.pen);
+    const gd::View list(args[0]);
+    if (list.type != GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY) return;
+    for (int i = 0; i < 3 && i * 2 + 1 < list.size; i++) {
+        const int32_t *t = (const int32_t *) list.data + i * 2;
+        if (t[0] >= 0 && t[0] < SCREEN_W && t[1] >= 0 && t[1] < SCREEN_H) game.pen[i + 1][0] = (int16_t) t[0], game.pen[i + 1][1] = (int16_t) t[1];
+    }
 }
 
 // The picture for a moment: offset = microseconds from now. Afterwards get_lists, get_screen and get_state belong to it.
@@ -325,12 +354,20 @@ void core_get_info(void *, const void *const *, Var &ret) {
 }
 
 // index: 0 = top screen, 1 = bottom screen. RGBA8, 256 x 192, ready for Image.create_from_data.
+// 0 = upper, 1 = lower. Minigames with several consoles on this PC: 2 and 3 are those of player 2, and so on.
 void core_get_screen(void *, const void *const *args, Var &ret) {
     const LinkFrame *f = link_frame();
+    const int which = (int) gd::to_int(args[0]);
+    const uint8_t *other = nullptr;
+    if (which > 1 && which < 8 && f) {
+        const char name[] = {'c', 'o', 'n', 's', 'o', 'l', 'e', (char) ('1' + which / 2), 0};
+        for (uint32_t i = 0; i < f->array_count && !other; i++)
+            if (!strcmp(f->array[i].name, name) && f->array[i].count == 2 * SCREEN_W * SCREEN_H * 4) other = f->blob + f->array[i].offset;
+    }
     gd::Packed bytes(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
-    if (f && f->have & LINK_PICTURES) {
+    if (f && (which < 2 ? (f->have & LINK_PICTURES) != 0 : other != nullptr)) {
         bytes.resize(SCREEN_W * SCREEN_H * 4);
-        const uint32_t *from = &f->picture[gd::to_int(args[0]) ? 1 : 0][0][0];
+        const uint32_t *from = other ? (const uint32_t *) other + (which & 1) * SCREEN_W * SCREEN_H : &f->picture[which ? 1 : 0][0][0];
         uint32_t *to = (uint32_t *) bytes.data();
         for (int i = 0; i < SCREEN_W * SCREEN_H; i++) to[i] = from[i] | 0xff000000u;
     }
@@ -455,10 +492,13 @@ const gd::MethodDef core_methods[] = {
     {"query", core_query, 2, {INT, INTS}, DICT},
     {"step", core_step, 2, {INTS, VEC2I}, NIL},     // touch x below 0 = no touch
     {"start_file", core_start_file, 3, {INT, INT, BOOL}, BOOL},
+    {"start_minigames", core_start_minigames, 2, {INT, INT}, BOOL},
+    {"start_versus", core_start_versus, 1, {INT}, BOOL},
     {"save_summary", core_save_summary, 2, {BYTES, INT}, DICT},
     {"save_import", core_save_import, 1, {BYTES}, BYTES},
     {"run", core_run, 2, {INT, INT}, BOOL},
     {"send_input", core_send_input, 2, {INTS, VEC2I}, NIL},
+    {"set_pens", core_set_pens, 1, {INTS}, NIL},
     {"partner", core_partner, 1, {INT}, DOUBLES},
     {"partner_lists", core_partner_lists, 1, {INT}, DICT},
     {"partner_results", core_partner_results, 0, {}, INTS},

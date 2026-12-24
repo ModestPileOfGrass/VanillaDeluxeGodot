@@ -26,7 +26,7 @@ static bool step(uint32_t pad = 0, int count = 1) {
     in.time = link_now();
     in.number = ++number;
     in.pad[0] = pad;
-    in.touch_x = in.touch_y = -1;
+    memset(in.pen, 0xff, sizeof in.pen);
     return link_step(&in, &pictures, count);
 }
 

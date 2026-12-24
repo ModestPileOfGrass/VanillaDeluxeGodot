@@ -21,13 +21,58 @@ struct { NVSDK_NGX_Handle *handle; int age; } old[OLD];  // still in use by the 
 struct Shape { uint32_t w, h, out_w, out_h; int quality, preset; } shape;
 bool registered;
 
+void early_end();
+void early_forget();
 void end(void *) {
+    early_end();
+    early_forget();
     if (feature) NVSDK_NGX_VULKAN_ReleaseFeature(feature);
     for (auto &o : old) if (o.handle) NVSDK_NGX_VULKAN_ReleaseFeature(o.handle);
     if (parameters) NVSDK_NGX_VULKAN_DestroyParameters(parameters);
     feature = nullptr, parameters = nullptr, registered = false;
     memset(old, 0, sizeof old), memset(&shape, 0, sizeof shape);
     vk_hook_slot(VK_SLOT_DLSS, nullptr, nullptr);
+}
+
+// The first time NVIDIA's library builds its network, which can take many seconds. That happens on a thread with a command
+// buffer of its own, while the normal picture goes on. Only then is anything switched over to DLSS.
+struct Early {
+    HANDLE thread;
+    Shape shape;
+    VkCommandPool pool;
+    VkCommandBuffer cmd;
+    NVSDK_NGX_Handle *made;
+    int step;   // 0 not asked, 1 the thread works, 2 done or failed: the usual way goes on
+} early;
+bool make(VkCommandBuffer cmd, const Shape &s, NVSDK_NGX_Handle **out);
+void early_forget() { early.step = 0; }
+
+template <class F> F device_call(const char *name) {
+    HMODULE lib = GetModuleHandleW(L"vulkan-1.dll");
+    const auto get = lib ? (PFN_vkGetDeviceProcAddr) GetProcAddress(lib, "vkGetDeviceProcAddr") : nullptr;
+    return get ? (F) get((VkDevice) vk_hook_device()->device, name) : nullptr;
+}
+DWORD WINAPI early_work(void *) {
+    const VkDevice device = (VkDevice) vk_hook_device()->device;
+    const auto pool = device_call<PFN_vkCreateCommandPool>("vkCreateCommandPool");
+    const auto take = device_call<PFN_vkAllocateCommandBuffers>("vkAllocateCommandBuffers");
+    const auto begin = device_call<PFN_vkBeginCommandBuffer>("vkBeginCommandBuffer");
+    const auto finish = device_call<PFN_vkEndCommandBuffer>("vkEndCommandBuffer");
+    if (!pool || !take || !begin || !finish) return 0;
+    const VkCommandPoolCreateInfo p = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, nullptr, 0, vk_hook_device()->queue_family};
+    if (pool(device, &p, nullptr, &early.pool) != VK_SUCCESS) return 0;
+    const VkCommandBufferAllocateInfo a = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr, early.pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
+    const VkCommandBufferBeginInfo b = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, nullptr, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, nullptr};
+    if (take(device, &a, &early.cmd) != VK_SUCCESS || begin(early.cmd, &b) != VK_SUCCESS) return early.cmd = nullptr, 0;
+    make(early.cmd, early.shape, &early.made);
+    if (finish(early.cmd) != VK_SUCCESS) early.cmd = nullptr;
+    return 0;
+}
+void early_end() {
+    if (early.thread) WaitForSingleObject(early.thread, INFINITE), CloseHandle(early.thread);
+    early.thread = nullptr;
+    if (early.pool) device_call<PFN_vkDestroyCommandPool>("vkDestroyCommandPool")((VkDevice) vk_hook_device()->device, early.pool, nullptr);
+    early.pool = nullptr, early.cmd = nullptr;
 }
 
 NVSDK_NGX_Resource_VK resource(const VkHookImage &i, VkImageAspectFlags aspect, bool write) {
@@ -42,16 +87,25 @@ bool fail(const char *what, NVSDK_NGX_Result r) {
 
 bool prepare(VkCommandBuffer cmd, const DlssFrame &f) {
     const Shape s = {f.color.width, f.color.height, f.output.width, f.output.height, f.quality, f.preset};
-    if (feature && !memcmp(&s, &shape, sizeof s)) return true;
-    for (auto &o : old)
+    for (auto &o : old)   // every picture, so their video memory is free again after 8 of them
         if (o.handle && ++o.age > 8) NVSDK_NGX_VULKAN_ReleaseFeature(o.handle), o.handle = nullptr;
+    if (feature && !memcmp(&s, &shape, sizeof s)) return true;
     if (feature) {
         int at = 0;
         while (at < OLD && old[at].handle) at++;
-        if (at == OLD) return snprintf(state, sizeof state, "The size changes too often."), false;
+        if (at == OLD) {   // a window that is being pulled larger: the card may finish first
+            const VkHookDevice *d = vk_hook_device();
+            ((PFN_vkDeviceWaitIdle) d->device_proc(d->device, "vkDeviceWaitIdle"))((VkDevice) d->device);
+            for (auto &o : old) NVSDK_NGX_VULKAN_ReleaseFeature(o.handle), o.handle = nullptr;
+            at = 0;
+        }
         old[at] = {feature, 0};
         feature = nullptr;
     }
+    return make(cmd, s, &feature) && (shape = s, true);
+}
+
+bool make(VkCommandBuffer cmd, const Shape &s, NVSDK_NGX_Handle **out) {
     if (!parameters) {
         const NVSDK_NGX_Result r = NVSDK_NGX_VULKAN_AllocateParameters(&parameters);
         if (NVSDK_NGX_FAILED(r)) return fail("No parameters", r);
@@ -60,16 +114,15 @@ bool prepare(VkCommandBuffer cmd, const DlssFrame &f) {
         NVSDK_NGX_PerfQuality_Value_Balanced, NVSDK_NGX_PerfQuality_Value_MaxQuality, NVSDK_NGX_PerfQuality_Value_DLAA};
     static const char *const hint[] = {NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance,
         NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA};
-    const int quality = f.quality < 0 || f.quality > NGX_DLAA ? NGX_DLAA : f.quality;
-    parameters->Set(hint[quality], (unsigned) f.preset);
+    const int quality = s.quality < 0 || s.quality > NGX_DLAA ? NGX_DLAA : s.quality;
+    parameters->Set(hint[quality], (unsigned) s.preset);
     NVSDK_NGX_DLSS_Create_Params c = {};
     c.Feature.InWidth = s.w, c.Feature.InHeight = s.h, c.Feature.InTargetWidth = s.out_w, c.Feature.InTargetHeight = s.out_h;
     c.Feature.InPerfQualityValue = q[quality];
     c.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR | NVSDK_NGX_DLSS_Feature_Flags_MVLowRes | NVSDK_NGX_DLSS_Feature_Flags_DepthInverted |
                              NVSDK_NGX_DLSS_Feature_Flags_AutoExposure;
-    const NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSS_EXT1((VkDevice) vk_hook_device()->device, cmd, 1, 1, &feature, parameters, &c);
-    if (NVSDK_NGX_FAILED(r)) return feature = nullptr, fail("DLSS could not be made", r);
-    shape = s;
+    const NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSS_EXT1((VkDevice) vk_hook_device()->device, cmd, 1, 1, out, parameters, &c);
+    if (NVSDK_NGX_FAILED(r)) return *out = nullptr, fail("DLSS could not be made", r);
     return true;
 }
 
@@ -91,12 +144,39 @@ void run(uint64_t command_buffer, int32_t values, void *) {
 }
 }  // namespace
 
-int dlss_values(const DlssFrame *f) {
+static void start_using() {
     if (!registered && !ngx_why_not(NGX_SUPER_RESOLUTION)[0]) {
         vk_hook_slot(VK_SLOT_DLSS, run, nullptr);
         ngx_on_shutdown(end, nullptr);
         registered = true;
     }
+}
+bool dlss_prepare(uint32_t w, uint32_t h, uint32_t out_w, uint32_t out_h, int quality, int preset) {
+    if (feature || early.step == 2) return true;
+    if (early.step == 0) {
+        if (ngx_why_not(NGX_SUPER_RESOLUTION)[0]) return true;
+        start_using();   // from now on end() waits for the thread
+        early.shape = {w, h, out_w, out_h, quality, preset};
+        early.step = (early.thread = CreateThread(nullptr, 8 << 20, early_work, nullptr, 0, nullptr)) ? 1 : 2;
+        return early.step == 2;
+    }
+    if (WaitForSingleObject(early.thread, 0) != WAIT_OBJECT_0) return false;
+    early.step = 2;
+    if (early.made && early.cmd) {   // the card gets what the library wrote down. Once, and short
+        const VkHookDevice *d = vk_hook_device();
+        const VkSubmitInfo i = {VK_STRUCTURE_TYPE_SUBMIT_INFO, nullptr, 0, nullptr, nullptr, 1, &early.cmd, 0, nullptr};
+        const auto submit = device_call<PFN_vkQueueSubmit>("vkQueueSubmit");
+        const auto idle = device_call<PFN_vkQueueWaitIdle>("vkQueueWaitIdle");
+        if (submit && idle && submit((VkQueue) d->queue, 1, &i, VK_NULL_HANDLE) == VK_SUCCESS && idle((VkQueue) d->queue) == VK_SUCCESS)
+            feature = early.made, shape = early.shape, state[0] = 0;
+        else NVSDK_NGX_VULKAN_ReleaseFeature(early.made);
+    } else if (early.made) NVSDK_NGX_VULKAN_ReleaseFeature(early.made);
+    early.made = nullptr;
+    early_end();
+    return true;
+}
+int dlss_values(const DlssFrame *f) {
+    start_using();
     number = (number + 1) & 0xffff;
     frames[number % KEEP] = *f;
     return number;

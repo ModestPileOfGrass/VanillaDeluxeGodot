@@ -37,7 +37,9 @@ var paper := Control.new()         # the wallpaper of the lower screen, behind e
 var own := false                   # the game draws the whole window itself (Deluxe graphics)
 var now := 0.0
 var stick := Vector2.ZERO          # set by UiApp every frame
-var _taps: Array[Vector2i] = []
+var many := ConsolesView.new()     # minigames for several players on this PC
+var hands: Array[Dictionary] = []  # for them: what each player's controller does, set by UiApp every frame
+var _taps: Array[Vector3i] = []    # x, y, player
 var _tap_t := 0.0
 var _key := ""
 
@@ -74,6 +76,7 @@ func _init() -> void:
 	help.draw.connect(_draw_help)
 	add_child(help)
 	add_child(over)
+	add_child(many)
 	resized.connect(arrange)
 	process_priority = 10
 
@@ -198,6 +201,7 @@ func open(source: GameSource) -> void:
 	hud.st = st
 	hud.picking = -1
 	peek = false
+	many.open(source)
 	game.collect()
 	refresh()
 
@@ -207,9 +211,34 @@ func step(delta: float, input: bool) -> void:
 	now += delta
 	if game == null:
 		return
+	_listen(delta, input)
+	if many.visible:
+		game.advance(delta, many.step(delta, hands, input), input)       # a tap on the item: see ConsolesView
+		return
 	_move_pointer(delta, input)
-	var t := _touch(delta) if input else GameSource.NO_TOUCH
-	game.advance(delta, t, input and hud.picking < 0)
+	var pens: Array[Vector2i] = [GameSource.NO_TOUCH, GameSource.NO_TOUCH, GameSource.NO_TOUCH, GameSource.NO_TOUCH]
+	if input:
+		var t := _touch(delta)
+		pens[t.z] = Vector2i(t.x, t.y)
+	game.advance(delta, pens, input and hud.picking < 0)
+
+
+## The microphone, only while the game listens to it and the player has turned it on. With several players on this PC it is
+## that of the one with the keyboard and the mouse, else player 1's.
+func _listen(delta: float, input: bool) -> void:
+	var on := UiSettings.num("mic") == 1
+	var strength := CoreMic.shared().step(delta, on and st.mic and input, UiSettings.values.micname, UiSettings.num("micgain"))
+	if on or strength > 0:
+		var who := 0
+		if many.visible and CoreInput.shared().keyboard_plays():
+			for d in CoreInput.shared().devices:
+				if d.kind == CoreNames.KEYBOARD: who = CoreInput.shared().seat(d)
+		game.blow(who, strength)
+
+
+## How to blow, with the button of the controller used last.
+static func blow_words() -> String:
+	return UiText.t("hud.blow.mic" if UiSettings.num("mic") == 1 else "hud.blow") % (preload("res://scripts/core/blow_hint.gd") as GDScript).button_name()
 
 
 ## Runs after the runner (see process_priority), so a new picture is shown in the same drawn frame.
@@ -225,6 +254,10 @@ func refresh() -> void:
 	st.me = game.own_place()
 	st.pair = game.two_here()
 	var ev := st.update(game.state())
+	if many.visible:
+		many.blowing = st.mic
+		many.refresh()
+		return
 	hud.happened(ev, old)
 	if ev.has("scene"):
 		peek = false
@@ -233,7 +266,7 @@ func refresh() -> void:
 	var follow := UiSettings.num("layout") == 0 or game.main_on_top()
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
 	if key != _key:
 		_key = key
 		arrange()
@@ -243,26 +276,28 @@ func refresh() -> void:
 
 # --- Touch --------------------------------------------------------------------------------------
 
-func tap(p: Vector2i) -> void:
-	_taps.append(p)
+func tap(p: Vector2i, who := 0) -> void:
+	_taps.append(Vector3i(p.x, p.y, who))
 
 
-func _touch(delta: float) -> Vector2i:
+## x, y and whose touch it is.
+func _touch(delta: float) -> Vector3i:
+	const NONE := Vector3i(-1, -1, 0)
 	if UiSettings.num("layout") == 0 and game and not game.main_on_top():
 		_taps.clear()
-		return GameSource.NO_TOUCH    # the action is on the lower screen, where the original has nothing to touch
+		return NONE    # the action is on the lower screen, where the original has nothing to touch
 	if not _taps.is_empty():
 		_tap_t += minf(delta, TAP * 0.5)    # one slow picture must not swallow the whole tap
 		var p := _taps[0]
 		if _tap_t > TAP * 1.5:      # a short pause after each tap, so the next one counts as new
 			_taps.pop_front()
 			_tap_t = 0.0
-		return p if _tap_t > 0.0 and _tap_t <= TAP else GameSource.NO_TOUCH
+		return p if _tap_t > 0.0 and _tap_t <= TAP else NONE
 	if mouse_down and mouse_at.x >= 0:
-		return Vector2i(mouse_at)
+		return Vector3i(int(mouse_at.x), int(mouse_at.y), 0)
 	if pointer_down and place.get("sub", Rect2()).has_area():
-		return Vector2i(pointer)
-	return GameSource.NO_TOUCH
+		return Vector3i(int(pointer.x), int(pointer.y), 0)
+	return NONE
 
 
 func sub_visible() -> bool:
@@ -284,13 +319,17 @@ func _move_pointer(delta: float, input: bool) -> void:
 
 
 ## Stick to pointer: slow near the centre for aiming, fast at the edge.
-func push_pointer(v: Vector2, delta: float) -> void:
+static func pushed(at: Vector2, v: Vector2, delta: float) -> Vector2:
 	var n := v.length()
-	if n < 0.18:
-		return
 	var k := clampf((n - 0.18) / 0.8, 0.0, 1.0)
 	var speed := (0.4 + 0.12 * UiSettings.num("pointer")) * 300.0 * k * k
-	pointer = (pointer + v / n * speed * delta).clamp(Vector2.ZERO, Vector2(255, 191))
+	return (at + v / maxf(n, 0.001) * speed * delta).clamp(Vector2.ZERO, Vector2(255, 191))
+
+
+func push_pointer(v: Vector2, delta: float) -> void:
+	if v.length() < 0.18:
+		return
+	pointer = pushed(pointer, v, delta)
 	pointer_seen = now
 	UiNav.device = "xbox" if UiNav.device in ["mouse", "keys"] else UiNav.device
 
@@ -305,7 +344,7 @@ func touch_button(down: bool, who := 0) -> void:
 		pointer_down = true
 		pointer_seen = now
 	elif st.scene == "level":
-		tap(HudView.ITEM_SPOT + Vector2i(256 * who, 0))      # link.h: + 256 is player 2's touch
+		tap(HudView.ITEM_SPOT, who)
 	elif st.scene == "map":
 		pick(hud.picking < 0)
 
@@ -346,6 +385,9 @@ func choose_world(i: int) -> void:
 
 
 func set_mouse(px: Vector2) -> void:
+	if many.visible:
+		many.mouse(px)
+		return
 	mouse_at = to_sub(px)
 	if hud.picking >= 0:
 		var a := hud.area_at(px)
@@ -354,6 +396,9 @@ func set_mouse(px: Vector2) -> void:
 
 
 func click(px: Vector2, down: bool) -> void:
+	if many.visible:
+		many.click(px, down)
+		return
 	set_mouse(px)
 	if not down:
 		mouse_down = false
@@ -363,7 +408,7 @@ func click(px: Vector2, down: bool) -> void:
 		return
 	var a := hud.area_at(px)
 	if a == "item" or a == "item2":
-		tap(HudView.ITEM_SPOT + Vector2i(256 if a == "item2" else 0, 0))
+		tap(HudView.ITEM_SPOT, int(a == "item2"))
 	elif a == "worlds":
 		pick(hud.picking < 0)
 	elif a.begins_with("world"):
@@ -386,7 +431,7 @@ func _draw_paper() -> void:
 	var list := MenuWall.pieces(which, size, place.main, 0.0 if place.sub.has_area() else place.main.position.x)
 	(paper.material as ShaderMaterial).set_shader_parameter("zoom", maxf(1.0, list[0][0].size.x / list[0][1].size.x))
 	for one: Array in list:
-		paper.draw_texture_rect_region(MenuWall.texture(which), one[0], one[1], Color.WHITE, false, false)
+		paper.draw_texture_rect_region(MenuWall.texture(which), one[0], one[1], MenuWall.SHADE, false, false)
 
 
 ## Beside the pictures: the wallpaper, the scene of the menu out of focus and dark, or black.
@@ -422,6 +467,10 @@ func foot() -> Array:
 func _draw_help() -> void:
 	if wants_sub() and UiSettings.num("layout") == 0:
 		var d := MenuDraw.on(help, UiScreen.scale_for(size))
+		if st.mic:
+			var words := blow_words()
+			var w := MenuDraw.text_w(words, 0.36) + 50.0
+			d.info(words, Rect2(size.x / d.k - MenuDraw.M - w, size.y / d.k - 70, w, 46), 0.36, MenuDraw.GOLD)
 		d.hint(foot().map(func(f): return [f[0], UiText.t(f[1])]), Vector2(MenuDraw.M, size.y / d.k - 70))
 
 

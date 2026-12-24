@@ -77,7 +77,9 @@ void hook_test(void *, const void *const *, Var &ret) {  // counts the calls of 
     vk_hook_slot(0, test_call, nullptr);
     ret = Var::integer(slot_calls);
 }
+void hook_end(void *, const void *const *a, Var &) { TerminateProcess(GetCurrentProcess(), (UINT) gd::to_int(a[0])); }
 const gd::MethodDef hook_methods[] = {
+    {"end_program", hook_end, 1, {INT}, NIL},   // at once, with this exit code. Only for tools/package/game/report.gd
     {"why", hook_why, 0, {}, GDEXTENSION_VARIANT_TYPE_STRING},
     {"has", hook_has, 1, {GDEXTENSION_VARIANT_TYPE_STRING}, BOOL},
     {"test", hook_test, 0, {}, INT},

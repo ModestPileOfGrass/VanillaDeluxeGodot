@@ -17,10 +17,12 @@ class FakeEngine extends RefCounted:
 	var buttons := {}      # Vector2i(index, button)
 	var axes := {}         # Vector2i(index, axis) -> value
 	var rumbled := []
+	var unknown := {}      # index -> true: no button table
 	func pads() -> Array[int]: return list
 	func pad_name(i: int) -> String: return names.get(i, "Pad")
 	func pad_guid(i: int) -> String: return guids.get(i, "guid%d" % i)
 	func pad_info(i: int) -> Dictionary: return {"vendor_id": ids[i][0], "product_id": ids[i][1]} if ids.has(i) else {}
+	func pad_known(i: int) -> bool: return not unknown.has(i)
 	func key(code: int) -> bool: return keys.has(code)
 	func button(i: int, n: int) -> bool: return buttons.has(Vector2i(i, n))
 	func axis(i: int, n: int) -> float: return axes.get(Vector2i(i, n), 0.0)
@@ -202,7 +204,8 @@ func _piece_lists(ids: Array) -> Dictionary:
 
 
 func _moved(pieces: HdPieces, id: int) -> Vector4:
-	return pieces.objects[id].node.get_instance_shader_parameter("now_place")
+	var node: MeshInstance3D = pieces.objects[id].node      # the node carries a part of it, see HdPieces._measure
+	return node.get_instance_shader_parameter("now_place") + Vector4(node.position.x, node.position.y, node.position.z, 0.0)
 
 
 ## Corrections of run-ahead and online play: who is moved, by how much, and what stays while it is not certain.
@@ -368,6 +371,16 @@ func test_options() -> void:
 	check(FileAccess.file_exists(CoreOptions.settings_file) and CoreOptions.settings_file.contains("core_tests"), "tests never write the player's options")
 	CoreOptions.read_file()
 	check(not CoreOptions.vsync() and CoreOptions.layout() == CoreOptions.Layout.BOTTOM, "options are read back")
+	var low := {"deluxe_quality": 0}
+	check(GfxFit.values_for(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "forward_plus", 16 << 30) == low, "integrated graphics start with Low")
+	check(GfxFit.values_for(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "forward_plus", 16 << 30) == {}, "a real card starts with High")
+	for old: Array in [[RenderingDevice.DEVICE_TYPE_OTHER, "gl_compatibility", 16], [RenderingDevice.DEVICE_TYPE_CPU, "forward_plus", 16], [RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "forward_plus", 4]]:
+		check(GfxFit.values_for(old[0], old[1], old[2] << 30).get("graphics") == CoreOptions.Graphics.CLASSIC, "no Vulkan, no card or little memory: Classic")
+	CoreOptions.fit({"deluxe_quality": 1, "deluxe_share": 75})
+	check(CoreOptions.fits_itself() and CoreOptions.deluxe_quality() == 1 and CoreOptions.deluxe_share() == 75, "made easier, may go on")
+	CoreOptions.set_deluxe_quality(3)
+	CoreOptions.read_file()
+	check(not CoreOptions.fits_itself() and CoreOptions.deluxe_quality() == 3 and CoreOptions.deluxe_share() == 100, "the player's own choice stays, also after a restart")
 	check(CoreOptions.max_fps_for(CoreOptions.Fps.UNLIMITED, 240, 144.0) == 0, "unlimited")
 	check(CoreOptions.max_fps_for(CoreOptions.Fps.MONITOR, 240, 143.98) == 144, "monitor")
 	check(CoreOptions.max_fps_for(CoreOptions.Fps.CAP, 240, 144.0) == 240, "limit")
@@ -482,6 +495,15 @@ func test_input() -> void:
 	again.start(engine, adapter)
 	check(again.find("adapter1").player == 2, "player choice is remembered")
 	input.set_player("adapter1", 0)
+
+	# A pad that the engine has no table for: its buttons come in the maker's order, so it starts with other places.
+	engine.list = [9]
+	engine.names[9] = "USB Gamepad"
+	engine.unknown[9] = true
+	input.poll()
+	engine.buttons = {Vector2i(9, 9): true, Vector2i(9, 1): true, Vector2i(9, 6): true}
+	check(input.devices[-1].read_actions() == _bits(["start", "b", "l"]), "unknown pad: 10 is Start, 2 jumps, 7 is L")
+	engine.buttons = {}
 
 	# The engine shows the same adapter as a gamepad: only one of the two may be listed.
 	engine.list = [0, 7]

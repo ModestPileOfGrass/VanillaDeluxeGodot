@@ -11,8 +11,10 @@ static int failures;
 static volatile LONG calls;
 static uint32_t got[4];
 static int64_t got_time;
-static void on_send(const uint32_t pad[4], int, int, int64_t time) {
+static int16_t got_pen[4][2];
+static void on_send(const uint32_t pad[4], const int16_t pen[4][2], int64_t time) {
     memcpy(got, pad, sizeof got);
+    memcpy(got_pen, pen, sizeof got_pen);
     got_time = time;
     InterlockedIncrement(&calls);
 }
@@ -56,8 +58,10 @@ int main() {
     report(gc::START);
     CHECK(got[0] == START && got_time >= t.QuadPart, "the time is the time of the report");
     const uint32_t other[4] = {X, L, 0, 0};
-    fast::set_other(other, 5, 6);
+    const int16_t touch[4][2] = {{5, 6}, {-1, -1}, {7, 8}, {-1, -1}};
+    fast::set_other(other, touch);
     CHECK(got[0] == (START | X) && got[1] == L, "buttons of other devices are added");
+    CHECK(!memcmp(got_pen, touch, sizeof touch), "and the touch of every player");
     d.player = 3;
     fast::set_devices(&d, 1);
     Sleep(60);

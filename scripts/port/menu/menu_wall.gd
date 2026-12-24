@@ -12,6 +12,9 @@ const FACE := Rect2(-8, 82, 192, 110)       # Mario's face of dots, with some ai
 const PLAIN := 80.0                         # its upper lines have only stripes
 const PIPE := 185.0                         # middle of the pipe in the first course
 
+## The lower screen shows it darker than its colours: by 1/16 in the steps of the DS (BLDY 1 of the lower screen).
+const SHADE := Color(0.92, 0.92, 0.93)
+
 static var _images := {}
 static var _pics := {}
 

@@ -14,5 +14,7 @@ struct DlssFrame {
 };
 // Stores the values for one run and returns their number for the slot.
 int dlss_values(const DlssFrame *f);
+// Before the first use: true when DLSS can start without stopping the picture. False: it is being made ready, ask again.
+bool dlss_prepare(uint32_t w, uint32_t h, uint32_t out_w, uint32_t out_h, int quality, int preset);
 const char *dlss_state(void);                   // "" = the last run worked, else what went wrong
 int dlss_runs(void);                            // successful runs so far

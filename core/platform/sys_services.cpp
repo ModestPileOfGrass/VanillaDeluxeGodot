@@ -256,7 +256,12 @@ void services_reset(void) {
 }
 
 // Before the vertical blank of each frame: buttons, touch, microphone.
+// The microphone comes in as one of 7 strengths. The original's own values for a breath go from 1 to 255.
+u8 hw_mic_level;
+static const u8 kMicLevels[8] = {0, 12, 24, 36, 48, 80, 128, 200};
+
 void services_frame(uint32_t pad, int x, int y) {
+    hw_mic_level = kMicLevels[pad >> 12 & 7];
     // 0 = pressed. X and Y are in shared memory, with the debug button (0x2000) and the closed lid (0x8000 = closed).
     reg_PAD_KEYINPUT = (u16) (~pad & 0x3ff);
     SYSTEM_WORK_PTR->mButtonXY = (u16) ((~pad & 0xc00) | 0x2000);

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov000/sub_screen.h"
 #include "registers.h"
 #include "ov000/sub_screen_panel.h"
@@ -106,6 +107,12 @@ void SubScreen::InitSubScreen() {
         gSubScreenStateBySlot[slot] = 0;
         LoadSubScreenGraphics(slot);
     }
+    if (coop_campaign()) {  // PORT: coop
+        gBoxStates[1] = 0;
+        gBoxStateTimers[1] = 90;
+        gBoxAngles[1] = 0;
+        gBoxYOffsets[1] = 0;
+    }
     gSelectionScreenState = 0;
     gSubBgScrollHorizontal = 0;
 }
@@ -132,6 +139,7 @@ void SubScreen::AdvanceSubScreen() {
             UploadSubObjPalettes(&mPanel);
         }
     }
+    if (coop_campaign() && gMenuOpen == 0) mPanel.RefreshSlotPanel(1);  // PORT: coop, his stored item
 }
 
 // The early return does not run: the only table entry that calls this is used when gMenuOpen is 0.

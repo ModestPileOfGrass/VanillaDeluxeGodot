@@ -12,6 +12,7 @@
 //   --no-early         send buttons with the steps only.  --no-early-back  correct at the next step only
 //   --delay N          steps of input delay (default 0)
 //   --show N           see ahead.h (default 2)
+//   --minigames G      2 to 4 players in the minigames, player 1 chooses game G. --seed S, --tour, --leave-at SECOND
 //   --break-at STEP    changes the game's memory on this PC there, to see the repair
 //   --break-hidden     the same after the checksum was taken: the last equal step is damaged, too
 //   --hitch AT,MS      the game thread sleeps for MS at that second
@@ -27,6 +28,8 @@
 #include <vector>
 #include "ahead.h"
 #include "coop.h"
+#include "../../coop/group.h"
+#include "../../coop/tests/mini_players.h"
 #include "platform.h"
 #include "state.h"
 #include "../hub.h"
@@ -71,7 +74,7 @@ static void read_keys(const char *path) {
 }
 
 static std::vector<uint8_t> sRom;
-static bool sVersus, sSameView;
+static bool sVersus, sSameView, sMinigames;
 static int sPlace;
 static int sDriver = 0, sBreakAt = -1;
 static bool sLogOn;
@@ -96,6 +99,7 @@ static Micros sRunStart;
 static uint32_t sPads[2];
 static bool sDraw = true, sBreakHidden;
 static uint32_t sStep;
+static int sResults, sWanted, sStopAt;    // --results: everybody stops 240 steps after so many results
 // Something goes wrong on this PC only: the number of coins. Again after every correction, until the other PC has noticed it
 // (sBreakAt = -1 in main).
 static void break_game(uint32_t step) {
@@ -113,7 +117,7 @@ static void run(const Input in[MAX_PLAYERS]) {
     const uint32_t pad = sDriver < 0 ? (uint32_t) (in[0].pad | in[1].pad | in[2].pad | in[3].pad) : a.pad;
     sPads[0] = in[0].pad;
     sPads[1] = in[1].pad;
-    if (sVersus) {
+    if (sVersus || sMinigames) {
         CoopPad pads[COOP_MAX_PLAYERS];
         for (int p = 0; p < COOP_MAX_PLAYERS; p++)
             pads[p] = {in[p].pad, (int16_t) (in[p].touch ? in[p].x : -1), (int16_t) (in[p].touch ? in[p].y : -1)};
@@ -121,8 +125,29 @@ static void run(const Input in[MAX_PLAYERS]) {
     } else hw_step(pad, a.touch ? a.x : -1, a.y);
     if (!sBreakHidden) break_game(sStep);
 }
+// Minigames: what the made-up player sees, and a line for every scene that is certain
+static void look(uint32_t step) {
+    const int was = sLook[0];
+    coop_minigames_look(sLook);
+    sSince = sLook[0] == was ? sSince + 1 : 0;
+    static struct { uint32_t step; int32_t look[11]; } seen[64];
+    seen[step % 64].step = step;
+    memcpy(seen[step % 64].look, sLook, sizeof sLook);
+    static uint32_t told;
+    static int scene;
+    if (!sAhead) return;
+    if (!told) told = sAhead->first();
+    for (const uint32_t end = ahead_final_step(); told < end; told++) {
+        const auto &s = seen[told % 64];
+        if (s.step != told || s.look[0] == scene) continue;
+        if (scene >= 0x166 && scene <= 0x180 && ++sResults == sWanted) sStopAt = (int) (told - sAhead->first()) + 240;
+        scene = s.look[0];
+        printf("[P%d] step %d scene %03x game %d ranks %d %d %d %d\n", sPlace + 1, (int) (told - sAhead->first()), scene, s.look[1], s.look[3], s.look[4], s.look[5], s.look[6]);
+    }
+}
 static void after(uint32_t step, int shown) {
     if (sBreakHidden) break_game(step);
+    if (sMinigames) look(step);
     if (!sLogOn) return;
     int at[2][2] = {};
     unsigned size;
@@ -149,6 +174,13 @@ struct CoreGame : Game {
 // Boots and plays the keys until the level runs. The same on every PC.
 static bool prepare(void *, const Setup &) {
     if (state_is_open()) state_close();
+    if (sMinigames) {
+        if (!hw_rom && hw_boot(sRom.data(), (uint32_t) sRom.size())) return false;
+        CoopSession session = {COOP_MINIGAMES, sPlayers, sPlace, 0, sSeed, 0, {}, {}};
+        const int error = group_start(&session, 0);
+        if (error) printf("group_start: %d %s\n", error, group_error());
+        return !error;
+    }
     if (hw_boot(sRom.data(), (uint32_t) sRom.size())) return false;
     if (sVersus) {
         CoopSession session = {COOP_VERSUS, 2, sSameView ? 0 : sPlace, COOP_START_VERSUS, 1, 0, {}};
@@ -233,6 +265,13 @@ static DWORD WINAPI net_thread(void *p) {
         const Micros now = now_us();
         Input in;
         in.pad = s.quiet ? 0 : s.person->at(now);
+        if (sMinigames) {
+            CoopPad pads[COOP_MAX_PLAYERS];
+            players(hw_frame, pads);
+            const CoopPad &own = pads[sPlace];
+            in.pad = own.buttons;
+            if (own.touch_x >= 0) in.touch = 1, in.x = (uint8_t) own.touch_x, in.y = (uint8_t) own.touch_y;
+        }
         s.session->pump(now);
         s.session->input(in, now_us());
         if (in.pad != last && sLogOn) {
@@ -248,6 +287,8 @@ static DWORD WINAPI net_thread(void *p) {
 }
 
 int main(int argc, char **argv) {
+    const int console = group_main(argc, argv);
+    if (console >= 0) return console;
     setvbuf(stdout, nullptr, _IONBF, 0);
     host_install_crash_reports();
     hw_fixed_clock = 1;
@@ -257,7 +298,7 @@ int main(int argc, char **argv) {
     GameHooks hooks;
     BadNetSettings bad;
     std::vector<int> peers;
-    double seconds = 60, hitch_at = -1;
+    double seconds = 60, hitch_at = -1, leave_at = 0;
     int port = 0, hitch_ms = 0;
     bool wild = false, early_back = true;
     std::string log_file, state_file;
@@ -288,14 +329,20 @@ int main(int argc, char **argv) {
         else if (a == "--state") state_file = next();
         else if (a == "--versus") sVersus = true;
         else if (a == "--same-view") sSameView = true;
+        else if (a == "--minigames") sMinigames = true, sGame = atoi(next());
+        else if (a == "--tour") sTour = 1;
+        else if (a == "--results") sWanted = atoi(next());
+        else if (a == "--leave-at") leave_at = atof(next());
+        else if (a == "--seed") sSeed = (uint32_t) atoi(next());
         else if (a == "--no-draw") sDraw = false;
         else return printf("unknown option %s\n", a.c_str()), 1;
     }
-    sPlace = c.local;
+    sPlace = sView = c.local;
+    sPlayers = c.players;
     sRom = read_file(argv[1]);
     if (sRom.empty()) return printf("cannot read the ROM\n"), 1;
     timeBeginPeriod(1);
-    net_ahead_versus(sVersus);
+    net_ahead_versus(sVersus || sMinigames);
     if (peers.empty()) {                 // no --peer: only the start, to check that it works
         const bool ok = prepare(nullptr, c.setup);
         printf("start %s at step %u, %s\n", ok ? "ok" : "FAILED", hw_frame, hw_state_json());
@@ -318,7 +365,7 @@ int main(int argc, char **argv) {
     c.name = "Player " + std::to_string(c.local + 1);
     c.build = 1;
     c.lost_after = 20000;
-    net_ahead_versus(sVersus);
+    net_ahead_versus(sVersus || sMinigames);
     CoreGame game;
     Session session(game, s.hub, c);
     session.prepare = prepare;
@@ -355,8 +402,15 @@ int main(int argc, char **argv) {
         if (st.state == State::Ended || t0 > give_up) break;
         if (start && !hitched && hitch_ms && t0 - start > (Micros) (hitch_at * 1e6)) hitched = true, Sleep((DWORD) hitch_ms);
         if (start && t0 - start > (Micros) ((seconds - 3) * 1e6)) s.quiet = true;
+        if (sStopAt) last = sStopAt;
         if (start && st.solid >= last) break;
+        if (start && leave_at > 0 && t0 - start > (Micros) (leave_at * 1e6)) {
+            leave_at = 0;
+            session.leave("The player left the game.", t0);
+            printf("[P%d] leaves\n", c.local + 1);
+        }
     }
+    if (sMinigames) printf("[P%d] now scene %03x ranks %d %d %d %d points %d %d %d %d\n", c.local + 1, sLook[0], sLook[3], sLook[4], sLook[5], sLook[6], sLook[7], sLook[8], sLook[9], sLook[10]);
     // Both must be at the same step to compare every byte
     const Status st = session.status();
     printf("[P%d] steps %d, ping %.1f ms, loss %.1f%%, ahead %+.2f steps, delay %d, up to %d back, way: %s\n", c.local + 1, st.solid + 1,

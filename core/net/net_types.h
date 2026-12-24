@@ -17,7 +17,7 @@ typedef int64_t Micros;     // a clock of this PC that only goes up
 
 // What one player holds during one step.
 struct Input {
-    uint16_t pad = 0;       // DS buttons, PADB_* (12 bits)
+    uint16_t pad = 0;       // DS buttons, PADB_* (12 bits), and how strong the player blows (3 bits)
     uint8_t touch = 0;      // 1 = the pen is down at x, y
     uint8_t x = 0, y = 0;
     bool operator==(const Input &o) const { return pad == o.pad && touch == o.touch && x == o.x && y == o.y; }

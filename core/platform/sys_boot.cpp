@@ -227,7 +227,8 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
         begin_line(line);
         end_line();
     }
-    BOOL draw = !hw_no_draw;
+    // A picture that goes into video memory is part of the game: 3D on both screens shows the one of the step before.
+    BOOL draw = !hw_no_draw || (reg_GX_DISPCAPCNT & 0x80000000) != 0;
     BOOL lists = wide_wanted >= 256;  // the lists of wide.h need the registers of every line, also without a picture
     BOOL has3d = (reg_GX_DISPCNT & 8) != 0 || (reg_GX_DISPCAPCNT & 0x80000000) != 0;
     if (draw || lists) gfx2d_frame_begin();
@@ -245,7 +246,7 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
         end_line();
     }
     if (draw || lists) gfx2d_frame_end();
-    wide_frame_done(draw);
+    wide_frame_done(!hw_no_draw);
 }
 
 extern "C" int game_is_booted(void) { return sBooted; }

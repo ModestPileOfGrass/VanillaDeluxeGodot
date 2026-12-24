@@ -31,6 +31,7 @@ var alive := true
 var paused := false            # extra: the game's own pause menu is open
 var wallpaper := 0             # extra: 0..4
 var challenge := false         # extra: Challenge mode marker
+var mic := false               # extra: the game listens to the microphone
 var hud_in_picture := true     # extra: coins and time are already part of the main picture
 
 var bonus := false             # extra: Toad House and the like, no course and no Star Coins
@@ -87,6 +88,7 @@ func update(d: Dictionary) -> Array[String]:
 	reserve_ready = bool(own.ready) if own.has("ready") else bool(d.get("reserve_ready", scene == "level" and reserve > 0 and alive and not paused))
 	wallpaper = clampi(_int(d, "wallpaper", wallpaper), 0, 4)
 	challenge = bool(d.get("challenge", false))
+	mic = bool(d.get("blow", false))
 	bonus = bool(d.get("bonus", node in [0, 17, 18, 19, 23]))
 	hud_in_picture = bool(d.get("hud_in_picture", true))
 	var w = d.get("worlds")

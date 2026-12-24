@@ -283,6 +283,7 @@ def write_ninja(opt, ubsan, stubs):
                                                                             CORE / "platform/partner_view.cpp") if p.exists()]
     rest += parts([("gfx2d", ["gfx2d"]), ("gfx3d", ["gfx3d"])])
     rest += [p for p in (HW_FOLDER[0] / "wide.cpp",) if p.exists()]
+    rest += [CORE / "coop/group_host.cpp"]   # the other consoles of the minigames, outside the saved state, too
     # Online play. Not part of the saved state: its memory must not go back with the game.
     net = [CORE / "net" / f"{n}.cpp" for n in ("timeline", "session", "secure", "udp", "hub", "room", "upnp", "check", "net_ahead", "net_api", "net_host")]
     net = net if all(p.exists() for p in net) else []
@@ -297,6 +298,8 @@ def write_ninja(opt, ubsan, stubs):
     compile_one("pcc", CORE / "tests/core_test.cpp", "obj/core_test.obj", "core_test.cpp", lang="-std=c++17")
 
     compile_one("pcc", CORE / "coop/tests/coop_test.cpp", "obj/coop_test.obj", "coop_test.cpp", lang="-std=c++17")
+    compile_one("pcc", CORE / "coop/tests/mini_test.cpp", "obj/mini_test.obj", "mini_test.cpp", lang="-std=c++17")
+    compile_one("pcc", CORE / "net/tests/net_core_test.cpp", "obj/net_core_test.obj", "net_core_test.cpp", lang="-std=c++17")
 
     everything = " ".join(game_objs + own)
     L += [f"build core.lib: lib {everything}",
@@ -304,6 +307,10 @@ def write_ninja(opt, ubsan, stubs):
           f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
           f"build coop_test.exe | coop_test.exe.map coop_test.exe.pdb: link {everything} obj/coop_test.obj",
           f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
+          f"build mini_test.exe | mini_test.exe.map mini_test.exe.pdb: link {everything} obj/mini_test.obj",
+          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
+          f"build net_core_test.exe | net_core_test.exe.map net_core_test.exe.pdb: link {everything} obj/net_core_test.obj",
+          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib winmm.lib",
           "build game: phony " + " ".join(game_objs), "default core_test.exe"]
     (BUILD / "build.ninja").write_text("\n".join(L) + "\n")
 

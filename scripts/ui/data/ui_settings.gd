@@ -17,10 +17,13 @@ const DEFAULTS := {
 	"touch": 0,         # 0 large bottom screen, 1 same size, 2 stacked
 	"boot": 0,          # 0 title screen, 1 straight into the last file
 	"file": 0, "who": 0,      # last file, last player (0 Mario, 1 Luigi, 2 both)
+	"split": 0,         # two views on one PC: 0 side by side, 1 one above the other
+	"mic": 0,           # 1: the microphone is used in minigames that are played by blowing
+	"micgain": 5, "micname": "",       # how loud, and which one: "" is the one Windows uses
 	"mode": "",         # last game played: vanilla or deluxe
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 2}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 2, "mic": 1, "micgain": 10, "split": 1}
 
 static var values := {}
 static var listeners: Array[Callable] = []
@@ -38,6 +41,8 @@ static func load_file() -> void:
 					values[k] = clampi(int(v[k]), 0, TOP[k])
 			if v.get("mode") in ["vanilla", "deluxe"]:
 				values.mode = v.mode
+			if v.get("micname") is String:
+				values.micname = v.micname
 
 
 static func save_file() -> bool:
@@ -71,6 +76,7 @@ static func num(key: String) -> int:
 		"vsync": return 0 if CoreOptions.vsync() else 1
 		"layout": return clampi(CoreOptions.layout(), 0, 2)      # same order as CoreOptions.Layout
 		"scale": return 0 if CoreOptions.sharp() else 1 + int(values.smooth)
+		"micdev": return maxi(0, CoreMic.shared().names().find(values.micname))
 		"master": return roundi(CoreOptions.volume() * 10.0)
 		"music": return CoreOptions.music()
 		"effects": return CoreOptions.effects()
@@ -110,6 +116,7 @@ static func put(key: String, v: Variant) -> void:
 		"scale":
 			values.smooth = 1 if v == 2 else 0
 			CoreOptions.set_sharp(v == 0)
+		"micdev": values.micname = CoreMic.shared().names()[v] if v > 0 else ""
 		"master": CoreOptions.set_volume(v / 10.0)
 		"music": CoreOptions.set_music(v)
 		"effects": CoreOptions.set_effects(v)

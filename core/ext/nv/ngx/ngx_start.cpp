@@ -34,7 +34,17 @@ const char *text(NVSDK_NGX_Result r) {
     }
 }
 
+CRITICAL_SECTION lock;   // the first one who asks waits until a start that is under way has ended
+const bool lock_there = (InitializeCriticalSection(&lock), true);
+HANDLE thread;
+bool start_now();
 bool start() {
+    EnterCriticalSection(&lock);
+    const bool r = start_now();
+    LeaveCriticalSection(&lock);
+    return r;
+}
+bool start_now() {
     if (tried) return running;
     tried = true;
     const VkHookDevice *d = vk_hook_device();
@@ -101,6 +111,13 @@ const char *ngx_why_not(NgxFeature f) {
     return out;
 }
 
+void ngx_begin(void) {
+    if (thread || tried) return;
+    thread = CreateThread(nullptr, 8 << 20, [](void *) -> DWORD { return start(), 0; }, nullptr, 0, nullptr);
+}
+
+bool ngx_starting(void) { return thread && WaitForSingleObject(thread, 0) == WAIT_TIMEOUT; }
+
 void *ngx_parameters(void) { return start() ? capabilities : nullptr; }
 
 bool ngx_render_size(NgxFeature f, NgxQuality quality, uint32_t w, uint32_t h, uint32_t *rw, uint32_t *rh) {
@@ -122,6 +139,7 @@ bool ngx_render_size(NgxFeature f, NgxQuality quality, uint32_t w, uint32_t h, u
 void ngx_on_shutdown(void (*call)(void *), void *user) { if (ends < 8) at_end[ends++] = {call, user}; }
 
 void ngx_shutdown(void) {
+    if (thread) WaitForSingleObject(thread, INFINITE), CloseHandle(thread), thread = nullptr;
     if (running) {
         const VkHookDevice *d = vk_hook_device();
         if (d) {

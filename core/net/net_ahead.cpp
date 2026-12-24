@@ -23,7 +23,7 @@ uint32_t sSums[AHEAD_RING];
 
 void run_step(uint32_t, const AheadInput *a) {
     Input in[MAX_PLAYERS];
-    for (int p = 0; p < MAX_PLAYERS; p++) in[p].pad = (uint16_t) (a->pad[p] & 0xfff);
+    for (int p = 0; p < MAX_PLAYERS; p++) in[p].pad = (uint16_t) (a->pad[p] & 0x7fff);
     if (a->touch_x >= 0) in[0].touch = 1, in[0].x = (uint8_t) a->touch_x, in[0].y = (uint8_t) a->touch_y;
     for (int p = 1; p < MAX_PLAYERS; p++)
         if (a->more[p - 1].x >= 0) in[p].touch = 1, in[p].x = (uint8_t) a->more[p - 1].x, in[p].y = (uint8_t) a->more[p - 1].y;

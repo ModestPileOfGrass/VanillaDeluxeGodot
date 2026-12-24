@@ -13,36 +13,46 @@ class Gate extends RefCounted:
 	const PICTURES := 1          # bit of set_output: the two DS pictures
 
 	var core: RefCounted
-	var touch := GameSource.NO_TOUCH
-	var used := true             # false: this touch was not part of a step yet
+	var pens: Array[Vector2i] = [GameSource.NO_TOUCH, GameSource.NO_TOUCH, GameSource.NO_TOUCH, GameSource.NO_TOUCH]
+	var used := [true, true, true, true]     # false: this touch was not part of a step yet
+	var blow := PackedInt32Array([0, 0, 0, 0])  # how strong each player blows, 0 to 7
 	var blocked := false: set = _block
 	var pictures := false: set = _want
-	var _touch_at := 0
+	var _touch_at := [0, 0, 0, 0]
+	var _sent := PackedInt32Array()
 	var _controls := [PackedInt32Array(), true]
 	var _output := [PICTURES, 0]
 
-	func hold(at: Vector2i) -> void:
-		if at != GameSource.NO_TOUCH:
-			if touch == GameSource.NO_TOUCH:
-				_touch_at = Time.get_ticks_usec()
-				used = false
-			touch = at
-		elif used and Time.get_ticks_usec() - _touch_at >= SHORTEST:
-			touch = GameSource.NO_TOUCH
+	func hold(list: Array[Vector2i]) -> void:
+		for i in 4:
+			if list[i] != GameSource.NO_TOUCH:
+				if pens[i] == GameSource.NO_TOUCH:
+					_touch_at[i] = Time.get_ticks_usec()
+					used[i] = false
+				pens[i] = list[i]
+			elif used[i] and Time.get_ticks_usec() - _touch_at[i] >= SHORTEST:
+				pens[i] = GameSource.NO_TOUCH
+
+	## Everything besides the buttons: the touch of players 2 to 4, and the microphone in bits 12 to 14 of the buttons
+	func _more(pads: PackedInt32Array) -> void:
+		if blocked:
+			for i in pads.size():
+				pads[i] &= 0xf0000            # the DS options of CoreDsOptions are no buttons
+		for i in 4:
+			pads[i] |= 0 if blocked else blow[i] << 12
+		var rest := PackedInt32Array([pens[1].x, pens[1].y, pens[2].x, pens[2].y, pens[3].x, pens[3].y])
+		if rest != _sent:
+			_sent = rest
+			core.set_pens(rest)
+		used.fill(true)
 
 	func step(pads: PackedInt32Array, _touch: Vector2i) -> void:
-		if blocked:
-			for i in pads.size():
-				pads[i] &= 0xf0000            # the DS options of CoreDsOptions are no buttons
-		core.step(pads, touch)
-		used = true
+		_more(pads)
+		core.step(pads, pens[0])
 
 	func send_input(pads: PackedInt32Array, _touch: Vector2i) -> void:
-		if blocked:
-			for i in pads.size():
-				pads[i] &= 0xf0000            # the DS options of CoreDsOptions are no buttons
-		core.send_input(pads, touch)
-		used = true
+		_more(pads)
+		core.send_input(pads, pens[0])
 
 	func set_controls(list: PackedInt32Array, on: bool) -> void:
 		_controls = [list, on]
@@ -68,6 +78,9 @@ class Gate extends RefCounted:
 	func open_core(program: String, log_file: String) -> bool: return core.open_core(program, log_file)
 	func load_rom(rom: PackedByteArray) -> bool: return core.load_rom(rom)
 	func start_file(file: int, character: int, new_game: bool) -> bool: return core.start_file(file, character, new_game)
+	func start_minigames(players: int, luck: int) -> bool: return core.start_minigames(players, luck)
+	func start_versus(luck: int) -> bool: return core.start_versus(luck)
+	func set_pens(list: PackedInt32Array) -> void: core.set_pens(list)
 	func stop() -> void: core.stop()
 	func open_sound() -> bool: return core.open_sound()
 	func close_sound() -> void: core.close_sound()
@@ -102,6 +115,10 @@ var player: CorePlayer
 var gate := Gate.new()
 var _state := {}
 var _tex: Array[ImageTexture] = [null, null]
+var _players := 1            # consoles on this PC
+var _versus := false         # they play Mario vs. Luigi
+var _page := false           # and its first page was shown
+var _more: Array[ImageTexture] = [null, null, null, null, null, null]      # the screens of players 2 to 4
 var _seen := -1              # step of the pictures and the state above
 var _main_on_top := true
 var _black := PackedByteArray()
@@ -117,6 +134,7 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	player.visible = false
 	host.add_child(player)
 	player.crashed.connect(_crashed)
+	player.eased.connect(func(what: String) -> void: if on_note.is_valid(): on_note.call(what))
 	if online and online.link and online.link.core:         # the room already runs in a core: the game goes on in that one
 		if player.has_method("start_online") and player.call("start_online", online.link.core, FileAccess.get_file_as_bytes(rom_path)):
 			if online_file >= 0:
@@ -155,6 +173,31 @@ func open_file(file: int, who: int) -> bool:
 	return player != null and player.start_file(file, who)
 
 
+func open_minigames(players: int) -> bool:
+	_players = players if player != null and player.start_minigames(players) else 1
+	return _players == players
+
+
+func open_versus() -> bool:
+	_versus = player != null and player.start_minigames(2, true)
+	_players = 2 if _versus else 1
+	return _versus
+
+
+func is_versus() -> bool:
+	return _versus
+
+
+func consoles() -> int:
+	return _players
+
+
+func console_screens(who: int) -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	out.assign([_more[who * 2 - 2], _more[who * 2 - 1]] if who > 0 else [_tex[0], _tex[1]])
+	return out
+
+
 func need_pictures(on: bool) -> void:
 	gate.pictures = on
 
@@ -175,9 +218,14 @@ func set_paused(on: bool) -> void:
 
 
 ## Before the runner's steps of this drawn frame: the stylus.
-func advance(_delta: float, touch: Vector2i, input: bool) -> void:
+func advance(_delta: float, pens: Array[Vector2i], input: bool) -> void:
 	gate.blocked = not input
-	gate.hold(touch)
+	gate.hold(pens)
+
+
+func blow(who: int, strength: int) -> void:
+	gate.blow.fill(0)
+	gate.blow[who] = strength
 
 
 ## After the steps: pictures and state, only when there are new ones.
@@ -187,6 +235,10 @@ func collect() -> void:
 	_seen = player.steps_done
 	var core := player.core
 	_state = core.get_state()
+	if _versus:                     # Back on the first page leads to the title of the DS: that is our menu
+		_page = _page or int(_state.get("kind", 0)) == 6
+		if _page and int(_state.get("kind", 0)) == 4:
+			_state = _state.merged({"left": 1}, true)
 	_main_on_top = core.get_info().top_is_main
 	if _black.is_empty():
 		_black.resize(256 * 192 * 4)
@@ -203,6 +255,12 @@ func collect() -> void:
 			_tex[i] = ImageTexture.create_from_image(img)
 		else:
 			_tex[i].update(img)
+	for i in (_players - 1) * 2:
+		var b: PackedByteArray = core.get_screen(i + 2)
+		if not b.is_empty():
+			var img := Image.create_from_data(256, 192, false, Image.FORMAT_RGBA8, b)
+			if _more[i] == null: _more[i] = ImageTexture.create_from_image(img)
+			else: _more[i].update(img)
 
 
 func main_on_top() -> bool:

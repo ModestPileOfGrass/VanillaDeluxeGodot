@@ -10,7 +10,7 @@ bool link_is_running_free(void);
 
 // The buttons as they are now, with the time they were read. Any thread, one at a time per caller: a lock is inside.
 // Writes them to the game only when something changed, and wakes it.
-void link_input(const uint32_t pad[4], int touch_x, int touch_y, int64_t time);
+void link_input(const uint32_t pad[4], const int16_t pen[4][2], int64_t time);
 
 struct LinkMoment {
     const LinkFrame *frame;   // stays valid until the next call; link_frame() returns the same one

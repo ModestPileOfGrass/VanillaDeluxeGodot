@@ -70,6 +70,16 @@ py -3.12 tools/package/compare_engines.py --with new-engine.json --rom ROM --wor
 ```
 The second command runs all tests with both versions, compares pictures of 1-1 in Classic and Deluxe and the time per picture, and prints what differs. Rule for players' builds: only official builds, of any stage, and only when it ends with `CLEAN`. Then replace `engine.json`.
 
+## The end of the program
+Two things about Godot 4.8 to know, both seen in finished packages with a debugger:
+- When a node is left over at the end (made, but never freed and in no scene), the engine frees its drawing object after the
+  meshes it belongs to. That ends with exit code 0xC0000374 or 0xC0000005, although our log says "closed normally". So every
+  node that is only a pattern for copies has to be freed. A run with the editor engine prints "RID allocations ... leaked".
+- When jobs still stand in the queue of the WorkerThreadPool, the engine can wait for ever: its idle threads go back to sleep
+  without being counted, and nobody wakes them again. (Worked out from the threads' stacks, not from the engine's source.)
+  `package/report.gd` therefore waits until the queue is empty. After 5 seconds it ends the program itself, writes "ended by
+  force" into `reports/log.txt` and gives exit code 77. `try_out.py` takes that for a failure.
+
 ## Versions and crash notes
 The version is in `tools/package/VERSION`. The build id behind it, for example `0.1.0 (2017de73)`, stands for the exact content of all sources. Both are in the title of the window, in `Read me.txt` and in every crash note. Scripts can read them from the project setting `application/config/version`.
 

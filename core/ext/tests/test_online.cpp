@@ -116,7 +116,10 @@ int main(int argc, char **argv) {
             for (const Key &k : keys)
                 if (k.kind == kind && (!k.nth || k.nth == count[kind]) && step - began >= k.from && step - began <= k.to + 1) pad |= k.pad;
         const uint32_t pads[4] = {pad, 0, 0, 0};
-        link_input(pads, -1, -1, now);
+        {
+            static const int16_t none[4][2] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
+            link_input(pads, none, now);
+        }
         const ViewActor *v;
         const double t = (double) link_now();
         const int n = link_partner((double) (now - last) * 1000 / (double) rate, &v);

@@ -21,14 +21,14 @@ struct Locked {
 Device device[MAX_DEVICES];
 int devices;
 uint32_t other[4];
-int touch_x = -1, touch_y = -1;
+int16_t pens[4][2] = {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}};
 gc::Pad adapter[4];
 State xpad[4];
 bool xpad_there[4];
 bool focused = true;
 Send send_to;
 uint32_t last[4];
-int last_x = -1, last_y = -1;
+int16_t last_pens[4][2];
 Stats counted;
 
 HANDLE thread, wake;
@@ -96,11 +96,11 @@ void evaluate(int64_t time) {
         if ((p & 0x30) == 0x30) p &= ~0x30u;
         if ((p & 0xc0) == 0xc0) p &= ~0xc0u;
     }
-    if (!memcmp(pad, last, sizeof pad) && touch_x == last_x && touch_y == last_y) return;
+    if (!memcmp(pad, last, sizeof pad) && !memcmp(pens, last_pens, sizeof pens)) return;
     memcpy(last, pad, sizeof last);
-    last_x = touch_x, last_y = touch_y;
+    memcpy(last_pens, pens, sizeof pens);
     counted.changes++;
-    if (send_to) send_to(pad, touch_x, touch_y, time);
+    if (send_to) send_to(pad, pens, time);
 }
 
 void read_xpads(void) {
@@ -232,7 +232,7 @@ void start(Send send) {
         Locked l;
         send_to = send;
         memset(last, 0, sizeof last);
-        last_x = last_y = -1;
+        memset(last_pens, 0xff, sizeof last_pens);
         counted = {};
     }
     stopping = 0;
@@ -262,10 +262,10 @@ void set_devices(const Device *list, int count) {
     if (wake) SetEvent(wake);
 }
 
-void set_other(const uint32_t pad[4], int x, int y) {
+void set_other(const uint32_t pad[4], const int16_t pen[4][2]) {
     Locked l;
     memcpy(other, pad, sizeof other);
-    touch_x = x, touch_y = y;
+    memcpy(pens, pen, sizeof pens);
     if (thread) evaluate(now());
 }
 

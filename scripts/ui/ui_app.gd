@@ -10,6 +10,7 @@ var view := PlayView.new()
 var nav := UiNav.new()
 var bug := BugReport.new()
 var mode_now := ""
+var _again := Callable()           # starts the same game again after a crash
 var online_with: NetProvider        # set while an online game runs
 var online_game := ""
 var online_file := -1             # co-op online as the host: the file that keeps the progress
@@ -146,6 +147,7 @@ func _drop_all() -> void:
 func show_only(s: UiScreen) -> void:
 	_drop_all()
 	push(s)
+	if s is MainMenu: GfxUpscale.begin_early()
 	if s is MainMenu and view.game == null and UiSettings.num("graphics") == 1:
 		HdScene.begin_early(self, CoreOptions.deluxe_style())
 
@@ -192,6 +194,34 @@ func start_file(mode: String, file: int, player: int) -> void:
 		toast(UiText.t("hud.own_menu") % (file + 1))
 
 
+## The minigames, alone or with up to 4 players on this PC.
+func start_minigames(players: int) -> void:
+	play_mode("vanilla")
+	if view.game == null:
+		return
+	if not view.game.open_minigames(players):
+		leave_game()
+		push(AskScreen.tell(UiText.t("hud.nostart")))
+		return
+	_again = start_minigames.bind(players)
+	view.open(view.game)
+	if players > 1:
+		toast(UiText.t("mini.start"))
+
+
+## Mario vs. Luigi for two on this PC.
+func start_versus() -> void:
+	play_mode("vanilla")
+	if view.game == null:
+		return
+	if not view.game.open_versus():
+		leave_game()
+		push(AskScreen.tell(UiText.t("hud.nostart")))
+		return
+	_again = start_versus
+	view.open(view.game)
+
+
 ## Starts the game at its own title screen.
 func play_mode(mode: String) -> void:
 	var g: GameSource = make_source.call() if make_source.is_valid() else RunnerSource.new()
@@ -204,9 +234,11 @@ func play_mode(mode: String) -> void:
 		push(AskScreen.tell(UiText.t("hud.nostart") + "\n" + problem))
 		return
 	g.on_crash = _crashed.call_deferred
+	g.on_note = toast
 	mode_now = mode
 	UiSettings.put("mode", mode)
 	UiSettings.save_file()
+	_again = play_mode.bind(mode)
 	view.open(g)
 	_drop_all()
 	_back_to_game()
@@ -292,11 +324,12 @@ func _crashed(why: String) -> void:
 		return
 	_drop_all()
 	push(AskScreen.choose((why + "\n" if why != "" else "") + UiText.t("crash.saved"), [
-		[UiText.t("crash.again"), Color8(70, 180, 40), func(): _close_game(); play_mode(mode_now)],
+		[UiText.t("crash.again"), Color8(70, 180, 40), func(): _close_game(); _again.call()],
 		[UiText.t("crash.menu"), Color8(40, 120, 220), leave_game]], 0, UiText.t("crash.head")))
 
 
 func _close_game() -> void:
+	CoreMic.shared().close()
 	if online_with:
 		online_with.leave()
 		online_with = null
@@ -386,7 +419,10 @@ func _read_pads() -> void:
 	if view.game == null or stack.size() > 0:
 		_extra = 15        # what is held while a menu closes does nothing yet
 		return
-	var now := UiPads.held(view.sub_visible(), view.st.a_touches())
+	var many := view.many.visible
+	if many:
+		view.hands = UiPads.hands(view.many.players())
+	var now := UiPads.held(view.sub_visible() or many, view.st.a_touches()) & (UiPads.MENU if many else -1)
 	if _wait_release:
 		_extra &= now
 		return
