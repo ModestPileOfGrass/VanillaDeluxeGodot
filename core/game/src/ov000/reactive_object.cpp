@@ -2796,8 +2796,10 @@ void CreateEntryObjectsForSlotView(s32 slot) {
     s32 viewLeft = gViewLeft[slot];
     s32 viewTop = gViewTop[slot];
     enum { M = -1, Z = 0, P = 1 } u = Z, v = Z;
-    s32 edgeY;
-    s32 edgeX;
+    // PORT: the original never sets these two when the picture does not move that way and works with what its registers
+    // hold. Read there in every turn of two levels: always these. With 0 the first column of a level stayed empty.
+    s32 edgeY = 0;
+    s32 edgeX = 0x27e3914;
     s32 viewLeftInt = viewLeft >> 12;
     s32 viewTopInt = viewTop >> 12;
     s32 scanLeft = (viewLeftInt - 32) >> 4;
