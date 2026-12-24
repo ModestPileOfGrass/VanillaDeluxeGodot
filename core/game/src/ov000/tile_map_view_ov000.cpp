@@ -6256,6 +6256,10 @@ void TileMapView::RefreshTileFlags(u32 tile) {
                     tileFlags = 0;
                 }
             }
+            if (coop_campaign()) {  // PORT: coop, also when player 2 is the giant
+                object = GetObjectBySlot(1);
+                if (object != NULL && object->mPower == SLOT_PLAYER_STATE_POWER_GIANT) tileFlags = 0;
+            }
         }
     } else {
         if (tile >= 0x600) {
