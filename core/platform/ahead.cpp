@@ -57,6 +57,7 @@ uint32_t sLive, sFinal, sSounded;
 uint32_t sKeepFrom;          // saves from here on stay, see ahead_keep_from. NONE = only what the scheduler needs
 int64_t sWorkStart;          // for react_us
 bool sReacting;
+int64_t sShownAt;            // when the last picture was asked for
 uint8_t sSave[SAVE_SIZE];
 uint32_t sSaveNumber;
 int16_t sSound[SOUND_QUEUE * 2];
@@ -283,6 +284,7 @@ int ahead_start(const AheadConfig *config, int64_t now) {
     memcpy(sSave, hw_save, SAVE_SIZE);
     sSaveNumber = 1;
     sReacting = false;
+    sShownAt = now;
     sPaused = false;
     sKeepFrom = NONE;
     reset_all(now);
@@ -485,10 +487,15 @@ int ahead_work(int64_t now) {
     if ((int32_t) (wanted - sLive) > 0 && may_run) {
         if ((int32_t) (due - sLive) > 1) sStats.late++;
         sToGo = (int) (wanted - (sLive + 1));
-        run_step(sLive + 1, sLive + 1 == wanted);
+        // Online a PC that is too slow is late at every step. It must not stop showing pictures because of that.
+        const double unseen = sConfig.remote ? (double) (now - sShownAt) / (double) sConfig.rate : 0;
+        if (unseen > 0.1 && sToGo > 2) sToGo = 2;
+        const bool shown = sLive + 1 == wanted || unseen > 0.15;
+        if (shown) sToGo = 0;
+        run_step(sLive + 1, shown);
         did |= AHEAD_DID_RUN;
+        if (shown) sShownAt = now, did |= AHEAD_NEW_PICTURE;
         if (sLive == wanted) {
-            did |= AHEAD_NEW_PICTURE;
             if (sReacting) {
                 LARGE_INTEGER t;
                 QueryPerformanceCounter(&t);
@@ -500,6 +507,7 @@ int ahead_work(int64_t now) {
     } else if (sConfig.show > 0 && sLive == wanted && may_run) {
         sToGo = 0;
         run_step(sLive + 1, true);
+        sShownAt = now;
         did |= AHEAD_DID_RUN | AHEAD_NEW_PICTURE;
     } else {
         sReacting = false;
