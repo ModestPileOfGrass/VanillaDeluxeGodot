@@ -134,6 +134,14 @@ static BOOL is_free(SlotPlayer *p) {
     return TRUE;
 }
 
+// The boss's key was touched: the scene with it begins when this player next stands on the ground. Starting anew must not
+// forget that, nobody else can take the key any more and the level would never end.
+static void start_anew(SlotPlayer *p) {
+    const u32 key = p->mStatusFlags & PLAYER_FLAG_START_BOSS_KEY_GET;
+    p->ResetState();
+    p->mStatusFlags |= key;
+}
+
 // A lost player floats beside the one who still plays and comes back with a jump button, or by himself after a while.
 BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
     s32 slot = mOwnerSlot;
@@ -158,7 +166,7 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
                 mCharacterModel.MoveAnimationObjects(mModelIndex, gPowerTable[mRequestedPower].mModelIndex);
                 StartTexturePatternAnimation(0);
             }
-            ResetState();
+            start_anew(this);
             BlockActions();
             gIsSoundRequestSkippedForSlot[slot] = 0;
             mPos.x = partner ? partner->mPos.x : mPos.x;
@@ -187,7 +195,7 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             BOOL wants = frame >= RETURN_MAX || (gParticipantInputBits[slot].mPressedBits & DROP_KEYS) != 0;
             if (frame < RETURN_MIN || !wants || !is_free(this) || partner->mActionsBlocked) break;
             mActionFlags &= ~PLAYER_FLAG_HIDDEN;
-            ResetState();
+            start_anew(this);
             mPos.z = 0;
             StartDefaultActionAndFall();
             mInvulnerableTimer = RETURN_SAFE;
@@ -239,7 +247,7 @@ static void leave_hands(SlotPlayer *p, SlotPlayer *carrier) {
     }
     const s32 z = carrier != NULL ? carrier->mPos.z : 0;
     p->mActionFlags &= ~PLAYER_FLAG_HIDDEN;
-    p->ResetState();
+    start_anew(p);
     p->StartDefaultActionAndFall();
     p->mPos.z = z;
     sState[p->mOwnerSlot].no_grab = GRAB_PAUSE;
@@ -288,7 +296,7 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
 
 static BOOL can_carry(SlotPlayer *p) {
     return coop_player_plays(p) && !p->mActionsBlocked && p->mLinkedObject == NULL && p->mActionFunc == &SlotPlayer::AdvanceDefaultAction &&
-           (p->mActionFlags & PLAYER_FLAG_CARRYING) == 0 && (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0 &&
+           (p->mActionFlags & PLAYER_FLAG_CARRYING) == 0 && (p->mStatusFlags & PLAYER_FLAG_START_BOSS_KEY_GET) == 0 && (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0 &&
            (p->mContactFlags & SLOT_PLAYER_CONTACT_CENTER_UNDER_SURFACE) == 0;
 }
 
@@ -409,7 +417,7 @@ void coop_let_out(int slot) {
     SlotPlayer *p = GetObjectBySlot(slot);
     if (!coop_campaign() || p == NULL || !coop_player_plays(p) || !p->mActionsBlocked) return;
     p->mActionFlags &= ~PLAYER_FLAG_HIDDEN;
-    p->ResetState();
+    start_anew(p);
     p->StartDefaultActionAndFall();
     p->mInvulnerableTimer = RETURN_SAFE;
 }

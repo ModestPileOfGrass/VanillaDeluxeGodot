@@ -24,8 +24,8 @@ It has to be an extracted dump (folders named `code`, `content`, `meta`). Encryp
 ## NVIDIA DLSS and DLSS 5 (optional)
 There are two downloads. They hold the same game and play together online.
 
-- **VanillaDeluxe-0.9.5.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Video.
-- **VanillaDeluxe-0.9.5-DLSS5.zip** also has NVIDIA's own DLSS 5 library. It is a bigger download. DLSS 5 is off until you turn it on.
+- **VanillaDeluxe-1.0.zip** is for everybody. On an NVIDIA RTX card you can turn on DLSS in Options, Video.
+- **VanillaDeluxe-1.0-DLSS5.zip** also has NVIDIA's own DLSS 5 library. It is a bigger download. DLSS 5 is off until you turn it on.
 
 Without an RTX card, take the first one. Everything else works the same.
 
@@ -65,8 +65,8 @@ The game saves by itself when the original game saves. Your files are here, past
 
 A new version of the game uses the same folder, so your progress stays. Delete the folder to start from zero.
 
-## Good to know about version 0.9.5
-- This is the first full version. Programs checked it against recordings of the DS, but nobody has played it from start to finish by hand yet.
+## Good to know about version 1.0
+- This is the first full version. Programs played it from the first screen to the credits and compared every level with the DS. Nobody has played it from start to finish by hand yet.
 - Online was tested between two copies on one PC with made-up delay and loss, not between two homes yet.
 - The game starts with Classic graphics. Deluxe is one press of F8 away. On a PC without a graphics card of its own it can still be slow.
 - Controllers were tested with simulated devices only.
