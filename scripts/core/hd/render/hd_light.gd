@@ -22,8 +22,12 @@ var _layer := CanvasLayer.new()
 var _finish := ColorRect.new()  # light shafts and colours over the finished 3D picture, below every control
 var _theme: HdTheme
 var _quality := Quality.HIGH
+signal air_changed
 var _wants_ao := true           # some looks have none of it
 var _wants_glow := true
+var _far_kept := false          # the far scenery is finished pictures with shadows and lens blur in them
+var air: HdAir                 # glow, shafts and colours for almost nothing, null = the engine's glow and _finish do it
+var _over := ColorRect.new()
 
 
 func _init() -> void:
@@ -58,6 +62,11 @@ func _init() -> void:
 	_finish.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_finish.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_finish)
+	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.material = ShaderMaterial.new()
+	_over.material.shader = preload("shaders/hd_air.gdshader")
+	_layer.add_child(_over)
 	add_child(_layer)
 	set_theme(null)
 
@@ -91,7 +100,9 @@ func set_theme(theme: HdTheme, maker: StyleWorld = null) -> void:
 	var longer := here / THEIR_CAMERA
 	# Shadow ranges, from the camera's near plane (just before the level): the level, and with far shadows the bushes,
 	# the castle, the hills.
-	if _num("far_shadows", 0) > 0.0:
+	_far_kept = maker == null or maker.inside
+	_far_kept = _far_kept and HdBackground.keeps and HdTiles.possible() and not get_parent() is SubViewport
+	if _num("far_shadows", 0) > 0.0 and not _far_kept:
 		var end := 9000.0 * longer
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.directional_shadow_max_distance = end
@@ -137,22 +148,64 @@ func _colour(path: String, otherwise: Color) -> Color:
 
 func set_quality(viewport: Viewport, q: Quality) -> void:
 	viewport.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X, Viewport.MSAA_8X][q]
+	if not get_parent() is SubViewport:
+		main_quality = q
+		shadow_quality(q)
+	_quality = q
+	_choose()
+
+
+static var main_quality := Quality.HIGH      # of the picture on the screen. HdTiles takes its shots in High and gives this back
+static var _shadows := -1
+static func shadow_quality(q: Quality) -> void:
+	if q == _shadows: return
+	_shadows = q
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][q], false)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
-	_quality = q
-	_choose()
 
 
 ## What depends on both the look and the quality.
 func _choose() -> void:
 	sun.light_angular_distance = _num("softness", 1.5) if _quality >= Quality.HIGH else 0.0
-	_blur.dof_blur_far_enabled = _blur.dof_blur_amount > 0.0 and _quality >= Quality.HIGH
+	_blur.dof_blur_far_enabled = _blur.dof_blur_amount > 0.0 and _quality >= Quality.HIGH and not _far_kept
 	_place.camera_attributes = _blur if _blur.dof_blur_far_enabled else null
-	environment.ssao_enabled = _quality >= Quality.MEDIUM and _wants_ao
+	environment.ssao_enabled = _quality >= Quality.MEDIUM and _wants_ao and not _far_kept   # from this far away it changes nothing that can be seen (measured in 5 levels), but costs up to 0.4 ms
 	environment.ssil_enabled = _quality >= Quality.ULTRA
 	environment.glow_enabled = _quality >= Quality.MEDIUM and _wants_glow
 	_finish.visible = _finish.material != null and _quality >= Quality.MEDIUM
+	_choose_air()
+
+
+func _choose_air() -> void:
+	if get_parent() is SubViewport: return               # the hidden world of HdTiles
+	var vp := get_viewport()
+	air = HdAir.make(_theme, environment, Vector2i(vp.get_visible_rect().size * vp.scaling_3d_scale) if vp else Vector2i.ZERO)
+	environment.adjustment_enabled = air != null and air.table != null
+	environment.adjustment_color_correction = air.table if air else null
+	_lay_over()
+	if air:
+		air.fitted.connect(_lay_over)
+		environment.glow_enabled = false
+		_finish.visible = false
+	air_changed.emit()
+
+
+func _lay_over() -> void:
+	_over.visible = air != null and air.over != null
+	(_over.material as ShaderMaterial).set_shader_parameter("over", air.over if air else null)
+
+
+## The effect of the air goes to this camera, before those of others (HdRtx, GfxUpscale), which add themselves.
+func give_air(camera: Camera3D) -> void:
+	var list: Array[CompositorEffect] = []
+	if camera.compositor:
+		list = camera.compositor.compositor_effects.filter(func(x: CompositorEffect) -> bool: return not x is HdAir)
+	if air and air.enabled: list.push_front(air)
+	if camera.compositor == null and list.is_empty(): return
+	var c := Compositor.new()
+	c.compositor_effects = list
+	camera.compositor = c if list.size() else null
 
 
 static func _can_shadow() -> bool:

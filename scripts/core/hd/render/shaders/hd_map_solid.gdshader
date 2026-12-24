@@ -10,6 +10,9 @@ void fragment() {
 	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (face.z < 0.0) face = -face;
 	vec3 n = lit > 0.5 ? normalize(FRONT_FACING ? NORMAL : -NORMAL) : face;
+#ifdef UNFOLD   // the front is not known here: the side towards the camera counts
+	if (dot(n, VIEW) < 0.0) n = -n;
+#endif
 	vec3 up = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec2 p = abs(up.y) > 0.5 ? at.xz : vec2(at.x + at.z, at.y);
 	// what the game paints black is the bottom of a pit: dark earth instead

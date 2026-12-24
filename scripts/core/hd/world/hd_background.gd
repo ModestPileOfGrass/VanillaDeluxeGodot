@@ -21,6 +21,10 @@ var _left := 0.0
 var _high := 192.0
 var _mist := []    # [node, height on the screen]
 var _moving := []  # [node, first x, pixels per second, period]
+var tiles: HdTiles   # finished pictures of all that stands still here, see keep()
+var _sheets := []    # [sheet, layer, pixels per second, period, depth in the layer]
+const SAME_DEPTH := 4.0    # things that far apart get cards of their own, a tile's relief cannot jump
+static var keeps := true   # false: everything is drawn again in every picture, for comparisons
 
 
 ## width: level width in pixels. home: height of the camera (y) for which the picture is as in the original.
@@ -85,14 +89,104 @@ func anchor(zone: Rect2i) -> void:
 
 ## time: seconds since the level began, moves the clouds.
 func look_at_view(camera: Vector3, time := 0.0) -> void:
-	for m in _moving: m[0].position.x = m[1] - fposmod(time * m[2], m[3])
+	if tiles == null:
+		for m in _moving: m[0].position.x = m[1] - fposmod(time * m[2], m[3])
 	for l in _layers:
 		var node: Node3D = l[0]
 		var k: float = l[1]
 		node.scale = Vector3.ONE / k
 		node.position = Vector3(_left + 128.0, camera.y - l[2] * (camera.y - _home) / k, -camera.z * (1.0 / k - 1.0))
+	if tiles: _show_sheets(camera, time)
 	for m in _mist: m[0].position = Vector3(camera.x, camera.y + m[1], m[0].position.z)
 	_sky.position = Vector3(camera.x, camera.y, -11000.0)
+
+
+## From now on only finished pictures of the hills, clouds, walls .. are drawn. What moves by itself (flames, lava) stays as it is.
+## Clouds that drift equally fast are one picture. maker: a look with a builder of its own, for its light.
+func keep(maker: StyleWorld = null) -> void:
+	if tiles or not keeps or not HdTiles.possible(): return
+	tiles = HdTiles.new()
+	add_child(tiles)
+	tiles.open(look, maker, 110)
+	look_at_view(Vector3(_left + 128.0, _home, HdCamera.distance_for(192.0)))   # everything as at the start of the level
+	for at in _layers.size():
+		var node: Node3D = _layers[at][0]
+		var groups := []          # [speed, depth, period, nodes]: what drifts equally fast at the same depth is one picture
+		for c in node.get_children():
+			if _alive(c): continue
+			var speed := 0.0
+			var every := 0.0
+			for m in _moving:
+				if m[0] == c:
+					c.position.x = m[1]
+					speed = m[2]
+					every = m[3]
+			var mine := []
+			for g: Array in groups:
+				if g[0] == speed and g[2] == every and absf(g[1] - c.position.z) < SAME_DEPTH: mine = g
+			if mine.is_empty():
+				mine = [speed, c.position.z, every, []]
+				groups.append(mine)
+			mine[3].append(c)
+		groups.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+		for i in groups.size():
+			var g: Array = groups[i]
+			var part := Node3D.new()
+			var boxes: Array[Rect2] = []
+			for c: Node3D in g[3]:
+				node.remove_child(c)
+				c.position.z -= g[1]
+				part.add_child(c)
+				var box := _box(c, c.transform)
+				if box.has_area(): boxes.append(box)
+			part.transform = node.transform.translated_local(Vector3(0, 0, g[1]))
+			var s := tiles.add_sheet(part, _layers[at][1], boxes, -110 + at * 20 + mini(i, 19))
+			if g[0] != 0.0 and fmod(g[2], HdTiles.TILE) == 0.0: s.period = int(g[2] / HdTiles.TILE)
+			_sheets.append([s, _layers[at], g[0], g[2], g[1]])
+	_moving.clear()
+
+
+## Does it change without anybody telling it? Wind in far leaves is too small to see.
+static func _alive(node: Node) -> bool:
+	for n: Node in [node] + node.find_children("*", "GeometryInstance3D", true, false):
+		var m: Material = n.material_override if n is GeometryInstance3D else null
+		if m == null and n is MeshInstance3D and n.mesh:
+			for i in n.mesh.get_surface_count():
+				if _runs(n.mesh.surface_get_material(i)): return true
+		elif _runs(m): return true
+	return false
+
+
+static func _runs(m: Material) -> bool:
+	return m is ShaderMaterial and m.shader and m.shader.code.contains("TIME") and not m.shader.code.contains("wind")
+
+
+static func _box(node: Node3D, place: Transform3D) -> Rect2:
+	var r := Rect2()
+	if node is VisualInstance3D and not node is Light3D:
+		var b: AABB = place * node.get_aabb()
+		r = Rect2(b.position.x, b.position.y, b.size.x, b.size.y).grow(1.0)
+	for c in node.get_children():
+		if c is Node3D:
+			var x := _box(c, place * c.transform)
+			if x.has_area(): r = r.merge(x) if r.has_area() else x
+	return r
+
+
+func _show_sheets(camera: Vector3, time: float) -> void:
+	var size := get_viewport().get_visible_rect().size
+	var half := 96.0 * camera.z / HdCamera.distance_for(192.0)
+	var wide := half * minf(size.x / maxf(size.y, 1.0), HdCamera.MAX_WIDTH / 192.0)
+	for x in _sheets:
+		var s: HdTiles.Sheet = x[0]
+		var layer: Node3D = x[1][0]
+		var k: float = x[1][1]
+		var move := -fposmod(time * x[2], x[3]) if x[3] > 0.0 else 0.0
+		var z: float = x[4]
+		s.node_out.transform = layer.transform.translated_local(Vector3(move, 0, z))
+		var middle := Vector2(camera.x - s.node_out.position.x, camera.y - s.node_out.position.y) * k
+		var more := 1.0 - z / camera.z                 # a card farther back shows more of itself
+		tiles.show_part(s, Rect2(middle.x - wide * more, middle.y - half * more, wide * 2.0 * more, half * 2.0 * more))
 
 
 func _layer(l: Dictionary, width: float) -> void:

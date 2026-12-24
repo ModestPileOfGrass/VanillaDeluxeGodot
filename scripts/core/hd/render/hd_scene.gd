@@ -59,6 +59,8 @@ func _init() -> void:
 	add_child(stage)
 	add_child(map)
 	add_child(panel)
+	light.air_changed.connect(func() -> void: light.give_air(camera))
+	light.give_air(camera)
 	map.visible = false
 	map.sun.visible = false
 	map.pieces._pictures = pieces._pictures     # one store: the core sends every picture only once
@@ -267,7 +269,25 @@ func warm_up_progress() -> float:
 
 ## False where Deluxe has nothing to show yet: outside of levels, or without scenery for this one.
 func can_show() -> bool:
-	return (feed.in_level() and world != null or _on_map) and _is_settled()
+	return (feed.in_level() and world != null or _on_map) and _is_settled() and _far_is_there()
+
+
+## The far scenery of a new place is finished pictures: they are taken before the place is shown, which needs 2 to 8 drawn pictures.
+var _far_waits := 0
+var _far_of: HdWorld
+
+func _far_is_there() -> bool:
+	if _on_map or world == _far_of or world == null: return true
+	var all: Array = [world.background.tiles if world.background else null, world.get("tiles")].filter(func(x: Variant) -> bool: return x != null)
+	if all.is_empty(): return true
+	if feed.zoom < 0.2 or feed.last_zoom < 0.2: return true          # the game has no picture yet
+	if _far_waits == 0: _far_waits = Engine.get_frames_drawn()
+	camera.follow(feed, 1.0, get_viewport().get_visible_rect().size)
+	world.look_at_view(camera.position, feed.time)
+	if all.any(func(x: HdTiles) -> bool: return x.busy() > 0) and Engine.get_frames_drawn() < _far_waits + 90: return false
+	_far_waits = 0
+	_far_of = world
+	return true
 
 
 func camera_now() -> Camera3D: return map.camera if _on_map else camera
@@ -500,6 +520,7 @@ func _show_world(area: String) -> void:
 		if holder and not holder.child_entered_tree.is_connected(_light_as_scenery):
 			holder.child_entered_tree.connect(_light_as_scenery)
 	light.set_theme(world.look, world as StyleWorld)
+	if world.background: world.background.keep(world as StyleWorld)
 	pieces.hide_blocks = true
 	_build_ahead()
 

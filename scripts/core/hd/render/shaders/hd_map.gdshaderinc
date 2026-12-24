@@ -41,4 +41,8 @@ void vertex() {
 	COLOR.rgb = to_linear(COLOR.rgb);
 	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	POSITION.z += nearer * 0.0005 * POSITION.w;
+#ifdef UNFOLD   // for HdMapKeep: every face at its own place in a flat picture, light and shadow as where it stands
+	float below = step(1.5, UV2.x);     // the larger copy of a face, see HdMapKeep
+	if (!IN_SHADOW_PASS) POSITION = vec4((UV2.x - below * 2.0) * 2.0 - 1.0, UV2.y * 2.0 - 1.0, 0.5 - below * 0.2, 1.0);
+#endif
 }

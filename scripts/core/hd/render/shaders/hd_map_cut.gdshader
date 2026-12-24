@@ -9,6 +9,9 @@ void fragment() {
 	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (face.z < 0.0) face = -face;
 	vec3 n = lit > 0.5 ? normalize(FRONT_FACING ? NORMAL : -NORMAL) : face;
+#ifdef UNFOLD   // the front is not known here: the side towards the camera counts
+	if (dot(n, VIEW) < 0.0) n = -n;
+#endif
 	vec3 up = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec2 p = abs(up.y) > 0.5 ? at.xz : vec2(at.x + at.z, at.y);
 	// what the game paints black is the bottom of a pit: dark earth instead
@@ -34,6 +37,10 @@ void fragment() {
 	ROUGHNESS = mix(0.85, 0.16, water);
 	SPECULAR = mix(0.15, 0.6, water);
 	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef UNFOLD
+	ALPHA = t.a * COLOR.a;
+#else
 	ALPHA = clamp((t.a * COLOR.a - 0.5) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#endif
 }
