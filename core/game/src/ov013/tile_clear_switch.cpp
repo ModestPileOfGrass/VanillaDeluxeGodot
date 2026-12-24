@@ -114,7 +114,7 @@ BOOL TileClearSwitch::AdvanceReadKindUntilContact(s32 handlerArg) {
 BOOL TileClearSwitch::AdvanceContactThenEnterClear(s32 handlerArg) {
     s16 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
-        SlotPlayer *player = GetObjectBySlot(0);
+        SlotPlayer *player = ((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)));  // PORT: coop, was GetObjectBySlot(0)
         player->mStompChainCount = 0;
         gSharedSlotIndex = 0;
         gCourseEndFlags |= COURSE_END_SLOT0_BIT;
@@ -238,7 +238,7 @@ BOOL TileClearSwitch::AdvanceClearTilesAndCameraByStep(s32 handlerArg) {
             case TILE_CLEAR_SWITCH_ZOOM_AT_DEFEAT:
                 if (GetDefeatProgress() == 2) {
                     if (mKind == TILE_CLEAR_SWITCH_KIND_ROW_RIGHT) {
-                        Vector *firstFocusPlayerPosPtr = &GetObjectBySlot(0)->mPos;
+                        Vector *firstFocusPlayerPosPtr = &((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPos;  // PORT: coop, was GetObjectBySlot(0)
                         Vector firstFocusPos;
                         firstFocusPos.x = firstFocusPlayerPosPtr->x;
                         firstFocusPos.y = firstFocusPlayerPosPtr->y;
@@ -285,7 +285,7 @@ BOOL TileClearSwitch::AdvanceClearTilesAndCameraByStep(s32 handlerArg) {
                         mStep = TILE_CLEAR_SWITCH_CLEAR_TILE_COLUMN;
                     } else {
                         gScrollTargetX = 0x70000;
-                        Vector *secondFocusPlayerPosPtr = &GetObjectBySlot(0)->mPos;
+                        Vector *secondFocusPlayerPosPtr = &((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mPos;  // PORT: coop, was GetObjectBySlot(0)
                         Vector secondFocusPos;
                         secondFocusPos.x = secondFocusPlayerPosPtr->x;
                         secondFocusPos.y = secondFocusPlayerPosPtr->y;

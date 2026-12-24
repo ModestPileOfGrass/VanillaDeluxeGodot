@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov054/course_intro_screen.h"
 #include "main/smoothed_value.h"
 #include "main/common.h"
@@ -107,7 +108,7 @@ BOOL RedCoin::TryCollectOnContact() {
 
 void RedCoin::CreateContentByPower() {
     Vector position(0, 0, 0);
-    SlotPlayer *firstPlayer = GetObjectBySlot(0);
+    SlotPlayer *firstPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     Vector *playerPosPtr = &firstPlayer->mPos;
     Vector playerPos = *playerPosPtr;
     position.x = playerPos.x & gWrapMask;

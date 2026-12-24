@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov028/koopa_jr.h"
 #include "fixed12.h"
 #include "main/smoothed_value.h"
@@ -1049,7 +1050,7 @@ BOOL KoopaJr::AdvanceRunTowardPlayer() {
                 mRotating = 1;
             }
             if (mSecondBoundsObjectFound == 0) {
-                s32 heightDifference = mPos.y - GetObjectBySlot(0)->mPos.y;
+                s32 heightDifference = mPos.y - ((SlotPlayer *) coop_near_player())->mPos.y;  // PORT: coop, was GetObjectBySlot(0)
                 if (heightDifference > 0) {
                     mFacingLockTimer = KOOPA_JR_FACING_LOCK_FRAMES;
                 } else {

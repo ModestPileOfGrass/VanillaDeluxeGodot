@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov117/w_ben.h"
 #include "ov117/i_dokan_yajirushi.h"
 #include "main/sound_requests.h"
@@ -277,7 +278,7 @@ BOOL WBen::AdvanceUntilNearestOutOfRange(s32 funcArgument) {
     } else if (funcStep != FUNC_STEP_EXIT) {
         PlaneVector nearestOffset;
         FindNearestSlotObject(&nearestOffset.mX, &nearestOffset.mY);
-        s8 power = GetObjectBySlot(0)->mPower;
+        s8 power = ((SlotPlayer *) coop_near_player())->mPower;  // PORT: coop, was GetObjectBySlot(0)
         s32 verticalLimit = 0x40;
         if (power == 3) {
             verticalLimit = 0x50;

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov013/koopa_new.h"
 #include "fixed12.h"
 #include "main/sound_requests.h"
@@ -639,7 +640,7 @@ void KoopaNew::SetupDefeat() {
             return;
         }
     }
-    GetObjectBySlot(0)->mStompChainCount = 0;
+    ((SlotPlayer *) coop_scene_player(GetObjectBySlot(0)))->mStompChainCount = 0;  // PORT: coop, was GetObjectBySlot(0)
     gSharedSlotIndex = 0;
     gCourseEndFlags |= COURSE_END_SLOT0_BIT;
     StopSeqAndClearRequest(60);
@@ -3426,7 +3427,7 @@ void KoopaNew::UpdateSecondParticlePos() {
 }
 
 void KoopaNew::UpdateHeadAngleTowardSlotObject() {
-    SlotPlayer *slotObject = GetObjectBySlot(0);
+    SlotPlayer *slotObject = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     Vector slotPos = GetSlotPlayerNodePosRaised(slotObject);
     Vec3 *jointPtr = &slotObject->mCharacterModel.mNodeMatrices[4].mRows[3];
     Vector jointPos(*jointPtr);
@@ -3458,7 +3459,7 @@ BOOL KoopaNew::EaseHeadAngleToZero() {
 }
 
 void KoopaNew::EaseHeadAngleByHeight() {
-    SlotPlayer *slotObject = GetObjectBySlot(0);
+    SlotPlayer *slotObject = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
     Vector slotPos = GetSlotPlayerNodePosRaised(slotObject);
     Vec3 *jointPtr = &slotObject->mCharacterModel.mNodeMatrices[4].mRows[3];
     Vector jointPos(*jointPtr);
