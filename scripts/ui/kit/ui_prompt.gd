@@ -19,6 +19,6 @@ static func words(action: String) -> PackedStringArray:
 		var swapped := UiNav.confirm_button() == JOY_BUTTON_B
 		var other: String = LETTERS[kind]["back" if action == "accept" else "accept"]
 		w = other if swapped else w
-	if kind == "nintendo" and action in ["accept", "back"] and UiNav.confirm == "bottom":
+	if kind == "nintendo" and action in ["accept", "back"] and UiNav.confirm == "bottom" and not UiNav.gamecube:
 		w = "B" if action == "accept" else "A"
 	return w.split(" ")   # a hard space stays inside one button

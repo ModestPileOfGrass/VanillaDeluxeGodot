@@ -328,17 +328,15 @@ func do_minigame(_a := "") -> bool:
 		await tap(KEY_DOWN)
 		await get_tree().create_timer(0.4).timeout
 	await tap(KEY_ENTER)
+	await get_tree().create_timer(1.0).timeout
+	await shot("mini_menu")                  # our page: 1 to 4 players
+	await tap(KEY_ENTER)                     # 1 Player
 	await get_tree().create_timer(3.0).timeout
 	if game() == null:
 		note("the menu did not start the game")
 		return false
 	await steps(260)
-	await shot("mini_title")
-	await touch(Vector2(170, 133))           # Minigames
-	await steps(150)
 	await shot("mini_players")
-	await touch(Vector2(128, 148))          # 1 Player. The other one waits for more consoles
-	await steps(150)
 	for i in 4:                              # through the lists: always the first entry
 		await touch(Vector2(128, 60))
 		await steps(120)
@@ -381,8 +379,8 @@ func deluxe_ready() -> bool:
 	CoreOptions.set_graphics(1)
 	await steps(200)
 	var g := game()
-	for i in 600:                            # the scenery is built beside the game, which runs faster than real time here
-		if DisplayServer.get_name() == "headless" or g.deluxe and g.deluxe.visible:
+	for i in 5000:                           # shaders of a first start take minutes on a full PC. The scenery is built beside the game, which runs faster than real time here
+		if DisplayServer.get_name() == "headless" or g.deluxe and g.deluxe.visible and not g._warming:
 			return true
 		await steps(1)
 		await get_tree().create_timer(0.05).timeout

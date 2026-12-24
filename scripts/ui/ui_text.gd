@@ -222,6 +222,10 @@ const TABLES := {"en": {
 	"save.empty": "There is no save data to export yet.",
 	"save.write": "The file could not be written.",
 	"save.restart": "The running game will start again.",
+	# Choosing a file with a controller
+	"pick.rom": "Your DS Game", "pick.zip": "Zip with Wii U Files", "pick.wii": "Folder with Wii U Files", "pick.save_in": "Save File to Import", "pick.save_out": "Folder for the Save File",
+	"pick.here": "Use This Folder", "pick.places": "Where is it?", "pick.empty": "Nothing that fits is in this folder.",
+	"pick.downloads": "Downloads", "pick.desktop": "Desktop", "pick.documents": "Documents", "pick.game": "Folder of this Game",
 	# Menu over the game
 	"pad.gone": "Controller disconnected: %s",
 	"pause.title": "Menu", "pause.online": "The game goes on for your friend.", "pause.leave.online": "Leave the game? It ends for your friend too.",

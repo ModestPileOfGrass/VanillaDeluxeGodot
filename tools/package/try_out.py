@@ -323,7 +323,7 @@ class Try:
 
     def deluxe(self):
         """In Deluxe a collected coin and a hit block must look different afterwards."""
-        log, _ = self.run("deluxe close")
+        log, _ = self.run("deluxe close", timeout=600)
         print("   " + log.strip().replace("\n", "\n   "))
         self.want("FAILED" not in log and "closing" in log, "coins and blocks change in Deluxe")
 

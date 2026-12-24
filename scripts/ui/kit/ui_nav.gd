@@ -17,6 +17,8 @@ const KEYS := {
 const PAD := {
 	JOY_BUTTON_DPAD_UP: &"up", JOY_BUTTON_DPAD_DOWN: &"down", JOY_BUTTON_DPAD_LEFT: &"left", JOY_BUTTON_DPAD_RIGHT: &"right",
 	JOY_BUTTON_LEFT_SHOULDER: &"tab_prev", JOY_BUTTON_RIGHT_SHOULDER: &"tab_next", JOY_BUTTON_START: &"accept", JOY_BUTTON_BACK: &"back"}
+## A GameCube controller has the big A in the middle and B at its left: the letters count there, not the places.
+const GAMECUBE := {JOY_BUTTON_A: &"accept", JOY_BUTTON_X: &"back", JOY_BUTTON_B: &"alt", JOY_BUTTON_Y: &"alt2"}
 ## DS button bits, for controllers that are read outside the engine (see feed_bits)
 const BITS := {1: &"accept", 2: &"back", 8: &"accept", 16: &"right", 32: &"left", 64: &"up", 128: &"down", 256: &"tab_next", 512: &"tab_prev", 1024: &"alt", 2048: &"alt2"}
 const REPEATS := [&"up", &"down", &"left", &"right"]
@@ -24,6 +26,7 @@ const REPEATS := [&"up", &"down", &"left", &"right"]
 static var device := "keys"            # keys, xbox, nintendo, playstation, mouse
 static var confirm := "auto"           # auto, bottom, right
 static var pictures := "auto"
+static var gamecube := false           # the pad used last is a GameCube controller that the engine reads (adapter in PC mode)
 
 var _held := {}        # source -> action
 var _timer := {}       # action -> seconds until the next repeat
@@ -52,6 +55,17 @@ static func confirm_button() -> JoyButton:
 	return JOY_BUTTON_B if right else JOY_BUTTON_A
 
 
+static func _used(index: int) -> void:
+	var name := Input.get_joy_name(index)
+	device = pad_kind(name)
+	gamecube = is_gamecube(name)
+
+
+static func is_gamecube(name: String) -> bool:
+	var n := name.to_lower()
+	return "gamecube" in n or "mayflash" in n
+
+
 ## Menu steps that this event starts. Empty when it is not menu input.
 func event(e: InputEvent) -> Array[StringName]:
 	var out: Array[StringName] = []
@@ -68,22 +82,28 @@ func event(e: InputEvent) -> Array[StringName]:
 			_change("k%d" % code, a, e.pressed, out)
 	elif e is InputEventJoypadButton:
 		if e.pressed:
-			device = pad_kind(Input.get_joy_name(e.device))
+			_used(e.device)
 		var a: StringName = PAD.get(e.button_index, &"")
-		if e.button_index == JOY_BUTTON_A or e.button_index == JOY_BUTTON_B:
+		if gamecube and GAMECUBE.has(e.button_index):
+			a = GAMECUBE[e.button_index]
+		elif e.button_index == JOY_BUTTON_A or e.button_index == JOY_BUTTON_B:
 			a = &"accept" if e.button_index == confirm_button() else &"back"
 		elif e.button_index in [JOY_BUTTON_X, JOY_BUTTON_Y]:
 			# The letters X and Y swap places on Nintendo pads.
 			a = &"alt" if (e.button_index == JOY_BUTTON_X) != (device == "nintendo") else &"alt2"
 		if a != &"":
 			_change("b%d.%d" % [e.device, e.button_index], a, e.pressed, out)
+	elif e is InputEventJoypadMotion and gamecube and e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:      # L and R
+		var src := "t%d.%d" % [e.device, e.axis]
+		if e.axis_value > STICK_ON or e.axis_value < STICK_OFF:
+			_change(src, &"tab_prev" if e.axis == JOY_AXIS_TRIGGER_LEFT else &"tab_next", e.axis_value > STICK_ON, out)
 	elif e is InputEventJoypadMotion and e.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 		var pair := [&"left", &"right"] if e.axis == JOY_AXIS_LEFT_X else [&"up", &"down"]
 		for i in 2:
 			var v: float = e.axis_value * (1.0 if i else -1.0)
 			var src := "s%d.%d.%d" % [e.device, e.axis, i]
 			if v > STICK_ON and not _held.has(src):
-				device = pad_kind(Input.get_joy_name(e.device))
+				_used(e.device)
 				_change(src, pair[i], true, out)
 			elif v < STICK_OFF and _held.has(src):
 				_change(src, pair[i], false, out)

@@ -78,7 +78,16 @@ void hook_test(void *, const void *const *, Var &ret) {  // counts the calls of 
     ret = Var::integer(slot_calls);
 }
 void hook_end(void *, const void *const *a, Var &) { TerminateProcess(GetCurrentProcess(), (UINT) gd::to_int(a[0])); }
+void hook_hide(void *, const void *const *, Var &) {
+    EnumWindows([](HWND w, LPARAM) -> int {
+        DWORD process;
+        GetWindowThreadProcessId(w, &process);
+        if (process == GetCurrentProcessId() && IsWindowVisible(w)) ShowWindow(w, SW_HIDE);
+        return TRUE;
+    }, 0);
+}
 const gd::MethodDef hook_methods[] = {
+    {"hide_windows", hook_hide, 0, {}, NIL},     // while the program ends
     {"end_program", hook_end, 1, {INT}, NIL},   // at once, with this exit code. Only for tools/package/game/report.gd
     {"why", hook_why, 0, {}, GDEXTENSION_VARIANT_TYPE_STRING},
     {"has", hook_has, 1, {GDEXTENSION_VARIANT_TYPE_STRING}, BOOL},

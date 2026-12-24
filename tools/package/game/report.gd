@@ -105,13 +105,19 @@ func _exit_tree() -> void:
 ## Godot 4.8 can wait forever at its end when jobs still stand in the queue of its worker threads (exit_languages_threads: a
 ## thread that falls asleep while one is queued is never counted). It happened when the game was closed while Deluxe was
 ## getting ready. Jobs are taken in order, so when this last one has run, the queue is empty. Saves are written already.
-const LONGEST_END := 5000
+## At the very first start the graphics driver still translates shaders then, which nobody can stop and which is kept for the next
+## start. It took 5 to 25 seconds on a busy PC. The window goes away at once, the player does not wait for it.
+const LONGEST_END := 120000            # milliseconds
 const FORCED := 77                     # exit code, so that no test takes a forced end for a good one
 func _empty_queue() -> bool:
 	var last := WorkerThreadPool.add_task(func() -> void: pass)
 	var since := Time.get_ticks_msec()
+	var hidden := false
 	while not WorkerThreadPool.is_task_completed(last):
 		if Time.get_ticks_msec() - since > LONGEST_END: return false
+		if not hidden and Time.get_ticks_msec() - since > 60 and ClassDB.class_exists(&"NsmbVkHook"):
+			hidden = true
+			ClassDB.instantiate(&"NsmbVkHook").hide_windows()
 		RenderingServer.force_sync()       # a thread that makes a mesh or a picture waits for this one
 		OS.delay_msec(5)
 	WorkerThreadPool.wait_for_task_completion(last)

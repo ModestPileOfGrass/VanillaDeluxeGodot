@@ -521,6 +521,9 @@ func pick_file(kind: String, done: Callable) -> void:
 	if picker.is_valid():
 		picker.call(kind, done)
 		return
+	if not UiNav.device in ["keys", "mouse"]:       # Windows' own window cannot be used with a controller
+		push(PickScreen.make(kind, done))
+		return
 	if _dialog:
 		_dialog.queue_free()
 	_dialog = FileDialog.new()

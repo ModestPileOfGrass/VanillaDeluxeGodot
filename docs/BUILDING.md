@@ -77,8 +77,9 @@ Two things about Godot 4.8 to know, both seen in finished packages with a debugg
   node that is only a pattern for copies has to be freed. A run with the editor engine prints "RID allocations ... leaked".
 - When jobs still stand in the queue of the WorkerThreadPool, the engine can wait for ever: its idle threads go back to sleep
   without being counted, and nobody wakes them again. (Worked out from the threads' stacks, not from the engine's source.)
-  `package/report.gd` therefore waits until the queue is empty. After 5 seconds it ends the program itself, writes "ended by
-  force" into `reports/log.txt` and gives exit code 77. `try_out.py` takes that for a failure.
+  `package/report.gd` therefore hides the window and waits until the queue is empty ("waited N ms" in `reports/log.txt`). At the
+  very first start that is the graphics driver translating shaders: seconds, on a busy PC up to half a minute. After 2 minutes it
+  ends the program itself, writes "ended by force" and gives exit code 77. `try_out.py` takes that for a failure.
 
 ## Versions and crash notes
 The version is in `tools/package/VERSION`. The build id behind it, for example `0.1.0 (2017de73)`, stands for the exact content of all sources. Both are in the title of the window, in `Read me.txt` and in every crash note. Scripts can read them from the project setting `application/config/version`.

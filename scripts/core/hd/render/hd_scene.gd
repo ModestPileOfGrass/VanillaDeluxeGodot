@@ -454,7 +454,7 @@ func _forget_worlds() -> void:
 func _exit_tree() -> void:
 	for area: String in _tasks: _hurry[area] = true
 	for area: String in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[area])
+		UiWork.finish(_tasks[area])        # a plain wait would block for ever: the thread needs this one to make its meshes
 	_tasks.clear()
 	for w: HdWorld in _made.values():      # finished, but _built will not come any more
 		if w: w.free()

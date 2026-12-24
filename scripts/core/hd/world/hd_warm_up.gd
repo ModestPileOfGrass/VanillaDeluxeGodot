@@ -18,6 +18,8 @@ static var trace := false  ## prints how long every material took
 const BEHIND := Vector3(0, 0, 200000)
 
 var _ready_to_show := []  # [node, name]
+var _next := []           # [material, name] that nobody has asked for yet
+var _begun := false
 var _marks := -1
 var _waiting := true
 var _frames := 0
@@ -48,6 +50,11 @@ static func start(style := HdTheme.DEFAULT, places: Array = WORLD_1) -> HdWarmUp
 # First everything is put into the scene behind the camera. Nothing is drawn, but the engine starts to prepare all materials
 # on its worker threads, many at the same time, while the picture goes on. Drawn right away, the picture would stop for
 # seconds for every one of them (2 to 5 s with a shader the graphics driver has never seen).
+# Only a few at a time: the next ones follow as soon as the threads have taken these. So all threads stay busy, but little is left
+# in the queue when the player closes the game meanwhile. Nothing can take a job out of that queue again.
+const AT_ONCE := 1
+const SEEN := 2          # pictures until the engine has asked its threads for a new material
+
 func _begin() -> void:
 	var t := Time.get_ticks_usec()
 	for x in _todo:
@@ -55,33 +62,41 @@ func _begin() -> void:
 		if _shown.has(material.shader): continue
 		_shown[material.shader] = true
 		_kept[material.shader] = true
-		var node := _sample(material)
-		node.position = BEHIND
-		add_child(node)
-		_ready_to_show.append([node, x[1] + " " + x[0].get_at("materials." + x[1] + ".shader", x[1])])
+		_next.append([material, x[1] + " " + x[0].get_at("materials." + x[1] + ".shader", x[1])])
 	_todo.clear()
-	_count = maxi(_ready_to_show.size(), 1)
-	# runs when the engine's own work, which was there before, has been taken by the threads
-	_marks = WorkerThreadPool.add_group_task(func(_i: int) -> void: pass, OS.get_processor_count() * 2, -1, false)
-	if trace: print("WARM ", _count, " shaders put behind the camera in ", (Time.get_ticks_usec() - t) / 1000, " ms")
+	_count = maxi(_next.size(), 1)
+	_begun = true
+	if trace: print("WARM ", _count, " shaders to prepare, listed in ", (Time.get_ticks_usec() - t) / 1000, " ms")
 
 
 func _process(_delta: float) -> void:
 	if trace:
 		if _last != "": print("WARM ", _last, " ", (Time.get_ticks_usec() - _since) / 1000, " ms")
 		_since = Time.get_ticks_usec()
-	if _marks == -1:
+	if not _begun:
 		_begin()
 		_last = "begin"
 		return
 	if _waiting:
-		_frames += 1
-		if _frames < 4 or not WorkerThreadPool.is_group_task_completed(_marks):
-			_last = "waiting"
-			progress = minf(0.6, progress + 0.002)
-			return
-		WorkerThreadPool.wait_for_group_task_completion(_marks)
-		_waiting = false
+		_last = "waiting"
+		if _marks == -1:
+			if _frames == 0:
+				if _next.is_empty(): _waiting = false
+				for i in mini(AT_ONCE, _next.size()):
+					var x: Array = _next.pop_back()
+					var node := _sample(x[0])
+					node.position = BEHIND
+					add_child(node)
+					_ready_to_show.append([node, x[1]])
+			_frames += 1
+			# runs when the engine's own work, which was there before, has been taken by the threads
+			if _frames > SEEN and _waiting: _marks = WorkerThreadPool.add_group_task(func(_i: int) -> void: pass, OS.get_processor_count() * 2, -1, false)
+		elif WorkerThreadPool.is_group_task_completed(_marks):
+			WorkerThreadPool.wait_for_group_task_completion(_marks)
+			_marks = -1
+			_frames = 0
+			progress = 0.6 * (1.0 - float(_next.size()) / _count)
+		if _waiting: return
 	if _ready_to_show.is_empty():
 		set_process(false)
 		progress = 1.0
@@ -96,7 +111,7 @@ func _process(_delta: float) -> void:
 
 
 func _notification(what: int) -> void:   # not in _exit_tree: the scene moves from the menu to the game meanwhile
-	if what == NOTIFICATION_PREDELETE and _waiting and _marks != -1: WorkerThreadPool.wait_for_group_task_completion(_marks)
+	if what == NOTIFICATION_PREDELETE and _marks != -1: WorkerThreadPool.wait_for_group_task_completion(_marks)
 
 
 func _sample(material: Material) -> Node3D:

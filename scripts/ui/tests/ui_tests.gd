@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _save_flow, _online_flow, _online_texts, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -1797,6 +1797,56 @@ func _wiiu_flow() -> void:
 
 
 ## Closing right after the start must not leave a thread behind that waits for ever.
+## A GameCube controller in PC mode is no Switch controller: A is OK, wherever it lies.
+func _gamecube_pad() -> void:
+	ok(UiNav.is_gamecube("Nintendo GameCube Controller") and UiNav.is_gamecube("MAYFLASH Adapter") and not UiNav.is_gamecube("Nintendo Switch Pro Controller"), "GameCube names")
+	eq([UiNav.GAMECUBE[JOY_BUTTON_A], UiNav.GAMECUBE[JOY_BUTTON_X]], [&"accept", &"back"], "A is OK, B is back")
+
+
+## A file chosen with a controller only.
+func _pick_flow() -> void:
+	await _make(Vector2i(1280, 720))
+	var home := OS.get_user_data_dir().path_join("pick_test")
+	for n in 12: DirAccess.make_dir_recursive_absolute(home.path_join("a folder/part %d" % n))
+	for f in ["game.nds", "Other.ZIP", "picture.png"]: FileAccess.open(home.path_join(f), FileAccess.WRITE).store_string("x")
+	PickScreen.start_places = [["Home", home]]
+	PickScreen.last.clear()
+	app.show_only(FirstStart.new())
+	await frames(1)
+	var got := []
+	UiNav.device = "xbox"
+	var own: Callable = app.picker
+	app.picker = Callable()
+	app.pick_file("rom", func(p: String): got.append(p))
+	await frames(1)
+	var s := app.top() as PickScreen
+	ok(s != null and s.item("row0").label == "Home" and not s.can_focus(s.items[1]), "controller: own list with the places")
+	s.nav(&"accept")
+	ok([0, 1, 2].map(func(n: int) -> String: return s.items[n].label) == ["a folder", "game.nds", "Other.ZIP"] and not s.can_focus(s.items[3]), "folders first, then only files that fit")
+	s.nav(&"accept")
+	for n in 11: s.nav(&"down")
+	ok(s.focused().label == "part 11" and s._top == 4, "the list moves on, %s %d" % [s.focused().label, s._top])
+	s.nav(&"back")
+	ok(s.focused().label == "a folder", "back: on the folder that was left")
+	s.nav(&"down")
+	s.nav(&"accept")
+	ok(got == [home.path_join("game.nds")] and app.top() is FirstStart, "the file is given to who asked: %s" % str(got))
+	app.pick_file("save_out", func(p: String): got.append(p))
+	await frames(1)
+	s = app.top()
+	s.nav(&"accept")
+	s._here()
+	ok(got[-1] == home.path_join("New Super Mario Bros.sav"), "a folder for the save file: %s" % got[-1])
+	app.pick_file("rom", func(p: String): got.append(p))
+	await frames(1)
+	s = app.top()
+	s.back()
+	s.back()
+	ok(app.top() is FirstStart and got.size() == 2, "back leaves without a choice")
+	app.picker = own
+	PickScreen.start_places = []
+
+
 func _close_flow() -> void:
 	for i in 6:
 		await _make(Vector2i(1920 + i, 1080))        # another size: nothing is ready from the last time
