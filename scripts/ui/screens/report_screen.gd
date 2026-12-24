@@ -10,12 +10,14 @@ const W := 940.0
 
 var shot: Image
 var text := ""
+var place_now := ""            # taken when it was opened: while the player types the game stands still
 var _small: Texture2D
 
 
-static func make(picture: Image) -> ReportScreen:
+static func make(picture: Image, where: String) -> ReportScreen:
 	var s := ReportScreen.new()
 	s.shot = picture
+	s.place_now = where
 	return s
 
 
@@ -87,7 +89,7 @@ func _type(more: String) -> void:
 
 func _send() -> void:
 	var a: UiApp = app
-	a.bug.send(text.strip_edges(), shot, a.where_now())
+	a.bug.send(text.strip_edges(), shot, place_now)
 	a.pop()
 	a.toast(UiText.t("bug.thanks"))
 

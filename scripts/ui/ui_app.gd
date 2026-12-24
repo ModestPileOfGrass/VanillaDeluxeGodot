@@ -299,12 +299,13 @@ func open_menu() -> void:
 func report_bug() -> void:
 	if top() is ReportScreen:
 		return
+	var here := where_now()
 	var shot := BugReport.picture(get_viewport())
 	if view.game and stack.is_empty():
 		view.game.set_paused(true)
 		view.mouse_down = false
 	UiSound.play("pause")
-	push(ReportScreen.make(shot))
+	push(ReportScreen.make(shot, here))
 
 
 ## Where the player is, in one line for a bug report.
@@ -313,6 +314,8 @@ func where_now() -> String:
 	if view.game:
 		out = "%s, %s, World %d, course %d, area %s, player %s, time %d, step %s" % [mode_now, view.st.scene, view.st.world, view.st.node,
 			str(view.st.keys.get("area", "?")), ["Mario", "Luigi"][clampi(view.st.character, 0, 1)], view.st.time, str(view.st.keys.get("step", "?"))]
+	out += " | %d pictures a second, quality %s, size %d %%, scale %d %%, %s" % [Engine.get_frames_per_second(), CoreOptions.QUALITY_NAMES[CoreOptions.deluxe_quality()], CoreOptions.deluxe_share(),
+		roundi(get_viewport().scaling_3d_scale * 100.0), RenderingServer.get_current_rendering_method()]
 	return "%s | graphics %s, style %s, window %s, online %s, controllers: %s" % [out, ["Classic", "Deluxe"][clampi(UiSettings.num("graphics"), 0, 1)],
 		str(CoreOptions.deluxe_style()), str(get_window().size), online_game if online_with else "no",
 		", ".join(CoreInput.shared().devices.map(func(c: CoreDevice) -> String: return c.name))]
