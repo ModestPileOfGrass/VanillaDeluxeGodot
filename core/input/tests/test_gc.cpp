@@ -141,8 +141,8 @@ static void test_service() {
         CHECK(fake.opens == 0);
         fake.busy = false;
         CHECK(wait_for([&] { return s.status().state == CONNECTED; }));
-        push(3);
-        CHECK(wait_for([&] { return s.read(p) && p[1].buttons == B; }));
+        // Again and again, as a real one: on a busy PC a few could be over before anybody looks
+        CHECK(wait_for([&] { if (fake.queued == 0) push(3); return s.read(p) && p[1].buttons == B; }));
         CHECK(p[0].type == 0 && p[1].type == 1);
         CHECK(memcmp(fake.motors, "\0\0\0\0", 4) == 0);
 

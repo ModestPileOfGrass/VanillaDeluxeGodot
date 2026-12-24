@@ -6,14 +6,14 @@ layout(set = 0, binding = 0) uniform sampler2D depth;
 layout(set = 0, binding = 1, r16f) uniform restrict writeonly image2D to;
 layout(push_constant) uniform Values {
 	vec2 from;     // upper left dot of the tile in the shot
-	float dots;    // of a tile
-	float deep;    // the shot reaches so far to both sides
+	vec2 dots;     // of a tile
 	ivec2 place;
-	vec2 none;
+	float deep;    // the shot reaches so far to both sides
+	float none;
 };
 void main() {
 	ivec2 p = ivec2(gl_LocalInvocationID.xy);
-	float cell = dots / 8.0;
+	vec2 cell = dots / 8.0;
 	vec2 middle = from + vec2(p) * cell;
 	float sum = 0.0, n = 0.0;
 	for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {

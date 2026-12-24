@@ -31,17 +31,17 @@ signal fitted                   # `over` is another texture now
 
 ## size: of the picture as it is now.
 static func make(theme: HdTheme, e: Environment, size: Vector2i) -> HdAir:
-	if not allowed or theme == null or RenderingServer.get_rendering_device() == null: return null
+	if not allowed or RenderingServer.get_rendering_device() == null: return null
 	if e.tonemap_mode != Environment.TONE_MAPPER_LINEAR or e.tonemap_exposure != 1.0: return null
-	var d: Dictionary = theme.get_at("materials.finish", {})
+	var d: Dictionary = theme.get_at("materials.finish", {}) if theme else {}
 	if d.has("shader") or float(d.get("tilt", 0.0)) > 0.0: return null      # a finish of its own
 	var air := HdAir.new()
-	air._open(theme, d, e)
+	air._open(d, e)
 	air.fit(size)
 	return air
 
 
-func _open(theme: HdTheme, d: Dictionary, e: Environment) -> void:
+func _open(d: Dictionary, e: Environment) -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
 	_rd = RenderingServer.get_rendering_device()
 	var num := func(k: String, otherwise: float) -> float: return float(d.get(k, otherwise))

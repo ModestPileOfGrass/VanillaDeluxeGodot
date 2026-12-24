@@ -93,7 +93,7 @@ func start() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		light.show_finish(is_visible_in_tree() and not _on_map)
+		light.show_finish(is_visible_in_tree())
 		wipe.visible = is_visible_in_tree() and not _on_map
 
 
@@ -303,7 +303,10 @@ func _choose_place(on_map: bool) -> void:
 	panel.visible = on_map and panel.shown
 	stage.visible = not on_map
 	light.sun.visible = not on_map
-	light.show_finish(not on_map and is_visible_in_tree())
+	light.show_finish(is_visible_in_tree())
+	light._finish.visible = not on_map and light._finish.material != null and light.air == null and quality >= HdLight.Quality.MEDIUM
+	if on_map: map.choose_air(light)
+	light.lay_over(map.air if on_map else light.air)
 	wipe.visible = not on_map and is_visible_in_tree()
 	light._place.environment = map.environment if on_map else light.environment
 	light._place.camera_attributes = null if on_map or not light._blur.dof_blur_far_enabled else light._blur

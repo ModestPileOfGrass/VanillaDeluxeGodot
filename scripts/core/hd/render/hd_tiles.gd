@@ -67,9 +67,7 @@ var _picture: Texture2DRD
 var _material: ShaderMaterial
 var _relief := RID()
 var _relief_picture: Texture2DRD
-var _relief_shader := RID()
-var _relief_pipe := RID()
-var _near := RID()
+var _measurer: Measurer
 var _eye := Depth.new()
 var _columns := 1
 var _rows := 1
@@ -119,9 +117,7 @@ func open(theme: HdTheme, maker: StyleWorld = null, slots := 100, fine := 1.0) -
 	_camera.current = true
 	_camera.compositor = Compositor.new()
 	_camera.compositor.compositor_effects = [_eye] as Array[CompositorEffect]
-	_relief_shader = _rd.shader_create_from_spirv((load("res://scripts/core/hd/render/shaders/hd_tiles_relief.glsl") as RDShaderFile).get_spirv())
-	_relief_pipe = _rd.compute_pipeline_create(_relief_shader)
-	_near = _rd.sampler_create(RDSamplerState.new())
+	_measurer = Measurer.new()
 	_soft = SubViewport.new()
 	_soft.disable_3d = true
 	_soft.transparent_bg = true
@@ -291,13 +287,7 @@ func _fit() -> void:
 	_rd.texture_clear(_store, Color(0, 0, 0, 0), 0, 1, 0, 1)
 	_picture = Texture2DRD.new()
 	_picture.texture_rd_rid = _store
-	f = RDTextureFormat.new()
-	f.format = RenderingDevice.DATA_FORMAT_R16_SFLOAT
-	f.width = _columns * 9
-	f.height = _rows * 9
-	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-	_relief = _rd.texture_create(f, RDTextureView.new())
-	_rd.texture_clear(_relief, Color(0, 0, 0, 0), 0, 1, 0, 1)
+	_relief = relief_store(_columns, _rows)
 	_relief_picture = Texture2DRD.new()
 	_relief_picture.texture_rd_rid = _relief
 	var n := _columns * _rows
@@ -381,24 +371,56 @@ func _take() -> void:
 
 
 func _measure(from: Vector2, place: Vector2i) -> void:
-	if not _eye.picture.is_valid() or not _rd.texture_is_valid(_eye.picture): return
-	var a := RDUniform.new()
-	a.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-	a.binding = 0
-	a.add_id(_near)
-	a.add_id(_eye.picture)
-	var b := RDUniform.new()
-	b.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-	b.binding = 1
-	b.add_id(_relief)
-	var values := PackedFloat32Array([from.x, from.y, _dots, DEEP]).to_byte_array()
-	values.append_array(PackedInt32Array([place.x, place.y, 0, 0]).to_byte_array())
-	var list := _rd.compute_list_begin()
-	_rd.compute_list_bind_compute_pipeline(list, _relief_pipe)
-	_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_relief_shader, 0, [a, b]), 0)
-	_rd.compute_list_set_push_constant(list, values, values.size())
-	_rd.compute_list_dispatch(list, 1, 1, 1)
-	_rd.compute_list_end()
+	_measurer.measure(_eye.picture, from, Vector2(_dots, _dots), DEEP, _relief, place)
+
+
+## Works out the relief of a finished picture from the depth it was drawn with: 9 x 9 places of `to` for one picture.
+class Measurer:
+	var rd := RenderingServer.get_rendering_device()
+	var shader := RID()
+	var pipe := RID()
+	var near := RID()
+	func _init() -> void:
+		shader = rd.shader_create_from_spirv((load("res://scripts/core/hd/render/shaders/hd_tiles_relief.glsl") as RDShaderFile).get_spirv())
+		pipe = rd.compute_pipeline_create(shader)
+		near = rd.sampler_create(RDSamplerState.new())
+	func measure(depth: RID, from: Vector2, dots: Vector2, deep: float, to: RID, place: Vector2i) -> void:
+		if not depth.is_valid() or not rd.texture_is_valid(depth): return
+		var a := RDUniform.new()
+		a.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		a.binding = 0
+		a.add_id(near)
+		a.add_id(depth)
+		var b := RDUniform.new()
+		b.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+		b.binding = 1
+		b.add_id(to)
+		var values := PackedFloat32Array([from.x, from.y, dots.x, dots.y]).to_byte_array()
+		values.append_array(PackedInt32Array([place.x, place.y]).to_byte_array())
+		values.append_array(PackedFloat32Array([deep, 0]).to_byte_array())
+		var list := rd.compute_list_begin()
+		rd.compute_list_bind_compute_pipeline(list, pipe)
+		rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(shader, 0, [a, b]), 0)
+		rd.compute_list_set_push_constant(list, values, values.size())
+		rd.compute_list_dispatch(list, 1, 1, 1)
+		rd.compute_list_end()
+	func _notification(what: int) -> void:
+		if what != NOTIFICATION_PREDELETE: return
+		for r: RID in [pipe, shader, near]:
+			if r.is_valid(): rd.free_rid(r)
+
+
+## A texture for the relief of so many pictures.
+static func relief_store(columns: int, rows: int) -> RID:
+	var rd := RenderingServer.get_rendering_device()
+	var f := RDTextureFormat.new()
+	f.format = RenderingDevice.DATA_FORMAT_R16_SFLOAT
+	f.width = columns * 9
+	f.height = rows * 9
+	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	var t := rd.texture_create(f, RDTextureView.new())
+	rd.texture_clear(t, Color(0, 0, 0, 0), 0, 1, 0, 1)
+	return t
 
 
 func _free_place() -> int:
@@ -445,12 +467,6 @@ func _free_store() -> void:
 	_relief_picture = null
 	if _relief.is_valid(): _rd.free_rid(_relief)
 	_relief = RID()
-
-
-func _notification(what: int) -> void:
-	if what != NOTIFICATION_PREDELETE or _rd == null: return
-	for r: RID in [_relief_pipe, _relief_shader, _near]:
-		if r.is_valid(): _rd.free_rid(r)
 
 
 func _exit_tree() -> void:

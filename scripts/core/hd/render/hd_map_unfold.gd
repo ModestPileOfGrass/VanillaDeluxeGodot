@@ -5,7 +5,7 @@ extends RefCounted
 ## cover each other from there stay together.
 
 ## data: [{place: PackedFloat32Array, index: PackedByteArray (16 bit), cut, lit}]. eye: where the camera is and how it looks.
-## dots: dots of a page for one unit at distance 1. Returns [[middle x of the part, [{slot, cut, corners, places (0..1 of the page)}]], ..]
+## dots: dots of a page for one unit at distance 1. Returns [[middle x of the part, [{slot, cut, corners, places (0..1 of the page)}], dots used from the top], ..]
 static func pages(data: Array, eye: Transform3D, dots: float, part: float, page: int, pad: float) -> Array:
 	var ways := []                      # the three directions: right, up
 	for turn: float in [0.0, -0.45, 0.45]:
@@ -106,7 +106,7 @@ static func _part(faces: Array, ways: Array, middle: float, data: Array, eye: Tr
 					pieces[f[0]].corners.append(f[2][i])
 					pieces[f[0]].places.append((o + (f[3][i] - r[1].position) * r[2]) / page)
 			x += r[3].x
-		out.append([middle, pieces.values()])
+		out.append([middle, pieces.values(), mini(ceili(y + row), page)])
 		if left.size() == rects.size(): break
 		rects = left
 

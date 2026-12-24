@@ -179,25 +179,32 @@ func _choose() -> void:
 
 func _choose_air() -> void:
 	if get_parent() is SubViewport: return               # the hidden world of HdTiles
-	var vp := get_viewport()
-	air = HdAir.make(_theme, environment, Vector2i(vp.get_visible_rect().size * vp.scaling_3d_scale) if vp else Vector2i.ZERO)
+	air = HdAir.make(_theme, environment, picture_size())
 	environment.adjustment_enabled = air != null and air.table != null
 	environment.adjustment_color_correction = air.table if air else null
-	_lay_over()
 	if air:
-		air.fitted.connect(_lay_over)
+		air.fitted.connect(func() -> void: lay_over(_shown_air))
 		environment.glow_enabled = false
 		_finish.visible = false
+	lay_over(air)
 	air_changed.emit()
 
 
-func _lay_over() -> void:
-	_over.visible = air != null and air.over != null
-	(_over.material as ShaderMaterial).set_shader_parameter("over", air.over if air else null)
+func picture_size() -> Vector2i:
+	var vp := get_viewport()
+	return Vector2i(vp.get_visible_rect().size * vp.scaling_3d_scale) if vp else Vector2i.ZERO
+
+
+## What lies over the picture now: of the level, or HdMap has one of its own.
+var _shown_air: HdAir
+func lay_over(what: HdAir) -> void:
+	_shown_air = what
+	_over.visible = what != null and what.over != null
+	(_over.material as ShaderMaterial).set_shader_parameter("over", what.over if what else null)
 
 
 ## The effect of the air goes to this camera, before those of others (HdRtx, GfxUpscale), which add themselves.
-func give_air(camera: Camera3D) -> void:
+func give_air(camera: Camera3D, air := self.air) -> void:
 	var list: Array[CompositorEffect] = []
 	if camera.compositor:
 		list = camera.compositor.compositor_effects.filter(func(x: CompositorEffect) -> bool: return not x is HdAir)

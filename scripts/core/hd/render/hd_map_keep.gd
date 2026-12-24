@@ -7,34 +7,51 @@ extends Node3D
 ##   watch(map)        every step: takes the pieces that have not moved for a while
 ##   forget()          another map
 ##
-## What changes later (a path opens, a mark turns blue) leaves the finished pictures by itself, see HdMap.Pieces.Slot.kept.
+## The game sends pieces only when they come near the picture. New ones are taken when they appear, and the parts of the ground on which
+## their shadow falls are drawn again. A piece that changes or goes (a path opens, a mark turns blue) takes its finished picture with it.
 
 const REST := 20                # steps without a change until a piece counts as standing
 const PART := 128.0             # width of one part of the map
 const PAGE := 1024              # dots of one place in the store
 const PAD := 4.0
 const DENSE := 1.25             # dots of the store per dot of the screen
+const SHADOW := 160.0           # so far to the side a shadow reaches
 const SHADERS := [preload("shaders/hd_map_kept.gdshader"), preload("shaders/hd_map_kept_cut.gdshader")]
+const EVERYWHERE := AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))
+
+## Pieces that were taken together.
+class Lot:
+	var bytes := []             # per piece: [place, look, material, cut]
+	var hashes := []            # per piece: what it was
+	var pages := []             # [middle, faces per piece], see HdMapUnfold
+	var store := RID()
+	var picture: Texture2DRD
+	var at: Array[Vector2i] = [] # per page: its place in the store
+	var size := Vector2i(4, 4)
+	var meshes: Array[ArrayMesh] = []   # per piece, finished
+	var left := 0               # pages that are not there yet
+	var materials := [ShaderMaterial.new(), ShaderMaterial.new()]
 
 static var allowed := true
 var made := 0                   # finished parts, for tests
 var wanted := 0
 var _world: SubViewport
-var _camera := Camera3D.new()
-var _sun: DirectionalLight3D
+var _camera: Camera3D
 var _rd: RenderingDevice
-var _store := RID()
-var _picture: Texture2DRD
-var _columns := 4
-var _rows := 0
-var _task := -1
-var _plan := []                 # from the worker: [page, part, [[material source, mesh arrays], ..]]
-var _slots := []                # the pieces of this plan
-var _bytes := []                # their corners as they were then: [place, look, material]
+var _lots: Array[Lot] = []
+var _known := {}                # what a piece is and where -> its finished node
+var _todo := []                 # [lot, number of the page]
 var _shot := []
-var _parts := []                # finished nodes
-var _materials := [ShaderMaterial.new(), ShaderMaterial.new()]
+var _task := -1
+var _casters := []              # [what it is, middle]
+var _plants := {}               # bushes that throw shadows and have cards
+var _cards: HdMapCards          # being taken now
+var _all_cards: Array[HdMapCards] = []
+var _behind := false            # the far hills have their cards
 var _height := 0
+var _seen_changes := -1
+var _seen_plants := -1
+var _measurer: HdTiles.Measurer
 var _map: HdMap
 
 
@@ -43,22 +60,35 @@ static func possible() -> bool: return allowed and RenderingServer.get_rendering
 
 func watch(map: HdMap) -> void:
 	_map = map
-	if not possible() or _task >= 0 or not _plan.is_empty() or not _shot.is_empty(): return
+	if not possible(): return
 	var h := int(get_viewport().get_visible_rect().size.y * get_viewport().get_stretch_transform().get_scale().y)
-	if h != _height and _slots.size(): forget()
+	if h != _height and _lots.size(): forget()
 	_height = h
-	var stand := []
-	var fresh := false
-	for s: HdMap.Pieces.Slot in map.pieces.slots:
-		if not s.used or s.waits or s.key[1] == HdPieces.Kind.SOFT or s.place.size() == 0: continue
+	if _task >= 0: return
+	var fresh: Array[HdMap.Pieces.Slot] = []
+	for s in map.pieces.slots:
+		if not s.used or s.waits or s.kept or s.key[1] == HdPieces.Kind.SOFT or s.place.size() == 0: continue
 		if s.still < REST:
-			if s.kept == false and s.still > 0 and s.index.size() > 60: return      # large pieces first come to rest
+			if s.still > 0 and s.index.size() > 60: return      # large pieces first come to rest
 			continue
-		if HdMapKeep.water(map, s): continue
-		stand.append(s)
-		if not s in _slots or not s.kept: fresh = true
-	if stand.is_empty() or not fresh: return
-	_begin(stand)
+		if s.still == REST or s.what == 0: s.what = hash([s.key, s.place, s.look])
+		if _known.has(s.what): _use(s)
+		elif not water(map, s): fresh.append(s)
+	if _todo.size() > 0 or not _shot.is_empty() or _cards: return
+	if map.pieces.changes != _seen_changes or map._plants.size() != _seen_plants:
+		_seen_changes = map.pieces.changes
+		_seen_plants = map._plants.size()
+		_add_casters()
+	if fresh.size(): _begin(fresh)
+	elif _todo.is_empty(): _take_cards()
+
+
+func _use(s: HdMap.Pieces.Slot) -> void:
+	if s.finished and is_instance_valid(s.finished): s.finished.visible = false
+	s.finished = _known[s.what]
+	s.finished.visible = true
+	s.kept = true
+	s.node.visible = false
 
 
 ## Water moves in the light: it stays alive.
@@ -80,55 +110,71 @@ static func water(map: HdMap, s: HdMap.Pieces.Slot) -> bool:
 	return yes
 
 
-func _begin(stand: Array) -> void:
-	_slots = stand
+func _begin(fresh: Array[HdMap.Pieces.Slot]) -> void:
+	var lot := Lot.new()
 	var data := []
-	_bytes.clear()
-	for s: HdMap.Pieces.Slot in stand:
+	for s in fresh:
 		var v := s.place.size() / 16
-		_bytes.append([s.place, s.look, s.node.material_override])
-		data.append({place = s.place.slice(0, v * 12).to_float32_array(), index = s.index, cut = s.key[1] == HdPieces.Kind.CUTOUT, lit = s.key[6]})
+		var cut: bool = s.key[1] == HdPieces.Kind.CUTOUT
+		lot.bytes.append([s.place, s.look, s.node.material_override, cut])
+		lot.hashes.append(s.what)
+		data.append({place = s.place.slice(0, v * 12).to_float32_array(), index = s.index, cut = cut})
 	var eye := HdMap._place(_map._now)
-	var zoom := _map._now[21]
-	var dots := _height * 0.5 * zoom * DENSE
+	var dots := _height * 0.5 * _map._now[21] * DENSE
+	var part := PART if _lots.is_empty() else PART * 2.0    # what comes later is little
 	_task = WorkerThreadPool.add_task(func() -> void:
-		var plan := HdMapUnfold.pages(data, eye, dots, PART, PAGE, PAD)
-		_planned.call_deferred(plan))
+		lot.pages = HdMapUnfold.pages(data, eye, dots, part, PAGE, PAD)
+		var high := PackedInt32Array()
+		high.resize(clampi(lot.pages.size(), 1, COLUMNS))
+		for page: Array in lot.pages:             # each into the column that is lowest
+			var c := 0
+			for i in high.size(): if high[i] < high[c]: c = i
+			lot.at.append(Vector2i(c * PAGE, high[c]))
+			high[c] += page[2]
+			lot.size = lot.size.max(Vector2i((c + 1) * PAGE, high[c]))
+		for page: Array in lot.pages:
+			for x: Dictionary in page[1]: x.mesh = HdMapKeep._bake_mesh(x, lot.bytes[x.slot])
+		for slot in lot.bytes.size(): lot.meshes.append(HdMapKeep._final_mesh(lot, slot))
+		_planned.call_deferred(lot))
 
 
-func _planned(plan: Array) -> void:
+const COLUMNS := 4              # pages side by side at most
+
+func _planned(lot: Lot) -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
-	if _slots.is_empty(): return     # forgotten meanwhile
-	_open_world()
-	_plan = plan
-	wanted = plan.size()
-	made = 0
-	var rows := ceili(float(plan.size()) / _columns)
-	_free_store()
-	_rows = maxi(rows, 1)
+	if _world == null: return        # forgotten meanwhile
+	lot.left = lot.pages.size()
+	wanted += lot.left
+	lot.store = store(lot.size.x, lot.size.y)
+	lot.picture = Texture2DRD.new()
+	lot.picture.texture_rd_rid = lot.store
+	for k in 2:
+		lot.materials[k].shader = SHADERS[k]
+		lot.materials[k].set_shader_parameter("store", lot.picture)
+	_lots.append(lot)
+	for i in lot.pages.size(): _todo.append([lot, i])
+
+
+## A texture for finished pictures, colours as they stand on the screen.
+static func store(width: int, height: int) -> RID:
+	var rd := RenderingServer.get_rendering_device()
 	var f := RDTextureFormat.new()
 	f.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
-	f.width = _columns * PAGE
-	f.height = _rows * PAGE
+	f.width = width
+	f.height = height
 	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 	f.add_shareable_format(RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM)
 	f.add_shareable_format(RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB)
-	_store = _rd.texture_create(f, RDTextureView.new())
-	_rd.texture_clear(_store, Color(0, 0, 0, 0), 0, 1, 0, 1)
-	_picture = Texture2DRD.new()
-	_picture.texture_rd_rid = _store
-	for k in 2:
-		_materials[k].shader = SHADERS[k]
-		_materials[k].set_shader_parameter("store", _picture)
-	for p in _parts: p.queue_free()
-	_parts.clear()
+	var t := rd.texture_create(f, RDTextureView.new())
+	rd.texture_clear(t, Color(0, 0, 0, 0), 0, 1, 0, 1)
+	return t
 
 
 ## A world of its own with the same sun, in which everything throws its shadow.
 func _open_world() -> void:
-	if _world: _world.queue_free()
 	_rd = RenderingServer.get_rendering_device()
+	if _measurer == null: _measurer = HdTiles.Measurer.new()
 	_world = SubViewport.new()
 	_world.own_world_3d = true
 	_world.transparent_bg = true
@@ -137,69 +183,112 @@ func _open_world() -> void:
 	add_child(_world)
 	_camera = Camera3D.new()
 	_world.add_child(_camera)
-	_camera.current = true
-	_sun = _map.sun.duplicate()
-	_sun.visible = true
-	_sun.shadow_enabled = HdLight._can_shadow()
-	_world.add_child(_sun)
+	var sun: DirectionalLight3D = _map.sun.duplicate()       # always as in High, a finished picture costs the same
+	sun.visible = true
+	sun.shadow_enabled = HdLight._can_shadow()
+	sun.light_angular_distance = 1.5
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_world.add_child(sun)
 	var scene := _map.get_parent() as HdScene
 	if scene:                        # the lights of the figures shine on the map, too
 		for l: Light3D in [scene.light.key, scene.light.fill, scene.light.rim]: _world.add_child(l.duplicate())
 	var air := WorldEnvironment.new()
 	air.environment = _map.environment.duplicate()
-	air.environment.ssao_enabled = false
 	air.environment.glow_enabled = false
 	air.environment.background_color = Color(0, 0, 0, 0)
 	_world.add_child(air)
-	for s: HdMap.Pieces.Slot in _map.pieces.slots:       # trees sway, but their shadows belong to the ground, too. Figures have LIT
-		if not s.used or s.key[1] == HdPieces.Kind.SOFT or s.key[6] != 0 and not s in _slots: continue
+
+
+## What throws a shadow and was not there before. Trees sway, but their shadows belong to the ground, too. Figures have LIT.
+func _add_casters() -> void:
+	if _world == null: _open_world()
+	var from := 1e9
+	var to := -1e9
+	for s in _map.pieces.slots:
+		if not s.used or s.key[1] == HdPieces.Kind.SOFT or s.key[6] != 0 and s.still < REST or s.place.size() == 0: continue
+		var place := s.place.slice(0, s.place.size() / 16 * 12).to_float32_array()
+		var low := 1e9
+		var high := -1e9
+		for i in place.size() / 3:
+			low = minf(low, place[i * 3])
+			high = maxf(high, place[i * 3])
+		var middle := (low + high) * 0.5
+		var here := Vector3(middle, place[1], place[2])
+		if _casters.any(func(c: Array) -> bool: return c[0] == s.key and absf(c[1].x - here.x) < 12.0 and absf(c[1].z - here.z) < 24.0): continue
+		_casters.append([s.key, here])
 		var m := MeshInstance3D.new()
-		m.mesh = s.node.mesh
-		m.custom_aabb = s.node.custom_aabb
+		m.mesh = ArrayMesh.new()
+		RenderingServer.mesh_add_surface(m.mesh.get_rid(), {"primitive": Mesh.PRIMITIVE_TRIANGLES, "format": _map.pieces._format, "vertex_count": s.place.size() / 16,
+			"index_count": s.index.size() / 2, "vertex_data": s.place, "attribute_data": s.look, "index_data": s.index, "aabb": EVERYWHERE})
+		m.custom_aabb = EVERYWHERE
 		m.material_override = s.node.material_override
 		m.set_instance_shader_parameter("now_place", Vector4(0, 0, 0, 1))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		_world.add_child(m)
+		from = minf(from, low)
+		to = maxf(to, high)
 	for name in _map._plants:
+		if _plants.has(name): continue
+		_plants[name] = null
 		var p: Node3D = _map._plants[name].duplicate()
-		for g: GeometryInstance3D in p.find_children("*", "GeometryInstance3D", true, false): g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		p.visible = true
+		for g: GeometryInstance3D in p.find_children("*", "GeometryInstance3D", true, false):
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			var b: AABB = p.get_child(0).transform * g.get_aabb() if p.get_child_count() else AABB()
+			from = minf(from, b.position.x)
+			to = maxf(to, b.end.x)
+		for c: Node3D in p.get_children():
+			from = minf(from, c.position.x - 60.0)
+			to = maxf(to, c.position.x + 60.0)
 		_world.add_child(p)
+	for lot in _lots:
+		for i in lot.pages.size():
+			if lot.pages[i][0] > from - PART * 0.5 - SHADOW and lot.pages[i][0] < to + PART * 0.5 + SHADOW: _todo.append([lot, i])
 
 
 func _process(_delta: float) -> void:
 	if _world == null: return
-	if not _shot.is_empty():
-		_take()
+	if not _shot.is_empty(): _take()
+	if _cards:
+		if _cards.step():
+			_cards.show_all()
+			_all_cards.append(_cards)
+			_cards = null
+			_world.msaa_3d = Viewport.MSAA_DISABLED
+			_end()
 		return
-	if _plan.is_empty(): return
-	var p: Array = _plan.pop_front()
+	if _todo.is_empty(): return
+	var job: Array = _todo.pop_front()
+	var lot: Lot = job[0]
+	var page: Array = lot.pages[job[1]]
 	var group := Node3D.new()
 	_world.add_child(group)
-	for x: Dictionary in p[1]:            # one mesh per piece of the game: each has its own picture
+	for x: Dictionary in page[1]:            # one mesh per piece of the game: each has its own picture
 		var m := MeshInstance3D.new()
-		m.mesh = _bake_mesh(x)
-		m.custom_aabb = AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))
-		m.material_override = _bake_material(_bytes[x.slot][2])
+		m.mesh = x.mesh
+		m.custom_aabb = EVERYWHERE
+		m.material_override = _bake_material(lot.bytes[x.slot][2])
 		m.set_instance_shader_parameter("now_place", Vector4(0, 0, 0, 1))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		group.add_child(m)
 	var eye := HdMap._place(_map._now)
-	eye.origin.x = p[0]
+	eye.origin.x = page[0]
 	_camera.transform = eye
 	_camera.fov = _map.camera.fov
 	_camera.near = _map.camera.near
 	_camera.far = _map.camera.far
+	_camera.current = true
 	HdLight.shadow_quality(HdLight.Quality.HIGH)
 	_world.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_shot = [p, group]
+	_shot = [lot, job[1], group]
 
 
 ## The faces of one piece as they are, and where in the store each corner lies (UV2). Bytes as HdPieces sends them, UV2 between.
-func _bake_mesh(x: Dictionary) -> ArrayMesh:
+static func _bake_mesh(x: Dictionary, piece: Array) -> ArrayMesh:
 	const F := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2 \
 		| Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | RenderingServer.ARRAY_FLAG_FORMAT_CURRENT_VERSION
-	var from: PackedByteArray = _bytes[x.slot][0]
-	var look: PackedByteArray = _bytes[x.slot][1]
+	var from: PackedByteArray = piece[0]
+	var look: PackedByteArray = piece[1]
 	var all := from.size() / 16
 	var v := PackedByteArray()
 	var nor := PackedByteArray()
@@ -268,74 +357,116 @@ func _bake_material(from: ShaderMaterial) -> ShaderMaterial:
 		_bakers[from.shader] = sh
 	var m: ShaderMaterial = from.duplicate()
 	m.shader = _bakers[from.shader]
+	m.set_shader_parameter("detail", 1.0)
 	return m
 
 
 func _take() -> void:
-	var p: Array = _shot[0]
-	(_shot[1] as Node).queue_free()
+	var lot: Lot = _shot[0]
+	var i: int = _shot[1]
+	(_shot[2] as Node).queue_free()
 	_shot = []
 	var from := RenderingServer.texture_get_rd_texture(_world.get_texture().get_rid())
 	if from.is_valid():
-		_rd.texture_copy(from, _store, Vector3.ZERO, Vector3(made % _columns * PAGE, made / _columns * PAGE, 0), Vector3(PAGE, PAGE, 1), 0, 0, 0, 0)
-	for cut in [false, true]:
-		var v := PackedVector3Array()
-		var uv := PackedVector2Array()
-		for x: Dictionary in p[1]:
-			if x.cut != cut: continue
-			var bytes: PackedByteArray = _bytes[x.slot][0]
-			for i in x.corners.size():
-				var c: int = x.corners[i] * 12
+		_rd.texture_copy(from, lot.store, Vector3.ZERO, Vector3(lot.at[i].x, lot.at[i].y, 0), Vector3(PAGE, lot.pages[i][2], 1), 0, 0, 0, 0)
+	if lot.left > 0:
+		lot.left -= 1
+		made += 1
+		if lot.left == 0: _finish(lot)
+	if _todo.is_empty(): _end()
+
+
+## A lot appears all at once, so that nobody sees it happen. watch() puts the finished pieces in the place of the living ones.
+func _finish(lot: Lot) -> void:
+	for slot in lot.bytes.size():
+		var m := MeshInstance3D.new()
+		m.mesh = lot.meshes[slot]
+		m.material_override = lot.materials[int(lot.bytes[slot][3])]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_known[lot.hashes[slot]] = m
+	for s in _map.pieces.slots:
+		if s.used and not s.kept and s.still >= REST and _known.has(s.what): _use(s)
+
+
+static func _final_mesh(lot: Lot, slot: int) -> ArrayMesh:
+	var bytes: PackedByteArray = lot.bytes[slot][0]
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in lot.pages.size():
+		for x: Dictionary in lot.pages[i][1]:
+			if x.slot != slot: continue
+			for k in x.corners.size():
+				var c: int = x.corners[k] * 12
 				v.append(Vector3(bytes.decode_float(c), bytes.decode_float(c + 4), bytes.decode_float(c + 8)))
-				uv.append((x.places[i] + Vector2(made % _columns, made / _columns)) / Vector2(_columns, _rows))
-		if v.is_empty(): continue
+				uv.append((x.places[k] * PAGE + Vector2(lot.at[i])) / Vector2(lot.size))
+	var m := ArrayMesh.new()
+	if v.size():
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = v
 		a[Mesh.ARRAY_TEX_UV] = uv
-		var m := MeshInstance3D.new()
-		m.mesh = ArrayMesh.new()
-		m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		m.material_override = _materials[int(cut)]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.visible = false
-		add_child(m)
-		_parts.append(m)
-	made += 1
-	if _plan.is_empty(): _show()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
-## All at once, so that nobody sees it happen.
-func _show() -> void:
+## Bushes that have no cards yet, and the far hills with the first ones.
+func _take_cards() -> void:
+	if _lots.is_empty(): return
+	var found := []
+	for name in _map._plants:
+		if _plants.get(name) == null and _plants.has(name):
+			_plants[name] = true
+			found.append(_map._plants[name])
+			if _behind: break                # one group after the other
+	if found.is_empty() and _behind: return
+	_cards = HdMapCards.new()
+	add_child(_cards)
+	_world.msaa_3d = Viewport.MSAA_4X
+	_cards.open(_world, _map, _height * 0.5 * _map._now[21] * DENSE, found, not _behind, _measurer)
+	_behind = true
+
+
+func _end() -> void:
 	HdLight.shadow_quality(HdLight.main_quality)
-	for s: HdMap.Pieces.Slot in _slots:
-		if s.still == 0 or not is_instance_valid(s.node): continue
-		s.kept = true
-		s.node.visible = false
-	for m in _parts: m.visible = true
-	_world.queue_free()
-	_world = null
+	if _lots.size(): _map.settled(true)
 
 
 func forget() -> void:
-	_plan.clear()
+	_todo.clear()
 	_shot.clear()
-	_slots.clear()
-	for m in _parts: m.queue_free()
-	_parts.clear()
-	if _world: _world.queue_free()
+	_known.clear()
+	_casters.clear()
+	_plants.clear()
+	_behind = false
+	_seen_changes = -1
+	made = 0
+	wanted = 0
+	if _cards: _cards.forget()
+	for c in _all_cards: c.forget()
+	_all_cards.clear()
+	_cards = null
+	for c in get_children(): c.queue_free()
 	_world = null
-	_free_store()
+	_free_stores()
+	if _map:
+		for s in _map.pieces.slots:
+			if s.kept:
+				s.kept = false
+				s.finished = null
+				s.node.visible = s.used
+		_map.settled(false)
 
 
-func _free_store() -> void:
-	if _picture: _picture.texture_rd_rid = RID()
-	_picture = null
-	if _store.is_valid(): _rd.free_rid(_store)
-	_store = RID()
+func _free_stores() -> void:
+	for lot in _lots:
+		if lot.picture: lot.picture.texture_rd_rid = RID()
+		if lot.store.is_valid(): RenderingServer.get_rendering_device().free_rid(lot.store)
+	_lots.clear()
 
 
 func _exit_tree() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
-	_free_store()
+	_free_stores()

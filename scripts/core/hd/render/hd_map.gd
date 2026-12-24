@@ -33,7 +33,8 @@ var _low := false
 class Pieces extends HdPieces:
 	const MAP_SHADERS := [preload("shaders/hd_map_solid.gdshader"), preload("shaders/hd_map_cut.gdshader"), preload("shaders/hd_map_soft.gdshader")]
 	var trees := {}     # texture key -> it is a tree
-	var skip := {}      # texture key -> drawn as real plants
+	var skip := {}      # pieces that are drawn as real plants
+	var again := false  # look at the whole list again
 	var unseen := {}    # translucent batches the DS never shows, see _find_unseen
 	var rank := {}      # translucent batch -> its place in the order of the game: water lies in several sheets
 
@@ -43,7 +44,7 @@ class Pieces extends HdPieces:
 		var o := i * HdFeed.Batch.SIZE
 		if unseen.has(o): return true
 		var t := b[o + HdFeed.Batch.TEXTURE]
-		if t >= 0 and skip.has(feed.lists.d3_tex[t * 3]): return true
+		if t >= 0 and skip.has(o): return true
 
 		var place: PackedByteArray = feed.lists.d3_place
 		var low := Vector3.ONE * 1e9
@@ -86,7 +87,9 @@ class Pieces extends HdPieces:
 		var index := PackedByteArray()
 		var still := 0                   # steps without any change
 		var used := false                # drawn at all
-		var kept := false                # HdMapKeep has a finished picture of it
+		var kept := false                # its finished picture is shown instead, see HdMapKeep
+		var finished: Node3D
+		var what := 0                    # hash of all of it
 		var here := false                # in the newest list
 		var shown := -1.0
 		var waits := false               # for its picture, which comes later
@@ -105,13 +108,14 @@ class Pieces extends HdPieces:
 		if not l.has("d3_batch"): return
 		sent = 0
 		var tex_same: bool = l.d3_tex == _tex
-		if tex_same and l.d3_place == _place_all and l.d3_look == _look_all: return
+		if not again and tex_same and l.d3_place == _place_all and l.d3_look == _look_all: return
 		_tex = l.d3_tex
 		_place_all = l.d3_place
 		_look_all = l.d3_look
 		var b: PackedInt32Array = l.d3_batch
 		var n := b.size() / S
-		var other := n != slots.size()
+		var other := again or n != slots.size()
+		again = false
 		if not other:
 			for i in n:
 				if tex_same and b.slice(i * S + HdFeed.Batch.TEXTURE, i * S + 18) == slots[i].raw: continue
@@ -137,8 +141,11 @@ class Pieces extends HdPieces:
 				continue
 			sent += 1
 			s.still = 0
-			s.kept = false
-			s.node.visible = true
+			s.what = 0
+			if s.kept:
+				s.kept = false
+				if is_instance_valid(s.finished): s.finished.visible = false
+				s.node.visible = true
 			var rid := s.node.mesh.get_rid()
 			if corners and s.shown >= 0.0:               # the same corners at other places: refilled, nothing is made new
 				if place != s.place: RenderingServer.mesh_surface_update_vertex_region(rid, 0, 0, place)
@@ -199,7 +206,9 @@ class Pieces extends HdPieces:
 				s.waits = key[0] != 0 and not _pictures.has(key[0])
 			now.append(s)
 		for s in slots:
-			if not s.here: s.node.queue_free()
+			if not s.here:
+				s.node.queue_free()
+				if s.kept and is_instance_valid(s.finished): s.finished.visible = false
 		slots = now
 
 	func show_map(t: float) -> void:
@@ -263,15 +272,18 @@ func _init() -> void:
 func set_quality(q: HdLight.Quality) -> void:
 	var low := q == HdLight.Quality.LOW
 	environment.ssao_enabled = false      # it changed nothing that can be seen and cost 0.1 to 0.4 ms
-	environment.glow_enabled = not low
+	environment.glow_enabled = not low and air == null
 	sun.light_angular_distance = 1.5 if q >= HdLight.Quality.HIGH else 0.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	if low != _low:
 		_low = low
 		pieces._materials.clear()
+		if HdMapKeep.possible(): return      # finished pictures cost the same whatever is on them
 		_look = null       # the plants are built again, with fewer leaves or more
 		for name in _plants: _plants[name].queue_free()
 		_plants.clear()
+		_growing.clear()
+		_grown_once = false
 		_number = -1
 
 
@@ -287,7 +299,6 @@ func step(feed: HdFeed) -> void:
 		_look = HdTheme.open(["base", "open_air"])
 		_look.data.materials.leaf.merge({"light": "#86b83c", "mid": "#3f8a34", "dark": "#123c26"}, true)
 		_shapes = HdShapes.new(_look)
-	can_show = true
 	_last = _now if _now.size() == cam.size() and _place(_now).origin.distance_to(_place(cam).origin) < 60.0 else cam
 	_now = cam
 	var number := _number
@@ -298,9 +309,31 @@ func step(feed: HdFeed) -> void:
 	if number != _number and number >= 0 and number < 8:
 		_number = number
 		keep.forget()
+		for name in _plants: _plants[name].queue_free()
+		_plants.clear()
+		_growing.clear()
+		_grown_once = false
 		_back.build(number, _look, _shapes)
 	pieces.update(feed)
 	keep.watch(self)
+	can_show = _number != 0 or _grown_once
+
+
+## Glow of the map, small. Without it the engine's own.
+var air: HdAir
+func choose_air(light: HdLight) -> void:
+	if air != null: return
+	environment.glow_enabled = not _low
+	air = HdAir.make(null, environment, light.picture_size())
+	if air == null: return
+	environment.glow_enabled = false
+	air.fitted.connect(func() -> void: if light._shown_air == air: light.lay_over(air))
+	light.give_air(camera, air)
+
+
+## Everything that stands has its light and its shadows in finished pictures: the sun only has to light the figures.
+func settled(yes: bool) -> void:
+	sun.shadow_enabled = not yes and HdLight._can_shadow()
 
 
 ## The game's list has other pieces than one step ago: what they are.
@@ -349,6 +382,7 @@ func _grow(feed: HdFeed) -> void:
 	var l := feed.lists
 	var b: PackedInt32Array = l.d3_batch
 	var seen := {}
+	pieces.skip.clear()
 	for i in b.size() / HdFeed.Batch.SIZE:
 		var o := i * HdFeed.Batch.SIZE
 		var t := b[o + HdFeed.Batch.TEXTURE]
@@ -360,14 +394,46 @@ func _grow(feed: HdFeed) -> void:
 		var n := b[o + HdFeed.Batch.VERTICES]
 		var name := "%d_%d_%s" % [key, n, str((l.d3_place as PackedByteArray).slice(at, at + 12).hex_encode())]
 		seen[name] = true
-		if _plants.has(name): continue
-		_plants[name] = _bushes(l, b, o, pieces._pictures[key])
-		add_child(_plants[name])
-		pieces.skip[key] = true
+		if _plants.has(name):
+			_plants[name].visible = true
+			pieces.skip[o] = true
+		elif not _growing.has(name): _growing[name] = [l, b, o]
+	if _grower < 0: _grow_one()
 	for name in _plants.keys():
-		if not seen.has(name):
-			_plants[name].queue_free()
-			_plants.erase(name)
+		if not seen.has(name): _plants[name].visible = false      # it will come back
+
+
+## One group of bushes after the other on a thread. Until then the flat picture is shown. The first ones are waited for, see step().
+var _growing := {}     # name -> [lists, pieces, place in the list]
+var _grower := -1
+var _grown_once := false
+
+func _grow_one() -> void:
+	if _growing.is_empty():
+		_grown_once = true
+		return
+	var name: String = _growing.keys()[0]
+	var x: Array = _growing[name]
+	var number := _number
+	_grower = WorkerThreadPool.add_task(func() -> void:
+		var node := _bushes(x[0], x[1], x[2], null)
+		_grown.call_deferred(name, node, number))
+
+
+func _grown(name: String, node: Node3D, number: int) -> void:
+	WorkerThreadPool.wait_for_task_completion(_grower)
+	_grower = -1
+	if number != _number or not _growing.has(name): node.free()
+	else:
+		_growing.erase(name)
+		_plants[name] = node
+		add_child(node)
+		pieces.again = true
+	_grow_one()
+
+
+func _exit_tree() -> void:
+	if _grower >= 0: WorkerThreadPool.wait_for_task_completion(_grower)
 
 
 static func _is_leafy(picture: ImageTexture) -> bool:
@@ -420,7 +486,8 @@ func _bushes(l: Dictionary, b: PackedInt32Array, o: int, _picture: ImageTexture)
 		for i in n:
 			var f := (i + 0.5) / n * 2.0 - 1.0
 			balls.append([Vector3(f * (w * 0.5 - r * 0.8), r * 0.75 + (h - r * 1.7) * sqrt(maxf(0.0, 1.0 - f * f)) * (0.55 + 0.45 * fposmod(seed * (i + 1) * 0.37, 1.0)), (fposmod(seed + i * 0.61, 1.0) - 0.5) * r), r * (0.8 + 0.35 * fposmod(seed * 0.7 + i * 0.41, 1.0))])
-		var node := _shapes.bush(balls, int(seed), "leaf", 1.0, 5.0 if _low else 3.6, 0.12 if _low else 0.22)
+		var low := _low and not HdMapKeep.possible()
+		var node := _shapes.bush(balls, int(seed), "leaf", 1.0, 5.0 if low else 3.6, 0.12 if low else 0.22)
 		node.position = foot
 		out.add_child(node)
 	return out
@@ -430,6 +497,8 @@ func _bushes(l: Dictionary, b: PackedInt32Array, o: int, _picture: ImageTexture)
 func forget() -> void:
 	for name in _plants: _plants[name].queue_free()
 	_plants.clear()
+	_growing.clear()
+	_grown_once = false
 	keep.forget()
 	pieces.forget()
 	pieces.trees.clear()
