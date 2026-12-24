@@ -25,10 +25,11 @@ const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
-	"asked": 0, "fits_itself": true, "deluxe_share": 100,
+	"asked": 1, "fits_itself": true, "deluxe_share": 100,
 }
 ## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
-const CHOSEN: Array[String] = ["graphics", "deluxe_quality", "upscale", "rays", "neural"]
+## Switching to Deluxe is no such choice: that is when a small PC needs it.
+const CHOSEN: Array[String] = ["deluxe_quality", "upscale", "rays", "neural"]
 
 
 class Bus extends RefCounted:
@@ -91,7 +92,8 @@ static func deluxe_quality() -> int: return _read("deluxe_quality")
 static func set_deluxe_quality(value: int) -> void: _write("deluxe_quality", clampi(value, 0, QUALITY_NAMES.size() - 1))
 ## GfxFit may still make Deluxe easier for this PC. false: the player chose.
 static func fits_itself() -> bool: return _read("fits_itself")
-## Size of the 3D picture in percent, below 100 only when GfxFit found this PC too slow for the full one.
+## Size of the 3D picture in percent, below 100 only when GfxFit found this PC too slow for the full one. Menus and counters
+## are always drawn in full size.
 static func deluxe_share() -> int: return _read("deluxe_share")
 ## For GfxFit alone.
 static func fit(values: Dictionary) -> void:
@@ -197,15 +199,20 @@ static func read_file() -> void:
 	_values = DEFAULTS.duplicate()
 	var file := ConfigFile.new()
 	if file.load(settings_file) != OK:
-		_values.merge(GfxFit.first_values(), true)
+		var fitting := GfxFit.first_values()
+		_values.merge(fitting, true)
+		if not fitting.is_empty(): _save()      # so that it is found out and told only once
 		return
 	for key: String in DEFAULTS:
 		var v: Variant = file.get_value(SECTION, key, DEFAULTS[key])
 		if typeof(v) == typeof(DEFAULTS[key]):
 			_values[key] = v
-	if _values.asked < 1:         # 0.9.1 began with Deluxe, which was too much for some PCs: everybody starts with Classic once
-		_values.asked = 1
+	# Options of 0.9.1 and older have no "asked". They began with Deluxe in High on every PC, which was too much for some: once
+	# everybody starts with Classic, and a small PC gets the settings that a new player has there.
+	if not file.has_section_key(SECTION, "asked"):
 		_values.graphics = Graphics.CLASSIC
+		if _values.fits_itself: _values.merge(GfxFit.first_values(), true)
+		_save()
 	_values.fps_mode = clampi(_values.fps_mode, 0, Fps.size() - 1)
 	_values.layout = clampi(_values.layout, 0, Layout.size() - 1)
 	_values.graphics = clampi(_values.graphics, 0, Graphics.size() - 1)
@@ -218,7 +225,7 @@ static func read_file() -> void:
 	_values.upscale = clampi(_values.upscale, 0, 4)
 	_values.neural = clampi(_values.neural, 0, 3)
 	_values.rays = clampi(_values.rays, 0, 3)
-	_values.deluxe_share = clampi(_values.deluxe_share, 50, 100)
+	_values.deluxe_share = clampi(_values.deluxe_share, GfxFit.LEAST, 100)
 
 
 static func _read(key: String) -> Variant:

@@ -60,6 +60,8 @@ var _running := false
 var _warming := false
 var _warm_since := 0
 const WARM_HOLD_MS := 3000
+var _warm_told := -1
+var _waits := false
 var _left := false
 var online := false               # a game with a friend: nothing may stop its time, and it has no save file
 var _no_input := false
@@ -246,7 +248,7 @@ func _process(_delta: float) -> void:
 		return
 	if _warming:
 		_warm_up()
-		if not online:
+		if _waits:          # the game stands still. Else it is played on with the DS picture
 			return
 	if ahead.active:
 		_draw_ahead()
@@ -393,7 +395,7 @@ func _choose_rays(ready: bool) -> void:
 
 ## DLSS in Deluxe. Off, or on a PC that cannot do it, nothing here touches the viewport.
 func _choose_upscale(ready: bool) -> void:
-	var share := CoreOptions.deluxe_share() / 100.0 if ready else 1.0
+	var share := CoreOptions.deluxe_share() / 100.0 if ready else 0.25 if _warming else 1.0     # nobody sees the preparation
 	if upscale and upscale.enabled: upscale.keep_scale(share)
 	elif get_viewport().scaling_3d_scale != share: get_viewport().scaling_3d_scale = share
 	var mode := CoreOptions.upscale() if ready else 0
@@ -424,23 +426,30 @@ func _choose_upscale(ready: bool) -> void:
 		upscale.keep_msaa(get_viewport().msaa_3d)   # the quality option was changed meanwhile
 
 
+## The Deluxe picture is on the screen now. While it only gets ready behind the DS picture this is false.
+func shows_deluxe() -> bool:
+	return deluxe != null and deluxe.visible and not _warming
+
+
 func _hold() -> void:
-	ahead.hold((paused or _warming and Time.get_ticks_msec() - _warm_since < WARM_HOLD_MS) and not online)
+	# A game that already runs is never stopped for it, and a small PC needs too long to wait for
+	var wait := _warming and steps_done == 0 and not GfxStart.is_small() and Time.get_ticks_msec() - _warm_since < WARM_HOLD_MS
+	_waits = wait and not online
+	ahead.hold((paused or wait) and not online)
 
 
 ## The graphics card gets everything ready that Deluxe uses. It began behind the menu. If it is not done the game waits a
 ## moment, and then goes on with the DS picture until Deluxe is there. Only the very first time ever this can take long.
 func _warm_up() -> void:
 	if deluxe and deluxe.warm_up():
-		if not online and Time.get_ticks_msec() - _warm_since > 700:
-			message.text = tr("Preparing the Deluxe graphics") + "  %d %%" % (deluxe.warm_up_progress() * 100.0)
-			message.show()
-			if Time.get_ticks_msec() - _warm_since > WARM_HOLD_MS:
-				message.hide()
-				_hold()
+		var part := int(deluxe.warm_up_progress() * 4.0)
+		if Time.get_ticks_msec() - _warm_since > 1500 and part > _warm_told and part < 4:      # once at the start, then at 25, 50 and 75 %
+			_warm_told = part
+			eased.emit(tr("Deluxe is getting ready, you can play on: %d %%") % (part * 25) if part > 0 else tr("Deluxe is getting ready, you can play on meanwhile."))
+		_hold()
 		return
 	_warming = false
-	message.hide()
+	_warm_told = -1
 	clock.reset()
 	_hold()
 	_choose_picture()

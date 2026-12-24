@@ -304,4 +304,4 @@ static func told(d: Dictionary, black: bool) -> Dictionary:
 
 
 func draws_itself() -> bool:
-	return player != null and player.get("deluxe") != null and player.deluxe.visible
+	return player != null and player.shows_deluxe()

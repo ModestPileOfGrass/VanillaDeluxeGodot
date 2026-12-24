@@ -24,6 +24,7 @@ var _number := -1
 var _plants := {}      # key of a group of trees -> node
 var _shapes: HdShapes
 var _look: HdTheme
+var _low := false
 
 
 ## The models of the map with their own shaders.
@@ -68,6 +69,7 @@ class Pieces extends HdPieces:
 		m.set_shader_parameter("wrap", Vector4(name[2], name[3], 1.0 if _pictures.has(key) else 0.0, 0.0))
 		m.set_shader_parameter("lit", float(name[4]))
 		m.set_shader_parameter("nearer", 0.4 if name[5] else 0.0)
+		m.set_shader_parameter("detail", 0.0 if HdTheme.low_detail else 1.0)
 		m.render_priority = order
 		if key == 0 or _pictures.has(key): _materials[name] = m
 		return m
@@ -117,6 +119,22 @@ func _init() -> void:
 	e.fog_depth_end = 1100.0
 	e.fog_density = 0.35
 	e.fog_sky_affect = 0.0
+
+
+## The same steps as HdLight.set_quality. The number of samples and the size of the shadow picture are set there for both.
+func set_quality(q: HdLight.Quality) -> void:
+	var low := q == HdLight.Quality.LOW
+	environment.ssao_enabled = not low
+	environment.glow_enabled = not low
+	sun.light_angular_distance = 1.5 if q >= HdLight.Quality.HIGH else 0.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if low != _low:
+		_low = low
+		pieces._materials.clear()
+		_look = null       # the plants are built again, with fewer leaves or more
+		for name in _plants: _plants[name].queue_free()
+		_plants.clear()
+		_number = -1
 
 
 static func on_map(feed: HdFeed) -> bool: return feed.scene == MAP and feed.lists.has("d3_camera")
@@ -255,7 +273,7 @@ func _bushes(l: Dictionary, b: PackedInt32Array, o: int, _picture: ImageTexture)
 		for i in n:
 			var f := (i + 0.5) / n * 2.0 - 1.0
 			balls.append([Vector3(f * (w * 0.5 - r * 0.8), r * 0.75 + (h - r * 1.7) * sqrt(maxf(0.0, 1.0 - f * f)) * (0.55 + 0.45 * fposmod(seed * (i + 1) * 0.37, 1.0)), (fposmod(seed + i * 0.61, 1.0) - 0.5) * r), r * (0.8 + 0.35 * fposmod(seed * 0.7 + i * 0.41, 1.0))])
-		var node := _shapes.bush(balls, int(seed), "leaf", 1.0, 3.6, 0.22)
+		var node := _shapes.bush(balls, int(seed), "leaf", 1.0, 5.0 if _low else 3.6, 0.12 if _low else 0.22)
 		node.position = foot
 		out.add_child(node)
 	return out

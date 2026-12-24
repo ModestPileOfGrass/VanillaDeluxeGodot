@@ -39,6 +39,21 @@ func _init() -> void:
 		| RenderingServer.ARRAY_FLAG_FORMAT_CURRENT_VERSION
 
 
+## One small piece in the same format as all that the core sends, so that the graphics card can get ready for them.
+static func sample_mesh() -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
+	a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN])
+	a[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return mesh
+
+
 static func _prepare(node: MeshInstance3D) -> void:
 	node.mesh = ArrayMesh.new()
 	node.custom_aabb = AABB(Vector3(-20000, -20000, -2000), Vector3(40000, 40000, 4000))   # never culled as a whole

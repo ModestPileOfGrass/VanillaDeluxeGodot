@@ -65,6 +65,7 @@ func _exit_tree() -> void:
 ## Runs after the older start-up code of the project, which sets a window and a frame limit of its own.
 func _begin() -> void:
 	UiSettings.owns_window = get_tree().current_scene == self
+	GfxStart.settle()
 	UiSettings.apply()
 	resized.connect(_cursor)
 	_cursor()
@@ -148,8 +149,32 @@ func show_only(s: UiScreen) -> void:
 	_drop_all()
 	push(s)
 	if s is MainMenu: GfxUpscale.begin_early()
-	if s is MainMenu and view.game == null and UiSettings.num("graphics") == 1:
+	if s is MainMenu and view.game == null and not _greet():
+		_prepare_deluxe()
+
+
+func _prepare_deluxe() -> void:
+	if view.game == null and UiSettings.num("graphics") == 1:
 		HdScene.begin_early(self, CoreOptions.deluxe_style())
+
+
+var _greeted := false
+
+## In the main menu, once Deluxe is wanted: one line about what was chosen for this PC, and the faster way to draw as an offer.
+## True while it asks. Deluxe is prepared only after the answer: a program that is still making shaders cannot end in
+## time, is ended by force (package/report.gd), and then would not start again.
+func _greet() -> bool:
+	if UiSettings.num("graphics") != 1:       # Classic runs well everywhere: nothing to say before Deluxe is wanted
+		return false
+	var line := GfxFit.greeting()
+	if _greeted or not GfxStart.would_help():
+		if line != "": toast(tr(line))
+		return false
+	_greeted = true
+	push(AskScreen.choose(tr("Deluxe can be drawn faster on this PC after a restart.") + "\n" + tr("Restart now for a faster picture?"), [
+		[tr("Restart Now"), Color8(70, 180, 40), func(): GfxStart.again(get_tree())],
+		[tr("Later"), Color8(40, 120, 220), _prepare_deluxe]], 1))
+	return true
 
 
 ## A screen without its own wallpaper (a question, the menu over the game) keeps what is below it visible.

@@ -47,7 +47,7 @@ var _hurry := {}                # area -> true: somebody waits for it
 var _tasks := {}                # area -> number of the thread task that builds it
 var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
-var _warm := 0                  # frames drawn behind the DS picture
+var _warm := 0                  # pictures since the preparation began, -1 = done
 var _others := {}               # feed.others one step ago
 var _samples: Node3D
 var _scenery_warm_up: HdWarmUp
@@ -85,7 +85,7 @@ func open(rom: PackedByteArray) -> void:
 
 
 func start() -> void:
-	set_quality(quality)
+	set_quality(CoreOptions.deluxe_quality())   # before the first picture: everything is prepared for this quality only
 	camera.make_current()
 
 
@@ -97,7 +97,9 @@ func _notification(what: int) -> void:
 
 func set_quality(value: int) -> void:
 	quality = value as HdLight.Quality
+	HdTheme.low_detail = quality == HdLight.Quality.LOW
 	light.set_quality(get_viewport(), quality)
+	map.set_quality(quality)
 
 
 ## Another look for the scenery. The old one stays on the screen until the new one is built.
@@ -149,34 +151,113 @@ func _process(_delta: float) -> void:
 		get_viewport().disable_3d = true
 
 
-## The first 3D frame makes the graphics driver prepare shadows, lights and effects, which can take seconds. So the scene
-## is drawn for some frames right after the start, behind the DS picture, with one small thing of every kind in it. The
-## first time ever this takes many seconds, later the driver remembers it. Call once per frame until it returns false.
+## The first 3D frame makes the graphics driver prepare shadows, lights and effects, which can take seconds, and every new shader
+## stops the picture when it is drawn before the driver has it. So one small thing of every kind is made ready first, far away
+## from the level, in small bites on the engine's threads. Until this returns false the caller shows the DS picture, and the
+## game goes on. The first time ever it can take a minute on a small PC, later the driver remembers. Call once per frame.
 func warm_up() -> bool:
-	const FRAMES := 12
-	if _warm > FRAMES:
-		return _scenery_warm_up != null
+	if _warm < 0:
+		return false
 	if _warm == 0:
 		_samples = Node3D.new()
+		_samples.position = FAR_AWAY
 		add_child(_samples)
+		_warm_camera = HdCamera.new()
+		_warm_camera.position = Vector3(0, 0, HdCamera.distance_for(192.0))
+		_samples.add_child(_warm_camera)
+		_draw_plain_things()
+	_warm += 1
+	# The level or the map may be built meanwhile. It must not be drawn yet, or everything would be made at once
+	if not _warm_camera.current: _warm_camera.make_current()
+	if _warm < 5: return true
+	if _warm == 5:
+		for shader: Shader in HdPieces.SHADERS + HdMap.Pieces.MAP_SHADERS: _add_sample(shader, HdPieces.sample_mesh(), shader in HdMap.Pieces.MAP_SHADERS)
+		for shader: Shader in [HdSprites.SHADER, HdLiquids.SHADER, HdStage.SHADOW_SHADER]: _add_sample(shader, QuadMesh.new(), false)
+		_warm_mark = _mark()
 		if not warmed:
 			_scenery_warm_up = HdWarmUp.start(style_name)
 			_scenery_warm_up.finished.connect(func() -> void:
 				_scenery_warm_up = null
 				warmed = true)
-			add_child(_scenery_warm_up)
-		camera.position = Vector3(0, 0, HdCamera.distance_for(192.0))
-		for shader in HdPieces.SHADERS + [HdSprites.SHADER, HdLiquids.SHADER] + HdMap.Pieces.MAP_SHADERS:
-			var m := MeshInstance3D.new()
-			m.mesh = QuadMesh.new()
-			m.material_override = ShaderMaterial.new()
-			m.material_override.shader = shader
-			m.position = Vector3(randf_range(-20, 20), 0, 0)
-			_samples.add_child(m)
-	_warm += 1
-	if _warm > FRAMES:
-		_samples.queue_free()
-		_samples = null
+			_samples.add_child(_scenery_warm_up)
+	if _warm_mark >= 0:
+		if _warm < 10 or not WorkerThreadPool.is_group_task_completed(_warm_mark): return true
+		WorkerThreadPool.wait_for_group_task_completion(_warm_mark)
+		_warm_mark = -1
+	if not _waiting_samples.is_empty():          # they are ready: each is drawn once, one per picture
+		var one: Node3D = _waiting_samples.pop_back()
+		one.position = Vector3(_waiting_samples.size() * 3.0 - 15.0, 0, 0)
+		_warm = 10
+		return true
+	if _scenery_warm_up != null or _warm < 14:
+		return true
+	_warm = -1
+	_samples.queue_free()
+	_samples = null
+	_warm_camera = null
+	(map.camera if _on_map else camera).make_current()
+	return false
+
+
+## The engine learns only from the first drawn things which picture formats, shadows and light it has to make shaders for. What was
+## prepared before is made again then, while the picture waits. So first one plain thing of each sort is drawn.
+func _draw_plain_things() -> void:
+	var solid := StandardMaterial3D.new()
+	var clear := StandardMaterial3D.new()
+	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	clear.albedo_color.a = 0.5
+	for material: Material in [solid, clear]:
+		var one := MeshInstance3D.new()
+		one.mesh = BoxMesh.new()
+		var many := MultiMeshInstance3D.new()
+		many.multimesh = MultiMesh.new()
+		many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		many.multimesh.use_colors = true
+		many.multimesh.mesh = one.mesh
+		many.multimesh.instance_count = 1
+		for thing: GeometryInstance3D in [one, many]:
+			thing.material_override = material
+			thing.layers = HdLight.SCENERY | 1
+			thing.position = Vector3(_samples.get_child_count() * 3.0, 0, 0)
+			_samples.add_child(thing)
+
+
+const FAR_AWAY := Vector3(0, 400000, 0)
+var _warm_camera: HdCamera
+var _warm_mark := -1
+var _waiting_samples: Array[Node3D] = []
+
+func _add_sample(shader: Shader, mesh: Mesh, shadow: bool) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = ShaderMaterial.new()
+	m.material_override.shader = shader
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = HdWarmUp.BEHIND
+	_samples.add_child(m)
+	_waiting_samples.append(m)
+
+
+## Done when the engine's threads have taken everything that was there before.
+static func _mark() -> int:
+	return WorkerThreadPool.add_group_task(func(_i: int) -> void: pass, OS.get_processor_count() * 2, -1, false)
+
+
+## A new place is in the scene, but its shaders may still be in work. It is shown when they are ready.
+var _settling := -1
+var _settle_from := 0
+
+func _settle() -> void:
+	if _settling >= 0 or DisplayServer.get_name() == "headless": return
+	_settling = _mark()
+	_settle_from = Engine.get_frames_drawn()
+
+
+func _is_settled() -> bool:
+	if _settling < 0: return true
+	if Engine.get_frames_drawn() < _settle_from + 4 or not WorkerThreadPool.is_group_task_completed(_settling): return false
+	WorkerThreadPool.wait_for_group_task_completion(_settling)
+	_settling = -1
 	return true
 
 
@@ -186,7 +267,7 @@ func warm_up_progress() -> float:
 
 ## False where Deluxe has nothing to show yet: outside of levels, or without scenery for this one.
 func can_show() -> bool:
-	return feed.in_level() and world != null or _on_map
+	return (feed.in_level() and world != null or _on_map) and _is_settled()
 
 
 func camera_now() -> Camera3D: return map.camera if _on_map else camera
@@ -206,7 +287,8 @@ func _choose_place(on_map: bool) -> void:
 	wipe.visible = not on_map and is_visible_in_tree()
 	light._place.environment = map.environment if on_map else light.environment
 	light._place.camera_attributes = null if on_map or not light._blur.dof_blur_far_enabled else light._blur
-	(map.camera if on_map else camera).make_current()
+	if on_map: _settle()
+	if _warm_camera == null: (map.camera if on_map else camera).make_current()
 
 
 func step(core: RefCounted) -> void:
@@ -412,6 +494,7 @@ func _show_world(area: String) -> void:
 				_worlds[other].queue_free()
 			_worlds.erase(other)
 	add_child(world)
+	_settle()
 	_light_as_scenery(world)
 	for holder: Node in [world, world.ground, world.things, world.props]:   # and all that is built again later
 		if holder and not holder.child_entered_tree.is_connected(_light_as_scenery):
@@ -452,6 +535,10 @@ func _forget_worlds() -> void:
 
 
 func _exit_tree() -> void:
+	for task: int in [_warm_mark, _settling]:
+		if task >= 0: WorkerThreadPool.wait_for_group_task_completion(task)
+	_warm_mark = -1
+	_settling = -1
 	for area: String in _tasks: _hurry[area] = true
 	for area: String in _tasks:
 		UiWork.finish(_tasks[area])        # a plain wait would block for ever: the thread needs this one to make its meshes
