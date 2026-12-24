@@ -174,8 +174,10 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             if (partner == NULL) break;  // the last one is gone, too: the level ends
             mContainingRectId = partner->mContainingRectId;
             Vector goal = partner->mPos;
-            goal.x += partner->mFacing ? 20 * PIXEL : -20 * PIXEL;
-            goal.y += 48 * PIXEL + FX_SinIdx((u16) (frame * 0x300)) * 4;
+            // Where the partner stands in a corner there may be no room behind him: then the other side, and at last his own place
+            const s32 turn = frame <= RETURN_MAX + 30 ? 0 : (frame - RETURN_MAX - 30) / 60 % 3 + 1;
+            goal.x += turn == 3 ? 0 : (partner->mFacing != 0) == (turn != 1) ? 20 * PIXEL : -20 * PIXEL;
+            goal.y += (turn == 3 ? 0 : 48 * PIXEL) + FX_SinIdx((u16) (frame * 0x300)) * (turn == 3 ? 0 : 4);
             ApproachTargetValueByFraction(&mPos.x, goal.x, 0x180, 0x5000, 0x100);
             ApproachTargetValueByFraction(&mPos.y, goal.y, 0x180, 0x5000, 0x100);
             mFacing = partner->mFacing;
