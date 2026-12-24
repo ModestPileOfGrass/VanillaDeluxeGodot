@@ -273,7 +273,7 @@ void Killer::ReactToGroundPoundDive() {
 
 BOOL Killer::TryResolveSlopeLineContacts() {
     SlotPlayer *kindOneObject;
-    SlotPlayer *kindTwoObject;
+    SlotPlayer *kindTwoObject = NULL;  // PORT
     s32 seen = 0;
     LineAttachment *node = mSlopeLine.mFirstRider;
     while (node != NULL) {
@@ -322,7 +322,7 @@ BOOL Killer::TryResolveSlopeLineContacts() {
             }
             ResolvePlayerStomp(kindOneObject, 0x480, 0);
         }
-        if (kindTwoObject->mKindNumber == PROCESS_KIND_CONTENT_OBJECT) {
+        if (kindTwoObject != NULL && kindTwoObject->mKindNumber == PROCESS_KIND_CONTENT_OBJECT) {  // PORT: only a player: none
             return FALSE;
         }
         Killer::ReactToStomp();
