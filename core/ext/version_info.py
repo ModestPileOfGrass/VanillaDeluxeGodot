@@ -20,7 +20,7 @@ def version_resource(name, file, version):
     ms, ls = n[0] << 16 | n[1], n[2] << 16 | n[3]
     fixed = struct.pack("<13I", 0xFEEF04BD, 0x10000, ms, ls, ms, ls, 0x3F, 0, 0x40004, 1, 0, 0, 0)
     strings = [_block(k, v.encode("utf-16-le") + b"\0\0", text=True) for k, v in (
-        ("CompanyName", name), ("FileDescription", name), ("FileVersion", version), ("InternalName", file), ("OriginalFilename", file),
+        ("CompanyName", "Seimy and Hero88go"), ("FileDescription", name), ("FileVersion", version), ("InternalName", file), ("OriginalFilename", file),
         ("ProductName", name), ("ProductVersion", version))]
     data = _block("VS_VERSION_INFO", fixed, [_block("StringFileInfo", children=[_block("040904b0", children=strings, text=True)], text=True),
                                             _block("VarFileInfo", children=[_block("Translation", struct.pack("<HH", 0x409, 1200))], text=True)])

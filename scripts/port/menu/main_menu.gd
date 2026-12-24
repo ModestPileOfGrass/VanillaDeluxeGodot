@@ -378,6 +378,7 @@ func _build_title() -> void:
 		_p(Rect2((V.x + MenuLogo.AREA.size.x * LOGO) / 2.0 + 8.0, 62 + 98 * LOGO, 40, 24), 0, "", func(d: MenuDraw):
 			d.snap = false
 			d.text("TM", Vector2(0, 12 - _drop()), 0.3, MenuDraw.WHITE2, 0, 1)).live = true
+	_p(Rect2(V.x / 2.0 - 300, 640, 600, 30), 0, "", func(d: MenuDraw): d.text(UiText.t("title.by"), Vector2(300, 15), 0.36, MenuDraw.GOLD, 1, 1))
 	_p(Rect2(V.x / 2.0 - 200, 676, 400, 24), 0, "", func(d: MenuDraw): d.text("\u00a92006 Nintendo", Vector2(200, 12), 0.28, MenuDraw.WHITE2, 1, 1))
 	if GfxNative.nvidia_folder() != "":           # NVIDIA's licence asks for this where a program with their DLSS starts
 		_p(Rect2(V.x - 440, 676, 420, 24), 0, "", func(d: MenuDraw): d.text("NVIDIA RTX\u2122  |  uses the NVIDIA DLSS SDK", Vector2(420, 12), 0.22, MenuDraw.WHITE2, 2, 1))

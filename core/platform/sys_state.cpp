@@ -28,6 +28,8 @@
 #include "main/remembered_game_state.h"
 #include "main/line_rider.h"
 #include "ov011/slot_player_state.h"
+#include "autoload_2/process_kinds.h"
+#include "ov010/content_object.h"
 
 extern "C" int snprintf(char *out, __SIZE_TYPE__ size, const char *format, ...);
 
@@ -209,6 +211,21 @@ static s32 write_panel(char *out, u32 size) {
     return n;
 }
 
+// Super Mushrooms in the level, feet, DS pixels * 4096 from the corner of the DS picture. Only read, for the picture.
+static s32 write_mushrooms(char *out, u32 size) {
+    s32 n = 0, count = 0;
+    const s32 own = own_slot();
+    for (ObjectLink *link = gExecuteList.mUnk_00; link != NULL && count < 12; link = link->mNextLink) {
+        Process *p = link->mOwner;
+        if (p->mKindNumber != PROCESS_KIND_CONTENT_OBJECT) continue;
+        const ContentObject *o = (const ContentObject *) p;
+        if (o->mMode != CONTENT_MUSHROOM) continue;
+        n += snprintf(out + n, size - n, "%s%d,%d", count++ != 0 ? "," : "\"mushrooms\":[", o->mPos.x - gViewLeft[own], -o->mPos.y - gViewTop[own]);
+    }
+    if (count != 0) n += snprintf(out + n, size - n, "],");
+    return n;
+}
+
 extern "C" const char *hw_state_json(void) {
     static char text[3072];
     const s32 own = own_slot();
@@ -222,6 +239,7 @@ extern "C" const char *hw_state_json(void) {
     n += write_panel(text + n, sizeof text - n);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
         n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());
+    if (gCurrentKind == 3) n += write_mushrooms(text + n, sizeof text - n);
     n += snprintf(text + n, sizeof text - n, "\"players\":[");
     for (u32 k = 0; k < 2; k++) {  // the own one first
         const u32 i = k ^ own;

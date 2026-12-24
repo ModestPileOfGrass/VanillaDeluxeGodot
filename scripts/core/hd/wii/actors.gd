@@ -124,7 +124,26 @@ func _clip_id(file: int, index: int) -> Array:
 	return _clip_ids[id]
 
 
+var _walters: Array[Sprite3D] = []
+func _show_walters(t: float) -> void:
+	var n := 0
+	for r in _flat.values():
+		if not r.seen or not r.get("walter", false): continue
+		if n == _walters.size():
+			var s := Sprite3D.new()
+			s.texture = UiEgg.picture(true); s.pixel_size = 22.0 / s.texture.get_height()
+			s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; s.shaded = false; s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(s); _walters.append(s)
+		_walters[n].visible = true
+		_walters[n].position = r.last_place.lerp(r.place, t) + Vector3(0, 8.5, 0)
+		n += 1
+	for i in range(n, _walters.size()): _walters[i].visible = false
+
+
 func show_moment(feed, t: float) -> void:
+	_show_walters(t)
 	for id in _flat:
 		_place(_flat[id], t)
 		if not feed.moves.is_empty() and _flat[id].character != null and _flat[id].seen:   # beside its newest place
@@ -171,7 +190,11 @@ func _pictures(feed, done: Dictionary) -> void:
 		r.last_roll = r.get("roll", roll); r.roll = roll
 		var z := -18.0 if s[k + 13] >= 2 else 1.0          # behind the ground on the DS: inside the block it comes out of
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
-		if _pose(r):
+		r.walter = UiEgg.walters and w[0] == "item" and w[1] == 0 and w[7] != "green"      # the secret: no mushroom
+		if r.walter:
+			_drop(r)
+			hidden_sprites[i] = true
+		elif _pose(r):
 			hidden_sprites[i] = true
 			if s[k + 1] != 0 and r.name != "coin": done[s[k + 1]] = true   # a coin can come with a bubble around it
 		else: _drop(r)                                   # the DS picture is shown, so nothing else at the same place

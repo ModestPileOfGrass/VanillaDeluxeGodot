@@ -43,6 +43,8 @@ func sub_picture() -> Texture2D: return null
 func main_size() -> Vector2:
 	var t := main_picture()
 	return t.get_size() if t else Vector2(256, 192)
+## How many of these pixels lie left of the corner of the DS picture.
+func ds_left() -> float: return 0.0
 ## Told by the UI: what a single picture may fill (ZERO: both are on show) and how large the main one is now, in pixels.
 func fit(_room: Vector2, _now: Vector2) -> void: pass
 ## False while the game shows its action on the lower screen (bonus rooms). One Screen always follows the action.

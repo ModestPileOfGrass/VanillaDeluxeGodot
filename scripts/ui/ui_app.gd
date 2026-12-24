@@ -22,6 +22,7 @@ var skip_start := false
 var _toast := ""
 var _toast_t := 0.0
 var _toast_view := Control.new()
+var egg := UiEgg.new()              # a secret of the main menu
 var _wait_release := false          # buttons that closed a menu must be let go before the game sees any
 var _dialog: FileDialog
 var _extra := 0                     # extra buttons held in the last frame
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_toast_view.z_index = 10
 	_toast_view.draw.connect(_draw_toast)
 	add_child(_toast_view)
+	add_child(egg)
 	if not skip_start:
 		_begin.call_deferred()
 
@@ -119,6 +121,7 @@ func push(s: UiScreen) -> void:
 	stack.append(s)
 	add_child(s)
 	move_child(_toast_view, -1)
+	if egg.get_parent() == self: move_child(egg, -1)
 	_show_stack()
 
 
@@ -370,6 +373,13 @@ func _close_game() -> void:
 ## The runner is a child of this node, so it steps after this function and before PlayView collects the pictures.
 func _process(delta: float) -> void:
 	_read_pads()
+	if not egg.faces.is_empty() and not top() is MainMenu: egg.clear()
+	if view.game and stack.is_empty():
+		var held := 0
+		for d in CoreInput.shared().devices: held |= d.read_actions()
+		if egg.watch(held):
+			UiEgg.walters = not UiEgg.walters
+			toast("Walter!" if UiEgg.walters else "Mushrooms are back")
 	_steps(nav.tick(delta), true)
 	if view.game:
 		if _wait_release and not nav.anything_held():
@@ -396,12 +406,32 @@ func _process(delta: float) -> void:
 func _steps(list: Array[StringName], repeat: bool) -> void:
 	for a in list:
 		if top():
+			if top() is MainMenu and not repeat and _secret(a): continue
 			top().nav(a, repeat)
 		elif view.game and view.hud.picking >= 0:
 			view.nav(a)
 
 
+## Buttons of the main menu for the secret. True when the press belongs to it. The faces leave when a game starts.
+func _secret(a: StringName) -> bool:
+	var b := &"b" if a == &"back" or a == &"alt" and UiNav.device == "nintendo" else &"a" if a == &"accept" else a
+	var mine := egg.waits() and b in [&"a", &"b"]
+	var who := egg.press(b)
+	if who != "":
+		egg.send(who == "walter")
+		UiSound.play("decide")
+	return mine
+
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_A, KEY_B] and top() is MainMenu and egg.waits():
+		_secret(&"accept" if e.physical_keycode == KEY_A else &"back")      # the letters themselves, although A is Left here
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and top() is MainMenu and egg.click(e.position):
+		UiSound.play("cursor")
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.physical_keycode == KEY_F1:
 		if e.pressed and not e.echo:
 			report_bug()

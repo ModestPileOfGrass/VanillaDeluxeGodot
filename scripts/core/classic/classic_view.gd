@@ -66,6 +66,10 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 	return true
 
 
+## Logical pixels left of the DS picture's corner in the picture drawn last.
+func ds_left(wide: float) -> float: return _draw._origin(wide, 1.0) if _draw and wide > DS.x else 0.0
+
+
 ## The look was switched off: the DS picture stays for the first steps next time.
 func rest() -> void: _blocks = 0
 

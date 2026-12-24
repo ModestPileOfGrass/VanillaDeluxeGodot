@@ -1,5 +1,7 @@
 # Vanilla Deluxe: how to play
 
+By Seimy and Hero88go.
+
 New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version** (`.nds`, a zip with it is fine). No game files are included. This is a free fan project. It will never be sold.
 
 ## Start

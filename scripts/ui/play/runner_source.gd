@@ -277,6 +277,10 @@ func main_size() -> Vector2:
 	return player.view.logical_size if player else CoreView.DS
 
 
+func ds_left() -> float:
+	return player.view.ds_left() if player else 0.0
+
+
 func fit(room: Vector2, now: Vector2) -> void:
 	if player: player.view.host(room, now)
 

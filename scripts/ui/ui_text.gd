@@ -36,7 +36,7 @@ const TABLES := {"en": {
 	"rom.store": "The game file could not be saved. Check that there is at least 40 MB of free space.",
 	"region.P": "Europe", "region.J": "Japan", "region.K": "Korea", "region.C": "China", "region.other": "another region",
 	# Title
-	"title.press": "Press any button",
+	"title.by": "by Seimy and Hero88go", "title.press": "Press any button",
 	# Main menu
 	"menu.game": "Select a Game", "menu.story": "Mario Game", "menu.mvl": "Play Together", "menu.mini": "Minigames", "menu.options": "Options",
 	"menu.files": "Select a File", "menu.player": "Choose a Player", "menu.both": "Mario & Luigi", "menu.both.pad": "Luigi needs a controller. You can plug it in at any time, also in a level.", "menu.both.info": "Play together: pick each other up with the run button, let go to throw.", "menu.remap": "Controls", "menu.sound": "Sound Test",

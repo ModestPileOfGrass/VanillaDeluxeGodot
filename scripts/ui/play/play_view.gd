@@ -24,6 +24,7 @@ var st := GameState.new()
 var hud := HudView.new()
 var top := TextureRect.new()
 var bottom := TextureRect.new()
+var walters := Control.new()       # a secret (UiEgg): Walter in place of every Super Mushroom, over the Classic picture
 var over := Control.new()          # pointer, on top of everything
 var help := Control.new()          # help bar, above the pictures
 var peek := false                  # bottom screen shown on request
@@ -56,6 +57,11 @@ func _init() -> void:
 		m.shader.code = SHARP
 		t.material = m
 		add_child(t)
+	walters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	walters.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	walters.draw.connect(_draw_walters)
+	top.clip_contents = true
+	top.add_child(walters)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.show_behind_parent = true
 	paper.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -272,6 +278,23 @@ func refresh() -> void:
 		arrange()
 	if wants_sub() or UiSettings.num("layout") != 0:
 		over.queue_redraw()
+	if UiEgg.walters or walters.visible:
+		walters.visible = UiEgg.walters and not own and (UiSettings.num("layout") == 0 or game.main_on_top())
+		walters.queue_redraw()
+
+
+## 22 high over a mushroom of 16, so nothing of it looks out. He leans the way he walks.
+func _draw_walters() -> void:
+	var spots = game.state().get("mushrooms", []) if game else []
+	var face := UiEgg.picture(true)
+	if not spots is Array or face == null: return
+	var k := top.size.y / maxf(game.main_size().y, 1.0)
+	var s := Vector2(face.get_size()) * (22.0 * k / face.get_height())
+	for i in range(0, spots.size() - 1, 2):
+		var at := Vector2(float(spots[i]) / 4096.0 + game.ds_left(), float(spots[i + 1]) / 4096.0 - 8.5) * k
+		walters.draw_set_transform(at, sin(now * 7.0 + i) * 0.12)
+		walters.draw_texture_rect(face, Rect2(-s / 2.0, s), false)
+	walters.draw_set_transform(Vector2.ZERO)
 
 
 # --- Touch --------------------------------------------------------------------------------------

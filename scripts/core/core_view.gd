@@ -100,6 +100,10 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 ## Wide pictures: 16:9 and 16:10 need no more than the game keeps alive beside the DS picture, wider ones would show enemies
 ## that appear and disappear (docs/WIDESCREEN.md).
 const WIDEST := 342
+## Logical pixels left of the DS picture's corner.
+func ds_left() -> float: return _clean.ds_left(logical_size.x) if _clean and _clean.visible and logical_size.x > DS.x else 0.0
+
+
 static func width_for(area: Vector2) -> int:
 	return clampi(ceili(DS.y * area.x / maxf(area.y, 1.0) / 2.0 - 0.01) * 2, int(DS.x), WIDEST)
 

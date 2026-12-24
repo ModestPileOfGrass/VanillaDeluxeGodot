@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -1861,6 +1861,37 @@ func _pick_flow() -> void:
 	ok(app.top() is FirstStart and got.size() == 2, "back leaves without a choice")
 	app.picker = own
 	PickScreen.start_places = []
+
+
+## Up Up Down Down Left Right Left Right, B A or A B in the main menu.
+func _secret_flow() -> void:
+	await _make(Vector2i(1280, 720))
+	app.show_only(MainMenu.new())
+	await frames(2)
+	var code: Array[StringName] = [&"up", &"up", &"down", &"down", &"left", &"right", &"left", &"right"]
+	var enter := func(last: Array) -> void:
+		for a: StringName in code: app._steps([a] as Array[StringName], false)
+		for a: StringName in last: app._steps([a] as Array[StringName], false)
+	enter.call([&"back", &"accept"])
+	ok(app.egg.faces.size() == 1 and not app.egg.faces[0].walter and _menu().state == MainMenu.S.TITLE, "the code with B A brings Bailey, the menu stays where it is")
+	enter.call([&"accept", &"back"])
+	ok(app.egg.faces.size() == 2 and app.egg.faces[1].walter, "with A B Walter comes, too")
+	app._steps([&"up", &"up", &"down", &"left", &"right", &"left", &"right", &"back"] as Array[StringName], false)
+	eq(app.egg.faces.size(), 2, "a wrong code brings nobody")
+	for n in 400: app.egg._process(0.05)
+	ok(app.egg.faces.all(func(f: Dictionary) -> bool: return Rect2(Vector2.ZERO, app.size).has_point(f.at)), "the faces stay in the picture")
+	ok(app.egg.click(app.egg.faces[1].at) and app.egg.faces[1].v.length() > app.size.y, "a click slings one away")
+	var seen := UiEgg.new()
+	add_child(seen)
+	var done := 0
+	for name: String in ["up", "up", "down", "down", "left", "right", "left", "right", "b", "a"]:
+		done += int(seen.watch(1 << CoreNames.ACTIONS.find(name)))
+		seen.watch(0)
+	eq(done, 1, "the code in the game, with held buttons")
+	seen.queue_free()
+	app.show_only(FirstStart.new())
+	await frames(2)
+	ok(app.egg.faces.is_empty(), "outside the main menu they are gone")
 
 
 func _close_flow() -> void:

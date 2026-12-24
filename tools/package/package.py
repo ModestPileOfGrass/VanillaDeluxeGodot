@@ -314,6 +314,7 @@ def stage_preset(template, version):
             ("application/file_version", json.dumps(".".join(numbers))),
             ("application/product_version", json.dumps(".".join(numbers))),
             ("application/product_name", json.dumps("Vanilla Deluxe")),
+            ("application/company_name", json.dumps("Seimy and Hero88go")),
             ("application/file_description", json.dumps("Vanilla Deluxe"))):
         mine = set_key(mine, "preset.0.options", key, value)
     (STAGE / "export_presets.cfg").write_text(mine, encoding="utf-8", newline="\n")
