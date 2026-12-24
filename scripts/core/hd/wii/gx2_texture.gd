@@ -106,6 +106,13 @@ static func decode(d: PackedByteArray, at: int, w: int, h: int, pitch: int, fmt:
 	var ew := (w + 3) / 4 if block else w
 	var eh := (h + 3) / 4 if block else h
 	var raw := untile(d, at, ew, eh, maxi(pitch, ew), bpp, mode, swizzle)
+	# Signed pictures (the bumps of Bowser's skin): -1 to 1 becomes 0 to 1, as the others are. In the block formats only the
+	# two ends of every block are numbers, moving both by half keeps their order and everything between them.
+	if fmt & 0x200:
+		if kind == BC4 or kind == BC5:
+			for i in range(0, raw.size(), 8): raw[i] ^= 0x80; raw[i + 1] ^= 0x80
+		elif kind == 0x01 or kind == 0x07 or kind == 0x1a:
+			for i in raw.size(): raw[i] ^= 0x80
 	var img: Image
 	if block:
 		var f: int = {BC1: Image.FORMAT_DXT1, BC2: Image.FORMAT_DXT3, BC3: Image.FORMAT_DXT5, BC4: Image.FORMAT_RGTC_R, BC5: Image.FORMAT_RGTC_RG}[kind]

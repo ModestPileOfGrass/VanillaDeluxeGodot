@@ -313,6 +313,8 @@ func _material(n: String, o: int) -> Dictionary:
 		out.cull = [0, 1, 2, 3][poly & 3]
 		var test := _u32(rs + 0xc)
 		if test >> 3 & 1: out.cutout = not out.soft
+		for t in texs:      # in the picture of an eyeball the alpha is the gloss of the iris, not a hole (Bowser)
+			if t.role == "color" and t.name.to_lower().contains("eyeball"): out.cutout = false; out.soft = false
 		var ref := _f(rs + 0x10)
 		if ref > 0.0 and ref < 1.0: out.alpha_ref = ref
 	return out
