@@ -46,7 +46,7 @@ static func is_wide(block: PackedByteArray) -> bool:
 
 
 ## to: size in pixels. ds_picture: the finished DS picture, for the Original Pixels look. hide: without the game's counters.
-func show_parts(block: PackedByteArray, look: int, to: Vector2i, ds_picture := PackedByteArray(), hide := false) -> bool:
+func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, ds_picture := PackedByteArray(), hide := false) -> bool:
 	if _draw == null:
 		_draw = ClassicDraw.new()
 		texture = _draw.texture
@@ -60,7 +60,7 @@ func show_parts(block: PackedByteArray, look: int, to: Vector2i, ds_picture := P
 			for r: Rect2i in COUNTERS: image.fill_rect(r, Color(0, 0, 0, 0))
 			ds_picture = image.get_data()
 		_draw.use_exact(ds_picture)
-	if not _draw.take(block): return false
+	if not _draw.take(block, core): return false
 	_draw.draw(1.0, to)
 	draws += 1
 	return true

@@ -5,7 +5,7 @@ extends RefCounted
 ## polygons at full size, then all of it is put together with the rules of the DS.
 ##
 ##     var d := ClassicDraw.new()          # needs a RenderingDevice (Forward+ or Mobile), see available()
-##     d.take(block)                       # a new game frame
+##     d.take(block, core)                 # a new game frame. core: NsmbCore, it keeps the pictures of the block (classic_since)
 ##     d.draw(0.5, Vector2i(1920, 1080))   # any moment between the last two frames, as often as wanted
 ##     rect.texture = d.texture
 ##
@@ -51,6 +51,10 @@ var _has_exact := false
 var _edge := Vector2.ZERO      # DS columns that show something
 var _poly_view := RID()
 var _pic := []                # 4 backgrounds, then the atlas: {src, out, rules, dirty, list, size, scale, look, set..}
+var _buffer: Array[RID] = [RID(), RID(), RID(), RID(), RID()]     # their pixels as the core sent them, see _receive
+var _buffer_dim: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO]
+var _new := [true, true, true, true, true]
+var _turn := 0
 var _blank := RID()
 var _samplers: Array[RID] = []
 var _shader := {}
@@ -95,7 +99,7 @@ func free_all() -> void:
 	_drop_size()
 	for p in _pic: _drop_picture(p)
 	_drop_net()
-	for r in [_block, _view, _exact, _poly_view, _blank]:
+	for r in [_block, _view, _exact, _poly_view, _blank] + _buffer:
 		if r.is_valid(): rd.free_rid(r)
 	for r in _samplers: rd.free_rid(r)
 	for k in _shader: rd.free_rid(_shader[k])
@@ -103,9 +107,10 @@ func free_all() -> void:
 
 # ---------------------------------------------------------------- a new game frame
 ## bytes: the block of classic_feed(). Returns false if it is not one.
-func take(bytes: PackedByteArray) -> bool:
-	if bytes.size() < 256 or bytes.decode_u32(0) != 0x31534c43 or bytes.decode_u32(4) != 1:
+func take(bytes: PackedByteArray, core: Object) -> bool:
+	if bytes.size() < 256 or bytes.decode_u32(0) != 0x31534c43 or bytes.decode_u32(4) != 2:
 		return false
+	_receive(core.classic_since(_turn))
 	_head = bytes.slice(0, 256).to_int32_array()
 	var n := _head[2]
 	_layers = bytes.slice(_head[8], _head[8] + 4 * LAYER_WORDS * 4).to_int32_array()
@@ -127,6 +132,24 @@ func take(bytes: PackedByteArray) -> bool:
 	_fill_poly_view(bytes)
 	if size != Vector2i.ZERO: _redraw_pictures()
 	return true
+
+
+## Only the strips of 16 lines that changed come from the core.
+func _receive(what: Dictionary) -> void:
+	_turn = what.turn
+	var piece: PackedInt32Array = what.new
+	for i in piece.size() / 6:
+		var o := i * 6
+		var n := piece[o]
+		var dim := Vector2i(piece[o + 1], piece[o + 2])
+		if _buffer_dim[n] != dim:
+			if _buffer[n].is_valid(): rd.free_rid(_buffer[n])
+			_buffer[n] = rd.storage_buffer_create(dim.x * dim.y * 4)
+			_buffer_dim[n] = dim
+			if _pic[n]: _pic[n].sets = {}
+		var bytes := dim.x * piece[o + 4] * 4
+		rd.buffer_update(_buffer[n], dim.x * piece[o + 3] * 4, bytes, what.px if piece.size() == 6 else what.px.slice(piece[o + 5], piece[o + 5] + bytes))
+		_new[n] = true
 
 
 ## Pixels look: the finished DS picture of the same frame (RGBA, 256 x 192). Where its alpha is 0 the parts are used, as
@@ -155,16 +178,15 @@ func _redraw_pictures() -> void:
 	var k := size.y / 192.0
 	for n in 5:
 		var dim := Vector2i.ZERO
-		var at := 0
 		var s := 1
 		if n < 4:
 			var o := n * LAYER_WORDS
 			if _layers[o] == 0 or _layers[o + 1] <= 1: continue
-			dim = Vector2i(_layers[o + 8], _layers[o + 9]); at = _layers[o + 10]
+			dim = Vector2i(_layers[o + 8], _layers[o + 9])
 			var zoom := maxf(absf(_layers[o + 20]) / 256.0, 0.25)
 			s = clampi(ceili(k / zoom - 0.01), 1, max_scale)
 		else:
-			dim = Vector2i(_head[12], _head[13]); at = _head[14]
+			dim = Vector2i(_head[12], _head[13])
 			s = clampi(ceili(k - 0.01), 1, mini(max_scale, 8 if dim.y <= 512 else 4))
 		if look == Look.PIXELS: s = 0
 		var p = _pic[n]
@@ -174,7 +196,10 @@ func _redraw_pictures() -> void:
 			_fresh = 8
 			_pic[n] = p
 			_sets.clear()
-		_redraw(p, at >> 2)
+		if not _new[n] and p.force == 0 and look != Look.REDRAWN: continue      # the same as in the last frame
+		if _buffer_dim[n] != dim: continue                   # it comes with the next frame
+		_new[n] = false
+		_redraw(p, 0, _buffer[n])
 		if look == Look.REDRAWN:
 			for i in 3 if _fresh > 0 else 1: _run_net(p)
 	_fresh -= 1
@@ -205,9 +230,9 @@ func _drop_picture(p: Variant) -> void:
 		if p.has(k): rd.free_rid(p[k])
 
 
-func _redraw(p: Dictionary, at: int) -> void:
+func _redraw(p: Dictionary, at: int, from: RID) -> void:
 	if p.sets.is_empty():
-		p.sets.unpack = _uniforms("unpack", [[0, _block], [1, p.src, -1], [2, p.dirty]])
+		p.sets.unpack = _uniforms("unpack", [[0, from], [1, p.src, -1], [2, p.dirty]])
 		if p.scale > 0:
 			p.sets.pick = _uniforms("pick", [[0, p.dirty], [1, p.args], [2, p.list], [3, p.todo]])
 			p.sets.rules = _uniforms("smooth_rules", [[0, p.src, POINT], [1, p.rules, -1], [2, p.list]])

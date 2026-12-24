@@ -81,6 +81,7 @@ void core_sound_info(void *, const void *const *, Var &ret) {
     ret = d.var();
 }
 
+void classic_forget(void);
 void core_load_rom(void *, const void *const *args, Var &ret) {
     snd_out_source(nullptr);  // the shared memory is made anew
     ret = Var::boolean(false);
@@ -90,6 +91,7 @@ void core_load_rom(void *, const void *const *args, Var &ret) {
     if (rom.type != GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY || rom.size < 0x200) return;
     if (memcmp((const uint8_t *) rom.data + 0x0c, "A2DE01", 6) != 0) return;
     game.shown_error = false;
+    classic_forget();
     ret = Var::boolean(link_start(game.program, game.log, (const uint8_t *) rom.data, (size_t) rom.size, game.save, game.save_size,
                                   game.wish.muted));
 }
@@ -391,13 +393,92 @@ Var array_of(const LinkArray &a, const uint8_t *blob) {
     return p.var();
 }
 
+// The Classic picture's backgrounds and atlas, put together from the strips the core sends (classic_new, classic_px). They stay here:
+// whoever draws asks with classic_since() for what changed since he asked last.
+struct ClassicStore {
+    struct Picture { uint8_t *px; int32_t w, h; uint32_t changed[64]; } pic[5];
+    uint32_t turn, number;
+} classic;
+
+void classic_forget(void) {
+    for (auto &p : classic.pic) free(p.px), p = {};
+    classic.number = 0, classic.turn++;
+}
+
+void classic_take(const LinkFrame *f, uint32_t number) {
+    const LinkArray *piece = nullptr, *px = nullptr;
+    for (uint32_t i = 0; i < f->array_count && i < LINK_ARRAYS; i++) {
+        if (!strcmp(f->array[i].name, "classic_new")) piece = &f->array[i];
+        if (!strcmp(f->array[i].name, "classic_px")) px = &f->array[i];
+    }
+    if (!piece || !px || number == classic.number) return;
+    classic.number = number, classic.turn++;
+    const uint8_t *from = f->blob + px->offset, *end = from + px->count;
+    for (uint32_t i = 0; i + 5 <= piece->count; i += 5) {
+        const int32_t *q = (const int32_t *) (f->blob + piece->offset) + i;  // picture, w, h, first line, lines
+        if (q[0] < 0 || q[0] > 4 || q[1] < 1 || q[1] > 1024 || q[2] < 1 || q[2] > 1024 || q[3] < 0 || q[4] < 1 || q[3] + q[4] > q[2]) return;
+        ClassicStore::Picture &p = classic.pic[q[0]];
+        if (p.w != q[1] || p.h != q[2]) {
+            free(p.px);
+            p.px = (uint8_t *) calloc((size_t) q[1] * q[2], 4), p.w = q[1], p.h = q[2];
+            for (uint32_t &c : p.changed) c = classic.turn;
+        }
+        const size_t size = (size_t) q[1] * q[4] * 4;
+        if (!p.px || from + size > end) return;
+        memcpy(p.px + (size_t) q[1] * q[3] * 4, from, size), from += size;
+        for (int s = q[3] / 16; s * 16 < q[3] + q[4]; s++) p.changed[s] = classic.turn;
+    }
+}
+
+// classic_since(turn) -> {turn, new: picture, w, h, first line, lines, place in px (per piece), px}. 0 = everything
+void core_classic_since(void *, const void *const *args, Var &ret) {
+    const uint32_t have = (uint32_t) gd::to_int(args[0]);
+    static int32_t piece[5 * 64 * 6];
+    int n = 0;
+    size_t bytes = 0;
+    for (int k = 0; k < 5; k++) {
+        const ClassicStore::Picture &p = classic.pic[k];
+        bool open = false;
+        for (int s = 0; p.px && s * 16 < p.h; s++) {
+            const bool now = p.changed[s] > have;
+            const int lines = p.h - s * 16 < 16 ? p.h - s * 16 : 16;
+            if (now && open) piece[n * 6 - 2] += lines;
+            else if (now) {
+                const int32_t row[6] = {k, p.w, p.h, s * 16, lines, (int32_t) bytes};
+                memcpy(piece + n++ * 6, row, sizeof row);
+            }
+            if (now) bytes += (size_t) p.w * lines * 4;
+            open = now;
+        }
+    }
+    gd::Dict d;
+    d.set("turn", Var::integer(classic.turn));
+    gd::Packed list(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY), px(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+    if (n) {
+        list.resize(n * 6), memcpy(list.data(), piece, (size_t) n * 24);
+        px.resize((int64_t) bytes);
+        uint8_t *to = (uint8_t *) px.data();
+        for (int i = 0; i < n; i++) {
+            const int32_t *q = piece + i * 6;
+            memcpy(to + q[5], classic.pic[q[0]].px + (size_t) q[1] * q[3] * 4, (size_t) q[1] * q[4] * 4);
+        }
+    }
+    d.set("new", list.var());
+    d.set("px", px.var());
+    ret = d.var();
+}
+
 void core_get_lists(void *, const void *const *, Var &ret) {
     const LinkFrame *f = link_frame();
     gd::Dict d;
     for (uint32_t i = 0; f && i < f->array_count && i < LINK_ARRAYS; i++) {
-        d.set(f->array[i].name, array_of(f->array[i], f->blob));
+        if (strcmp(f->array[i].name, "classic_new") && strcmp(f->array[i].name, "classic_px")) d.set(f->array[i].name, array_of(f->array[i], f->blob));
         // Tells the core which pictures have arrived, see Sending in host/host_lists.cpp
-        if (strcmp(f->array[i].name, "core") == 0) link_memory()->lists_seen = ((const uint32_t *) (f->blob + f->array[i].offset))[1];
+        if (strcmp(f->array[i].name, "core") == 0) {
+            const uint32_t number = ((const uint32_t *) (f->blob + f->array[i].offset))[1];
+            classic_take(f, number);
+            link_memory()->lists_seen = number;
+        }
     }
     ret = d.var();
 }
@@ -489,6 +570,7 @@ const gd::MethodDef core_methods[] = {
     {"stop", core_stop, 0, {}, NIL},                // ends it
     {"set_output", core_set_output, 2, {INT, INT}, NIL},
     {"get_lists", core_get_lists, 0, {}, DICT},
+    {"classic_since", core_classic_since, 1, {INT}, DICT},
     {"query", core_query, 2, {INT, INTS}, DICT},
     {"step", core_step, 2, {INTS, VEC2I}, NIL},     // touch x below 0 = no touch
     {"start_file", core_start_file, 3, {INT, INT, BOOL}, BOOL},

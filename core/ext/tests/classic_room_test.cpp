@@ -1,6 +1,8 @@
 // Does a level always come as a wide picture? Plays levels of several saved games in one program, as a long evening does, with
 // a random number of steps per picture and steps that are taken back, as on a slow PC or online.
 //
+// Also: is what the display puts together from the changed strips exactly the core's pictures, when it reads only some lists?
+//
 //   classic_room_test ROM STEPS SAVE [SAVE ...]
 //
 // Counts the pictures of a level that the display could not show wide: list "classic" missing, or without the level.
@@ -37,6 +39,36 @@ static void quiet() {
 static int pictures, missing, flat, first_missing = -1, tallest;
 static uint32_t largest;
 
+// The display: it reads only some of the lists, and what it has put together must be what the core has now.
+struct Mirror { std::vector<uint32_t> px; int w = 0, h = 0; };
+static Mirror mirror[CLASSIC_PICTURES];
+static int wrong, reads;
+static double sent, whole;
+static void read_pictures(const LinkFrame *f) {
+    const LinkArray *piece = nullptr, *px = nullptr;
+    for (uint32_t i = 0; i < f->array_count; i++) {
+        if (!strcmp(f->array[i].name, "classic_new")) piece = &f->array[i];
+        if (!strcmp(f->array[i].name, "classic_px")) px = &f->array[i];
+    }
+    if (piece && px) {
+        const uint32_t *from = (const uint32_t *) (f->blob + px->offset);
+        sent += px->count;
+        for (uint32_t i = 0; i < piece->count; i += 5) {
+            const int32_t *q = (const int32_t *) (f->blob + piece->offset) + i;
+            Mirror &m = mirror[q[0]];
+            if (m.w != q[1] || m.h != q[2]) m.w = q[1], m.h = q[2], m.px.assign((size_t) m.w * m.h, 0);
+            memcpy(&m.px[(size_t) q[1] * q[3]], from, (size_t) q[1] * q[4] * 4), from += (size_t) q[1] * q[4];
+        }
+    }
+    reads++;
+    for (int p = 0; p < CLASSIC_PICTURES; p++) {
+        const ClassicPicture *c = classic_picture(p);
+        if (!c->px) continue;
+        whole += (double) c->w * c->h * 4;
+        if (mirror[p].w != c->w || mirror[p].h != c->h || memcmp(mirror[p].px.data(), c->px, (size_t) c->w * c->h * 4)) wrong++;
+    }
+}
+
 static void step(unsigned pad, bool shown, int to_go) {
     LinkCommand c = {};
     c.want = LINK_PICTURES | LINK_CLASSIC;
@@ -48,8 +80,13 @@ static void step(unsigned pad, bool shown, int to_go) {
     quiet();
     if (!shown) return;
     LinkFrame *f = &host_link->frame[0];
-    f->number = ++host_link->lists_seen;
+    f->number = 1;
     host_lists_pack(f, c.want);
+    if (random_number(3)) {   // else nobody looks at this one
+        read_pictures(f);
+        for (uint32_t i = 0; i < f->array_count; i++)
+            if (!strcmp(f->array[i].name, "core")) host_link->lists_seen = ((const uint32_t *) (f->blob + f->array[i].offset))[1];
+    }
     static int in_level;
     const bool level = wide_frame() && wide_frame()->flags & WIDE_LEVEL && !(wide_frame()->flags & WIDE_PLAIN);
     in_level = level ? in_level + 1 : 0;
@@ -94,7 +131,8 @@ int main(int argc, char **argv) {
                pictures, missing, first_missing, flat, tallest, largest >> 10);
         fflush(stdout);
     }
-    const bool good = pictures > 0 && !missing && !flat;
+    printf("backgrounds and atlas: read %d times, %d not as the core has them, %.1f %% of the bytes sent\n", reads, wrong, 100.0 * sent / whole);
+    const bool good = pictures > 0 && !missing && !flat && !wrong;
     printf("%s\n", good ? "OK" : "FAILED");
     return good ? 0 : 1;
 }

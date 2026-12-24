@@ -9,6 +9,10 @@
 // The block stands alone: a reader that missed some frames can use the next one. Pictures keep their place from frame to
 // frame, so the reader only has to redraw the parts that differ from what it has.
 //
+// The pictures of the backgrounds and the atlas are not in the block: they are megabytes and hardly change. They stay in
+// classic_picture(), and every strip of 16 lines says in which turn it changed last. host_lists.cpp sends the strips that the
+// display does not have yet, nsmb_core.cpp puts them together again.
+//
 // Everything is little endian, 32 bits per number. Offsets are bytes from the start. "fx": 4096 = 1 DS pixel.
 // Pictures: 0xAABBGGRR, colours already multiplied by alpha.
 #pragma once
@@ -18,13 +22,13 @@
 extern "C" {
 #endif
 
-enum { CLASSIC_MAGIC = 0x31534c43, CLASSIC_VERSION = 1, CLASSIC_MARGIN = 8, CLASSIC_ATLAS_W = 1024 };
+enum { CLASSIC_MAGIC = 0x31534c43, CLASSIC_VERSION = 2, CLASSIC_MARGIN = 8, CLASSIC_ATLAS_W = 1024 };
 
 typedef struct ClassicHead {
     uint32_t magic, version, bytes, flags;               // 0   flags: WIDE_* of wide.h
     uint32_t backdrop; int32_t extra; uint32_t turn, still;  // 4   still: 1 = every moment between two frames looks the same
     int32_t layer_at, sprite_count, sprite_at, line_at;  // 8   4 ClassicLayer, ClassicSprite back to front, 192 ClassicLine
-    int32_t atlas_w, atlas_h, atlas_at, plain_at;        // 12  plain: the finished DS picture, 256 x 192
+    int32_t atlas_w, atlas_h, none, plain_at;            // 12  plain: the finished DS picture, 256 x 192
     int32_t cam_x, cam_y, prev_cam_x, prev_cam_y;        // 16  fx
     int32_t zoom, prev_zoom, room_left, room_right;      // 20
     int32_t prev_room_left, prev_room_right, engine, tex_count;  // 24
@@ -41,7 +45,7 @@ typedef struct ClassicLayer {      // 32 numbers
     int32_t shown, kind, priority, by_line;              // kind: GFX2D_BG_* of gfx2d.h, 1 = the 3D picture
     int32_t scroll_only, wrap, is_level, version;
     // Its picture: picture pixel (x, y) is stored at (x mod w, y mod h). Filled for x0 <= x < x0 + w, y0 <= y < y0 + h.
-    int32_t w, h, at, x0;
+    int32_t w, h, none, x0;
     int32_t y0, line_at, pic_w, pic_h;                   // line_at: 192 x (x, y, prev_x, prev_y) floats, 0 = none
     int32_t x, y, prev_x, prev_y;                        // fx, picture position at the original picture's corner
     int32_t pa, pb, pc, pd, prev_pa, prev_pb, prev_pc, prev_pd;  // 256 = 1
@@ -85,6 +89,15 @@ typedef struct ClassicBatch {      // 16 numbers
 
 // extra: DS pixels to prepare on each side of the original picture, 0..WIDE_MAX_EXTRA. NULL before the first frame.
 const void *classic_feed(int extra, uint32_t *size);
+enum { CLASSIC_PICTURES = 5, CLASSIC_STRIP = 16, CLASSIC_STRIPS = 1024 / CLASSIC_STRIP };
+typedef struct ClassicPicture {    // 0 to 3: backgrounds, 4: atlas
+    const uint32_t *px;            // w * h, NULL = not used yet
+    int32_t w, h;
+    uint32_t changed[CLASSIC_STRIPS];  // number given to classic_feed_number() when these 16 lines changed last
+} ClassicPicture;
+const ClassicPicture *classic_picture(int n);
+void classic_picture_again(int n, int line, int lines);  // these lines did not get through
+void classic_feed_number(uint32_t number);  // before classic_feed: goes up with every call
 void classic_feed_reset(void);     // forgets where pictures were: new game
 
 #ifdef __cplusplus

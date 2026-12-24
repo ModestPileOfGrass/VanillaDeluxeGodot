@@ -83,7 +83,7 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 				_clean.size = rect.size
 			if look > 0: to = rect.size if hosted else (rect.size * get_viewport().get_final_transform().get_scale()).round()
 			if to.x >= 1.0 and to.y >= 1.0:
-				shown = _clean.show_parts(block, look, Vector2i(to), core.get_screen(main) if look == 0 else PackedByteArray(), hosted and wide)
+				shown = _clean.show_parts(core, block, look, Vector2i(to), core.get_screen(main) if look == 0 else PackedByteArray(), hosted and wide)
 	elif _clean:
 		_clean.rest()
 	# Inside a level the picture never jumps to the small one because of a few steps without parts

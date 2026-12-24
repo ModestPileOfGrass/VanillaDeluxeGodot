@@ -56,6 +56,12 @@ int link_zero_width;
 #pragma comment(linker, "/alternatename:_wide_wanted=_link_zero_width")
 extern "C" const void *link_no_classic(int, uint32_t *) { return nullptr; }
 #pragma comment(linker, "/alternatename:_classic_feed=_link_no_classic")
+extern "C" const ClassicPicture *link_no_picture(int) { static const ClassicPicture none = {}; return &none; }
+extern "C" void link_no_picture_again(int, int, int) {}
+extern "C" void link_no_number(uint32_t) {}
+#pragma comment(linker, "/alternatename:_classic_picture=_link_no_picture")
+#pragma comment(linker, "/alternatename:_classic_picture_again=_link_no_picture_again")
+#pragma comment(linker, "/alternatename:_classic_feed_number=_link_no_number")
 #pragma comment(linker, "/alternatename:_state_read=_link_no_state")
 #pragma comment(linker, "/alternatename:_level_tiles=_link_no_level")
 #pragma comment(linker, "/alternatename:_state_column_count=_link_zero")
@@ -536,6 +542,42 @@ static void pack_deluxe(LinkFrame *f) {
     if (int32_t *o = ints(f, "deluxe", n * 3)) memcpy(o, row, n * 12);
 }
 
+// classic_new: picture, w, h, first line, lines for every piece in classic_px that the display has not got yet. It counts as arrived
+// when lists with this number or a later one were read (core_get_lists of nsmb_core.cpp keeps them for whoever draws).
+static void pack_pictures(LinkFrame *f) {
+    static int32_t piece[CLASSIC_PICTURES * CLASSIC_STRIPS * 5];
+    int n = 0;
+    uint32_t bytes = 0;
+    const uint32_t seen = host_link->lists_seen;
+    for (int p = 0; p < CLASSIC_PICTURES; p++) {
+        const ClassicPicture *c = classic_picture(p);
+        for (int s = 0, open = 0; c->px && s * CLASSIC_STRIP < c->h; s++) {
+            const bool now = seen == 0 || seen >= list_number || c->changed[s] > seen;
+            const int lines = c->h - s * CLASSIC_STRIP < CLASSIC_STRIP ? c->h - s * CLASSIC_STRIP : CLASSIC_STRIP;
+            if (now && open) piece[n * 5 - 1] += lines;
+            else if (now) {
+                const int32_t row[5] = {p, c->w, c->h, s * CLASSIC_STRIP, lines};
+                memcpy(piece + n++ * 5, row, sizeof row);
+            }
+            if (now) bytes += (uint32_t) (c->w * lines) * 4;
+            open = now;
+        }
+    }
+    if (!n) return;
+    int32_t *o = ints(f, "classic_new", n * 5);
+    uint8_t *px = (uint8_t *) host_array(f, "classic_px", LINK_U8, bytes);
+    if (!o || !px) {  // no room: these lists will count as read, so all of it is sent with the next ones
+        for (int i = 0; i < n; i++) classic_picture_again(piece[i * 5], piece[i * 5 + 3], piece[i * 5 + 4]);
+        return;
+    }
+    memcpy(o, piece, (size_t) n * 20);
+    for (int i = 0; i < n; i++) {
+        const int32_t *q = piece + i * 5;
+        const size_t size = (size_t) q[1] * q[4] * 4;
+        memcpy(px, classic_picture(q[0])->px + (size_t) q[1] * q[3], size), px += size;
+    }
+}
+
 void host_lists_pack(LinkFrame *f, uint32_t want) {
     f->array_count = f->blob_used = f->blob_full = 0;
     // core: 1 = the game has left for its title and the menu takes over; number of these lists
@@ -568,9 +610,11 @@ void host_lists_pack(LinkFrame *f, uint32_t want) {
     if (want & LINK_MASKS && scene_has_layers) pack_masks(f);
     if (want & LINK_CLASSIC) {
         uint32_t bytes = 0;
+        classic_feed_number(list_number);
         // At the end of a zone all of the extra width is on one side, so both sides get all of it
         if (const void *block = classic_feed(wide_wanted > 256 ? wide_wanted - 256 : 0, &bytes))
             if (void *o = host_array(f, "classic", LINK_U8, bytes)) memcpy(o, block, bytes);
+        pack_pictures(f);
     }
 }
 

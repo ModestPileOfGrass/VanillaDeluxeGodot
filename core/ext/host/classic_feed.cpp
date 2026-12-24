@@ -12,6 +12,8 @@ typedef uint32_t u32;
 typedef int32_t s32;
 typedef uint64_t u64;
 
+namespace { ClassicPicture g_pic[CLASSIC_PICTURES]; u32 g_number; void touch(int n, int y, int h) { for (int s = y / CLASSIC_STRIP; s * CLASSIC_STRIP < y + h && s < CLASSIC_STRIPS; s++) g_pic[n].changed[s] = g_number; } }
+
 static_assert(sizeof(ClassicHead) == 256 && sizeof(ClassicLayer) == 128 && sizeof(ClassicSprite) == 96 && sizeof(ClassicLine) == 32 &&
               sizeof(ClassicVertex) == 64 && sizeof(ClassicBatch) == 64, "classic_feed.h");
 
@@ -103,6 +105,7 @@ Cell *atlas_place(u64 key, int w, int h, bool *fresh) {
         s->x += W;
     }
     old->key = key, old->used = at_.turn;
+    touch(4, old->y, H);   // whoever asked for the place writes the picture now
     for (int y = 0; y < H; y++) memset(at_.px + (old->y + y) * CLASSIC_ATLAS_W + old->x, 0, (size_t) W * 4);
     return old;
 }
@@ -159,13 +162,22 @@ void put_layer(const WideFrame &f, int n, s32 out, int extra) {
         if (w > g_layer_w[n]) g_layer_w[n] = w;
         if (h > g_layer_h[n]) g_layer_h[n] = h;
         o.w = w = g_layer_w[n], o.h = h = g_layer_h[n], o.x0 = X0, o.y0 = Y0;
-        o.at = blk.room((size_t) w * h * 4);
-        u32 *px = at<u32>(o.at);
+        ClassicPicture &kept = g_pic[n];
+        if (!kept.px || kept.w != w || kept.h != h) {
+            free((void *) kept.px);
+            kept.px = (u32 *) calloc((size_t) w * h, 4), kept.w = w, kept.h = h;
+            if (!kept.px) abort();
+            touch(n, 0, h);
+        }
+        u32 *px = (u32 *) kept.px;
+        static u32 now[1024];
         const int split = w - mod(X0, w);  // columns before the wrap
         for (int y = 0; y < h; y++) {
-            u32 *row = px + (size_t) mod(Y0 + y, h) * w;
-            wide_layer_pixels(n, X0, Y0 + y, split, 1, row + w - split, w);
-            if (split < w) wide_layer_pixels(n, X0 + split, Y0 + y, w - split, 1, row, w);
+            const int line = mod(Y0 + y, h);
+            u32 *row = px + (size_t) line * w;
+            wide_layer_pixels(n, X0, Y0 + y, split, 1, now + w - split, w);
+            if (split < w) wide_layer_pixels(n, X0 + split, Y0 + y, w - split, 1, now, w);
+            if (memcmp(row, now, (size_t) w * 4)) memcpy(row, now, (size_t) w * 4), touch(n, line, 1);
         }
         if (b.by_line) {
             o.line_at = blk.room(192 * 4 * sizeof(float));
@@ -360,6 +372,9 @@ void put_3d(void) {
 
 }  // namespace
 
+extern "C" const ClassicPicture *classic_picture(int n) { return &g_pic[n]; }
+extern "C" void classic_picture_again(int n, int line, int lines) { g_number++, touch(n, line, lines), g_number--; }
+extern "C" void classic_feed_number(uint32_t number) { g_number = number; }
 extern "C" void classic_feed_reset(void) {
     atlas_clear();
     if (at_.px) at_.height = FIRST_ATLAS_H;
@@ -400,13 +415,13 @@ static const void *make_block(int extra, uint32_t *size) {
     const s32 sprites = blk.room((size_t) (f->sprite_count + 1) * sizeof(ClassicSprite));
     const int made = put_sprites(*f, sprites);
     if (f->layer[0].shown && f->layer[0].kind == GFX2D_BG_3D && !(f->flags & WIDE_PLAIN)) put_3d();
-    const s32 atlas = blk.room((size_t) CLASSIC_ATLAS_W * at_.height * 4);
-    memcpy(blk.p + atlas, at_.px, (size_t) CLASSIC_ATLAS_W * at_.height * 4);
+    if (g_pic[4].h != at_.height) touch(4, 0, at_.height);
+    g_pic[4].px = at_.px, g_pic[4].w = CLASSIC_ATLAS_W, g_pic[4].h = at_.height;
     ClassicHead &h = head();
     h.magic = CLASSIC_MAGIC, h.version = CLASSIC_VERSION, h.bytes = (u32) blk.n, h.flags = f->flags;
     h.backdrop = f->backdrop, h.extra = extra, h.turn = f->turn, h.still = (u32) wide_is_still();
     h.layer_at = layers, h.sprite_count = made, h.sprite_at = sprites, h.line_at = lines;
-    h.atlas_w = CLASSIC_ATLAS_W, h.atlas_h = at_.height, h.atlas_at = atlas;
+    h.atlas_w = CLASSIC_ATLAS_W, h.atlas_h = at_.height;
     h.cam_x = f->camera.x, h.cam_y = f->camera.y, h.prev_cam_x = f->camera.prev_x, h.prev_cam_y = f->camera.prev_y;
     h.zoom = f->camera.zoom, h.prev_zoom = f->camera.prev_zoom;
     h.room_left = h.prev_room_left = f->camera.room_left, h.room_right = h.prev_room_right = f->camera.room_right;
