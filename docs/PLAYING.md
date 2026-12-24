@@ -34,7 +34,14 @@ Without an RTX card, take the first one. Everything else works the same.
 
 ## Two players
 - **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi. A keyboard alone is not enough for two.
-- **Online:** Select a Game, **Play a Friend**. On the third button choose co-op (and the file you want to go on with) or Mario vs. Luigi. One of you takes **Create a Room**, then **Copy**, and sends the copied text to the other one, for example in a chat. The other one copies it and takes **Join a Room**. Both need the same version of the program. The whole way, step by step: `docs/FIRST_ONLINE_TEST.md`.
+- **Mario vs. Luigi and minigames on one PC:** Select a Game, **Play Together**, then **Mario Vs. Luigi** or **Minigames**.
+- **Online:** Select a Game, **Play Together**, **Online**. Choose the game there: co-op (and the file you want to go on with), Mario vs. Luigi or minigames for up to four players. Then:
+  1. One of you takes **Create a Room**, then **Copy**, and sends the copied text to the other one, for example in a chat.
+  2. The other one takes **Join a Room** and copies that text. The game takes it.
+  3. The other one's game then shows an **answer**. Send it back the same way. The first one copies it, and you are connected.
+  4. Both press **Ready**, and the one who made the room starts.
+
+  Both need the same version of the program. Windows may ask about the firewall: allow Vanilla Deluxe. If you cannot connect, the game says what helps. In co-op the progress is kept on the PC of the one who made the room.
 - **Pick up and throw your friend:** stand beside each other, press and hold run. Let go to throw. Hold Down while letting go to put your friend down gently. The one who is held gets free with jump.
 
 ## Keys

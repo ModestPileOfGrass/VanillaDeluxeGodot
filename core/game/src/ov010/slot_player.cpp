@@ -16495,6 +16495,8 @@ static inline BOOL IsLinkSessionForTimeUp(void) {
 }
 
 BOOL SlotPlayer::TryStartTimeUp() {
+    // PORT: coop, the boss is beaten and the time is only counted into points: the partner who still walks must not die of it
+    if (coop_campaign() && (gCourseEndFlags & (COURSE_END_SLOT_BITS | 0x20000)) != 0) return FALSE;
     if (((gTimeRemaining + 0xfff) >> 12) == 0) {
         if (!IsKindDeathForTimeUp(this)) {
             if (IsLinkSessionForTimeUp()) {

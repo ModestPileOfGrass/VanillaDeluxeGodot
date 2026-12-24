@@ -56,8 +56,8 @@ const TABLES := {"en": {
 	"opt.split": "Two Views", "opt.split.help": "Mario Vs. Luigi for two on this PC.", "opt.split.side": "Side by Side", "opt.split.over": "One Above the Other",
 	"mini.1": "1 Player", "mini.2": "2 Players", "mini.3": "3 Players", "mini.4": "4 Players",
 	"mini.1.info": "All minigames for one, with your records.",
-	"mini.many.info": "On this PC. Everybody has both screens and a pointer of his own. Friends on other PCs: Play a Friend.",
-	"mini.3.info": "On this PC. The eight games for exactly two players rest. Friends on other PCs: Play a Friend.",
+	"mini.many.info": "On this PC. Everybody has both screens and a pointer of his own. Friends on other PCs: Play Together, Online.",
+	"mini.3.info": "On this PC. The eight games for exactly two players rest. Friends on other PCs: Play Together, Online.",
 	"mini.start": "Player 1 chooses the first game", "mini.mouse": "Keyboard and Mouse", "mini.nobody": "Mouse, or connect a controller",
 	# Online
 	"online.title": "Play a Friend", "online.create": "Create a Room", "online.join": "Join a Room", "online.versus": "Mario Vs. Luigi", "online.coop": "Co-op",
@@ -229,7 +229,7 @@ const TABLES := {"en": {
 	"pick.downloads": "Downloads", "pick.desktop": "Desktop", "pick.documents": "Documents", "pick.game": "Folder of this Game",
 	# Menu over the game
 	"pad.gone": "Controller disconnected: %s",
-	"pause.title": "Menu", "pause.online": "The game goes on for your friend.", "pause.leave.online": "Leave the game? It ends for your friend too.",
+	"pause.title": "Menu", "pause.online": "The game goes on for your friend.", "pause.leave.online": "Leave the game? It ends for your friend too, and progress since the last save is lost.",
 	"pause.resume": "Continue", "pause.graphics": "Graphics", "pause.options": "Options", "pause.controls": "Controls", "pause.bug": "Report a Bug", "pause.menu": "Main Menu", "pause.quit": "Quit Game",
 	"pause.leave": "Progress since your last save will be lost. Leave the game?",
 	# In the game

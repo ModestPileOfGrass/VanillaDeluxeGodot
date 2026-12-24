@@ -230,6 +230,9 @@ void Room::tick(Micros now) {
         t.seats = m.seats;
         m = t;
         if (!from_host) continue;
+        // The host is told when he starts; the friend would wait for ever without a word
+        if (m.build != build) error = m.name + " has another version of the game program. Both need the same version.";
+        else if (m.rom != rom) error = m.name + " uses another game file. Both need the same USA version.";
         settings = s;
         if (seats[place_] == ROOM_FULL && !started_) {
             leave(now);
