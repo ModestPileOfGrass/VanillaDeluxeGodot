@@ -9,13 +9,15 @@
 
 namespace net {
 
-struct RoomMember {
+struct RoomMember {                          // one PC
     bool here = false;
     std::string name;
     bool ready = false;
     uint32_t build = 0, rom = 0;             // rom: first 4 bytes of its SHA-1
     Micros heard = 0;
     std::vector<Address> addresses;
+    int wish = 1;                            // how many players it wants to have
+    int seats = 0;                           // how many it has: the host says so. 0 = not in the room
 };
 
 class Room {
@@ -25,6 +27,9 @@ public:
     bool ready = false;
     std::string settings;                    // text of the host, up to 900 bytes. For the others: what the host has
     uint32_t build = 0, rom = 0;
+
+    int most = 2;                            // host: players in the room, all PCs together. More than 2 only in the minigames
+    int wish = 1;                            // players on this PC, 1..3. The host gives them seats as long as there are some
 
     bool open_router = false;                // the own router lets everybody in (UPnP, PCP)
 
@@ -51,6 +56,10 @@ public:
     int players() const { return players_; }
     int seat() const { for (int s = 0; s < players_; s++) if (seat_[s] == place_) return s; return -1; }
     int place_of(int seat) const { return seat_[seat]; }
+    // Players, not PCs. Player 1 is the host, then come the others on his PC, then those of the next place.
+    int seats(int place) const { return member_[place].seats; }
+    int seats_before(int place) const { int n = 0; for (int p = 0; p < place; p++) n += member_[p].seats; return n; }
+    int seats_all() const { return seats_before(MAX_PLAYERS); }
     const RoomMember &member(int place) const { return member_[place]; }
     std::string error;                           // plain words, empty = fine
     std::vector<Address> own() const;
@@ -58,6 +67,7 @@ public:
 
 private:
     void begin(const uint8_t key[32], int place);
+    void give_seats();
     Card own_card() const;
     Hub &hub_;
     bool open_ = false, started_ = false, friend_open_ = false;
@@ -69,7 +79,7 @@ private:
     mutable Micros home_at_ = 0;
 };
 
-// The hub with seats instead of places, for the session
+// The hub with the numbers of the started PCs instead of places, for the session
 class Seats : public Transport {
 public:
     Seats(Hub &hub, const Room &room) : hub_(hub), room_(room) {}

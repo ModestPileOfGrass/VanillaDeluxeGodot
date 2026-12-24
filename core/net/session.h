@@ -30,8 +30,9 @@ struct Setup {
 };
 
 struct Config {
-    int players = 2;
+    int players = 2;                    // PCs
     int local = 0;                      // own place, 0 = the host
+    int seats[MAX_PLAYERS] = {1, 1, 1, 1};   // how many players sit at each PC. The same on all of them
     uint32_t build = 0;                 // number of the core program, must be equal
     uint8_t rom[20] = {};               // SHA-1 of the game file, must be equal
     std::string name;

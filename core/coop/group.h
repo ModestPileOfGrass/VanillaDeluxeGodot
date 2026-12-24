@@ -15,7 +15,7 @@ extern "C" {
 
 // ---------------------------------------------------------------- the leader
 // Starts the game anew on all consoles of the session (mode COOP_MINIGAMES or COOP_VERSUS), session->view is the leader's own. The ROM is
-// the one of the last hw_boot. pictures = 1: the followers draw too. Returns 0 = ok, else the reason below.
+// the one of the last hw_boot. pictures: one bit for each console besides the leader's that draws, too, -1 = all. Returns 0 = ok, else the reason below.
 int group_start(const CoopSession *session, int pictures);
 const char *group_error(void);
 int group_leads(void);                  // 1 while followers run

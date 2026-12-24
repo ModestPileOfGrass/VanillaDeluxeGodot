@@ -6,7 +6,7 @@
 namespace net {
 
 enum {
-    MAX_PLAYERS = 4,
+    MAX_PLAYERS = 4,        // also the most PCs, and the most players on one PC
     MAX_BACK = 20,          // most steps the game may run without knowing everybody's inputs
     RING = 1024,            // steps of inputs and checksums kept for fast access
     MAX_PACKET = 1200,      // plain bytes of one packet: fits every normal internet path
@@ -16,11 +16,20 @@ typedef int32_t Step;       // steps of the game since the start of the session,
 typedef int64_t Micros;     // a clock of this PC that only goes up
 
 // What one player holds during one step.
-struct Input {
+struct Hand {
     uint16_t pad = 0;       // DS buttons, PADB_* (12 bits), and how strong the player blows (3 bits)
     uint8_t touch = 0;      // 1 = the pen is down at x, y
     uint8_t x = 0, y = 0;
-    bool operator==(const Input &o) const { return pad == o.pad && touch == o.touch && x == o.x && y == o.y; }
+    bool operator==(const Hand &o) const { return pad == o.pad && touch == o.touch && x == o.x && y == o.y; }
+    bool operator!=(const Hand &o) const { return !(*this == o); }
+};
+// What one PC gives for one step. Usually it has one player. In the minigames up to three more can sit there: more[0] is
+// its second player. The session knows only PCs, net_ahead.cpp gives every player of the game his own buttons.
+struct Input : Hand {
+    Hand more[MAX_PLAYERS - 1];
+    Hand &of(int seat) { return seat ? more[seat - 1] : *this; }
+    const Hand &of(int seat) const { return seat ? more[seat - 1] : *this; }
+    bool operator==(const Input &o) const { return Hand::operator==(o) && more[0] == o.more[0] && more[1] == o.more[1] && more[2] == o.more[2]; }
     bool operator!=(const Input &o) const { return !(*this == o); }
 };
 

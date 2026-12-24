@@ -164,6 +164,7 @@ func describe_devices() -> Array[Dictionary]:
 ## Whose buttons a device gives, 0 = player 1. A choice made on the Players page always counts. With two players the rest is
 ## shared out: the first controller is player 1, the next one player 2. With one controller the keyboard is player 2.
 func seat(d: CoreDevice) -> int:
+	if not _kept.is_empty(): return _kept_seat(d)
 	if d.player > 0 or party < 2:
 		return maxi(d.player - 1, 0)
 	var taken := {}
@@ -181,6 +182,40 @@ func seat(d: CoreDevice) -> int:
 	return 0
 
 
+## Online with several players at this PC the game goes on when a controller is gone. Everybody keeps his place then: a controller
+## that comes back has the same one, a new one or the keyboard takes the place that is empty.
+var _kept := {}           # device -> seat, empty = shared out anew at any time
+
+
+func keep_seats(on: bool) -> void:
+	_kept.clear()
+	var now := {}
+	if on and party > 1:
+		for d in devices: now[_place_of(d)] = seat(d)
+	_kept = now
+
+
+## Two controllers of one kind have the same id but for a number that moves up. The engine's number stays with the controller.
+func _place_of(d: CoreDevice) -> String:
+	return d.id if d.kind in [CoreNames.KEYBOARD, CoreNames.ADAPTER] else "pad%d" % d.index
+
+
+func _kept_seat(d: CoreDevice) -> int:
+	var id := _place_of(d)
+	if d.kind != CoreNames.KEYBOARD and _kept.has(id): return _kept[id]
+	var taken := {}
+	for q in devices:
+		if q.kind == CoreNames.KEYBOARD: continue
+		if d.kind == CoreNames.KEYBOARD: taken[_kept_seat(q)] = true       # a new controller comes before the keyboard
+		elif _kept.has(_place_of(q)): taken[_kept[_place_of(q)]] = true
+	if d.kind == CoreNames.KEYBOARD and not taken.has(_kept.get(id, -1)) and _kept.has(id): return _kept[id]
+	for s in party:
+		if not taken.has(s):
+			if d.kind != CoreNames.KEYBOARD: _kept[id] = s
+			return s
+	return 0 if d.kind == CoreNames.KEYBOARD else party - 1
+
+
 ## True when somebody needs the keyboard and the mouse to play: there are fewer controllers than players.
 func keyboard_plays() -> bool:
 	return devices.filter(func(d: CoreDevice) -> bool: return d.kind != CoreNames.KEYBOARD).size() < party
@@ -191,6 +226,7 @@ func set_player(id: String, player: int) -> void:
 	var d := find(id)
 	if d:
 		d.player = _players[id]
+	keep_seats(not _kept.is_empty())
 	DirAccess.make_dir_recursive_absolute(CoreProfile.folder)
 	var f := FileAccess.open(CoreProfile.folder.path_join(PLAYERS_FILE), FileAccess.WRITE)
 	if f:

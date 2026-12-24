@@ -42,7 +42,10 @@ static int prepare(const char *settings) {
         const char *luck = strstr(settings, "\"luck\":");
         if (luck) all.seed = strtoul(luck + 7, nullptr, 10);
         net::net_ahead_versus(true);
-        return group_start(&all, 0) ? 7 : 0;
+        // Several players on this PC: their consoles draw, too
+        int drawn = 0;
+        for (int s = 1; s < net_own_seats(); s++) drawn |= 1 << (net_own_place() + s);
+        return group_start(&all, drawn) ? 7 : 0;
     }
     group_end();
     hw_shutdown();

@@ -159,15 +159,17 @@ func start_minigames(players: int, versus := false) -> bool:
 
 
 ## Takes over the core of a room (NetLink.core) whose online game begins. The save file is not read and not written.
-## rom: the scenery of Deluxe is built from it.
-func start_online(from: RefCounted, rom: PackedByteArray) -> bool:
+## rom: the scenery of Deluxe is built from it. here: how many play at this PC, more than one only in the minigames.
+func start_online(from: RefCounted, rom: PackedByteArray, here := 1) -> bool:
 	stop()
 	_rom = rom
 	if from == null:
 		return _fail(tr("The online game could not be started."))
 	core = from
 	online = true
-	CoreInput.shared().party = 1
+	consoles = here
+	CoreInput.shared().party = here
+	CoreInput.shared().keep_seats(here > 1)
 	_saved_hash = 0
 	_close_deluxe()
 	_choose_picture()
@@ -204,6 +206,7 @@ func stop() -> void:
 	core.stop()
 	core = null
 	online = false
+	CoreInput.shared().keep_seats(false)
 	_no_input = false
 
 

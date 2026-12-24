@@ -45,15 +45,18 @@ uint32_t net_ahead_checksum() {
 }
 
 void NetAhead::feed(const Event &e) {
-    AheadStamp s = {};
-    s.step = first_ + (uint32_t) e.step;
-    s.player = e.player;
-    s.pad = s.held = e.in.pad;
-    s.touch_x = e.in.touch ? e.in.x : (int16_t) -1;
-    s.touch_y = e.in.touch ? e.in.y : (int16_t) -1;
-    s.pen = e.in.touch;
-    ahead_partner(&s);
-    if (e.real) ahead_partner_done(e.player, s.step);
+    for (int k = 0; k < hooks_.seats[e.player]; k++) {
+        const Hand &h = e.in.of(k);
+        AheadStamp s = {};
+        s.step = first_ + (uint32_t) e.step;
+        s.player = (uint32_t) (hooks_.first(e.player) + k);
+        s.pad = s.held = h.pad;
+        s.touch_x = h.touch ? h.x : (int16_t) -1;
+        s.touch_y = h.touch ? h.y : (int16_t) -1;
+        s.pen = h.touch;
+        ahead_partner(&s);
+        if (e.real) ahead_partner_done(s.player, s.step);
+    }
 }
 
 int NetAhead::work(Micros now) {
@@ -67,7 +70,7 @@ int NetAhead::work(Micros now) {
         c.steps_per_second = 1e6 / o.period;
         c.show = hooks_.show;
         c.back = o.back;
-        c.remote = (1u << o.players) - 1;
+        c.remote = (1u << hooks_.first(o.players)) - 1;
         c.run = run_step;
         c.before = hooks_.before;
         c.after = after_step;
@@ -83,7 +86,7 @@ int NetAhead::work(Micros now) {
     for (int p = 0; p < o.players; p++)
         if (o.gone[p] >= 0) {
             feed({o.gone[p], (uint8_t) p, false, Input()});
-            ahead_partner_done((uint32_t) p, first_ + (uint32_t) told_ + 0x40000000);
+            for (int k = 0; k < hooks_.seats[p]; k++) ahead_partner_done((uint32_t) (hooks_.first(p) + k), first_ + (uint32_t) told_ + 0x40000000);
         }
     // Follow the session's clock
     const Step next = (Step) floor(o.clock) + 1;
@@ -139,10 +142,11 @@ bool NetAhead::rebuild() {
     // told_ is the last step that was final here
     const int draw = hw_no_draw;
     hw_no_draw = 1;
-    Input in[MAX_PLAYERS];
     for (Step s = 0; s <= told_; s++) {
+        Input in[MAX_PLAYERS], pc;
         for (int p = 0; p < MAX_PLAYERS; p++)
-            if (!session_.real_input(p, s, &in[p])) in[p] = Input();
+            if (session_.real_input(p, s, &pc))
+                for (int k = 0; k < hooks_.seats[p] && hooks_.first(p) + k < MAX_PLAYERS; k++) (Hand &) in[hooks_.first(p) + k] = pc.of(k);
         if (hooks_.run) hooks_.run(in);
         else hw_step(in[0].pad, in[0].touch ? in[0].x : -1, in[0].y);
     }

@@ -57,6 +57,8 @@ func need_pictures(_on: bool) -> void: pass
 ## Co-op online: whose PC this is, 0 = player 1
 func own_place() -> int:
 	return int(online.link.status().get("room", {}).get("place", 0)) if online and online.link else 0
+## Number of the first player on this PC, 0 = player 1. Another one only online with several players at the other PCs.
+func first_player() -> int: return 0
 ## Two play on this PC.
 func two_here() -> bool: return online == null and CoreInput.shared().party > 1
 ## The other player of an online game, for the small display: {name, ping (milliseconds), loss (0..1), message}. {} = offline.
@@ -64,7 +66,7 @@ func connection() -> Dictionary:
 	if online == null or online.link == null:
 		return {}
 	var s := online.link.status()
-	for q: Dictionary in s.get("game", {}).get("players", []):
-		if int(q.place) != int(s.get("room", {}).get("place", 0)):
+	for q: Dictionary in s.get("game", {}).get("players", []):       # one per PC
+		if int(q.place) != int(s.game.get("own", s.get("room", {}).get("place", 0))):
 			return {"name": q.name, "ping": float(q.ping), "loss": float(q.loss), "message": s.game.get("message", "")}
 	return {}

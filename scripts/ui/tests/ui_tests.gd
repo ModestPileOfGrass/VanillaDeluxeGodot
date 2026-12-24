@@ -49,7 +49,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_seats, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") in ["", part]:
 			await t.call()
@@ -1316,12 +1316,14 @@ func _save_flow() -> void:
 class FakePads extends RefCounted:
 	var down := {}
 	var names := ["Xbox Wireless Controller"]
+	var away := []                # numbers that are not plugged in now
 	func pads() -> Array[int]:
 		var out: Array[int] = []
-		out.assign(range(names.size()))
+		out.assign(range(names.size()).filter(func(i: int) -> bool: return not i in away))
 		return out
 	func pad_name(i: int) -> String: return names[i]
-	func pad_guid(i: int) -> String: return "test%d" % i
+	var same := false             # all of one kind, so the engine gives them the same id
+	func pad_guid(i: int) -> String: return "test" if same else "test%d" % i
 	func pad_info(_i: int) -> Dictionary: return {"vendor_id": 0x045e}
 	func key(code: int) -> bool: return down.get("k%d" % code, false)
 	func button(i: int, n: int) -> bool: return down.get("%d b%d" % [i, n], false)
@@ -1510,6 +1512,12 @@ func _online_flow() -> void:
 	var d := MenuDraw.recorder(1.0)
 	app.view.hud.draw_with(d)
 	ok(d.texts.any(func(t): return t.text == "Anna") and d.texts.any(func(t): return t.text == "Waiting for Anna"), "the HUD shows the friend and the waiting message")
+	eq(app.view._told, "", "and nobody else does")
+	game.show_scene("other")
+	await frames(2)
+	eq(app.view._told, "Waiting for Anna", "without a HUD, in the minigames, it is shown, too")
+	game.show_scene("level")
+	await frames(2)
 	f.ways.clear()
 	app.leave_game()
 	ok(f.ways.has("leave") and app.online_with == null, "leaving the game leaves the room")
@@ -1650,6 +1658,73 @@ func _online_texts() -> void:
 	pad(JOY_BUTTON_A)
 	f.arrive()
 	ok(not o._can_start(), "the friend is there")
+	f.leave()
+
+
+## Minigames with several players at one PC: seats, who sits where, whose controller, and a match that goes on without one.
+func _online_seats() -> void:
+	_fake_input()
+	fake.names = ["Xbox Controller", "Xbox Controller"]
+	fake.same = true
+	CoreInput.shared().poll()
+	var f := FakeDirect.new()
+	f.share = true
+	app.make_providers = func() -> Array[NetProvider]: return [f]
+	app.make_source = func(): game = FakeGame.new(); return game
+	var m := _open("online") as MainMenu
+	var o: MenuOnline = m.online
+	o.game = 2
+	o.board = ["nothing"]
+	pad(JOY_BUTTON_A)
+	f.text = "VD3JdkqWn2mVx7Qp4RtYb81LsZc6Ua"
+	f.opened()
+	f.members[0].seats = 1
+	f.members[0].id = "0"
+	eq(o.seated().map(func(q: Dictionary) -> String: return q.pad), ["Xbox Controller"], "one player at this PC")
+	await _room_check(m, "seats alone")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	ok(not f.ways.has("seats"), "never less than one")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	eq([f.ways.get("seats"), o.seated().size(), CoreInput.shared().party], [2, 2, 2], "right: one more player here")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	eq(o.seated().map(func(q: Dictionary) -> String: return "%s, %s" % [q.name, q.pad]), ["Max, Xbox Controller", "Max (2), Xbox Controller", "Max (3), Keyboard and Mouse"], "everybody has a name and a controller")
+	await _room_check(m, "seats three")
+	f.ways.erase("seats")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	ok(not f.ways.has("seats") and UiSound.last == "no", "three at most: a friend has to fit in")
+	f.members.append({"id": "2", "name": "Anna", "ready": true, "host": false, "me": false, "way": "direct", "seats": 1})
+	f.changed.emit()
+	eq([f.players(), f.own_first(), o._free(), o.all_ready()], [4, 0, false, true], "3 + 1")
+	await _room_check(m, "seats 3 + 1")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	eq([f.players(), o._free()], [3, true], "left: one less, and the seat is free again")
+	eq(o._invitation(), f.text, "the next friend gets the first free place")
+	f.members[1].seats = 2
+	f.changed.emit()
+	f.ways.erase("seats")
+	pad(JOY_BUTTON_DPAD_RIGHT)
+	ok(not f.ways.has("seats") and m._say_text == UiText.t("online.full"), "a fifth player is refused, with words")
+	o.copy()
+	ok(o._copied == "", "and nobody else is invited")
+	await _room_check(m, "seats 2 + 2")
+	# In the match: two controllers of one kind, one is pulled out
+	CoreInput.shared().keep_seats(true)
+	var input := CoreInput.shared()
+	var who := func() -> Array: input.poll(); return input.devices.map(func(d: CoreDevice) -> Array: return [d.index, input.seat(d)])
+	eq(who.call(), [[-1, 0], [0, 0], [1, 1]], "both have a place, the keyboard helps player 1")
+	fake.away = [0]
+	eq(who.call(), [[-1, 0], [1, 1]], "without the first one the second stays player 2, and the keyboard plays for player 1")
+	fake.away = []
+	eq(who.call(), [[-1, 0], [0, 0], [1, 1]], "it comes back to its place")
+	fake.away = [1]
+	eq(who.call(), [[-1, 1], [0, 0]], "without the second one the keyboard is player 2")
+	fake.names.append("PS5 Controller")
+	eq(who.call(), [[-1, 0], [0, 0], [2, 1]], "another controller takes the empty place")
+	input.keep_seats(false)
+	fake.away = []
+	fake.names.resize(2)
+	input.party = 1
+	input.poll()
 	f.leave()
 
 

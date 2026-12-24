@@ -74,9 +74,9 @@ static void after(uint32_t step, int shown) {
     const char *state = hw_state_json();
     strncpy(f->state, state ? state : "{}", sizeof f->state - 1);
     host_lists_pack(f, wish.want);
-    if ((wish.want & LINK_PICTURES) && !net_playing())
-        for (int p = 1; p < coop_players; p++) {     // minigames: the screens of the other players on this PC
-            const uint32_t *screens = group_picture(p);
+    if (wish.want & LINK_PICTURES)
+        for (int p = 1; p < (net_playing() ? net_own_seats() : coop_players); p++) {     // minigames: the screens of the other players on this PC
+            const uint32_t *screens = group_picture(net_playing() ? net_own_place() + p : p);
             const char name[] = {'c', 'o', 'n', 's', 'o', 'l', 'e', (char) ('1' + p), 0};
             void *to = screens ? host_array(f, name, LINK_U8, 2 * 192 * 256 * 4) : nullptr;
             if (to) memcpy(to, screens, 2 * 192 * 256 * 4);
@@ -156,8 +156,9 @@ static void take_inputs(void) {
     if (written - input_taken > LINK_INPUTS / 2) input_taken = written - LINK_INPUTS / 2;
     for (; input_taken != written; input_taken++) {
         const LinkInput in = host_link->input[input_taken % LINK_INPUTS];
-        if (net_playing()) net_input((in.pad[0] | in.pad[1] | in.pad[2] | in.pad[3]) & 0x7fff,  // one player per PC, with any controller
-                                      in.pen[0][0], in.pen[0][1]);
+        if (net_playing() && net_own_seats() > 1) net_inputs(in.pad, in.pen);
+        else if (net_playing()) net_input((in.pad[0] | in.pad[1] | in.pad[2] | in.pad[3]) & 0x7fff,  // one player on this PC, with any controller
+                                          in.pen[0][0], in.pen[0][1]);
         else {
             for (uint32_t p = 0; p < 4; p++) ahead_stamp(p, in.pad[p] & (p == 0 ? 0xfffff : 0x7fff), in.pen[p][0], in.pen[p][1], in.time);
         }

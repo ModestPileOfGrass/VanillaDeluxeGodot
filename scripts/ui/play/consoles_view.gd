@@ -11,6 +11,7 @@ const FACES := ["im_marioIcon_01", "im_luijiIcon_01"]
 const EDGE := Vector2(255, 191)
 
 var game: GameSource
+var first := 0                              # online: number of the first player on this PC, 0 = player 1
 var versus := false                         # Mario vs. Luigi: large upper screens, the buttons play, the item has a button
 var places: Array[Dictionary] = []          # per player {head, top, bottom} in pixels
 var pointer: Array[Vector2] = []            # on the player's lower screen
@@ -81,6 +82,7 @@ static func plan_two(view: Vector2, split: int) -> Array[Dictionary]:
 func open(source: GameSource) -> void:
 	game = source
 	versus = source != null and source.is_versus()
+	first = source.first_player() if source else 0
 	_item = [0.0, 0.0, 0.0, 0.0]
 	var n := source.consoles() if source else 1
 	visible = n > 1
@@ -212,10 +214,10 @@ func _draw() -> void:
 		var low := Rect2((p.bottom as Rect2).position / d.k, (p.bottom as Rect2).size / d.k)
 		for r: Rect2 in [both, low] if versus else [both]:
 			d.soft(r, 4, 30, Color(0, 0.02, 0.08, 0.7))
-			d.rrect(r.grow(4), 5, COLOURS[i])
+			d.rrect(r.grow(4), 5, COLOURS[(first + i) % 4])
 		var plate := Rect2(both.position - Vector2(4, HEAD), Vector2(132, HEAD + 4))
-		d.bar(plate, COLOURS[i], 1.0, 10)
-		d.text("%dP" % (i + 1), plate.position + Vector2(18, HEAD / 2.0 + 1), 0.42, MenuDraw.WHITE2, 0, 1)
+		d.bar(plate, COLOURS[(first + i) % 4], 1.0, 10)
+		d.text("%dP" % (first + i + 1), plate.position + Vector2(18, HEAD / 2.0 + 1), 0.42, MenuDraw.WHITE2, 0, 1)
 		var who := owner_of(i)
 		if who != "":
 			d.text(who, Vector2(plate.end.x + 12, plate.position.y + HEAD / 2.0 + 1), 0.28, MenuDraw.WHITE2, 0, 1, both.size.x - 150)
@@ -243,5 +245,5 @@ func _draw_marks() -> void:
 		var r: Rect2 = places[i].bottom
 		var at := (r.position + pointer[i] / Vector2(256, 192) * r.size) / d.k
 		if down[i]:
-			d.line(Rect2(at - Vector2(15, 15), Vector2(30, 30)), 15, 3.5, COLOURS[i], COLOURS[i])
+			d.line(Rect2(at - Vector2(15, 15), Vector2(30, 30)), 15, 3.5, COLOURS[(first + i) % 4], COLOURS[(first + i) % 4])
 		d.icon("hand", at + Vector2(5, 18.0 + (2.0 if down[i] else 0.0)), 40)

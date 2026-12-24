@@ -517,7 +517,7 @@ func _devices_changed() -> void:
 		var name: String = _pads[id]
 		_pads.erase(id)
 		nav.clear()            # what it held is not held any more
-		if view.game:
+		if view.game and not (online_with and view.many.visible):       # the others at this PC play on: the match does not wait
 			open_menu()
 		toast(UiText.t("pad.gone") % name)
 

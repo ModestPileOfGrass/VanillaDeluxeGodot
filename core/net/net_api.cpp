@@ -46,7 +46,8 @@ Seats sSeats(sHub, sRoom);
 CoreGame sGame;
 std::unique_ptr<Session> sSession;
 std::unique_ptr<NetAhead> sAhead;
-Config sConfig;
+Config sConfig;                         // its players are PCs
+int sFirst;                             // the first player on this PC
 bool sOwnRoom;
 std::string sSettings, sError, sStatus, sBuildText;
 std::vector<std::string> sLog;
@@ -71,7 +72,11 @@ void run(const Input in[MAX_PLAYERS]) {
 }
 
 void begin(int players) {
+    int own = 0;
+    for (int s = 0; s < MAX_PLAYERS; s++) sConfig.seats[s] = sOwnRoom && s < players ? std::max(sRoom.seats(sRoom.place_of(s)), 1) : 1;
+    for (int s = 0; s < sConfig.local; s++) own += sConfig.seats[s];
     sConfig.players = players;
+    sFirst = own;
     sConfig.outside = true;
     sConfig.go_on_alone = false;         // a match needs both. The campaign for two will let the other one go on
     sConfig.lost_after = 30000;          // a pulled cable or a router that starts again: the match goes on when it is back
@@ -81,6 +86,7 @@ void begin(int players) {
     sSession->prepare = prepare;
     GameHooks h;
     h.run = run;
+    memcpy(h.seats, sConfig.seats, sizeof h.seats);
     sAhead = std::make_unique<NetAhead>(*sSession, h);
     sPlaying = true;
 }
@@ -159,6 +165,8 @@ void stop_game() {
     sSession.reset();
 }
 
+// The campaign and Mario vs. Luigi are for two. In the minigames everybody has a console of his own.
+int most_players(const std::string &settings) { return settings.find("\"mode\":\"minigames\"") != std::string::npos ? (int) MAX_PLAYERS : 2; }
 int fail(const char *why) { sError = why; return 1; }
 DWORD WINAPI lookup(void *p) {           // "stun HOST:PORT"
     const std::string *line = (const std::string *) p, text = line->substr(5);
@@ -258,10 +266,15 @@ static int command(const char *line) {
         else if (!sRoom.join_invitation(rest.c_str())) return fail(sRoom.error.c_str());
         sOwnRoom = true;
         sRoom.settings = sSettings;
+        sRoom.most = most_players(sSettings);
     } else if (word == "answer") {
         if (!sOwnRoom || !sRoom.take_answer(rest.c_str())) return fail(sOwnRoom ? sRoom.error.c_str() : "There is no room.");
     } else if (word == "ready") sRoom.ready = rest == "1";
-    else if (word == "settings") sSettings = rest, sRoom.settings = rest;
+    else if (word == "seats") {
+        if (!sOwnRoom) return fail("There is no room.");
+        sRoom.wish = std::min(std::max(atoi(rest.c_str()), 1), (int) MAX_PLAYERS - 1);
+    }
+    else if (word == "settings") sSettings = rest, sRoom.settings = rest, sRoom.most = most_players(rest);
     else if (word == "start") {
         if (!sOwnRoom) return fail("There is no room.");
         sRoom.start();
@@ -336,12 +349,14 @@ const char *net_status_json(void) {
         add(o, ",\"friend_open\":%s", sRoom.friend_open() ? "true" : "false");
         add(o, ",\"room\":{\"place\":%d,\"started\":%s,\"settings\":", sRoom.place(), sRoom.started() ? "true" : "false");
         add_text(o, sRoom.settings);
+        add(o, ",\"most\":%d,\"own\":{\"first\":%d,\"seats\":%d}", most_players(sRoom.settings), sRoom.place() < 0 ? 0 : sRoom.seats_before(sRoom.place()),
+            sRoom.place() < 0 ? 0 : sRoom.seats(sRoom.place()));
         o += ",\"members\":[";
         for (int p = 0; p < MAX_PLAYERS; p++) {
             const RoomMember &m = sRoom.member(p);
             const bool own = p == sRoom.place();
-            add(o, "%s{\"place\":%d,\"here\":%s,\"ready\":%s,\"way\":", p ? "," : "", p, own || m.here ? "true" : "false",
-                (own ? sRoom.ready : m.ready) ? "true" : "false");
+            add(o, "%s{\"place\":%d,\"here\":%s,\"ready\":%s,\"seats\":%d,\"way\":", p ? "," : "", p, own || m.here ? "true" : "false",
+                (own ? sRoom.ready : m.ready) ? "true" : "false", m.seats);
             add_text(o, sHub.up(p) ? "direct" : "");
             o += ",\"name\":";
             add_text(o, own ? sRoom.name : m.name);
@@ -356,11 +371,11 @@ const char *net_status_json(void) {
         add_text(o, s.message);
         AheadStats a;
         ahead_get_stats(&a);
-        add(o, ",\"waiting_for\":%d,\"delay\":%d,\"back\":%d,\"step\":%d,\"final\":%d,\"differences\":%d,\"repairs\":%d,\"stalls\":%d,\"corrections\":%u,\"players\":[",
-            s.waiting_for, s.delay, s.back, s.step, s.solid, s.differences, s.repairs, s.stalls, a.corrections);
-        for (int p = 0; p < sConfig.players; p++) {
+        add(o, ",\"waiting_for\":%d,\"delay\":%d,\"back\":%d,\"step\":%d,\"final\":%d,\"differences\":%d,\"repairs\":%d,\"stalls\":%d,\"corrections\":%u,\"own\":%d,\"players\":[",
+            s.waiting_for, s.delay, s.back, s.step, s.solid, s.differences, s.repairs, s.stalls, a.corrections, sConfig.local);
+        for (int p = 0; p < sConfig.players; p++) {         // one per PC
             const PeerStatus &q = s.peer[p];
-            add(o, "%s{\"place\":%d,\"up\":%s,\"gone\":%s,\"ping\":%.1f,\"loss\":%.3f,\"ahead\":%.2f,\"name\":", p ? "," : "", p,
+            add(o, "%s{\"place\":%d,\"seats\":%d,\"up\":%s,\"gone\":%s,\"ping\":%.1f,\"loss\":%.3f,\"ahead\":%.2f,\"name\":", p ? "," : "", p, sConfig.seats[p],
                 q.up ? "true" : "false", q.gone ? "true" : "false", q.ping_ms, q.loss, q.ahead);
             add_text(o, q.name);
             o += "}";
@@ -385,12 +400,19 @@ void net_show(void (*before)(uint32_t, int), void (*after)(uint32_t, int)) {
 
 uint32_t net_confirmed(int player) {
     std::lock_guard<std::recursive_mutex> hold(sLock);
-    if (!sSession || !sAhead || !sAhead->started() || player < 0 || player >= sConfig.players) return 0;
-    return sAhead->first() + (uint32_t) sSession->known(player);
+    if (!sSession || !sAhead || !sAhead->started() || player < 0) return 0;
+    for (int pc = 0, first = 0; pc < sConfig.players; first += sConfig.seats[pc++])
+        if (player < first + sConfig.seats[pc]) return sAhead->first() + (uint32_t) sSession->known(pc);
+    return 0;
 }
 
-int net_players(void) { return sConfig.players; }
-int net_own_place(void) { return sConfig.local; }
+int net_players(void) {
+    int n = 0;
+    for (int pc = 0; pc < sConfig.players; pc++) n += sConfig.seats[pc];
+    return n;
+}
+int net_own_place(void) { return sFirst; }
+int net_own_seats(void) { return sConfig.seats[sConfig.local]; }
 
 int net_playing(void) { return sPlaying; }
 
@@ -407,12 +429,22 @@ int net_work(void) {
     return did;
 }
 
+static Hand hand(uint32_t pad, int touch_x, int touch_y) {
+    Hand h;
+    h.pad = (uint16_t) (pad & 0x7fff);
+    if (touch_x >= 0) h.touch = 1, h.x = (uint8_t) (touch_x > 255 ? 255 : touch_x), h.y = (uint8_t) (touch_y > 191 ? 191 : touch_y < 0 ? 0 : touch_y);
+    return h;
+}
 void net_input(uint32_t pad, int touch_x, int touch_y) {
+    const uint32_t pads[4] = {pad, 0, 0, 0};
+    const int16_t touch[4][2] = {{(int16_t) touch_x, (int16_t) touch_y}, {-1, -1}, {-1, -1}, {-1, -1}};
+    net_inputs(pads, touch);
+}
+void net_inputs(const uint32_t pad[4], const int16_t touch[4][2]) {
     std::lock_guard<std::recursive_mutex> hold(sLock);
     if (!sSession) return;
     Input in;
-    in.pad = (uint16_t) (pad & 0x7fff);
-    if (touch_x >= 0) in.touch = 1, in.x = (uint8_t) (touch_x > 255 ? 255 : touch_x), in.y = (uint8_t) (touch_y > 191 ? 191 : touch_y < 0 ? 0 : touch_y);
+    for (int s = 0; s < sConfig.seats[sConfig.local]; s++) in.of(s) = hand(pad[s], touch[s][0], touch[s][1]);
     sSession->input(in, now_us());
     if (sWake) SetEvent(sWake);
 }

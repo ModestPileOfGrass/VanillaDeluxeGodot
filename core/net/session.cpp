@@ -49,27 +49,35 @@ bool unpack_setup(const std::vector<uint8_t> &in, Setup *s) {
     return true;
 }
 
-void write_input(Writer &w, const Input &i) {
-    w.u16((uint32_t) (i.pad & 0x7fff) | (i.touch ? 0x8000u : 0));
-    if (i.touch) w.u8(i.x), w.u8(i.y);
-}
-Input read_input(Reader &r) {
-    Input i;
-    const uint32_t v = r.u16();
-    i.pad = v & 0x7fff;
-    if (v & 0x8000) {
-        i.touch = 1;
-        i.x = (uint8_t) r.u8();
-        const uint32_t y = r.u8();
-        i.y = (uint8_t) (y > 191 ? 191 : y);
+enum { HAND_SIZE = 4 };                     // most bytes of one player
+void write_input(Writer &w, const Input &all, int seats) {
+    for (int s = 0; s < seats; s++) {
+        const Hand &i = all.of(s);
+        w.u16((uint32_t) (i.pad & 0x7fff) | (i.touch ? 0x8000u : 0));
+        if (i.touch) w.u8(i.x), w.u8(i.y);
     }
-    return i;
+}
+Input read_input(Reader &r, int seats) {
+    Input all;
+    for (int s = 0; s < seats; s++) {
+        Hand &i = all.of(s);
+        const uint32_t v = r.u16();
+        i.pad = v & 0x7fff;
+        if (v & 0x8000) {
+            i.touch = 1;
+            i.x = (uint8_t) r.u8();
+            const uint32_t y = r.u8();
+            i.y = (uint8_t) (y > 191 ? 191 : y);
+        }
+    }
+    return all;
 }
 
 template <class T> T limits(T v, T lo, T hi) { return v < lo ? lo : v > hi ? hi : v; }
 }  // namespace
 
 Session::Session(Game &game, Transport &transport, const Config &config) : game_(game), net_(transport), config_(config), setup_(config.setup) {
+    for (int &n : config_.seats) n = limits(n, 1, (int) MAX_PLAYERS);
     lines_.outside = config_.outside;
     lines_.begin(config_.players, config_.local);
 }
@@ -194,7 +202,7 @@ void Session::send(int q, Micros now) {
         // the early input
         const bool promise = config_.early && latch_.fixed() && lines_.promised(config_.local) == committed_ + 1;
         w.u8(promise);
-        if (promise) w.step(committed_ + 1), write_input(w, latch_.next());
+        if (promise) w.step(committed_ + 1), write_input(w, latch_.next(), config_.seats[config_.local]);
         // inputs: the own ones, and those of others that do not reach this player directly
         int streams = 0;
         for (int pass = 0; pass < 2; pass++) {
@@ -214,11 +222,11 @@ void Session::send(int q, Micros now) {
                 uint8_t runs[MAX_PACKET];
                 Writer t(runs, room);
                 int count = 0;
-                while (count < most && t.at + 7 <= room) {
+                while (count < most && t.at + 3 + HAND_SIZE * config_.seats[k] <= room) {
                     int run = 1;
                     while (count + run < most && all[(size_t) (s + count + run)] == all[(size_t) (s + count)]) run++;
                     t.var((uint32_t) run);
-                    write_input(t, all[(size_t) (s + count)]);
+                    write_input(t, all[(size_t) (s + count)], config_.seats[k]);
                     count += run;
                 }
                 w.u8((uint32_t) k);
@@ -327,7 +335,7 @@ void Session::take_play(int q, Reader &r, Micros at, bool newest) {
     const uint32_t promise = r.u8();
     Input promised;
     Step promised_step = -1;
-    if (promise) promised_step = r.step(), promised = read_input(r);
+    if (promise) promised_step = r.step(), promised = read_input(r, config_.seats[q]);
     const int streams = (int) r.u8();
     if (r.bad || promise > 1 || streams > config_.players) { r.bad = true; return; }
     for (int i = 0; i < streams; i++) {
@@ -337,7 +345,7 @@ void Session::take_play(int q, Reader &r, Micros at, bool newest) {
         if (r.bad || who >= config_.players || who == config_.local || first < 0 || count > 240 || count < 0) { r.bad = true; return; }
         for (int k = 0; k < count;) {
             const int run = (int) r.var();
-            const Input in = read_input(r);
+            const Input in = read_input(r, config_.seats[who]);
             if (r.bad || run < 1 || run > count - k) { r.bad = true; return; }
             for (int n = 0; n < run; n++, k++) {
                 if (first + k > lines_.known(who) + 1) break;

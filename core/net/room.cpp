@@ -6,6 +6,7 @@
 namespace net {
 
 namespace {
+enum { ROOM_FULL = 255 };                    // instead of a number of seats: this PC finds none
 void write_addresses(Writer &w, const std::vector<Address> &list) {
     const int n = (int) std::min(list.size(), (size_t) 6);
     w.u8((uint32_t) n);
@@ -78,6 +79,8 @@ void Room::begin(const uint8_t key[32], int place) {
     started_ = false;
     error.clear();
     for (auto &m : member_) m = RoomMember();
+    wish = 1;
+    if (place == 0) member_[0].seats = 1;
     if (place >= 0) hub_.room(key, place);
     opened_ = now_us();
 }
@@ -143,12 +146,29 @@ bool Room::take_answer(const char *text) {
 }
 
 // ---------------------------------------------------------------- together
+// Host: who has a seat keeps it. Whoever is new comes first, then those who want one more, as long as there is room.
+void Room::give_seats() {
+    if (place_ != 0 || started_) return;
+    member_[0].here = true;
+    member_[0].wish = wish;
+    int all = 0;
+    for (auto &m : member_) {
+        m.wish = most > 2 ? std::min(m.wish, (int) MAX_PLAYERS - 1) : 1;       // somebody else has to fit in
+        m.seats = m.here ? std::min(m.seats, m.wish) : 0;
+        all += m.seats;
+    }
+    for (int one = 1; one <= MAX_PLAYERS; one++)
+        for (auto &m : member_)
+            if (m.here && m.seats < one && m.wish >= one && all < most) m.seats = one, all++;
+}
+
 void Room::start() {
     error.clear();
     if (!open_ || place_ != 0 || started_) return;
+    give_seats();
     int n = 0;
     for (int p = 0; p < MAX_PLAYERS; p++) {
-        if (p && !member_[p].here) continue;
+        if (p && (!member_[p].here || !member_[p].seats)) continue;
         seat_[n++] = p;
     }
     if (n < 2) { error = "Nobody else is here yet."; return; }
@@ -190,6 +210,7 @@ void Room::tick(Micros now) {
         t.build = r.u32();
         t.rom = r.u32();
         const bool from_host = r.u8() != 0;
+        int seats[MAX_PLAYERS] = {};
         std::string s;
         int players = 0;
         int seat[MAX_PLAYERS] = {};
@@ -200,13 +221,23 @@ void Room::tick(Micros now) {
             s = read_text(r, 900);
             for (auto &l : list) l = read_addresses(r);
         }
+        if (r.left()) t.wish = std::min(std::max((int) r.u8(), 1), (int) MAX_PLAYERS);       // other versions do not say it
+        if (from_host && r.left()) for (int &v : seats) v = (int) r.u8();
         if (r.bad || from_host != (q == 0)) continue;
         t.here = true;
         t.heard = at;
         t.addresses = m.addresses;
+        t.seats = m.seats;
         m = t;
         if (!from_host) continue;
         settings = s;
+        if (seats[place_] == ROOM_FULL && !started_) {
+            leave(now);
+            place_ = -1;
+            error = "This room is full already.";
+            return;
+        }
+        if (!started_) for (int p = 0; p < MAX_PLAYERS; p++) member_[p].seats = seats[p] <= MAX_PLAYERS ? seats[p] : 0;
         for (int p = 1; p < MAX_PLAYERS; p++)
             for (auto &a : list[p]) if (p != place_) hub_.add_address(p, a);
         if (players >= 2 && players <= MAX_PLAYERS && !started_) {
@@ -216,7 +247,8 @@ void Room::tick(Micros now) {
         }
     }
     for (int p = 0; p < MAX_PLAYERS; p++)
-        if (member_[p].here && now - member_[p].heard > 6000000 && !started_) member_[p].here = false;
+        if (p != place_ && member_[p].here && now - member_[p].heard > 6000000 && !started_) member_[p].here = false;
+    give_seats();
     if (place_ < 0 || now - said_ < 150000) return;
     said_ = now;
     Writer w(d, sizeof d);
@@ -240,6 +272,9 @@ void Room::tick(Micros now) {
             write_addresses(w, p && member_[p].here ? l : std::vector<Address>());
         }
     }
+    w.u8((uint32_t) wish);
+    if (place_ == 0)
+        for (auto &m : member_) w.u8(m.here && !m.seats ? ROOM_FULL : (uint32_t) m.seats);
     if (w.bad) return;
     for (int p = 0; p < MAX_PLAYERS; p++)
         if (p != place_) hub_.send_room(p, d, w.at, now);

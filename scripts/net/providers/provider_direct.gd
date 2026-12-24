@@ -12,6 +12,9 @@ var _host := false
 var _begun := false
 var answered := false           # host: a friend's answer was taken
 var log_file := NetLog.new()
+const SEAT_WAIT := 2000         # milliseconds until the host has said whether there is a seat
+var _wish := 1                  # players at this PC, as asked for
+var _wish_at := 0
 
 
 func id() -> String:
@@ -43,6 +46,7 @@ func _open(as_name: String) -> bool:
 	state = State.WORKING
 	_begun = false
 	answered = false
+	_wish = 1
 	return true
 
 
@@ -129,6 +133,17 @@ func set_settings(values: Dictionary) -> void:
 	link.command("settings " + JSON.stringify(values))
 
 
+func can_share() -> bool:
+	return int(link.status().get("room", {}).get("most", 2)) > 2
+
+
+## The host gives the seats: members say what it became.
+func set_seats(count: int) -> void:
+	_wish = clampi(count, 1, 3)
+	_wish_at = Time.get_ticks_msec()
+	link.command("seats %d" % _wish)
+
+
 func start() -> void:
 	if not link.command("start"):
 		_fail(link.error(), true)
@@ -147,7 +162,7 @@ func poll() -> void:
 	for m: Dictionary in room.get("members", []):
 		if m.here:
 			now.append({"id": str(int(m.place)), "name": m.name, "ready": m.ready, "host": int(m.place) == 0,
-				"me": int(m.place) == int(room.place), "way": m.way})
+				"me": int(m.place) == int(room.place), "way": m.way, "seats": maxi(1, int(m.get("seats", 1)))})
 	if not _host and room.get("settings", "") != "":
 		var parsed: Variant = JSON.parse_string(room.settings)
 		if parsed is Dictionary:
@@ -161,6 +176,9 @@ func poll() -> void:
 		members = now
 		state = new_state
 		changed.emit()
+	if state == State.IN_ROOM and _wish != own_seats() and Time.get_ticks_msec() - _wish_at > SEAT_WAIT:      # somebody else was faster
+		set_seats(own_seats())
+		_fail("This room is full already.", true)
 	if state == State.PLAYING and not _begun:
 		_begun = true
 		started.emit()

@@ -20,7 +20,8 @@ enum State { OFF, WORKING, IN_ROOM, PLAYING }
 
 var link: NetLink
 var state := State.OFF
-## One Dictionary per player: id (String), name, ready (bool), host (bool), me (bool), way ("", "direct")
+## One Dictionary per PC: id (String), name, ready (bool), host (bool), me (bool), way ("", "direct"), and seats when several
+## players can sit at one PC: how many do
 var members: Array[Dictionary] = []
 var settings := {}                  ## of the host: mode, level and so on. Plain values only
 var code := ""                      ## what a friend has to type, empty = this provider uses something else
@@ -94,6 +95,35 @@ func is_host() -> bool:
 		if m.me:
 			return m.host
 	return false
+
+
+## OVERRIDE when several players can sit at one PC: how many of this one play. Only in the minigames, 1 to 3.
+func set_seats(_count: int) -> void:
+	pass
+
+
+## True when this room and this service can have more than one player at a PC.
+func can_share() -> bool:
+	return false
+
+
+## Players at all PCs together
+func players() -> int:
+	return members.reduce(func(n: int, m: Dictionary) -> int: return n + int(m.get("seats", 1)), 0)
+
+
+func own_seats() -> int:
+	return maxi(1, int(me().get("seats", 1)))
+
+
+## Number of the first player at this PC, 0 = player 1. The players of a PC come one after the other.
+func own_first() -> int:
+	var n := 0
+	for m in members:
+		if m.me:
+			return n
+		n += int(m.get("seats", 1))
+	return 0
 
 
 func me() -> Dictionary:

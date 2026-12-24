@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
     s.players = sPlayers;
     s.view = sView;
     s.seed = sSeed;
-    const int error = group_start(&s, every != 0);
+    const int error = group_start(&s, every != 0 ? -1 : 0);
     if (error) {
         printf("start failed: %d %s\n", error, group_error());
         return 1;

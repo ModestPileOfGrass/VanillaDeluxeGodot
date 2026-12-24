@@ -88,6 +88,7 @@ func poll() -> void:
 func close() -> void:
 	if p and p.state != NetProvider.State.OFF:
 		p.leave()
+	CoreInput.shared().party = 1
 	if net:                       # also ends the game program that ran for the room
 		net.close()
 
@@ -130,7 +131,13 @@ func _changed() -> void:
 				UiSound.play("no")
 				m._say(UiText.t("online.left") % _names[id])
 		_names = here
+	_share_pads()
 	m._build()
+
+
+## Which controller belongs to whom at this PC: shown on the cards, and the same in the game.
+func _share_pads() -> void:
+	CoreInput.shared().party = p.own_seats() if page == Page.ROOM and p.can_share() else 1
 
 
 func _here() -> Dictionary:
@@ -296,12 +303,13 @@ func _code() -> void:
 func _room() -> void:
 	var many := room_mode() == "minigames"
 	m._header = UiText.t("online." + room_mode())
+	var all := seated()
 	for i in range(2, 4) if many else []:       # the third and the fourth player, only in the minigames
-		var more: Dictionary = p.members[i].duplicate() if i < p.members.size() else {}
+		var more: Dictionary = all[i] if i < all.size() else {}
 		var side: float = m.V.x / 2.0 + [-628.0, 484.0][i - 2]
 		m._p(Rect2(side, BAND + 26, 144, 212), 1 + i, "", _small_card.bind(i, more), _toggle if more.get("me", false) else Callable()).sig = ["small", i, more]
 	for i in 2:
-		var who: Dictionary = p.members[i].duplicate() if i < p.members.size() else {}
+		var who: Dictionary = all[i] if i < all.size() else {}
 		var x: float = m.V.x / 2.0 + [-472.0, 190.0][i]
 		m._p(Rect2(x, BAND - 8, 282, 302), 1 + i, "", _card.bind(i, who), _toggle if who.get("me", false) else Callable()).sig = ["card", i, who]
 		m._p(Rect2(x + 11, BAND + 302, 260, 48), 3, "", func(d: MenuDraw): d.info(short(who.get("name", UiText.t("online.free"))), Rect2(0, 0, 260, 48), 0.46, MenuDraw.WHITE2 if not who.is_empty() else MenuDraw.GREY)).sig = ["name", i, who.get("name", "")]
@@ -310,7 +318,18 @@ func _room() -> void:
 				for n in 3:
 					d.circle(Vector2(30 + n * 40, 40 - 14.0 * maxf(0.0, sin(m.now * 5.0 - n * 0.8))), 9, Color(1, 1, 1, 0.9))).live = true
 	var c: float = m.V.x / 2.0
-	m._p(Rect2(c - 100, BAND - 6, 200, 96), 4, "pulse", func(d: MenuDraw): d.text("VS" if room_mode() != "coop" else "&", Vector2(100, 48), 1.15, [Color8(255, 245, 120), Color8(255, 120, 0)], 1, 1)).sig = "vs"
+	if p.can_share():           # one more player at this PC, or one less
+		var here := p.own_seats()
+		var more: bool = p.players() < 4 and here < 3
+		m._p(Rect2(c - 165, BAND - 4, 330, 92), 4, "", func(d: MenuDraw):
+			d.plate(Rect2(0, 0, 330, 92), MenuDraw.DARK, 0.85, 22)
+			d.text(UiText.t("online.here"), Vector2(165, 20), 0.3, MenuDraw.WHITE2, 1, 1, 300)
+			d.text(str(here), Vector2(165, 58), 0.82, MenuDraw.GOLD, 1, 1, 300)
+			for s: float in [-1.0, 1.0]:
+				d.triangle(Vector2(165 + s * 70, 58), 13, Vector2(s, 0), MenuDraw.YELLOW if (more if s > 0 else here > 1) else Color8(110, 122, 150)), Callable(), Callable()).sig = ["here", here, more]
+		for s in [-1, 1]:
+			m._p(Rect2(c + (-165 if s < 0 else 0), BAND + 28, 165, 60), 4, "", func(_d: MenuDraw): pass, seats.bind(s)).sig = ["seats", s]
+	else: m._p(Rect2(c - 100, BAND - 6, 200, 96), 4, "pulse", func(d: MenuDraw): d.text("VS" if room_mode() != "coop" else "&", Vector2(100, 48), 1.15, [Color8(255, 245, 120), Color8(255, 120, 0)], 1, 1)).sig = "vs"
 	var code := p.code
 	var late := code == "" and by_text() and p.is_host() and p.invitation() == ""      # the addresses are still being found out
 	m._p(Rect2(c - 165, BAND + 100, 330, 92), 3, "", func(d: MenuDraw):
@@ -327,7 +346,36 @@ func _room() -> void:
 	if p.id() == "direct":
 		m._p(Rect2(c - 165, BAND + 326, 330, 24), 0, "", func(d: MenuDraw): d.text(UiText.t("online.address"), Vector2(165, 12), 0.25, MenuDraw.WHITE2, 1, 1, 330)).sig = "address"
 	m._note(_status())
-	m._hints = [["accept", "ok"], ["alt", "online.copy"]] + ([["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
+	m._hints = [["accept", "ok"]] + ([["sides", "online.here.short"]] if p.can_share() else []) + [["alt", "online.copy"]] + ([["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
+
+
+## Who has which number: one Dictionary per player, that of his PC, with a name of his own and `pad`, the controller he has here.
+func seated() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var same := {}               # two friends who gave no name are both called Luigi
+	for q in p.members:
+		for n in int(q.get("seats", 1)):
+			var one := q.duplicate()
+			same[q.name] = same.get(q.name, 0) + 1
+			if same[q.name] > 1:
+				one.name = UiText.t("online.player") % [short(q.name), same[q.name]]
+			one.pad = ConsolesView.owner_of(n) if q.me and p.can_share() else ""
+			out.append(one)
+	return out
+
+
+## One player more or less at this PC. The host gives the seats.
+func seats(step: int) -> void:
+	if not p.can_share():
+		return
+	var want := p.own_seats() + step
+	if want < 1 or want > 3 or (step > 0 and p.players() > 3):
+		UiSound.play("no")
+		if step > 0:
+			m._say(UiText.t("online.full"))
+		return
+	UiSound.play("cursor")
+	p.set_seats(want)
 
 
 func _card(d: MenuDraw, i: int, who: Dictionary) -> void:
@@ -345,6 +393,8 @@ func _card(d: MenuDraw, i: int, who: Dictionary) -> void:
 	m._draw_character(d, i, Vector2(141, 262), 0.23, false)
 	if who.me:
 		d.text(UiText.t("online.you"), Vector2(256, 34), 0.34, MenuDraw.WHITE2, 2, 1)
+		if who.pad != "":
+			d.text(who.pad, Vector2(141, 62), 0.26, MenuDraw.WHITE2, 1, 1, 250)
 	if who.ready and not who.host:
 		d.plate(Rect2(21, 222, 240, 56))
 		d.text(UiText.t("menu.ready"), Vector2(141, 250), 0.62, MenuDraw.GREEN, 1, 1, 220)
@@ -366,12 +416,14 @@ func _small_card(d: MenuDraw, i: int, who: Dictionary) -> void:
 	if not here:
 		d.text(UiText.t("online.wait"), Vector2(72, 116), 0.3, MenuDraw.WHITE2, 1, 1, 120)
 		return
-	d.icon(["im_star_02", "im_mameKinoko_02"][i - 2], Vector2(72, 92), 74)
+	d.icon(["im_star_02", "im_mameKinoko_02"][i - 2], Vector2(72, 92 if who.pad == "" else 108), 74 if who.pad == "" else 52)
 	d.text(short(who.name), Vector2(72, 154), 0.3, MenuDraw.WHITE2, 1, 1, 120)
 	if who.ready:
 		d.text(UiText.t("menu.ready"), Vector2(72, 184), 0.36, MenuDraw.GREEN, 1, 1, 120)
 	if who.me:
 		d.text(UiText.t("online.you"), Vector2(130, 28), 0.28, MenuDraw.WHITE2, 2, 1)
+		if who.pad != "":
+			_lines(d, who.pad, Vector2(72, 62), 124, MenuDraw.WHITE2)
 
 
 func _way() -> String:
@@ -561,14 +613,17 @@ func press_room() -> void:
 		_toggle()
 
 
-## The text for the next friend: in the minigames each one gets his own.
+## The text for the next friend: in the minigames each one gets his own, for the first place that is free.
 func _invitation() -> String:
-	return p.invitation(clampi(p.members.size(), 1, 3) if room_mode() == "minigames" else 1)
+	for n in [1, 2, 3] if room_mode() == "minigames" else [1]:
+		if not p.members.any(func(q: Dictionary) -> bool: return q.id == str(n)):
+			return p.invitation(n)
+	return p.invitation(1)
 
 
 ## A friend without a service can still come: the host takes answers.
 func _free() -> bool:
-	return by_text() and p.is_host() and p.members.size() < (4 if room_mode() == "minigames" else 2)
+	return by_text() and p.is_host() and p.players() < (4 if room_mode() == "minigames" else 2)
 
 
 # --- The two texts of friends without a service -------------------------------------------------
@@ -621,7 +676,7 @@ func _texts() -> void:
 		m._build()
 		if page == Page.ROOM:
 			m.app.push(AskScreen.tell(ways_out()))
-	var now := str([step(), _late, p.invitation() == "", _status()] if page == Page.ROOM else [step(), _late, p.answer() == ""])
+	var now := str([step(), _late, p.invitation() == "", _status(), seated().map(func(q: Dictionary) -> String: return q.pad)] if page == Page.ROOM else [step(), _late, p.answer() == ""])
 	if now != _said:
 		_said = now
 		m._build()
@@ -723,6 +778,10 @@ func answer() -> void:
 
 
 func copy() -> void:
+	if room_mode() == "minigames" and p.is_host() and p.players() > 3:
+		UiSound.play("no")
+		m._say(UiText.t("online.full"))
+		return
 	var text := _invitation()
 	if text == "":
 		UiSound.play("no")
@@ -769,6 +828,8 @@ func nav(a: StringName) -> void:
 				copy()
 			elif a == &"alt2" and _free():
 				answer()
+			elif side:
+				seats(step)
 		Page.TEXT:
 			if a == &"accept":
 				answer()

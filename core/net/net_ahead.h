@@ -9,11 +9,13 @@
 namespace net {
 
 struct GameHooks {
-    // Runs the game's next step with everybody's buttons. NULL = hw_step with the buttons of player 1.
+    // Runs the game's next step with everybody's buttons, in[player]. NULL = hw_step with the buttons of player 1.
     void (*run)(const Input in[MAX_PLAYERS]) = nullptr;
     void (*before)(uint32_t step, int shown) = nullptr;      // see AheadConfig
     void (*after)(uint32_t step, int shown) = nullptr;
     int show = 2;
+    int seats[MAX_PLAYERS] = {1, 1, 1, 1};     // players at each PC: Config::seats. The game counts them one after the other
+    int first(int pc) const { int n = 0; for (int i = 0; i < pc; i++) n += seats[i]; return n; }
 };
 
 // The number that must be equal on all PCs after every step. Mario vs. Luigi has its own, because every PC shows another

@@ -67,6 +67,7 @@ struct Toy : Game {
             b.y += b.vy;
             if (b.y <= 0) b.y = b.vy = 0;
             if (in[p].touch) b.x += in[p].x - in[p].y;
+            for (const Hand &h : in[p].more) b.x += (h.pad & 0x10 ? 7 : 0) - (h.pad & 1 ? 3 : 0) + (h.touch ? h.x : 0);     // the others at the same PC
             b.held = pad;
             if (abs(b.x - s.coin) < 800 && b.y < 2000) {
                 s.points += p + 1;
@@ -607,12 +608,14 @@ struct Site {
     Seats seats{hub, room};
     Toy toy;
     std::unique_ptr<Session> session;
-    Person person{1};
+    Person person{1}, others[MAX_PLAYERS - 1] = {Person{11}, Person{12}, Person{13}};
     WorkDone w;
     void run() {
         const Micros now = now_us();
         if (session) {
-            session->input(person.at(now), now);
+            Input in = person.at(now);
+            for (int s = 1; s < room.seats(room.place()); s++) in.of(s) = others[s - 1].at(now);
+            session->input(in, now);
             session->pump(now);
             while (session->work(&w)) {}
         } else hub.tick(now);
@@ -621,6 +624,7 @@ struct Site {
             Config c;
             c.players = room.players();
             c.local = room.seat();
+            for (int s = 0; s < c.players; s++) c.seats[s] = room.seats(room.place_of(s));
             c.name = room.name;
             c.countdown = 200;
             toy.players = c.players;
@@ -732,6 +736,72 @@ static void test_direct() {
     std::vector<Site *> s = {&a, &b};
     check_games(s);
     printf("    way: %s\n", a.hub.way(1).c_str());
+}
+// Several players at one PC: the host gives the seats, at most four, nobody gets a fifth one, and leaving frees all of a PC
+static void test_seats() {
+    {
+        Latch l;                               // nobody's press waits for somebody else's
+        Input in;
+        in.of(0).pad = 1;
+        CHECK(l.read(in));
+        in.of(2).pad = 0x10, in.of(2).touch = 1, in.of(2).x = 99;
+        CHECK(l.read(in));
+        in.of(0).pad = 0;                      // let go within the same step: counts one step later
+        l.read(in);
+        const Input one = l.commit(), two = l.commit();
+        CHECK(one.pad == 1 && one.of(2).pad == 0x10 && one.of(2).x == 99 && one.of(1).pad == 0 && two.pad == 0 && two.of(2).pad == 0x10);
+    }
+    typedef std::vector<Site *> All;
+    Site a, b, c, d;
+    CHECK(a.hub.open(0) && b.hub.open(0) && c.hub.open(0) && d.hub.open(0));
+    a.room.name = "Anna", b.room.name = "Ben", c.room.name = "Cleo", d.room.name = "Dan";
+    a.room.host_direct();
+    Address l;
+    CHECK(Address::parse(("127.0.0.1:" + std::to_string(a.hub.port())).c_str(), &l));
+    auto come = [&](Site &s, int place) { CHECK(s.room.join_invitation(a.room.invitation(place).c_str())); s.hub.add_address(0, l); CHECK(a.room.take_answer(s.room.answer().c_str())); };
+    a.room.wish = b.room.wish = 2;             // the campaign and Mario vs. Luigi: one player at each PC, whatever is asked for
+    come(b, 1);
+    b.room.wish = 2;
+    CHECK(until({&a, &b}, 5, all_here));
+    until({&a, &b}, 0.6, [](All &) { return false; });
+    CHECK(a.room.seats(0) == 1 && a.room.seats(1) == 1 && a.room.seats_all() == 2);
+    a.room.most = MAX_PLAYERS;
+    CHECK(until({&a, &b}, 2, [](All &s) { return s[1]->room.seats(0) == 2 && s[1]->room.seats(1) == 2; }));
+    CHECK(a.room.seats_all() == 4 && b.room.seats_before(1) == 2);
+    a.room.wish = 3;                           // a fifth player
+    until({&a, &b}, 0.6, [](All &) { return false; });
+    CHECK(a.room.seats(0) == 2 && b.room.seats(0) == 2);
+    come(c, 2);                                // and a PC for which there is no seat
+    CHECK(until({&a, &b, &c}, 5, [](All &s) { return !s[2]->room.error.empty(); }));
+    printf("    %s\n", c.room.error.c_str());
+    CHECK(!c.room.open() && a.room.seats_all() == 4);
+    a.room.wish = 2, b.room.wish = 1;
+    CHECK(until({&a, &b}, 2, [](All &s) { return s[1]->room.seats(1) == 1; }));
+    come(d, 3);                                // 2 + 1 + 1, with a hole in the places
+    CHECK(until({&a, &b, &d}, 5, [](All &s) { return s[1]->room.seats_all() == 4 && s[2]->room.seats_all() == 4; }));
+    CHECK(d.room.seats(0) == 2 && d.room.seats(1) == 1 && d.room.seats(2) == 0 && d.room.seats(3) == 1 && d.room.seats_before(3) == 3);
+    b.room.ready = d.room.ready = true;
+    until({&a, &b, &d}, 0.6, [](All &) { return false; });
+    a.room.start();
+    CHECK(a.room.started() && a.room.players() == 3);
+    CHECK(until({&a, &b, &d}, 15, played));
+    All s = {&a, &b, &d};
+    for (auto *x : s) CHECK(x->room.players() == 3 && x->room.seats_all() == 4 && x->session->status().differences == 0);
+    check_games(s);
+    bool pressed = false;                      // the second player of the host reaches the others
+    for (const Input &i : d.session->log(d.room.players() - 3)) pressed |= i.of(1).pad != 0;
+    CHECK(pressed);
+    Site e, f;                                 // leaving gives all seats of a PC back
+    CHECK(e.hub.open(0) && f.hub.open(0));
+    e.room.host_direct();
+    e.room.most = MAX_PLAYERS;
+    CHECK(Address::parse(("127.0.0.1:" + std::to_string(e.hub.port())).c_str(), &l));
+    CHECK(f.room.join_invitation(e.room.invitation(1).c_str()));
+    f.hub.add_address(0, l), f.room.wish = 3;
+    CHECK(e.room.take_answer(f.room.answer().c_str()));
+    CHECK(until({&e, &f}, 5, [](All &s) { return s[0]->room.seats(1) == 3; }));
+    f.room.leave(now_us());
+    CHECK(until({&e, &f}, 2, [](All &s) { return s[0]->room.seats_all() == 1; }));
 }
 // ---------------------------------------------------------------- two homes with every kind of router
 struct Home { const char *name; Nat nat; Ports ports; int step; };
@@ -985,7 +1055,7 @@ int main(int argc, char **argv) {
     const struct { const char *name; void (*run)(); } tests[] = {
         {"latch", test_latch}, {"clean", test_clean}, {"ping160", test_160}, {"many", test_many}, {"worst", test_worst}, {"four", test_four},
         {"hitch", test_hitch}, {"repair", test_repair}, {"gone", test_gone}, {"bye", test_bye}, {"slow_display", test_slow_display}, {"goodbye", test_goodbye}, {"versions", test_versions}, {"garbage", test_garbage},
-        {"secure", test_secure}, {"smooth", test_smooth}, {"card", test_card}, {"direct", test_direct}, {"routers", test_routers}, {"evening", test_evening}, {"home", test_home}};
+        {"secure", test_secure}, {"smooth", test_smooth}, {"card", test_card}, {"direct", test_direct}, {"seats", test_seats}, {"routers", test_routers}, {"evening", test_evening}, {"home", test_home}};
     for (auto &t : tests) {
         if (argc > 5 && strcmp(t.name, "home")) continue;
         if (argc > 1 && !strstr(t.name, argv[1])) continue;

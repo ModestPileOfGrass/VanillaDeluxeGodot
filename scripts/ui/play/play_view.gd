@@ -39,6 +39,8 @@ var own := false                   # the game draws the whole window itself (Del
 var now := 0.0
 var stick := Vector2.ZERO          # set by UiApp every frame
 var many := ConsolesView.new()     # minigames for several players on this PC
+var told := Control.new()          # online: "Waiting for Anna" where the HUD is not shown: minigames, and the menus of Mario vs. Luigi
+var _told := ""
 var hands: Array[Dictionary] = []  # for them: what each player's controller does, set by UiApp every frame
 var _taps: Array[Vector3i] = []    # x, y, player
 var _tap_t := 0.0
@@ -83,6 +85,10 @@ func _init() -> void:
 	add_child(help)
 	add_child(over)
 	add_child(many)
+	told.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	told.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	told.draw.connect(_draw_told)
+	add_child(told)
 	resized.connect(arrange)
 	process_priority = 10
 
@@ -260,6 +266,11 @@ func refresh() -> void:
 	st.me = game.own_place()
 	st.pair = game.two_here()
 	var ev := st.update(game.state())
+	var words: String = hud.friend.get("message", "") if many.visible or not hud.shown() else ""
+	if words != _told:
+		_told = words
+		told.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		told.queue_redraw()
 	if many.visible:
 		many.blowing = st.mic
 		many.refresh()
@@ -487,6 +498,14 @@ func foot() -> Array:
 
 
 ## Help bar below both pictures.
+func _draw_told() -> void:
+	if _told == "":
+		return
+	var d := MenuDraw.on(told, UiScreen.scale_for(size))
+	var w := minf(MenuDraw.text_w(_told, 0.46) + 80.0, size.x / d.k - 20.0)
+	d.info(_told, Rect2((size.x / d.k - w) / 2.0, size.y / d.k / 2.0 - 32, w, 64), 0.46)
+
+
 func _draw_help() -> void:
 	if wants_sub() and UiSettings.num("layout") == 0:
 		var d := MenuDraw.on(help, UiScreen.scale_for(size))

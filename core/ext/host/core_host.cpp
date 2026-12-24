@@ -102,7 +102,7 @@ static int run(const LinkCommand *c) {
                 result = core_start_minigames();
             } else {                       // a console for each player: this process shows all of them and plays the first
                 CoopSession all = {c->arg[2] ? COOP_VERSUS : COOP_MINIGAMES, c->arg[0], 0, c->arg[2] ? COOP_START_VERSUS : 0, (uint32_t) c->arg[1], 0, {}, {}};
-                result = group_start(&all, 1);
+                result = group_start(&all, -1);
                 if (result) snprintf(host_link->message, sizeof host_link->message, "%s", group_error());
             }
             if (result == 0) host_link->status = LINK_RUNNING;

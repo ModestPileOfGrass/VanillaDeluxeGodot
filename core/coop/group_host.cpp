@@ -26,7 +26,7 @@ struct Seat {
 };
 struct Memory {
     uint32_t magic, size, rom_size;
-    int32_t draws;
+    int32_t draws;                       // bit p = console p draws
     CoopSession session;
     volatile uint32_t posted;
     Op op[OPS];
@@ -94,7 +94,7 @@ uint32_t post(uint32_t kind, uint32_t value, const CoopPad *pads) {
     Op &o = sMemory->op[n % OPS];
     o.kind = kind;
     o.value = value;
-    o.draw = sMemory->draws && !hw_no_draw;
+    o.draw = hw_no_draw ? 0 : sMemory->draws;
     if (pads) memcpy(o.pad, pads, sizeof o.pad);
     MemoryBarrier();
     InterlockedExchange((volatile LONG *) &sMemory->posted, (LONG) n);
@@ -373,14 +373,14 @@ int group_main(int argc, char **argv) {
                 break;
             }
             case RUN:
-                hw_no_draw = !o.draw;
+                hw_no_draw = !(o.draw >> sOwn & 1);
                 snd_muted = 1;
                 coop_step(o.pad);
                 if (snd_ready() > 0) {
                     static int16_t rest[1024 * 2];
                     for (int left = snd_ready(); left > 0; left -= 1024) snd_mix(rest, left > 1024 ? 1024 : left);
                 }
-                if (o.draw)
+                if (o.draw >> sOwn & 1)
                     for (int s = 0; s < 2; s++) memcpy(own.picture[s], hw_screen[s == 0 ? !hw_top_is_main : hw_top_is_main != 0], sizeof own.picture[s]);
                 break;
             case QUIT: return 0;

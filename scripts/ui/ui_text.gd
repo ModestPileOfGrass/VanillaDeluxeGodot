@@ -93,6 +93,7 @@ const TABLES := {"en": {
 	"online.leave.sure": "Leave the room?", "online.came": "%s is here!", "online.left": "%s left",
 	"online.send": "Send this code to your friend. The game waits here.",
 	"online.all_ready": "Everyone is ready!", "online.host_starts": "Everyone is ready! The host starts the game.", "online.waits": "Waiting for %s", "online.press_ready": "Your friend is ready!",
+	"online.here": "Players on This PC", "online.here.short": "Players", "online.full": "The room is full: four players play.", "online.player": "%s (%d)",
 	"online.way.wait": "No connection yet", "online.way.none": "Connecting...", "online.way.direct": "Direct connection",
 	"online.quality1": "Weak connection", "online.quality2": "Slow connection",
 	# Deluxe Look
