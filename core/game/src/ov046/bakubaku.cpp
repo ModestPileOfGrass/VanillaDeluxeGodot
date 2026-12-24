@@ -405,7 +405,7 @@ BOOL Bakubaku::AdvanceTowardNearestUntilNear() {
 
 BOOL Bakubaku::AdvanceSuckThenBite() {
     s32 frame;
-    SlotPlayer *contactPlayer;
+    SlotPlayer *contactPlayer = NULL;  // PORT: not set in the original when only the mouth touches; it then wrote to low addresses
     s32 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
         mCurrentFuncStep = step + 1;
@@ -510,10 +510,12 @@ BOOL Bakubaku::AdvanceSuckThenBite() {
                     contactPlayer->mPos.y = movedY;
                     contactPlayer->mPos.z = playerZ;
                 }
-                contactPlayer->mMoveSpeed = 0;
-                contactPlayer->mVelocity.x = 0;
-                contactPlayer->mVelocity.y = 0;
-                contactPlayer->mVelocity.z = 0;
+                if (contactPlayer != NULL) {  // PORT
+                    contactPlayer->mMoveSpeed = 0;
+                    contactPlayer->mVelocity.x = 0;
+                    contactPlayer->mVelocity.y = 0;
+                    contactPlayer->mVelocity.z = 0;
+                }
             }
         }
         if (frame >= 0x40000) {
