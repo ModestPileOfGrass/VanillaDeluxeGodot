@@ -73,6 +73,6 @@ if not bad:
     print(f"link exit {p.returncode}: {len(mism)} signature mismatches, {len(dup)} duplicate symbols")
     if mism: print("signature mismatch symbols: " + ", ".join(sorted(mism)))
     if dup: print("duplicate symbols: " + ", ".join(sorted(dup)))
-    sys.exit(p.returncode)
+    sys.exit(p.returncode or bool(mism or dup))
 else:
     sys.exit(1)
