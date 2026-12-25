@@ -1,1 +1,357 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíãzN‹Z–‹­¦ëeŠw¬Ô¼¼M•”¡½ÍÑ}Í½Õ¹¹ ¸(¥¹±Õ‘”€ñµ…Ñ ¹ ø(¥¹±Õ‘”€ñÍÑ‘‘•˜¹ ø(¥¹±Õ‘”€ñÍÑ‘±¥ˆ¹ ø(¥¹±Õ‘”€ñÍÑÉ¥¹œ¹ ø(¥¹±Õ‘”€‰Á±…Ñ™½É´¹ ˆ(¥¹±Õ‘”€ˆ¸¸½¡Ü½Í¹‘}¥¹Ñ•É¹…°¹ ˆ(¥¹±Õ‘”€‰¡½ÍÑ}Í½Õ¹¹ ˆ()•áÑ•É¸€‰ˆ¥¹ĞÍ½Õ¹‘}½İ¹•È¡½¹ÍĞÙ½¥€©É•½É¤ì((¥™‘•˜}}İ…Íµ}|€€¼¼¹¼A¡•…‘•ÈèÑ¡”ÁÉ½É…´Ì‘…Ñ„±¥•Ì‰•Ñİ••¸Ñ¡•Í”Ñİ¼Íåµ‰½±Ì½˜İ…Í´µ±)•áÑ•É¸€‰ˆ½¹ÍĞÕ¥¹Ğá}Ğ}}±½‰…±}‰…Í•mt°}}¡•…Á}‰…Í•mtì(•±Í”(¼¼]¡…ĞÑ¡”Í•½¹‘É¥Ù•ÈÁ±…åÌ±¥•Ì¥¸Ñ¡”…µ”Ìµ•µ½Éä°İ¡¥ ¥ÌÁ…ÉĞ½˜Ñ¡¥ÌÁÉ½É…´Ì¥µ…”¸)•áÑ•É¸€‰ˆ½¹ÍĞÕ¥¹Ğá}Ğ}}%µ…•	…Í•mtì(•¹‘¥˜(¥™‘•˜M9}%10€€¼¼Í•”¡Ü½Í¹¹ÁÀ)ÍÑ…Ñ¥ŒÕ¥¹ĞÌÉ}ĞÍ1…Ñ•I•…‘Ìì)•áÑ•É¸€‰ˆÕ¥¹ĞÌÉ}ĞÍ½Õ¹‘}±…Ñ•}É•…‘Ì¡Ù½¥¤ìÉ•ÑÕÉ¸Í1…Ñ•I•…‘Ììô(•¹‘¥˜)ÍÑ…Ñ¥Œ‰½½°¥¹}¥µ…”¡Õ¥¹ĞÌÉ}Ğ…‘‘É•ÍÌ°Õ¥¹ĞÌÉ}ĞÍ¥é”¤ì(€€€ÍÑ…Ñ¥ŒÕ¥¹ĞÌÉ}Ğ™É½´°Ñ¼ì(€€€¥˜€ …Ñ¼¤ì(¥™‘•˜}}İ…Íµ}|(€€€€€€€™É½´€ô€¡Õ¥¹ĞÌÉ}Ğ¤€¡Õ¥¹ÑÁÑÉ}Ğ¤}}±½‰…±}‰…Í”ì(€€€€€€€Ñ¼€ô€¡Õ¥¹ĞÌÉ}Ğ¤€¡Õ¥¹ÑÁÑÉ}Ğ¤}}¡•…Á}‰…Í”ì(€€€ô(•±Í”(€€€€€€€™É½´€ô€¡Õ¥¹ĞÌÉ}Ğ¤€¡Õ¥¹ÑÁÑÉ}Ğ¤}}%µ…•	…Í”ì(€€€€€€€Ñ¼€ô™É½´€¬€¨¡½¹ÍĞÕ¥¹ĞÌÉ}Ğ€¨¤€¡}}%µ…•	…Í”€¬€¨¡½¹ÍĞÕ¥¹ĞÌÉ}Ğ€¨¤€¡}}%µ…•	…Í”€¬€ÁàÍŒ¤€¬€ÁàÔÀ¤ì€€¼¼M¥é•=™%µ…”(€€€ô(•¹‘¥˜(€€€¥˜€¡…‘‘É•ÍÌ€ğ™É½´ñğ…‘‘É•ÍÌ€øôÑ¼ñğÍ¥é”€øÑ¼€´…‘‘É•ÍÌ¤É•ÑÕÉ¸™…±Í”ì(¥™‘•˜M9}%10(€€€¥˜€¡…‘‘É•ÍÌ€øô™É½´€¬€Ğ€˜˜€¨¡½¹ÍĞÕ¥¹ĞÌÉ}Ğ€¨¤€¡…‘‘É•ÍÌ€˜øÍÔ¤€ôô€Áá‘‘‘‘Ô€˜˜Í1…Ñ•I•…‘Ì¬¬€ôô€À¤¡½ÍÑ}ÁÉ¥¹Ñ}ÍÑ…¬ ‰É•…½˜™É••Í½Õ¹‘…Ñ„ˆ¤ì(•¹‘¥˜(€€€É•ÑÕÉ¸ÑÉÕ”ì)ô(Õ¹‘•˜M9}I	1(Õ¹‘•˜M9}M=9(‘•™¥¹”M9}I	1¡…‘‘É•ÍÌ°Í¥é”¤¥¹}¥µ…” ¡Õ¥¹ĞÌÉ}Ğ¤€¡Õ¥¹ÑÁÑÉ}Ğ¤€¡…‘‘É•ÍÌ¤°€¡Õ¥¹ĞÌÉ}Ğ¤€¡Í¥é”¤¤(‘•™¥¹”M9}M=9€Ä()¹…µ•ÍÁ…”Í¡½Üì€€¼¼Ñ¡”Í•½¹‘É¥Ù•È…¹¥ÑÌ¡…É‘İ…É”¸%ÑÌÙ…É¥…‰±•Ì…É”¹½Ğ¥¸Ñ¡”…µ”ÌÍ…Ù•Ì€¡¥Ğ¥Ì¹¼ÍåÍ|™¥±”¤(¥¹±Õ‘”€ˆ¸¸½¡Ü½Í¹‘}ÍÁÔ¹ÁÀˆ(¥¹±Õ‘”€ˆ¸¸½¡Ü½Í¹¹ÁÀˆ)ô()¹…µ•ÍÁ…”ì()•¹Õ´ìMQAL€ô€ÄÈà°=559L€ô€ÄäÈ°M=U9L€ô€ÄÈà°9H€ô€à°1Q€ô€ÈÀôì)½¹ÍĞÕ¥¹ĞÌÉ}Ğ9=9€ô€Áá™™™™™™™˜ì()ÍÑÉÕĞQ½±ì(€€€¥¹ĞÄÙ}Ğ¥ì(€€€Õ¥¹Ğá}ĞÁ…ÍÌ°½İ¹•Èì€€€€¼¼½İ¹•Èèİ¡¼…ÕÍ•Ñ¡”½µµ…¹(€€€¥¹ĞÄÙ}ĞÍ½Õ¹ì€€€€€€€€€€¼¼¹Õµ‰•È¥¸ÍM½Õ¹°€´Ä€ô¹½Ğ…‰½ÕĞ½¹”Í½Õ¹(€€€Õ¥¹ĞÌÉ}Ğ…ÉlÑtì)ôì)ÍÑÉÕĞ1½œì(€€€Õ¥¹ĞÌÉ}ĞÍÑ•À€ô9=9ì(€€€‰½½°……¥¸€ô™…±Í”ì€€€€€¼¼É…¸……¥¸…™Ñ•È¥Ğİ…Ì¡•…É(€€€¥¹ĞÁ…ÍÍ•Ì€ô€À°½Õ¹Ğ€ô€Àì(€€€¥¹ĞÄÙ}ĞÍ½Õ¹‘lÄÙtì€€€€€€¼¼İ¡¥ Í½Õ¹•… ½˜Ñ¡”…µ”ÌÁ±…å•ÉÌÁ±…åÌ…™Ñ•ÈÑ¡¥ÌÍÑ•À(€€€Q½±Ñ½±‘m=559Mtì)ôì)ÍÑÉÕĞM½Õ¹ì(€€€‰½½°ÕÍ•°É•…°°¡•…É°½Ù•Èì€€¼¼É•…°è¡…ÁÁ•¹Ì¥¸Ñ¡”¹•İ•ÍĞÙ•ÉÍ¥½¸½˜Ñ¡”ÍÑ•ÁÌ(€€€Õ¥¹ĞÌÉ}ĞÍÑ•À°­•äì(€€€¥¹Ğ½İ¹•È°Á±…å•Èì€€€€€€¼¼Á±…å•È½˜Ñ¡”Í•½¹‘É¥Ù•È°€´Ä€ô¹½¹”å•Ğ(€€€Õ¥¹ĞÌÉ}Ğ‰•Õ¸ì€€€€€€€€€¼¼ÍÑ•À…Ğİ¡¥ ¥Ğİ…Ì¡•…É(€€€‰½½°•¹‘Ìì€€€€€€€€€€€€€€¼¼¥ÑÌ•¹¥Ì­¹½İ¸è(€€€Õ¥¹ĞÌÉ}Ğ•¹ì€€€€€€€€€€€¼¼…ĞÑ¡¥ÌÍÑ•À°Í¼Ñ¡…Ğ¥Ğ¥Ì…Ì±½¹œ…Ì¥¸Ñ¡”…µ”)ôì()1½œÍ1½mMQAMtì)M½Õ¹ÍM½Õ¹‘mM=U9Mtì)1½œ€©Í9½Üì€€€€€€€€€€€€€€€€€€¼¼Ñ¡”ÍÑ•ÀÑ¡…ĞÉÕ¹Ì)Õ¥¹ĞÌÉ}ĞÍ!•…É°Í¥¹…°ì€€€€¼¼¹•İ•ÍĞÍÑ•À½˜•… ­¥¹Ñ¡…Ğİ…ÌÁ±…å•)¥¹ĞÍ=İ¸€ô€´Ä°Í9•áĞì)‰½½°Í=¸ì)Í¡½Üèé]½É¬ÍM¡…É•ì)M½Õ¹‘M¡½İMÑ…ÑÌÍMÑ…ÑÌì()1½œ€™±½}½˜¡Õ¥¹ĞÌÉ}ĞÍÑ•À¤ìÉ•ÑÕÉ¸Í1½mÍÑ•À€”MQAMtìô()¥¹Ğ¹•İ}Í½Õ¹¡Õ¥¹ĞÌÉ}ĞÍÑ•À°Õ¥¹ĞÌÉ}Ğ­•ä°¥¹Ğ½İ¹•È¤ì(€€€™½È€¡¥¹Ğ¤€ô€Àì¤€ğM=U9Lì¤¬¬¤ì(€€€€€€€½¹ÍĞ¥¹Ğ¸€ô€¡Í9•áĞ€¬¤¤€”M=U9Lì(€€€€€€€M½Õ¹€™Ì€ôÍM½Õ¹‘m¹tì(€€€€€€€¥˜€¡Ì¹ÕÍ•€˜˜Ì¹Á±…å•È€øô€À€˜˜Í¡½ÜèéÍA±…å•ÉmÌ¹Á±…å•Ét¹…Ñ¥Ù”¤½¹Ñ¥¹Õ”ì(€€€€€€€¥˜€¡Ì¹ÕÍ•€˜˜€¡¥¹ĞÌÉ}Ğ¤€¡ÍÑ•À€´Ì¹ÍÑ•À¤€ğMQAL€¼€È€˜˜¤€ğM=U9L€´€Ä¤½¹Ñ¥¹Õ”ì(€€€€€€€Í9•áĞ€ô¸€¬€Äì(€€€€€€€Ì€ôíÑÉÕ”°ÑÉÕ”°™…±Í”°™…±Í”°ÍÑ•À°­•ä°½İ¹•È°€´Ä°€À°™…±Í”°€Áôì(€€€€€€€É•ÑÕÉ¸¸ì(€€€ô(€€€É•ÑÕÉ¸€´Äì)ô((¼¼Í½Õ¹ÍÑ…ÉÑÌ¥¸Ñ¡¥ÌÙ•ÉÍ¥½¸½˜Ñ¡”ÍÑ•À¸%Ì¥Ğ½¹”Ñ¡…Ğİ”­¹½Ü™É½´…¸•…É±¥•ÈÙ•ÉÍ¥½¸ü)¥¹ĞÍ…µ•}Í½Õ¹¡Õ¥¹ĞÌÉ}ĞÍÑ•À°Õ¥¹ĞÌÉ}Ğ­•ä°¥¹Ğ½İ¹•È¤ì(€€€¥¹Ğ‰•ÍĞ€ô€´Ä°™…È€ô9H€¬€Äì(€€€™½È€¡¥¹Ğ¤€ô€Àì¤€ğM=U9Lì¤¬¬¤ì(€€€€€€€½¹ÍĞM½Õ¹€™Ì€ôÍM½Õ¹‘m¥tì(€€€€€€€½¹ÍĞ¥¹Ğ€ô…‰Ì ¡¥¹ĞÌÉ}Ğ¤€¡Ì¹ÍÑ•À€´ÍÑ•À¤¤ì(€€€€€€€¥˜€¡Ì¹ÕÍ•€˜˜€…Ì¹É•…°€˜˜Ì¹­•ä€ôô­•ä€˜˜Ì¹½İ¹•È€ôô½İ¹•È€˜˜€ğ™…È¤‰•ÍĞ€ô¤°™…È€ôì(€€€ô(€€€¥˜€¡‰•ÍĞ€øô€À¤ÍM½Õ¹‘m‰•ÍÑt¹ÍÑ•À€ôÍÑ•À°ÍM½Õ¹‘m‰•ÍÑt¹É•…°€ôÑÉÕ”ì(€€€É•ÑÕÉ¸‰•ÍĞì)ô()Ù½¥½¹}½µµ…¹¡½¹ÍĞM¹‘½µµ…¹€©Œ¤ì(€€€¥˜€ …Í9½Ü¤É•ÑÕÉ¸ì(€€€¥˜€¡Œ´ù¥€ğ€À¤ì(€€€€€€€Í9½Ü´ùÁ…ÍÍ•Ì¬¬ì(€€€€€€€É•ÑÕÉ¸ì(€€€ô(€€€Íİ¥Ñ €¡Œ´ù¥¤ì€€¼¼Ñ¡”‘•Ñ½ÕÈ½˜Ñ¡”½ÕÑÁÕĞ•™™•Ğ¡…Ì¹¼Á±…”¡•É”(€€€€€€€…Í”€ÁàÁŒè…Í”€ÁàÁè…Í”€ÁàÁ”è…Í”€ÁàÁ˜è…Í”€ÁàÄÀè…Í”€ÁàÄÄè…Í”€ÁàÄÈè…Í”€ÁàÄÌè…Í”€ÁàÄäè…Í”€ÁàÅèÉ•ÑÕÉ¸ì(€€€ô(€€€€¼¼…Ñ„Ñ¡…Ğ½•Ì…İ…äèÑ¡”Í•½¹‘É¥Ù•ÈÁ±…åÌ±…Ñ•ÈÑ¡…¸Ñ¡”…µ”°‰ÕĞ¥ĞµÕÍĞ¹½ĞÉ•…¥Ğ…¹äµ½É”•¥Ñ¡•È¸(€€€¥˜€¡Œ´ù¥€øô€ÁàÅ”€˜˜Œ´ù¥€ğô€ÁàÈÀ¤ì(€€€€€€€½¹ÍĞÍ¡½Üèé½µµ…¹½¹”€ôí¹Õ±±ÁÑÈ°€¡Õ¥¹ĞÌÉ}Ğ¤Œ´ù¥°íŒ´ù…ÉlÁt°Œ´ù…ÉlÅt°Œ´ù…ÉlÉt°Œ´ù…ÉlÍuõôì(€€€€€€€Í¡½ÜèéÉÕ¹}½µµ…¹¡½¹”¤ì(€€€€€€€™½È€¡¥¹Ğ¤€ô€Àì¤€ğ€ÄØì¤¬¬¤ì€€¼¼…¹¹½Ñ¡¥¹œÑ¡…Ğİ…Ì©ÕÍĞ…‰½ÕĞÑ¼ÍÑ…ÉĞ°½È™…‘•Ì½ÕĞİ¥Ñ¡½ÕĞ„Ù½¥”(€€€€€€€€€€€Í¡½ÜèéY½¥”€™Ø€ôÍ¡½ÜèéÍY½¥•m¥tì(€€€€€€€€€€€½¹ÍĞÕ¥¹ĞÌÉ}Ğ™É½´€ôŒ´ù…ÉlÁt°Ñ¼€ôŒ´ù…ÉlÅt°Á±…å¥¹œ€ôÍ¡½ÜèéÍÁÕ}É•Ì¡¤¤´ùÍ…ì(€€€€€€€€€€€¥˜€¡Ø¹ÑåÁ”€ôôÍ¡½ÜèéQeA}A4€˜˜Ø¹Í½ÕÉ”€øô™É½´€˜˜Ø¹Í½ÕÉ”€ğôÑ¼¤Ø¹Íå¹Œ€˜ô€¡Õ¥¹Ğá}Ğ¤ùÍ¡½ÜèéMe9}MQIPì(€€€€€€€€€€€¥˜€¡Á±…å¥¹œ€øô™É½´€˜˜Á±…å¥¹œ€ğôÑ¼¤Í¡½Üèé¡…¹}ÍÑ½À¡¤°€À¤ì(€€€€€€€ô(€€€ô(€€€¥˜€¡Í9½Ü´ù½Õ¹Ğ€ôô=559L¤É•ÑÕÉ¸ì(€€€Q½±€™Ğ€ôÍ9½Ü´ùÑ½±‘mÍ9½Ü´ù½Õ¹Ğ¬­tì(€€€Ğ¹¥€ô€¡¥¹ĞÄÙ}Ğ¤Œ´ù¥ì(€€€Ğ¹Á…ÍÌ€ô€¡Õ¥¹Ğá}Ğ¤Í9½Ü´ùÁ…ÍÍ•Ìì(€€€Ğ¹½İ¹•È€ô€¡Õ¥¹Ğá}Ğ¤Í½Õ¹‘}½İ¹•È¡Œ´ùÉ•½É¤ì(€€€Ğ¹Í½Õ¹€ô€´Äì(€€€µ•µÁä¡Ğ¹…Éœ°Œ´ù…Éœ°Í¥é•½˜Ğ¹…Éœ¤ì(€€€¥˜€¡Œ´ù¥€ø€ÁàÁ„¤É•ÑÕÉ¸ì(€€€½¹ÍĞ¥¹ĞÁ±…å•È€ô€¡Œ´ù¥€ôô€Ü€üŒ´ù…ÉlÁt€˜€Áá™™™™™˜€èŒ´ù…ÉlÁt¤€˜€ÄÔì(€€€¥˜€¡Œ´ù¥€ôô€ÀñğŒ´ù¥€ôô€È¤ì(€€€€€€€½¹ÍĞÕ¥¹ĞÌÉ}Ğ­•ä€ôŒ´ù…ÉlÅt€¬Œ´ù…ÉlÉt€¨€ÌÄ€¬Œ´ù…ÉlÍt€¨€Üì(€€€€€€€¥¹Ğ¸€ôÍ…µ•}Í½Õ¹¡Í9½Ü´ùÍÑ•À°­•ä°Ğ¹½İ¹•È¤ì(€€€€€€€¥˜€¡¸€ğ€À¤¸€ô¹•İ}Í½Õ¹¡Í9½Ü´ùÍÑ•À°­•ä°Ğ¹½İ¹•È¤ì(€€€€€€€Í9½Ü´ùÍ½Õ¹‘mÁ±…å•Ét€ô€¡¥¹ĞÄÙ}Ğ¤¸ì(€€€ô(€€€Ğ¹Í½Õ¹€ôÍ9½Ü´ùÍ½Õ¹‘mÁ±…å•Étì)ô()¥¹Ğ™É••}Á±…å•È¡Ù½¥¤ì(€€€¥¹Ğ½±‘•ÍĞ€ô€Àì(€€€™½È€¡¥¹Ğ¤€ô€Àì¤€ğ€ÄØì¤¬¬¤ì(€€€€€€€¥˜€ …Í¡½ÜèéÍA±…å•Ém¥t¹…Ñ¥Ù”¤É•ÑÕÉ¸¤ì(€€€€€€€½¹ÍĞ…ÕÑ¼…”€ômt¡¥¹ĞÀ¤ì(€€€€€€€€€€€™½È€¡½¹ÍĞM½Õ¹€™Ì€èÍM½Õ¹¤(€€€€€€€€€€€€€€€¥˜€¡Ì¹ÕÍ•€˜˜Ì¹Á±…å•È€ôôÀ¤É•ÑÕÉ¸Ì¹É•…°€üÌ¹ÍÑ•À€èÌ¹ÍÑ•À€´€ÁàÄÀÀÀÀì(€€€€€€€€€€€ƒz¶‰ËkºwµçB–b‡6÷VæE÷6†÷uö†V&B’6÷VæE÷6†÷uö†V&B‡7FWÂ2ç7FWÂ2æ¶W’Â2æ÷væW"“°¢Ğ¢–b‡2çÆ–W"Â’&WGW&ã°¢–b‡Bæ–BÓÒ’°¢2æ÷fW"ÒG'VS°¢6öç7BV–çC3%÷BVæBÒÖFR²‡2æ&VwVâÒ2ç7FW“°¢–b‚†–çC3%÷B’†VæBÒ7FW’â’²òò—B&VvâÆFRÂ6ò—BVæG2ÆFP¢2æVæG2ÒG'VS°¢2æVæBÒVæC°¢&WGW&ã°¢Ğ¢Ğ¢2æ&u³ÒÒ†2æ&u³Òb†fffffc’Â‡V–çC3%÷B’2çÆ–W#°¢Ğ¢6†÷s£§'Våö6öÖÖæB†2“°§Ğ ¦&ööÂ÷vå÷6÷VæB†6öç7BFöÆBgB’²&WGW&âBç6÷VæBãÒbb56÷VæE·Bç6÷VæEÒæ÷væW"ÓÒ4÷vâ²²Ğ §ÒòòæÖW76P ¦W‡FW&â$2"° §fö–B‚§6÷VæE÷6†÷uö†V&B’‡V–çC3%÷BÂV–çC3%÷BÂV–çC3%÷BÂ–çB“°§fö–B‚§6÷VæE÷6†÷uöVæFVB’‡V–çC3%÷BÂV–çC3%÷BÂV–çC3%÷BÂ–çB“° §fö–B6÷VæE÷6†÷uö÷vâ†–çBÆ–W"’²4÷vâÒÆ–W#²Ğ §fö–B6÷VæEöÆWfVÇ2†–çB×W6–2Â–çBVffV7G2’°¢6öç7B–çB'E³5ÒÒ³#SbÂ†VffV7G2¢#Sb²R’òÂ†×W6–2¢#Sb²R’òÓ°¢f÷"†–çB’Ò²’Â3²’²²’6æEöv–å¶•ÒÒ6†÷s£§6æEöv–å¶•ÒÒ'E¶•Ó°§Ğ §fö–B6÷VæE÷6†÷u÷7F'B‡fö–B’°¢7FF–2V–çC…÷B7FFUµ4äEõ5DDUõ4•¤UÓ°¢6æEö6÷•÷7FFR‡7FFR“°¢6†÷s£§6æE÷&W6WB‚“°¢6†÷s£§6æE÷F¶U÷7FFR‡7FFR“°¢6†÷s£§6æEöVffV7E÷G—RÒ6æEöVffV7E÷G—S°¢6†÷s£§7U÷6WEö÷WGWBƒÂ"ÂÂ“°¢6†÷s£§7UöÇv—5öVffV7Bƒ“°¢–b‡6†÷s£§5v÷&²’56†&VBÒ§6†÷s£§5v÷&³°¢6†÷s£§5v÷&²Òg56†&VC°¢f÷"„ÆörfÂ¢4Æör’Âç7FWÒäôäS°¢ÖV×6WB‡56÷VæBÂÂ6—¦Vöb56÷VæB“°¢ÖV×6WB‚g57FG2ÂÂ6—¦Vöb57FG2“°¢4†V&BÒ4f–æÂÒ‡uög&ÖS°¢ÆörfÂÒÆöuööb†‡uög&ÖR“°¢Âç7FWÒ‡uög&ÖS°¢Âç76W2ÒÂæ6÷VçBÒ°¢Âæv–âÒfÇ6S°¢f÷"†–çBÒ²Âc²²²’°¢Âç6÷VæE·ÒÒÓ°¢–b‚6†÷s£§5Æ–W%·Òæ7F—fR’6öçF–çVS°¢6öç7B–çBâÒæWu÷6÷VæB†‡uög&ÖRÂÂ“°¢56÷VæE¶åÒçÆ–W"Ò°¢56÷VæE¶åÒæ†V&BÒG'VS°¢56÷VæE¶åÒæ&VwVâÒ‡uög&ÖS°¢Âç6÷VæE·ÒÒ†–çCe÷B’ã°¢Ğ¢6æEö6öÖÖæEö†öö²Òöåö6öÖÖæC°¢4öâÒG'VS°§Ğ §fö–B6÷VæE÷6†÷u÷7F÷‡fö–B’°¢6æEö6öÖÖæEö†öö²ÒçVÆÇG#°¢4æ÷rÒçVÆÇG#°¢4öâÒfÇ6S°§Ğ §fö–B6÷VæEöÆöuö&Vv–â‡V–çC3%÷B7FW’°¢–b‚4öâ’&WGW&ã°¢6æEö6öÖÖæEö†öö²Òöåö6öÖÖæC²òòF†Rö–çFW"vöW2&6²v—F‚F†RvÖRw26fW0¢ÆörfÂÒÆöuööb‡7FW“°¢–b†Âç7FWÓÒ7FW¢f÷"…6÷VæBg2¢56÷VæB’òòF†—27FWæBÆÂÆFW"öæW2&R÷Vâv–à¢–b‡2çW6VBbb†–çC3%÷B’‡2ç7FWÒ7FW’ãÒ’2ç&VÂÒfÇ6S°¢6öç7BÆörf&Vf÷&RÒÆöuööb‡7FWÒ“°¢f÷"†–çBÒ²Âc²²²’Âç6÷VæE·ÒÒ&Vf÷&Rç7FWÓÒ7FWÒò&Vf÷&Rç6÷VæE·Ò¢Ó°¢Âç7FWÒ7FW°¢Âæv–âÒ†–çC3%÷B’‡4†V&BÒ7FW’ãÒ°¢Âç76W2ÒÂæ6÷VçBÒ°¢4æ÷rÒfÃ°§Ğ §fö–B6÷VæEöÆöuöVæB‡fö–B’²4æ÷rÒçVÆÇG#²Ğ ¦–çB6÷VæE÷6†÷r‡V–çC3%÷B7FWÂV–çC3%÷Bf–æÂÂ–çCe÷B§7FW&VòÂ–çBÖ…ög&ÖW2’°¢–b‚4öâ’&WGW&â°¢–b‚†–çC3%÷B’†f–æÂÒ7FW’â’f–æÂÒ7FW°¢6öç7BÆörfæ÷rÒÆöuööb‡7FW“°¢6öç7B–çB76W2Òæ÷rç7FWÓÒ7FWòæ÷rç76W2¢3°¢òò6÷'&V7FVB7FW3¢÷vâ6÷VæG2F†Bæö&öG’†2†V&B–WBâ&&RÂF†R÷vâ'WGFöç2&RæWfW"wVW76VBà¢f÷"‡V–çC3%÷B²Ò7FWÒÄDS²²Ò7FW²²²²’°¢ÆörfÂÒÆöuööb†²“°¢–b†Âç7FWÒ²ÇÂÂæv–â’6öçF–çVS°¢Âæv–âÒfÇ6S°¢f÷"†–çB’Ò²’ÂÂæ6÷VçC²’²²’°¢6öç7BFöÆBgBÒÂçFöÆE¶•Ó°¢–b‚÷vå÷6÷VæB‡B’ÇÂ56÷VæE·Bç6÷VæEÒæ†V&BÇÂ‡Bæ–BÒbbBæ–BÒ"’’6öçF–çVS°¢57FG2æÆFR²³°¢6öç7B–çCe÷B6÷VæBÒBç6÷VæC°¢f÷"†–çB¢Ò“²¢ÂÂæ6÷VçC²¢²²¢–b†ÂçFöÆE¶¥Òç6÷VæBÓÒ6÷VæB’Æ’†ÂçFöÆE¶¥ÒÂ²Â7FW“°¢Ğ¢Ğ¢6öç7BV–çC3%÷Bg&öÒÒ4f–æÂ²°¢f÷"†–çB72Ò²72Â76W3²72²²’°¢6†÷s£§'Våö†&Gv&R…4äEõD”4µô5”4ÄU2“°¢6†÷s£§fö–6W5÷w&—FR‚“°¢f÷"…6÷VæBfò¢56÷VæB¢–b‡72ÓÒbbòçW6VBbbòæVæG2bb†–çC3%÷B’‡7FWÒòæVæB’ãÒ’°¢òæVæG2ÒfÇ6S°¢–b†òçÆ–W"ãÒ’6†÷s£§6W÷7F÷†òçÆ–W"“°¢Ğ¢f÷"‡V–çC3%÷B²Òg&öÓ²†–çC3%÷B’†f–æÂÒ²’ãÒ²²²²’²òò6W'F–âæ÷p¢6öç7BÆörfÂÒÆöuööb†²“°¢–b†Âç7FWÒ²’6öçF–çVS°¢f÷"†–çB’Ò²’ÂÂæ6÷VçC²’²²’°¢6öç7BFöÆBgBÒÂçFöÆE¶•Ó°¢–b‚†²ÓÒ7FWòBç72¢’Ò72ÇÂBæ–BâƒÇÂ†÷vå÷6÷VæB‡B’bbBæ–BÒ’’6öçF–çVS°¢–b†²Ò7FWbb‡Bæ–BÓÒÇÂBæ–BÓÒ"’’57FG2çv—FVB²³°¢Æ’‡BÂ²Â7FW“°¢Ğ¢Ğ¢f÷"†–çB’Ò²æ÷rç7FWÓÒ7FWbb’Âæ÷ræ6÷VçC²’²²’°¢6öç7BFöÆBgBÒæ÷rçFöÆE¶•Ó°¢–b‡Bç72Ò72’6öçF–çVS°¢òòv†B&VÆöæw2Fòæò6÷VæBÂ÷vâ6÷VæG2ÂæBF†RVæBöbâ÷vâ6÷VæBv†VâF†R÷vâÆ–W"6W6W2—BâF†RVæBö`¢òòç’÷F†W"6÷VæBv—G2Æ–¶R—G2&Vv–ææ–ærF–BÂ6ò—B¶VW2—G2gVÆÂÆVæwF‚à¢–b‡Bæ–BâƒÇÂ†÷vå÷6÷VæB‡B’bb‡Bæ–BÒÇÂBæ÷væW"ÓÒ4÷vâ²’’’Æ’‡BÂ7FWÂ7FW“°¢Ğ¢6†÷s£§Æ–W'5÷7FW‡G'VR“°¢6†÷s£§fö–6W5÷7FW‡G'VR“°¢6†÷s£§WFFU÷7FGW2‚“°¢6†÷s£¦æW‡E÷&æFöÒ‚“°¢Ğ¢–b‚†–çC3%÷B’†f–æÂÒ4f–æÂ’â’4f–æÂÒf–æÃ°¢4†V&BÒ7FW°¢f÷"…6÷VæBg2¢56÷VæB¢–b‡2çW6VBbb2æ†V&Bbb2çÆ–W"ãÒbb6†÷s£§5Æ–W%·2çÆ–W%Òæ7F—fR’°¢2çÆ–W"ÒÓ°¢–b‡6÷VæE÷6†÷uöVæFVB’6÷VæE÷6†÷uöVæFVB‡7FWÂ2ç7FWÂ2æ¶W’Â2æ÷fW"“°¢Ğ¢òò6÷VæG2F†BF–Bæ÷B†VâgFW"ÆÃ¢F†W’VæB'’F†V×6VÇfW2âöæRF†BæWfW"VæG2—2ÆWBvògFW""6V6öæG2à¢f÷"…6÷VæBg2¢56÷VæB’°¢–b‚2çW6VBÇÂ2ç&VÂÇÂ2çÆ–W"ÂÇÂ†–çC3%÷B’‡4f–æÂÒ2ç7FW’ÂäT"’6öçF–çVS°¢–b‚2æ÷fW"bb2æ†V&B’2æ÷fW"ÒG'VRÂ57FG2çVç&VÂ²³°¢–b‚†–çC3%÷B’‡7FWÒ2ç7FW’â#bb6†÷s£§5Æ–W%·2çÆ–W%Òæ7F—fR’6†÷s£§6W÷7F÷‡2çÆ–W"“°¢Ğ¢–çBâÒ6†÷s£§6æE÷&VG’‚“°¢–b†ââÖ…ög&ÖW2’âÒÖ…ög&ÖW3°¢6†÷s£§6æEöÖ—‚‡7FW&VòÂâ“°¢&WGW&âã°§Ğ §fö–B6÷VæE÷6†÷u÷7FG2…6÷VæE6†÷u7FG2¦÷WB’²¦÷WBÒ57FG3²Ğ §ÒòòW‡FW&â$2 
+// See host_sound.h.
+#include <math.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include "platform.h"
+#include "../hw/snd_internal.h"
+#include "host_sound.h"
+
+extern "C" int sound_owner(const void *record);
+
+#ifdef __wasm__  // no PE header: the program's data lies between these two symbols of wasm-ld
+extern "C" const uint8_t __global_base[], __heap_base[];
+#else
+// What the second driver plays lies in the game's memory, which is part of this program's image.
+extern "C" const uint8_t __ImageBase[];
+#endif
+#ifdef SND_FILL  // see hw/snd.cpp
+static uint32_t sLateReads;
+extern "C" uint32_t sound_late_reads(void) { return sLateReads; }
+#endif
+static bool in_image(uint32_t address, uint32_t size) {
+    static uint32_t from, to;
+    if (!to) {
+#ifdef __wasm__
+        from = (uint32_t) (uintptr_t) __global_base;
+        to = (uint32_t) (uintptr_t) __heap_base;
+    }
+#else
+        from = (uint32_t) (uintptr_t) __ImageBase;
+        to = from + *(const uint32_t *) (__ImageBase + *(const uint32_t *) (__ImageBase + 0x3c) + 0x50);  // SizeOfImage
+    }
+#endif
+    if (address < from || address >= to || size > to - address) return false;
+#ifdef SND_FILL
+    if (address >= from + 4 && *(const uint32_t *) (address & ~3u) == 0xcdcdcdcdu && sLateReads++ == 0) host_print_stack("read of freed sound data");
+#endif
+    return true;
+}
+#undef SND_READABLE
+#undef SND_SECOND
+#define SND_READABLE(address, size) in_image((uint32_t) (uintptr_t) (address), (uint32_t) (size))
+#define SND_SECOND 1
+
+namespace show {  // the second driver and its hardware. Its variables are not in the game's saves (it is no sys_ file)
+#include "../hw/snd_spu.cpp"
+#include "../hw/snd.cpp"
+}
+
+namespace {
+
+enum { STEPS = 128, COMMANDS = 192, SOUNDS = 128, NEAR = 8, LATE = 20 };
+const uint32_t NONE = 0xffffffff;
+
+struct Told {
+    int16_t id;
+    uint8_t pass, owner;    // owner: who caused the command
+    int16_t sound;          // number in sSound, -1 = not about one sound
+    uint32_t arg[4];
+};
+struct Log {
+    uint32_t step = NONE;
+    bool again = false;     // ran again after it was heard
+    int passes = 0, count = 0;
+    int16_t sound[16];      // which sound each of the game's players plays after this step
+    Told told[COMMANDS];
+};
+struct Sound {
+    bool used, real, heard, over;  // real: happens in the newest version of the steps
+    uint32_t step, key;
+    int owner, player;      // player of the second driver, -1 = none yet
+    uint32_t begun;         // step at which it was heard
+    bool ends;              // its end is known:
+    uint32_t end;           // at this step, so that it is as long as in the game
+};
+
+Log sLog[STEPS];
+Sound sSound[SOUNDS];
+Log *sNow;                  // the step that runs
+uint32_t sHeard, sFinal;    // newest step of each kind that was played
+int sOwn = -1, sNext;
+bool sOn;
+show::Work sShared;
+SoundShowStats sStats;
+
+Log &log_of(uint32_t step) { return sLog[step % STEPS]; }
+
+int new_sound(uint32_t step, uint32_t key, int owner) {
+    for (int i = 0; i < SOUNDS; i++) {
+        const int n = (sNext + i) % SOUNDS;
+        Sound &s = sSound[n];
+        if (s.used && s.player >= 0 && show::sPlayer[s.player].active) continue;
+        if (s.used && (int32_t) (step - s.step) < STEPS / 2 && i < SOUNDS - 1) continue;
+        sNext = n + 1;
+        s = {true, true, false, false, step, key, owner, -1, 0, false, 0};
+        return n;
+    }
+    return -1;
+}
+
+// A sound starts in this version of the step. Is it one that we know from an earlier version?
+int same_sound(uint32_t step, uint32_t key, int owner) {
+    int best = -1, far = NEAR + 1;
+    for (int i = 0; i < SOUNDS; i++) {
+        const Sound &s = sSound[i];
+        const int d = abs((int32_t) (s.step - step));
+        if (s.used && !s.real && s.key == key && s.owner == owner && d < far) best = i, far = d;
+    }
+    if (best >= 0) sSound[best].step = step, sSound[best].real = true;
+    return best;
+}
+
+void on_command(const SndCommand *c) {
+    if (!sNow) return;
+    if (c->id < 0) {
+        sNow->passes++;
+        return;
+    }
+    switch (c->id) {  // the detour of the output effect has no place here
+        case 0x0c: case 0x0d: case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12: case 0x13: case 0x19: case 0x1d: return;
+    }
+    // Data that goes away: the second driver plays later than the game, but it must not read it any more either.
+    if (c->id >= 0x1e && c->id <= 0x20) {
+        const show::Command gone = {nullptr, (uint32_t) c->id, {c->arg[0], c->arg[1], c->arg[2], c->arg[3]}};
+        show::run_command(gone);
+        for (int i = 0; i < 16; i++) {  // and nothing that was just about to start, or fades out without a voice
+            show::Voice &v = show::sVoice[i];
+            const uint32_t from = c->arg[0], to = c->arg[1], playing = show::spu_regs(i)->sad;
+            if (v.type == show::TYPE_PCM && v.source >= from && v.source <= to) v.sync &= (uint8_t) ~show::SYNC_START;
+            if (playing >= from && playing <= to) show::chan_stop(i, 0);
+        }
+    }
+    if (sNow->count == COMMANDS) return;
+    Told &t = sNow->told[sNow->count++];
+    t.id = (int16_t) c->id;
+    t.pass = (uint8_t) sNow->passes;
+    t.owner = (uint8_t) sound_owner(c->record);
+    t.sound = -1;
+    memcpy(t.arg, c->arg, sizeof t.arg);
+    if (c->id > 0x0a) return;
+    const int player = (c->id == 7 ? c->arg[0] & 0xffffff : c->arg[0]) & 15;
+    if (c->id == 0 || c->id == 2) {
+        const uint32_t key = c->arg[1] + c->arg[2] * 31 + c->arg[3] * 7;
+        int n = same_sound(sNow->step, key, t.owner);
+        if (n < 0) n = new_sound(sNow->step, key, t.owner);
+        sNow->sound[player] = (int16_t) n;
+    }
+    t.sound = sNow->sound[player];
+}
+
+int free_player(void) {
+    int oldest = 0;
+    for (int i = 0; i < 16; i++) {
+        if (!show::sPlayer[i].active) return i;
+        const auto age = [](int p) {
+            for (const Sound &s : sSound)
+                if (s.used && s.player == p) return s.real ? s.step : s.step - 0x10000;
+            return 0u;
+        };
+        if ((int32_t) (age(i) - age(oldest)) < 0) oldest = i;
+    }
+    show::seq_stop(oldest);
+    return oldest;
+}
+
+// Did the game free the sequence or the bank of a sound after the step that started it?
+bool gone_since(const Told &t, uint32_t made) {
+    for (uint32_t k = made; k != made + STEPS / 2; k++) {
+        const Log &l = log_of(k);
+        if (l.step != k) continue;
+        for (int i = k == made ? (int) (&t - l.told) + 1 : 0; i < l.count; i++) {
+            const Told &o = l.told[i];
+            if (o.id != 0x1e && o.id != 0x1f) continue;
+            const uint32_t at = o.id == 0x1e ? t.arg[1] + t.arg[2] : t.arg[3];
+            if (at >= o.arg[0] && at <= o.arg[1]) return true;
+        }
+    }
+    return false;
+}
+
+void play(const Told &t, uint32_t made, uint32_t step) {  // made: step of the game with this command, step: now
+    show::Command c = {nullptr, (uint32_t) t.id, {t.arg[0], t.arg[1], t.arg[2], t.arg[3]}};
+    if (t.id <= 0x0a) {
+        if (t.sound < 0) return;
+        Sound &s = sSound[t.sound];
+        if (t.id == 0 || t.id == 2) {
+            if (s.heard) return;
+            if (gone_since(t, made)) {  // it would play what has been freed since then
+                s.heard = s.over = true;
+                return;
+            }
+            const int p = free_player();
+            for (Sound &o : sSound)
+                if (o.player == p) o.player = -1;
+            s.player = p;
+            s.heard = true;
+            s.begun = step;
+            sStats.started++;
+            if (sound_show_heard) sound_show_heard(step, s.step, s.key, s.owner);
+        }
+        if (s.player < 0) return;
+        if (t.id == 1) {
+            s.over = true;
+            const uint32_t end = made + (s.begun - s.step);
+            if ((int32_t) (end - step) > 0) {  // it began late, so it ends late
+                s.ends = true;
+                s.end = end;
+                return;
+            }
+        }
+        c.arg[0] = (c.arg[0] & 0xffffff00) | (uint32_t) s.player;
+    }
+    show::run_command(c);
+}
+
+bool own_sound(const Told &t) { return t.sound >= 0 && sSound[t.sound].owner == sOwn + 1; }
+
+}  // namespace
+
+extern "C" {
+
+void (*sound_show_heard)(uint32_t, uint32_t, uint32_t, int);
+void (*sound_show_ended)(uint32_t, uint32_t, uint32_t, int);
+
+void sound_show_own(int player) { sOwn = player; }
+
+void sound_levels(int music, int effects) {
+    const int part[3] = {256, (effects * 256 + 5) / 10, (music * 256 + 5) / 10};
+    for (int i = 1; i < 3; i++) snd_gain[i] = show::snd_gain[i] = part[i];
+}
+
+void sound_show_start(void) {
+    static uint8_t state[SND_STATE_SIZE];
+    snd_copy_state(state);
+    show::snd_reset();
+    show::snd_take_state(state);
+    show::snd_effect_type = snd_effect_type;
+    show::spu_set_output(1, 2, 1, 1);
+    show::spu_always_effect(1);
+    if (show::sWork) sShared = *show::sWork;
+    show::sWork = &sShared;
+    for (Log &l : sLog) l.step = NONE;
+    memset(sSound, 0, sizeof sSound);
+    memset(&sStats, 0, sizeof sStats);
+    sHeard = sFinal = hw_frame;
+    Log &l = log_of(hw_frame);
+    l.step = hw_frame;
+    l.passes = l.count = 0;
+    l.again = false;
+    for (int p = 0; p < 16; p++) {
+        l.sound[p] = -1;
+        if (!show::sPlayer[p].active) continue;
+        const int n = new_sound(hw_frame, 0, 0);
+        sSound[n].player = p;
+        sSound[n].heard = true;
+        sSound[n].begun = hw_frame;
+        l.sound[p] = (int16_t) n;
+    }
+    snd_command_hook = on_command;
+    sOn = true;
+}
+
+void sound_show_stop(void) {
+    snd_command_hook = nullptr;
+    sNow = nullptr;
+    sOn = false;
+}
+
+void sound_log_begin(uint32_t step) {
+    if (!sOn) return;
+    snd_command_hook = on_command;  // the pointer goes back with the game's saves
+    Log &l = log_of(step);
+    if (l.step == step)
+        for (Sound &s : sSound)  // this step and all later ones are open again
+            if (s.used && (int32_t) (s.step - step) >= 0) s.real = false;
+    const Log &before = log_of(step - 1);
+    for (int p = 0; p < 16; p++) l.sound[p] = before.step == step - 1 ? before.sound[p] : -1;
+    l.step = step;
+    l.again = (int32_t) (sHeard - step) >= 0;
+    l.passes = l.count = 0;
+    sNow = &l;
+}
+
+void sound_log_end(void) { sNow = nullptr; }
+
+int sound_show(uint32_t step, uint32_t final, int16_t *stereo, int max_frames) {
+    if (!sOn) return 0;
+    if ((int32_t) (final - step) > 0) final = step;
+    const Log &now = log_of(step);
+    const int passes = now.step == step ? now.passes : 3;
+    // Corrected steps: own sounds that nobody has heard yet. Rare, the own buttons are never guessed.
+    for (uint32_t k = step - LATE; k != step; k++) {
+        Log &l = log_of(k);
+        if (l.step != k || !l.again) continue;
+        l.again = false;
+        for (int i = 0; i < l.count; i++) {
+            const Told &t = l.told[i];
+            if (!own_sound(t) || sSound[t.sound].heard || (t.id != 0 && t.id != 2)) continue;
+            sStats.late++;
+            const int16_t sound = t.sound;
+            for (int j = i; j < l.count; j++)
+                if (l.told[j].sound == sound) play(l.told[j], k, step);
+        }
+    }
+    const uint32_t from = sFinal + 1;
+    for (int pass = 0; pass < passes; pass++) {
+        show::run_hardware(SND_TICK_CYCLES);
+        show::voices_write();
+        for (Sound &o : sSound)
+            if (pass == 0 && o.used && o.ends && (int32_t) (step - o.end) >= 0) {
+                o.ends = false;
+                if (o.player >= 0) show::seq_stop(o.player);
+            }
+        for (uint32_t k = from; (int32_t) (final - k) >= 0; k++) {  // certain now
+            const Log &l = log_of(k);
+            if (l.step != k) continue;
+            for (int i = 0; i < l.count; i++) {
+                const Told &t = l.told[i];
+                if ((k == step ? t.pass : 0) != pass || t.id > 0x0a || (own_sound(t) && t.id != 1)) continue;
+                if (k != step && (t.id == 0 || t.id == 2)) sStats.waited++;
+                play(t, k, step);
+            }
+        }
+        for (int i = 0; now.step == step && i < now.count; i++) {
+            const Told &t = now.told[i];
+            if (t.pass != pass) continue;
+            // What belongs to no sound, own sounds, and the end of an own sound when the own player causes it. The end of
+            // any other sound waits like its beginning did, so it keeps its full length.
+            if (t.id > 0x0a || (own_sound(t) && (t.id != 1 || t.owner == sOwn + 1))) play(t, step, step);
+        }
+        show::players_step(true);
+        show::voices_step(true);
+        show::update_status();
+        show::next_random();
+    }
+    if ((int32_t) (final - sFinal) > 0) sFinal = final;
+    sHeard = step;
+    for (Sound &s : sSound)
+        if (s.used && s.heard && s.player >= 0 && !show::sPlayer[s.player].active) {
+            s.player = -1;
+            if (sound_show_ended) sound_show_ended(step, s.step, s.key, s.over);
+        }
+    // Sounds that did not happen after all: they end by themselves. One that never ends is let go after 2 seconds.
+    for (Sound &s : sSound) {
+        if (!s.used || s.real || s.player < 0 || (int32_t) (sFinal - s.step) < NEAR) continue;
+        if (!s.over && s.heard) s.over = true, sStats.unreal++;
+        if ((int32_t) (step - s.step) > 120 && show::sPlayer[s.player].active) show::seq_stop(s.player);
+    }
+    int n = show::snd_ready();
+    if (n > max_frames) n = max_frames;
+    show::snd_mix(stereo, n);
+    return n;
+}
+
+void sound_show_stats(SoundShowStats *out) { *out = sStats; }
+
+}  // extern "C"

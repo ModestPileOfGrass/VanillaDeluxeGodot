@@ -1,130 +1,401 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíç};N‹Z–‹­¦ëeŠw¬Ô¼¼M•”É½ÕÀ¹ ¸	Õ¥±Ð±¥­”„¹½Éµ…°ÁÉ½É…´è¹½Ñ¡¥¹œ¡•É”‰•±½¹ÌÑ¼Ñ¡”Í…Ù•ÍÑ…Ñ”½˜Ñ¡”…µ”¸(¥™‘•˜}]%8ÌÈ€€¼¼½Ñ¡•ÈÑ…É•ÑÌèÍ•”É½ÕÁ}¡½ÍÑ}Ý…Í´¹ÁÀ(‘•™¥¹”]%8ÌÉ}19}9}58(¥¹±Õ‘”€ñÝ¥¹‘½ÝÌ¹ ø(¥¹±Õ‘”€ñ¥¹ÑÉ¥¸¹ ø(¥¹±Õ‘”€ñÍÑ‘¥¼¹ ø(¥¹±Õ‘”€ñÍÑ‘±¥ˆ¹ ø(¥¹±Õ‘”€ñÍÑÉ¥¹œ¹ ø(¥¹±Õ‘”€‰É½ÕÀ¹ ˆ(¥¹±Õ‘”€‰Á±…Ñ™½É´¹ ˆ(¥¹±Õ‘”€‰ÍÑ…Ñ”¹ ˆ()¹…µ•ÍÁ…”ì()•¹Õ´ìMQL€ô==A}5a}A1eIL°=AL€ô€ÈÔØ°a!9L€ô€à°5%€ô€ÁàÌÄÔÀÔÈÐÜ°AQ%9€ô€ÌÀÀÀÀôì)•¹Õ´-¥¹€èÕ¥¹ÐÌÉ}ÐìMQIP€ô€ÄÀÀ°IU8°EU%Pôì€€€€€€€¼¼‰•±½Ü€ÄÀÀèMÑ…Ñ•Q½±½˜ÍÑ…Ñ”¹ ()ÍÑÉÕÐ=ÀìÕ¥¹ÐÌÉ}Ð­¥¹°Ù…±Õ”ì¥¹ÐÌÉ}Ð‘É…Üì½½ÁA…Á…‘mMQMtìôì)ÍÑÉÕÐI•½ÉìÙ½±…Ñ¥±”Õ¥¹ÐÌÉ}ÐÑ¥­•ÐìÕ¥¹Ðá}Ð‰åÑ•ÍlØÑtìôì)ÍÑÉÕÐM•…Ðì(€€€Ù½±…Ñ¥±”Õ¥¹ÐÌÉ}Ð‘½¹”ì€€€€€€€€€€€€€€¼¼½É‘•ÉÌ™¥¹¥Í¡•(€€€Ù½±…Ñ¥±”Õ¥¹ÐÌÉ}ÐÍ±••ÁÌ°™…¥±•ì(€€€¡…Èµ•ÍÍ…•lÈÀÁtì(€€€Õ¥¹ÐØÑ}Ð¡…Í¡m=AMtì(€€€I•½ÉÉ•½É‘lÑuma!9Mtì€€€€€€€€€¼¼m½É‘•È€”€Ñum¡½Üµ…¹ä•á¡…¹•Ì‰•™½É”¥¸Ñ¡¥ÌÍÑ•Át(€€€Õ¥¹ÐÌÉ}ÐÁ¥ÑÕÉ•lÉulÄäÉulÈÔÙtì)ôì)ÍÑÉÕÐ5•µ½Éäì(€€€Õ¥¹ÐÌÉ}Ðµ…¥Œ°Í¥é”°É½µ}Í¥é”ì(€€€¥¹ÐÌÉ}Ð‘É…ÝÌì€€€€€€€€€€€€€€€€€€€€€€€¼¼‰¥ÐÀ€ô½¹Í½±”À‘É…ÝÌ(€€€½½ÁM•ÍÍ¥½¸Í•ÍÍ¥½¸ì(€€€Ù½±…Ñ¥±”Õ¥¹ÐÌÉ}ÐÁ½ÍÑ•ì(€€€=À½Ám=AMtì(€€€M•…ÐÍ•…ÑmMQMtì)ôì()5•µ½Éä€©Í5•µ½Éäì)!91Í5…À°ÍI½µ5…À°Í¥Ù•¹I½´ì)Õ¥¹ÐÌÉ}ÐÍ¥Ù•¹I½µM¥é”ì)!91Í]…­•mMQMt°ÍAÉ½•ÍÍmMQMt°ÍA…É•¹Ðì)¥¹ÐÍ=Ý¸°ÍA±…å•ÉÌì)‰½½°Í1•…‘Ì°Í½±±½ÝÌì)Õ¥¹ÐÌÉ}ÐÍ=É‘•Èì€€€€€€€€€€€€€€€€€€€€€€€€€¼¼Ñ¡”½¹”Ñ¡¥Ì½¹Í½±”Ý½É­Ì½¸°½È‘¥±…ÍÐ)Õ¥¹ÐÌÉ}ÐÍá¡…¹”ì)Õ¥¹ÐÌÉ}ÐÍ1…ÍÑIÕ¸ì)¡…ÈÍÉÉ½ÉlÈÀÁtì()mm¹½É•ÑÕÉ¹utÙ½¥¥Ù•}ÕÀ¡½¹ÍÐ¡…È€©Ý¡ä¤ì(€€€¥˜€¡Í½±±½ÝÌ¤ì(€€€€€€€Í¹ÁÉ¥¹Ñ˜¡Í5•µ½Éä´ùÍ•…ÑmÍ=Ý¹t¹µ•ÍÍ…”°Í¥é•½˜Í5•µ½Éä´ùÍ•…ÑmÍ=Ý¹t¹µ•ÍÍ…”°€ˆ•Ìˆ°Ý¡ä¤ì(€€€€€€€Í5•µ½Éä´ùÍ•…ÑmÍ=Ý¹t¹™…¥±•€ô€Äì(€€€€€€€á¥ÑAÉ½•ÍÌ Ð¤ì(€€€ô(€€€¡Ý}Á…¹¥Œ ‰µ¥¹¥…µ•Ìè€•Ìˆ°Ý¡ä¤ì(€€€á¥ÑAÉ½•ÍÌ Ð¤ì)ô((¼¼¹½Ñ¡•È½¹Í½±”ÍÑ½ÁÁ•è¹½‰½‘ä…¸¼½¸Ý¥Ñ¡½ÕÐ¥Ð¸)Ù½¥±½½­}…Ñ}½Ñ¡•ÉÌ ¤ì(€€€™½È€¡¥¹Ð¤€ô€Àì¤€ðÍA±…å•ÉÌì¤¬¬¤ì(€€€€€€€¥˜€¡¤€ôôÍ=Ý¸¤½¹Ñ¥¹Õ”ì(€€€€€€€¥˜€¡Í5•µ½Éä´ùÍ•…Ñm¥t¹™…¥±•¤ì(€€€€€€€€€€€¡…ÈÑ•áÑlÈØÁtì(€€€€€€€€€€€Í¹ÁÉ¥¹Ñ˜¡Ñ•áÐ°Í¥é•½˜Ñ•áÐ°€‰½¹Í½±”€•ÍÑ½ÁÁ•è€•Ìˆ°¤€¬€Ä°Í5•µ½Éä´ùÍ•…Ñm¥t¹µ•ÍÍ…”¤ì(€€€€€€€€€€€¥Ù•}ÕÀ¡Ñ•áÐ¤ì(€€€€€€€ô(€€€€€€€¥˜€¡Í1•…‘Ì€˜˜ÍAÉ½•ÍÍm¥t€˜˜]…¥Ñ½ÉM¥¹±•=‰©•Ð¡ÍAÉ½•ÍÍm¥t°€À¤€ôô]%Q}=	)Q|À¤¥Ù•}ÕÀ ‰…¹½Ñ¡•È½¹Í½±”•¹‘•ˆ¤ì(€€€ô(€€€¥˜€¡Í½±±½ÝÌ€˜˜]…¥Ñ½ÉM¥¹±•=‰©•Ð¡ÍA…É•¹Ð°€À¤€ôô]%Q}=	)Q|À¤á¥ÑAÉ½•ÍÌ À¤ì)ô((¼¼]…¥ÑÌ„Í¡½ÉÐÑ¥µ”‰ä±½½­¥¹œ°Ñ¡•¸¥Ù•ÌÑ¡”ÁÉ½•ÍÍ½ÈÑ¼½Ñ¡•ÉÌ‰•ÑÝ••¸Ñ¡”±½½­Ì¸)Ñ•µÁ±…Ñ”€ñ±…ÍÌøÙ½¥Ý…¥Ñ}Õ¹Ñ¥°¡É•…‘ä¤ì(€€€™½È€¡¥¹Ð¤€ô€Àì¤€ð€ÈÀÀÀì¤¬¬¤ì(€€€€€€€¥˜€¡É•…‘ä ¤¤É•ÑÕÉ¸ì(€€€€€€€}µµ}Á…ÕÍ” ¤ì(€€€ô(€€€½¹ÍÐ]=IÍÑ…ÉÐ€ô•ÑQ¥­½Õ¹Ð ¤ì(€€€™½È€¡Õ¥¹ÐÌÉ}Ð¸€ô€Äì€…É•…‘ä ¤ì¸¬¬¤ì(€€€€€€€¥˜€¡¸€ð€ÈÀÀ¤MÝ¥Ñ¡Q½Q¡É•… ¤ì(€€€€€€€•±Í”M±••À¡¸€ð€ÈÀÀÀ€ü€À€è€Ä¤ì(€€€€€€€¥˜€¡¸€”€ÈÔØ€ôô€À¤ì(€€€€€€€€€€€±½½­}…Ñ}½Ñ¡•ÉÌ ¤ì(€€€€€€€€€€€¥˜€¡•ÑQ¥­½Õ¹Ð ¤€´ÍÑ…ÉÐ€øAQ%9¤¥Ù•}ÕÀ ‰…¹½Ñ¡•È½¹Í½±”‘½•Ì¹½Ð…¹ÍÝ•Èˆ¤ì(€€€€€€€ô(€€€ô)ô()‰½½°É•…¡•¡Ù½±…Ñ¥±”Õ¥¹ÐÌÉ}Ð€™¹Õµ‰•È°Õ¥¹ÐÌÉ}ÐÙ…±Õ”¤ìÉ•ÑÕÉ¸€¡¥¹ÐÌÉ}Ð¤€¡¹Õµ‰•È€´Ù…±Õ”¤€øô€Àìô()Õ¥¹ÐÌÉ}ÐÁ½ÍÐ¡Õ¥¹ÐÌÉ}Ð­¥¹°Õ¥¹ÐÌÉ}ÐÙ…±Õ”°½¹ÍÐ½½ÁA…€©Á…‘Ì¤ì(€€€½¹ÍÐÕ¥¹ÐÌÉ}Ð¸€ôÍ5•µ½Éä´ùÁ½ÍÑ•€¬€Äì(€€€™½È€¡¥¹Ð¤€ô€Àì¤€ðÍA±…å•ÉÌì¤¬¬¤€€€¼¼Ñ¡•É”¥ÌÉ½½´è¹½‰½‘ä¥Ì„Ý¡½±”É¥¹œ‰•¡¥¹(€€€€€€€¥˜€¡¤€„ôÍ=Ý¸¤Ý…¥Ñ}Õ¹Ñ¥°¡l™tìÉ•ÑÕÉ¸É•…¡•¡Í5•µ½Éä´ùÍ•…Ñm¥t¹‘½¹”°¸€´=AL€¬€à¤ìô¤ì(€€€=À€™¼€ôÍ5•µ½Éä´ù½Ám¸€”=AMtì(€€€¼¹­¥¹€ô­¥¹ì(€€€¼¹Ù…±Õ”€ôÙ…±Õ”ì(€€€¼¹‘É…Ü€ô¡Ý}¹½}‘É…Ü€ü€À€èÍ5•µ½Éä´ù‘É…ÝÌì(€€€¥˜€¡Á…‘Ì¤µ•µÁä¡¼¹Á…°Á…‘Ì°Í¥é•½˜¼¹Á…¤ì(€€€5•µ½Éå	…ÉÉ¥•È ¤ì(€€€%¹Ñ•É±½­•‘á¡…¹” ¡Ù½±…Ñ¥±”1=9€¨¤€™Í5•µ½Éä´ùÁ½ÍÑ•°€¡1=9¤¸¤ì(€€€™½È€¡¥¹Ð¤€ô€Àì¤€ðÍA±…å•ÉÌì¤¬¬¤(€€€€€€€¥˜€¡¤€„ôÍ=Ý¸€˜˜%¹Ñ•É±½­•‘½µÁ…É•á¡…¹” ¡Ù½±…Ñ¥±”1=9€¨¤€™Í5•µ½Éä´ùÍ•…Ñm¥t¹Í±••ÁÌ°€À°€À¤¤M•ÑÙ•¹Ð¡Í]…­•m¥t¤ì(€€€É•ÑÕÉ¸¸ì)ô()Ù½¥Ñ½±¡¥¹ÐÝ¡…Ð°Õ¥¹ÐÌÉ}ÐÙ…±Õ”¤ìÁ½ÍÐ ¡Õ¥¹ÐÌÉ}Ð¤Ý¡…Ð°Ù…±Õ”°¹Õ±±ÁÑÈ¤ìô()Ù½¥Ý…¥Ñ}™½É}…±°¡Õ¥¹ÐÌÉ}Ð½É‘•È¤ì(€€€™½È€¡¥¹Ð¤€ô€Àì¤€ðÍA±…å•ÉÌì¤¬¬¤(€€€€€€€¥˜€¡¤€„ôÍ=Ý¸¤Ý…¥Ñ}Õ¹Ñ¥°¡l™tìÉ•ÑÕÉ¸É•…¡•¡Í5•µ½Éä´ùÍ•…Ñm¥t¹‘½¹”°½É‘•È¤ìô¤ì)ô((¼¼Q¡”Í…µ”ÍÑ…ÉÐ½¸•Ù•Éä½¹Í½±”è½¹±äÑ¡”Í•…Ð‘¥™™•ÉÌ¸)¥¹ÐÍÑ…ÉÑ}½Ý¸¡½¹ÍÐÕ¥¹Ðá}Ð€©É½´°Õ¥¹ÐÌÉ}ÐÉ½µ}Í¥é”¤ì(€€€ÍÑ…Ñ¥ŒÕ¥¹Ðá}Ð‰±…¹­lÁàÈÀÀÁtì(€€€µ•µÍ•Ð¡‰±…¹¬°€Áá™˜°Í¥é•½˜‰±…¹¬¤ì(€€€¥˜€¡ÍÑ…Ñ•}¥Í}½Á•¸ ¤¤ÍÑ…Ñ•}±½Í” ¤ì(€€€¡Ý}Í¡ÕÑ‘½Ý¸ ¤ì(€€€¡Ý}™¥á•‘}±½¬€ô€Äì(€€€¥˜€¡¡Ý}Í…Ù•}Í•Ð¡‰±…¹¬°Í¥é•½˜‰±…¹¬¤¤É•ÑÕÉ¸€Äì(€€€¥˜€¡¡Ý}‰½½Ð¡É½´°É½µ}Í¥é”¤¤É•ÑÕÉ¸€Èì(€€€½½ÁM•ÍÍ¥½¸Ì€ôÍ5•µ½Éä´ùÍ•ÍÍ¥½¸ì(€€€¥˜€¡Ì¹µ½‘”€ôô==A}5%9%5L€˜˜½É•}ÍÑ…ÉÑ}µ¥¹¥…µ•Ì ¤¤É•ÑÕÉ¸€Ìì(€€€Ì¹Ù¥•Ü€ôÍ=Ý¸ì(€€€É•ÑÕÉ¸½½Á}ÍÑ…ÉÐ ™Ì¤€ü€Ð€è€Àì)ô()‰½½°µ…­•}µ…À¡!91€©µ…À°Ù½¥€¨©‘…Ñ„°Õ¥¹ÐÌÉ}ÐÍ¥é”°]=I…•ÍÌ¤ì(€€€ÍÑ…Ñ¥ŒMUI%Qe}QQI%	UQLÍ¡…É•€ôíÍ¥é•½˜Í¡…É•°¹Õ±±ÁÑÈ°QIUôì(€€€€©µ…À€ôÉ•…Ñ•¥±•5…ÁÁ¥¹\¡%9Y1%}!91}Y1U°€™Í¡…É•°A}I]I%Q°€À°Í¥é”°¹Õ±±ÁÑÈ¤ì(€€€¥˜€ „©µ…À¤É•ÑÕÉ¸™…±Í”ì(€€€€©‘…Ñ„€ô5…ÁY¥•Ý=™¥±” ©µ…À°…•ÍÌ°€À°€À°Í¥é”¤ì(€€€É•ÑÕÉ¸€©‘…Ñ„€„ô¹Õ±±ÁÑÈì)ô()‰½½°ÍÑ…ÉÑ}™½±±½Ý•È¡¥¹ÐÍ•…Ð¤ì(€€€ÍÑ…Ñ¥ŒMUI%Qe}QQI%	UQLÍ¡…É•€ôíÍ¥é•½˜Í¡…É•°¹Õ±±ÁÑÈ°QIUôì(€€€Í]…­•mÍ•…Ñt€ôÉ•…Ñ•Ù•¹Ñ\ ™Í¡…É•°1M°1M°¹Õ±±ÁÑÈ¤ì(€€€!91Í•±˜€ô¹Õ±±ÁÑÈì(€€€ÕÁ±¥…Ñ•!…¹‘±”¡•ÑÕÉÉ•¹ÑAÉ½•ÍÌ ¤°•ÑÕÉÉ•¹ÑAÉ½•ÍÌ ¤°•ÑÕÉÉ•¹ÑAÉ½•ÍÌ ¤°€™Í•±˜°Me9!I=9%i°QIU°€À¤ì(€€€!91±½œ€ô•ÑMÑ‘!…¹‘±”¡MQ}II=I}!91¤ì(€€€!91É½´€ôÍ¥Ù•¹I½´€üÍ¥Ù•¹I½´€èÍI½µ5…Àì(€€€!91Á…ÍÍlÕt€ôíÍ5…À°É½´°Í]…­•mÍ•…Ñt°Í•±˜°±½ôì(€€€]=I™±…Ìì(€€€½¹ÍÐ‰½½°±½Ì€ô±½œ€˜˜±½œ€„ô%9Y1%}!91}Y1U€˜˜•Ñ!…¹‘±•%¹™½Éµ…Ñ¥½¸¡±½œ°€™™±…Ì¤€˜˜•Ñ¥±•QåÁ”¡±½œ¤€„ô%1}QeA}!Hì(€€€¥˜€¡±½Ì¤M•Ñ!…¹‘±•%¹™½Éµ…Ñ¥½¸¡±½œ°!91}1}%9!I%P°!91}1}%9!I%P¤ì(€€€Ý¡…É}ÐÁÉ½É…µm5a}AQ €¨€Ét°±¥¹•m5a}AQ €¨€È€¬€ÄÈÁtì(€€€•Ñ5½‘Õ±•¥±•9…µ•\¡¹Õ±±ÁÑÈ°ÁÉ½É…´°5a}AQ €¨€È¤ì(€€€ÍÝÁÉ¥¹Ñ˜¡±¥¹”°Í¥é•½˜±¥¹”€¼Í¥é•½˜€©±¥¹”°0‰pˆ•±Ípˆ€´µ½¹Í½±”€•à€•à€•à€•à€•àˆ°ÁÉ½É…´°€¡Õ¹Í¥¹•¤€¡Õ¥¹ÑÁÑÉ}Ð¤Í5…À°€¡Õ¹Í¥¹•¤€¡Õ¥¹ÑÁÑÉ}Ð¤É½´°(€€€€€€€€€€€€€¡Õ¹Í¥¹•¤€¡Õ¥¹ÑÁÑÉ}Ð¤Í]…­•mÍ•…Ñt°€¡Õ¹Í¥¹•¤€¡Õ¥¹ÑÁÑÉ}Ð¤Í•±˜°€¡Õ¹Í¥¹•¤Í•…Ð¤ì(€€€M%i}PÍ¥é”€ô€Àì(€€€%¹¥Ñ¥…±¥é•AÉ½Q¡É•…“]ôîÚ$z{-®éÜj×ÂˆÝ]WÝÛH[ŽÂˆS‘H\ÝÔÑPU×NÂˆÓÔ‘ˆHÂˆ›Üˆ
-[HHÈHÔ^Y\œÎÈJÊÊBˆYˆ
-Ô›ØÙ\ÜÖÚWJH\ÝÛŠÊ×HHÔ›ØÙ\ÜÖÚWNÂˆËÈÜš][ˆ\™XÝNˆH›ÛÝÙ\ˆ][™ÜÈ]\Ý›ÝÙY\\È\™BˆÛÛœÝZ[Ì—Ý™^HÓY[[ÜžKOœÜÝY
-ÈNÂˆÓY[[ÜžKO›ÜÛ™^	HÔ×KšÚ[™HURUÂˆY[[ÜžP˜\œšY\Š
-NÂˆÓY[[ÜžKOœÜÝYH™^Âˆ›Üˆ
-[HHÈHÔ^Y\œÎÈJÊÊBˆYˆ
-ÕØZÙVÚWJHÙ]]™[
-ÕØZÙVÚWJNÂˆYˆ
-ˆ	‰ˆØZ]›Ü“][\SØš™XÝÊ‹\Ý•QKML
-HOHÐRUÕSQSÕU
-Bˆ›Üˆ
-ÓÔ‘HHÈHŽÈJÊÊH\›Z[˜]T›ØÙ\ÜÊ\ÝÚWKJNÂˆ›Üˆ
-[HHÈHÑPUÎÈJÊÊHÂˆYˆ
-Ô›ØÙ\ÜÖÚWJHÛÜÙR[™JÔ›ØÙ\ÜÖÚWJNÂˆYˆ
-ÕØZÙVÚWJHÛÜÙR[™JÕØZÙVÚWJNÂˆÔ›ØÙ\ÜÖÚWHHÕØZÙVÚWHH[ŽÂˆBˆÓXYÈH˜[ÙNÂˆ[›X\šY]ÓÙ‘š[JÓY[[ÜžJNÂˆÛÜÙR[™JÓX\
-NÂˆYˆ
-Ô›ÛSX\
-HÛÜÙR[™JÔ›ÛSX\
-NÂˆÓX\HÔ›ÛSX\H[ŽÂˆÓY[[ÜžHH[ŽÂŸB‚˜ÛÛœÝZ[Ì—Ý
-™Ü›Ý\ÜXÝ\™J[^Y\ŠHÂˆYˆ
-\ÓXYÈ^Y\ˆ^Y\ˆHÔ^Y\œÈ^Y\ˆOHÓÝÛˆ\Ó\Ý[ŠH™]\›ˆ[ŽÂˆØZ]Ý[[
-É—HÈ™]\›ˆ™XXÚY
-ÓY[[ÜžKOœÙX]Ü^Y\—K™Û™KÓ\Ý[ŠNÈJNÂˆ™]\›ˆÓY[[ÜžKOœÙX]Ü^Y\—KœXÝ\™VÌVÌNÂŸB‚›ÚYÜ›Ý\Ø™Y›Ü™WÜÝ\
-ÛÛœÝÛÛÜY
-œYÊHÂˆÑ^Ú[™ÙHHÂˆYˆ
-ÓXYÊHÓ\Ý[ˆHÓÜ™\ˆHÜÝ
-•S‹YÊNÂŸB‚›ÚYÜ›Ý\ØY\—ÜÝ\
-›ÚY
-HÂˆYˆ
-\ÓY[[ÜžJH™]\›ŽÂˆÙX]	›ÝÛˆHÓY[[ÜžKOœÙX]ÜÓÝÛ—NÂˆÝÛ‹š\ÚÜÓÜ™\ˆ	HÔ×HHÛÛÜØÛÛœÛÛWÚ\Ú
+// See group.h. Built like a normal program: nothing here belongs to the saved state of the game.
+#ifdef _WIN32  // other targets: see group_host_wasm.cpp
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <intrin.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "group.h"
+#include "platform.h"
+#include "state.h"
 
-NÂˆYˆ
-ÓXYÊHÂˆY[[ÜžP˜\œšY\Š
-NÂˆÝÛ‹™Û™HHÓÜ™\ŽÈËÈH›ÛÝÙ\ˆØ^\ÈÛÈÚ[ˆ]ÈXÝ\™H\È\™KÛÂˆBŸB‚š[Ü›Ý\Ù^Ú[™ÙJÛÛœÝ›ÚY
-›ÝÛ‹Z[Ì—ÝÚ^™KZ[Ý
+namespace {
 
-˜[
-VÍJHÂˆYˆ
-\ÓY[[ÜžHÑ^Ú[™ÙHHVÒS‘ÑTÈÚ^™Hˆ
-H™]\›ˆÂˆÛÛœÝZ[Ì—ÝXÚÙ]HÓÜ™\ˆ
-ˆVÒS‘ÑTÈ
-ÈÑ^Ú[™ÙKXÙHHÓÜ™\ˆ	H]HÑ^Ú[™ÙJÊÎÂˆ™XÛÜ™	›Z[™HHÓY[[ÜžKOœÙX]ÜÓÝÛ—Kœ™XÛÜ™ÜXÙWVØ]NÂˆY[XÜJZ[™K˜ž]\ËÝÛ‹Ú^™JNÂˆY[[ÜžP˜\œšY\Š
-NÂˆZ[™KXÚÙ]HXÚÙ]Âˆ[\™HHNÂˆ›Üˆ
-[HHÈHÔ^Y\œÎÈJÊÊHÂˆÙX]	œÈHÓY[[ÜžKOœÙX]ÚWNÂˆ™XÛÜ™	œˆHËœ™XÛÜ™ÜXÙWVØ]NÂˆYˆ
-HOHÓÝÛŠHØZ]Ý[[
-É—HÈ™]\›ˆ‹XÚÙ]OHXÚÙ]™XXÚY
-Ë™Û™KÓÜ™\ŠNÈJNÂˆY[[ÜžP˜\œšY\Š
-NÂˆYˆ
-‹XÚÙ]OHXÚÙ]
-H\™HHÂˆ[ÙHY[XÜJ[ÚWK‹˜ž]\Ë
-NÂˆBˆ™]\›ˆ\™NÂŸB‚Z[ÝÜ›Ý\ÜÙX]Ú\Ú
-[^Y\ŠHÂˆYˆ
-\ÓY[[ÜžH\Ó\Ý[ˆ^Y\ˆ^Y\ˆHÔ^Y\œÊH™]\›ˆÂˆØZ]Ù›Ü—Ø[
-Ó\Ý[ŠNÂˆ™]\›ˆÓY[[ÜžKOœÙX]Ü^Y\—Kš\ÚÜÓ\Ý[ˆ	HÔ×NÂŸB‚Z[ÝÜ›Ý\Ú\Ú
-›ÚY
-HÂˆYˆ
-\ÓY[[ÜžH\Ó\Ý[ŠH™]\›ˆÂˆØZ]Ù›Ü—Ø[
-Ó\Ý[ŠNÂˆZ[ÝH˜LYMÙŒØ˜ØÎL][Âˆ›Üˆ
-[HHÈHÔ^Y\œÎÈJÊÊHÂˆH
-ˆÓY[[ÜžKOœÙX]ÚWKš\ÚÜÓ\Ý[ˆ	HÔ×JH
-ˆYLÍÍÎXŽMÙMØÌM][ÂˆHˆŽNÂˆBˆ™]\›ˆÂŸB‚š[Ü›Ý\ÛXZ[Š[\™ØËÚ\ˆ
-Š˜\™ÝŠHÂˆYˆ
-\™ØÈOHÈÝ˜Û\
-\™Ý–ÌWK‹KXÛÛœÛÛHŠJH™]\›ˆLNÂˆZ[—ÝVÍWNÂˆ›Üˆ
-[HHÈHNÈJÊÊHVÚWHHÝÝ[
-\™Ý–ÚH
-È—K[‹MŠNÂˆÙ]\œ›Ü“[ÙJÑSWÑRSÔ’UPÐST”“Ô”ÈÑSWÓ“ÑÔUST”“Ô“ÖÑSWÓ“ÓÔS‘’SQT”“Ô“Ö
-NÂˆÜÝÜ™\Ù\™WÚ\™Ø\™WÜ˜[™ÙJ
-NÂˆÓY[[ÜžHH
-Y[[ÜžH
-ŠHX\šY]ÓÙ‘š[J
-S‘JHVÌK’SWÓPTÕÔ’UKÚ^™[ÙŠY[[ÜžJJNÂˆYˆ
-\ÓY[[ÜžHÓY[[ÜžKO›XYÚXÈOHPQÒPÈÓY[[ÜžKOœÚ^™HOHÚ^™[ÙŠY[[ÜžJJH™]\›ˆNÂˆÛÛœÝZ[Ý
-œ›ÛHH
-ÛÛœÝZ[Ý
-ŠHX\šY]ÓÙ‘š[J
-S‘JHVÌWK’SWÓPTÔ‘PQÓY[[ÜžKOœ›ÛWÜÚ^™JNÂˆYˆ
-\›ÛJH™]\›ˆNÂˆS‘HØZÙHH
-S‘JHVÌ—NÂˆÔ\™[H
-S‘JHVÌ×NÂˆÓÝÛˆH
-[
-HVÍNÂˆÑ›ÛÝÜÈHYNÂˆ×Ü[šX×ÚÛÚÈHÛ—Ü[šXÎÂˆÜÝÚ[œÝ[ØÜ˜\ÚÜ™\ÜÊ
-NÂˆÔ™\ÜHÙ][š[™Y^Ù\[Û‘š[\ŠÛ—ØÜ˜\Ú
-NÂˆÙ]™XYš[Üš]JÙ]Ý\œ™[™XY
+enum { SEATS = COOP_MAX_PLAYERS, OPS = 256, EXCHANGES = 8, MAGIC = 0x31505247, PATIENCE = 30000 };
+enum Kind : uint32_t { START = 100, RUN, QUIT };       // below 100: StateTold of state.h
 
-K‘PQÔ’SÔ’UWÐP“Õ‘WÓ“Ô“PS
-NÂˆÛ™Û]]YHNÂˆÙX]	›ÝÛˆHÓY[[ÜžKOœÙX]ÜÓÝÛ—NÂˆ›Üˆ
-Z[Ì—ÝˆHÝÛ‹™Û™H
-ÈNÎÈŠÊÊHÂˆËÈH™^Ü™\ˆ\ÝX[HÛÛY\ÈÚ][ˆHÝ\	ÜÈ[YNˆHÚÜÛÚË[ˆÛY\‚ˆ›Üˆ
-[HHÈH	‰ˆ\™XXÚY
-ÓY[[ÜžKOœÜÝYŠNÈJÊÊHÛ[WÜ]\ÙJ
-NÂˆYˆ
-\™XXÚY
-ÓY[[ÜžKOœÜÝYŠJHÂˆ[\›ØÚÙY^Ú[™ÙJ
-›Û][HÓ‘È
-ŠH	›ÝÛ‹œÛY\ËJNÂˆÚ[H
-\™XXÚY
-ÓY[[ÜžKOœÜÝYŠJHÂˆS‘H\ÝÌ—HHÝØZÙKÔ\™[NÂˆYˆ
-ØZ]›Ü“][\SØš™XÝÊ‹\ÝSÑKL
-HOHÐRUÓÐ’‘PÕÌ
-ÈJH™]\›ˆÂˆBˆ[\›ØÚÙY^Ú[™ÙJ
-›Û][HÓ‘È
-ŠH	›ÝÛ‹œÛY\Ë
-NÂˆBˆY[[ÜžP˜\œšY\Š
-NÂˆÛÛœÝÜ	›ÈHÓY[[ÜžKO›ÜÛˆ	HÔ×NÂˆÓÜ™\ˆHŽÂˆÝÚ]Ú
-ËšÚ[™
-HÂˆØ\ÙHÕT•ˆÂˆÔ^Y\œÈHÓY[[ÜžKOœÙ\ÜÚ[Û‹œ^Y\œÎÂˆÛÛœÝ[\œ›ÜˆHÝ\ÛÝÛŠ›ÛKÓY[[ÜžKOœ›ÛWÜÚ^™JNÂˆÛ™Û]]YHNÂˆYˆ
-\œ›ÜŠHÚ]™WÝ\
-˜ÛÝ[›Ý™HÝ\YŠNÂˆœ™XZÎÂˆBˆØ\ÙH•SŽ‚ˆ×Û›×Ù˜]ÈHJË™˜]ÈˆÓÝÛˆ	ˆJNÂˆÛ™Û]]YHNÂˆÛÛÜÜÝ\
-ËœY
-NÂˆYˆ
-Û™Ü™XYJ
-Hˆ
-HÂˆÝ]XÈ[M—Ý™\ÝÌL
-ˆ—NÂˆ›Üˆ
-[YHÛ™Ü™XYJ
-NÈYˆÈYOHL
-HÛ™ÛZ^
-™\ÝYˆLÈLˆY
-NÂˆBˆYˆ
-Ë™˜]ÈˆÓÝÛˆ	ˆJBˆ›Üˆ
-[ÈHÈÈŽÈÊÊÊHY[XÜJÝÛ‹œXÝ\™VÜ×K×ÜØÜ™Y[–ÜÈOHÈZ×ÝÜÚ\×ÛXZ[ˆˆ×ÝÜÚ\×ÛXZ[ˆOHKÚ^™[ÙˆÝÛ‹œXÝ\™VÜ×JNÂˆœ™XZÎÂˆØ\ÙHURUˆ™]\›ˆÂˆØ\ÙHÕUWÓÔS‘QˆÝ]WÛÜ[Š
-[
-HË˜[YJNÈœ™XZÎÂˆØ\ÙHÕUWÐÓÔÑQˆÝ]WØÛÜÙJ
-NÈœ™XZÎÂˆØ\ÙHÕUWÔÐU‘QˆÝ]WÜØ]™J
-NÈœ™XZÎÂˆØ\ÙHÕUWÓÐQQˆÝ]WÛØY
-Ë˜[YJNÈœ™XZÎÂˆØ\ÙHÕUWÑ“ÔQÐ‘Q“Ô‘NˆÝ]WÙ›ÜØ™Y›Ü™JË˜[YJNÈœ™XZÎÂˆØ\ÙHÕUWÑ“ÔQÐQ•TŽˆÝ]WÙ›ÜØY\ŠË˜[YJNÈœ™XZÎÂˆØ\ÙHÕUWÔ‘TÕT•QˆÝ]WÜ™\Ý\
+struct Op { uint32_t kind, value; int32_t draw; CoopPad pad[SEATS]; };
+struct Record { volatile uint32_t ticket; uint8_t bytes[64]; };
+struct Seat {
+    volatile uint32_t done;              // orders finished
+    volatile uint32_t sleeps, failed;
+    char message[200];
+    uint64_t hash[OPS];
+    Record record[4][EXCHANGES];         // [order % 4][how many exchanges before in this step]
+    uint32_t picture[2][192][256];
+};
+struct Memory {
+    uint32_t magic, size, rom_size;
+    int32_t draws;                       // bit p = console p draws
+    CoopSession session;
+    volatile uint32_t posted;
+    Op op[OPS];
+    Seat seat[SEATS];
+};
 
-NÈœ™XZÎÂˆBˆY[[ÜžP˜\œšY\Š
-NÂˆÝÛ‹™Û™HHŽÂˆBŸBŸBˆÙ[™Y‚
+Memory *sMemory;
+HANDLE sMap, sRomMap, sGivenRom;
+uint32_t sGivenRomSize;
+HANDLE sWake[SEATS], sProcess[SEATS], sParent;
+int sOwn, sPlayers;
+bool sLeads, sFollows;
+uint32_t sOrder;                         // the one this console works on, or did last
+uint32_t sExchange;
+uint32_t sLastRun;
+char sError[200];
+
+[[noreturn]] void give_up(const char *why) {
+    if (sFollows) {
+        snprintf(sMemory->seat[sOwn].message, sizeof sMemory->seat[sOwn].message, "%s", why);
+        sMemory->seat[sOwn].failed = 1;
+        ExitProcess(4);
+    }
+    hw_panic("minigames: %s", why);
+    ExitProcess(4);
+}
+
+// Another console stopped: nobody can go on without it.
+void look_at_others() {
+    for (int i = 0; i < sPlayers; i++) {
+        if (i == sOwn) continue;
+        if (sMemory->seat[i].failed) {
+            char text[260];
+            snprintf(text, sizeof text, "console %d stopped: %s", i + 1, sMemory->seat[i].message);
+            give_up(text);
+        }
+        if (sLeads && sProcess[i] && WaitForSingleObject(sProcess[i], 0) == WAIT_OBJECT_0) give_up("another console ended");
+    }
+    if (sFollows && WaitForSingleObject(sParent, 0) == WAIT_OBJECT_0) ExitProcess(0);
+}
+
+// Waits a short time by looking, then gives the processor to others between the looks.
+template <class F> void wait_until(F ready) {
+    for (int i = 0; i < 2000; i++) {
+        if (ready()) return;
+        _mm_pause();
+    }
+    const DWORD start = GetTickCount();
+    for (uint32_t n = 1; !ready(); n++) {
+        if (n < 200) SwitchToThread();
+        else Sleep(n < 2000 ? 0 : 1);
+        if (n % 256 == 0) {
+            look_at_others();
+            if (GetTickCount() - start > PATIENCE) give_up("another console does not answer");
+        }
+    }
+}
+
+bool reached(volatile uint32_t &number, uint32_t value) { return (int32_t) (number - value) >= 0; }
+
+uint32_t post(uint32_t kind, uint32_t value, const CoopPad *pads) {
+    const uint32_t n = sMemory->posted + 1;
+    for (int i = 0; i < sPlayers; i++)   // there is room: nobody is a whole ring behind
+        if (i != sOwn) wait_until([&] { return reached(sMemory->seat[i].done, n - OPS + 8); });
+    Op &o = sMemory->op[n % OPS];
+    o.kind = kind;
+    o.value = value;
+    o.draw = hw_no_draw ? 0 : sMemory->draws;
+    if (pads) memcpy(o.pad, pads, sizeof o.pad);
+    MemoryBarrier();
+    InterlockedExchange((volatile LONG *) &sMemory->posted, (LONG) n);
+    for (int i = 0; i < sPlayers; i++)
+        if (i != sOwn && InterlockedCompareExchange((volatile LONG *) &sMemory->seat[i].sleeps, 0, 0)) SetEvent(sWake[i]);
+    return n;
+}
+
+void told(int what, uint32_t value) { post((uint32_t) what, value, nullptr); }
+
+void wait_for_all(uint32_t order) {
+    for (int i = 0; i < sPlayers; i++)
+        if (i != sOwn) wait_until([&] { return reached(sMemory->seat[i].done, order); });
+}
+
+// The same start on every console: only the seat differs.
+int start_own(const uint8_t *rom, uint32_t rom_size) {
+    static uint8_t blank[0x2000];
+    memset(blank, 0xff, sizeof blank);
+    if (state_is_open()) state_close();
+    hw_shutdown();
+    hw_fixed_clock = 1;
+    if (hw_save_set(blank, sizeof blank)) return 1;
+    if (hw_boot(rom, rom_size)) return 2;
+    CoopSession s = sMemory->session;
+    if (s.mode == COOP_MINIGAMES && core_start_minigames()) return 3;
+    s.view = sOwn;
+    return coop_start(&s) ? 4 : 0;
+}
+
+bool make_map(HANDLE *map, void **data, uint32_t size, DWORD access) {
+    static SECURITY_ATTRIBUTES shared = {sizeof shared, nullptr, TRUE};
+    *map = CreateFileMappingW(INVALID_HANDLE_VALUE, &shared, PAGE_READWRITE, 0, size, nullptr);
+    if (!*map) return false;
+    *data = MapViewOfFile(*map, access, 0, 0, size);
+    return *data != nullptr;
+}
+
+bool start_follower(int seat) {
+    static SECURITY_ATTRIBUTES shared = {sizeof shared, nullptr, TRUE};
+    sWake[seat] = CreateEventW(&shared, FALSE, FALSE, nullptr);
+    HANDLE self = nullptr;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &self, SYNCHRONIZE, TRUE, 0);
+    HANDLE log = GetStdHandle(STD_ERROR_HANDLE);
+    HANDLE rom = sGivenRom ? sGivenRom : sRomMap;
+    HANDLE pass[5] = {sMap, rom, sWake[seat], self, log};
+    DWORD flags;
+    const bool logs = log && log != INVALID_HANDLE_VALUE && GetHandleInformation(log, &flags) && GetFileType(log) != FILE_TYPE_CHAR;
+    if (logs) SetHandleInformation(log, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+    wchar_t program[MAX_PATH * 2], line[MAX_PATH * 2 + 120];
+    GetModuleFileNameW(nullptr, program, MAX_PATH * 2);
+    swprintf(line, sizeof line / sizeof *line, L"\"%ls\" --console %x %x %x %x %x", program, (unsigned) (uintptr_t) sMap, (unsigned) (uintptr_t) rom,
+             (unsigned) (uintptr_t) sWake[seat], (unsigned) (uintptr_t) self, (unsigned) seat);
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    STARTUPINFOEXW si = {};
+    si.StartupInfo.cb = sizeof si;
+    if (logs) {
+        si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        si.StartupInfo.hStdOutput = si.StartupInfo.hStdError = log;
+    }
+    si.lpAttributeList = (LPPROC_THREAD_ATTRIBUTE_LIST) malloc(size);
+    PROCESS_INFORMATION pi = {};
+    bool ok = si.lpAttributeList && InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size);
+    if (ok) {
+        // Only these handles go to it. It is in the same job as this process, so it ends with the display.
+        ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, pass, sizeof(HANDLE) * (logs ? 5 : 4), nullptr, nullptr) &&
+             CreateProcessW(program, line, nullptr, nullptr, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &si.StartupInfo, &pi);
+        DeleteProcThreadAttributeList(si.lpAttributeList);
+    }
+    free(si.lpAttributeList);
+    if (self) CloseHandle(self);
+    if (!ok) {
+        snprintf(sError, sizeof sError, "The game program for player %d could not be started (Windows error %lu).", seat + 1, GetLastError());
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    sProcess[seat] = pi.hProcess;
+    return true;
+}
+
+LPTOP_LEVEL_EXCEPTION_FILTER sReport;
+LONG CALLBACK on_crash(EXCEPTION_POINTERS *e) {
+    char text[160];
+    snprintf(text, sizeof text, "crash %08lx at %p, picture %u", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, hw_frame);
+    snprintf(sMemory->seat[sOwn].message, sizeof sMemory->seat[sOwn].message, "%s", text);
+    sMemory->seat[sOwn].failed = 1;
+    return sReport ? sReport(e) : EXCEPTION_EXECUTE_HANDLER;
+}
+void on_panic(const char *text) {
+    snprintf(sMemory->seat[sOwn].message, sizeof sMemory->seat[sOwn].message, "%s", text);
+    sMemory->seat[sOwn].failed = 1;
+}
+
+}  // namespace
+
+extern "C" {
+
+const char *group_error(void) { return sError; }
+int group_leads(void) { return sLeads; }
+int group_running(void) { return sMemory != nullptr; }
+void group_rom(void *handle, uint32_t size) { sGivenRom = handle, sGivenRomSize = size; }
+
+int group_start(const CoopSession *session, int pictures) {
+    if ((session->mode != COOP_MINIGAMES && session->mode != COOP_VERSUS) || session->players < 2 || session->players > SEATS || session->view < 0 || session->view >= session->players) return 1;
+    if (!hw_rom) return 2;
+    if (sLeads && (sPlayers != session->players || sOwn != session->view)) group_end();
+    if (!sLeads) {
+        sError[0] = 0;
+        void *data;
+        if (!make_map(&sMap, &data, sizeof(Memory), FILE_MAP_WRITE)) return 3;
+        sMemory = (Memory *) data;
+        sMemory->magic = MAGIC;
+        sMemory->size = sizeof(Memory);
+        sMemory->rom_size = hw_rom_size;
+        if (!sGivenRom || sGivenRomSize < hw_rom_size) {
+            sGivenRom = nullptr;
+            void *copy;
+            if (!make_map(&sRomMap, &copy, hw_rom_size, FILE_MAP_WRITE)) return 3;
+            memcpy(copy, hw_rom, hw_rom_size);
+            UnmapViewOfFile(copy);
+        }
+        sPlayers = session->players;
+        sOwn = session->view;
+        sLeads = true;
+        sOrder = sLastRun = 0;
+        for (int i = 0; i < sPlayers; i++)
+            if (i != sOwn && !start_follower(i)) {
+                group_end();
+                return 4;
+            }
+    }
+    state_told = nullptr;
+    wait_for_all(sMemory->posted);
+    sMemory->session = *session;
+    sMemory->draws = pictures;
+    sLastRun = 0;
+    const uint32_t n = post(START, 0, nullptr);
+    const int error = start_own(hw_rom, hw_rom_size);
+    sMemory->seat[sOwn].done = n;
+    if (error) {
+        snprintf(sError, sizeof sError, "The minigames could not be started (%d).", error);
+        group_end();
+        return 5;
+    }
+    state_told = told;
+    return 0;
+}
+
+void group_end(void) {
+    if (!sLeads) return;
+    state_told = nullptr;
+    HANDLE list[SEATS];
+    DWORD n = 0;
+    for (int i = 0; i < sPlayers; i++)
+        if (sProcess[i]) list[n++] = sProcess[i];
+    // Written directly: a follower that hangs must not keep us here
+    const uint32_t next = sMemory->posted + 1;
+    sMemory->op[next % OPS].kind = QUIT;
+    MemoryBarrier();
+    sMemory->posted = next;
+    for (int i = 0; i < sPlayers; i++)
+        if (sWake[i]) SetEvent(sWake[i]);
+    if (n && WaitForMultipleObjects(n, list, TRUE, 1500) == WAIT_TIMEOUT)
+        for (DWORD i = 0; i < n; i++) TerminateProcess(list[i], 1);
+    for (int i = 0; i < SEATS; i++) {
+        if (sProcess[i]) CloseHandle(sProcess[i]);
+        if (sWake[i]) CloseHandle(sWake[i]);
+        sProcess[i] = sWake[i] = nullptr;
+    }
+    sLeads = false;
+    UnmapViewOfFile(sMemory);
+    CloseHandle(sMap);
+    if (sRomMap) CloseHandle(sRomMap);
+    sMap = sRomMap = nullptr;
+    sMemory = nullptr;
+}
+
+const uint32_t *group_picture(int player) {
+    if (!sLeads || player < 0 || player >= sPlayers || player == sOwn || !sLastRun) return nullptr;
+    wait_until([&] { return reached(sMemory->seat[player].done, sLastRun); });
+    return sMemory->seat[player].picture[0][0];
+}
+
+void group_before_step(const CoopPad *pads) {
+    sExchange = 0;
+    if (sLeads) sLastRun = sOrder = post(RUN, 0, pads);
+}
+
+void group_after_step(void) {
+    if (!sMemory) return;
+    Seat &own = sMemory->seat[sOwn];
+    own.hash[sOrder % OPS] = coop_console_hash();
+    if (sLeads) {
+        MemoryBarrier();
+        own.done = sOrder;               // a follower says so when its picture is there, too
+    }
+}
+
+int group_exchange(const void *own, uint32_t size, uint8_t (*all)[64]) {
+    if (!sMemory || sExchange >= EXCHANGES || size > 64) return 0;
+    const uint32_t ticket = sOrder * EXCHANGES + sExchange, place = sOrder % 4, at = sExchange++;
+    Record &mine = sMemory->seat[sOwn].record[place][at];
+    memcpy(mine.bytes, own, size);
+    MemoryBarrier();
+    mine.ticket = ticket;
+    int there = 1;
+    for (int i = 0; i < sPlayers; i++) {
+        Seat &s = sMemory->seat[i];
+        Record &r = s.record[place][at];
+        if (i != sOwn) wait_until([&] { return r.ticket == ticket || reached(s.done, sOrder); });
+        MemoryBarrier();
+        if (r.ticket != ticket) there = 0;
+        else memcpy(all[i], r.bytes, 64);
+    }
+    return there;
+}
+
+uint64_t group_seat_hash(int player) {
+    if (!sMemory || !sLastRun || player < 0 || player >= sPlayers) return 0;
+    wait_for_all(sLastRun);
+    return sMemory->seat[player].hash[sLastRun % OPS];
+}
+
+uint64_t group_hash(void) {
+    if (!sMemory || !sLastRun) return 0;
+    wait_for_all(sLastRun);
+    uint64_t h = 0x6a09e667f3bcc909ull;
+    for (int i = 0; i < sPlayers; i++) {
+        h = (h ^ sMemory->seat[i].hash[sLastRun % OPS]) * 0x9e3779b97f4a7c15ull;
+        h ^= h >> 29;
+    }
+    return h;
+}
+
+int group_main(int argc, char **argv) {
+    if (argc != 7 || strcmp(argv[1], "--console")) return -1;
+    uintptr_t a[5];
+    for (int i = 0; i < 5; i++) a[i] = strtoul(argv[i + 2], nullptr, 16);
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    host_reserve_hardware_range();
+    sMemory = (Memory *) MapViewOfFile((HANDLE) a[0], FILE_MAP_WRITE, 0, 0, sizeof(Memory));
+    if (!sMemory || sMemory->magic != MAGIC || sMemory->size != sizeof(Memory)) return 5;
+    const uint8_t *rom = (const uint8_t *) MapViewOfFile((HANDLE) a[1], FILE_MAP_READ, 0, 0, sMemory->rom_size);
+    if (!rom) return 5;
+    HANDLE wake = (HANDLE) a[2];
+    sParent = (HANDLE) a[3];
+    sOwn = (int) a[4];
+    sFollows = true;
+    hw_panic_hook = on_panic;
+    host_install_crash_reports();
+    sReport = SetUnhandledExceptionFilter(on_crash);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+    snd_muted = 1;
+    Seat &own = sMemory->seat[sOwn];
+    for (uint32_t n = own.done + 1;; n++) {
+        // The next order usually comes within a step's time: a short look, then sleep.
+        for (int i = 0; i < 4000 && !reached(sMemory->posted, n); i++) _mm_pause();
+        if (!reached(sMemory->posted, n)) {
+            InterlockedExchange((volatile LONG *) &own.sleeps, 1);
+            while (!reached(sMemory->posted, n)) {
+                HANDLE list[2] = {wake, sParent};
+                if (WaitForMultipleObjects(2, list, FALSE, 1000) == WAIT_OBJECT_0 + 1) return 0;
+            }
+            InterlockedExchange((volatile LONG *) &own.sleeps, 0);
+        }
+        MemoryBarrier();
+        const Op &o = sMemory->op[n % OPS];
+        sOrder = n;
+        switch (o.kind) {
+            case START: {
+                sPlayers = sMemory->session.players;
+                const int error = start_own(rom, sMemory->rom_size);
+                snd_muted = 1;
+                if (error) give_up("could not be started");
+                break;
+            }
+            case RUN:
+                hw_no_draw = !(o.draw >> sOwn & 1);
+                snd_muted = 1;
+                coop_step(o.pad);
+                if (snd_ready() > 0) {
+                    static int16_t rest[1024 * 2];
+                    for (int left = snd_ready(); left > 0; left -= 1024) snd_mix(rest, left > 1024 ? 1024 : left);
+                }
+                if (o.draw >> sOwn & 1)
+                    for (int s = 0; s < 2; s++) memcpy(own.picture[s], hw_screen[s == 0 ? !hw_top_is_main : hw_top_is_main != 0], sizeof own.picture[s]);
+                break;
+            case QUIT: return 0;
+            case STATE_OPENED: state_open((int) o.value); break;
+            case STATE_CLOSED: state_close(); break;
+            case STATE_SAVED: state_save(); break;
+            case STATE_LOADED: state_load(o.value); break;
+            case STATE_DROPPED_BEFORE: state_drop_before(o.value); break;
+            case STATE_DROPPED_AFTER: state_drop_after(o.value); break;
+            case STATE_RESTARTED: state_restart(); break;
+        }
+        MemoryBarrier();
+        own.done = n;
+    }
+}
+}
+#endif
