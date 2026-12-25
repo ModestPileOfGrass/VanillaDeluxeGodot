@@ -31,6 +31,7 @@ var _pads := {}                     # controllers that were used since they were
 
 
 func _ready() -> void:
+	GfxShaders.lay_out()
 	UiWork.stop = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

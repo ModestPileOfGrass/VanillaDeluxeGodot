@@ -6,6 +6,7 @@ instance uniform vec4 last_place : instance_index(1) = vec4(0.0);
 
 uniform sampler2D picture : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec4 wrap = vec4(0.0);        // x y: 0 stop at the edge, 1 repeat, 2 mirror. z: 1 = has a picture
+uniform vec4 flash = vec4(0.0);       // the game colours what was hit (Bosses, a Bob-omb before it blows up). a = how much
 uniform float lit = 1.0;              // 0: the game chose the final colour itself (effects)
 uniform float rough = 0.62;
 uniform float shine = 0.06;           // little, or the sky colours the clean reds and blues
@@ -48,6 +49,6 @@ void vertex() {
 
 void shade(inout vec3 albedo, inout float alpha, vec2 uv, vec4 color) {
 	vec4 t = wrap.z > 0.5 ? smooth_picture(uv) : vec4(1.0);
-	albedo = t.rgb * color.rgb;
+	albedo = mix(t.rgb * color.rgb, to_linear(flash.rgb), flash.a);
 	alpha = t.a * color.a;
 }

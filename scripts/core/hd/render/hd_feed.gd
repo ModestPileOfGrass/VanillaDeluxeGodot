@@ -42,6 +42,7 @@ var objects := PackedInt32Array()
 var changes := {}               # cells whose tile changed with this step: {cell: number now}, set by HdScene
 var time := 0.0                 # seconds the level has been running. Stands still while the game holds the action
 var last_time := 0.0
+var switches := 0               # which switches count now, see level_tiles in core/platform/sys_tiles.cpp
 var _area := -1
 var _known := {}
 var _tiles := PackedInt32Array()
@@ -156,15 +157,34 @@ func tiles_unlike(known: Dictionary, behaviour := {}) -> Dictionary:
 	_known = known   # the caller puts the answer into it
 	_tiles = tile
 	var at := 4
+	var end := 4 + tile[2] * tile[3]
+	switches = tile[end] if tile.size() > end else 0
 	for y in range(tile[1], tile[1] + tile[3]):
 		for x in range(tile[0], tile[0] + tile[2]):
 			var now := tile[at] if tile[at] != EMPTY else 0
+			if switches and now: now = _switched(now, switches, behaviour)
 			at += 1
 			var cell := Vector2i(x, y)
 			var was: int = known.get(cell, 0)
 			if now != was and (now == 0 or was == 0 or behaviour.get(now, 0) == 0 or behaviour[now] != behaviour.get(was, 0)):
 				out[cell] = now
 	return out
+
+
+## A switch counts: the game leaves the numbers of the tiles and gives them another meaning (ComputeRemappedTileFlags in the core).
+const COIN := 34
+const BRICK := 80
+const BLUE_COIN := 2002         # those that are only there while the P switch counts, see base.json
+const RED_BLOCK := 2001         # the solid red block of the ! switch has no number of its own, see base.json
+
+static func _switched(tile: int, switches: int, behaviour: Dictionary) -> int:
+	if switches & 6 and (tile == 29 or tile == 30): return RED_BLOCK
+	if switches & 2 and (tile == 39 or tile == 40): return COIN
+	if switches & 1:
+		if tile == 36 or tile == 37: return BLUE_COIN
+		if tile == BRICK: return COIN
+		if tile < 256 and behaviour.get(tile, 0) == 0x20000: return BRICK
+	return tile
 
 
 # ---------------------------------------------------------------- objects

@@ -14,7 +14,7 @@ const PLACES := [
 	{"sky": ["#ffe4c0", "#e8b4b4", "#8aa4dc"], "floor": "#3f9cb0", "low": -17.5, "rows": [["cloud", 120, -190, 16, [210, 84], []], ["cloud", 170, -180, 8, [170, 60], []]]},
 	{"sky": ["#b8c890", "#3f7c68", "#123c3c"], "floor": "#2a6a34", "rows": [["leaves", 64, -172, 26, [46, 64], []], ["leaves", 58, -146, 8, [30, 40], []]]},
 	{"sky": ["#ffdccc", "#b4a4d4", "#4a6cb8"], "floor": "#c4d2f0", "rows": [["ice_dome", 104, -186, 0, [66, 74], ["#4fa8e0", "#d4e0f8"]], ["pine", 66, -160, -4, [44, 74], ["#2f7f94", "#c4d2f0"]], ["ridge", 512, -134, 6, [512, 50], ["#d4def6", "#94acdc"]]]},
-	{"sky": ["#ffe6b0", "#a8c4ac", "#3f8488"], "floor": "#9c9484", "rows": [["needle", 74, -190, -6, [40, 84], ["#6c625c", "#a89884"]], ["needle", 52, -152, -6, [24, 46], ["#787068", "#b0a08c"]], ["ridge", 512, -164, 14, [512, 60], ["#8c8470", "#7c7464"]], ["ridge", 512, -136, 10, [512, 60], ["#7c7464", "#6c6456"]]]},
+	{"sky": ["#ffe6b0", "#a8c4ac", "#3f8488"], "floor": "#9c9484", "deep": "#3a8f80", "foot": "#a09c70", "rows": [["needle", 74, -190, -6, [40, 84], ["#6c625c", "#a89884"]], ["needle", 52, -152, -6, [24, 46], ["#787068", "#b0a08c"]], ["ridge", 512, -164, 14, [512, 60], ["#8c8470", "#7c7464"]], ["ridge", 512, -136, 10, [512, 60], ["#7c7464", "#6c6456"]]]},
 	{"sky": ["#ffe8d0", "#d8b4d4", "#6c94dc"], "floor": "#e8ecfa", "low": -60, "rows": [["dome", 88, -196, -30, [56, 76], ["#3cb8a0", "#38a098", "#f4e8b0"]], ["cloud", 90, -176, -8, [190, 86], []], ["cloud", 110, -150, -26, [210, 80], []]]},
 	{"sky": ["#f08c60", "#8c3c70", "#2c1848"], "floor": "#5c4c58", "rows": [["needle", 60, -190, -8, [34, 92], ["#4c3058", "#7c4c70"]], ["needle", 46, -154, -8, [20, 50], ["#3c2844", "#64405f"]], ["ridge", 512, -166, 14, [512, 60], ["#4c3448", "#3c2838"]], ["ridge", 512, -136, 10, [512, 60], ["#443440", "#382a34"]]]}]
 
@@ -44,9 +44,11 @@ func build(number: int, look: HdTheme, shapes: HdShapes) -> void:
 	floor_.grid(0, 2, 2)
 	_add(floor_.build(), _plain())
 	var deep := HdMesh.new()   # under and beside the map, where a wide window looks past its end
-	for z in [-262.0, 500.0]:
-		for x in [LEFT * 2.0, RIGHT * 2.0]: deep.vert(Vector3(x, -75.0, z), Vector3.UP, Vector2.ZERO, Color(d.get("deep", d.floor)).darkened(0.12))
-	deep.grid(0, 2, 2)
+	var bottom := Color(d.get("deep", d.floor)).darkened(0.12)
+	var foot := Color(d.get("foot", d.get("deep", d.floor))).darkened(0.12)   # below the cliffs, fades into the depth in front of them
+	for r in [[-262.0, foot], [30.0, foot], [70.0, bottom], [500.0, bottom]]:
+		for x in [LEFT * 2.0, RIGHT * 2.0]: deep.vert(Vector3(x, -75.0, r[0]), Vector3.UP, Vector2.ZERO, r[1])
+	deep.grid(0, 4, 2)
 	_add(deep.build(), _plain())
 	for n in d.rows.size(): _row(d.rows[n], n, Color(d.sky[0]))
 

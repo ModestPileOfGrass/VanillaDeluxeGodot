@@ -149,6 +149,7 @@ func _colour(path: String, otherwise: Color) -> Color:
 func set_quality(viewport: Viewport, q: Quality) -> void:
 	viewport.msaa_3d = [Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X, Viewport.MSAA_8X][q]
 	if not get_parent() is SubViewport:
+		GfxShaders.prepare_for(viewport.msaa_3d)
 		main_quality = q
 		shadow_quality(q)
 	_quality = q

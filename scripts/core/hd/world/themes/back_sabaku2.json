@@ -30,9 +30,9 @@
 				{"shape": "cloud", "x": 400, "y": 309, "w": 105, "h": 28, "drift": 0.12, "every": 512, "z": -40},
 				{"shape": "cloud", "x": 456, "y": 303, "w": 121, "h": 28, "drift": 0.16, "every": 512, "z": -40},
 				{"shape": "ridge", "x": 0, "y": 416, "w": 512, "h": 90, "amp": 5, "waves": 2, "sharp": 0.6, "seed": 4, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 512, "z": -6},
-				{"shape": "pyramid", "x": 32, "y": 424, "w": 46, "h": 26, "step": 5, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -12},
-				{"shape": "pyramid", "x": 190, "y": 424, "w": 46, "h": 26, "step": 5, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -12},
-				{"shape": "pyramid", "x": 100, "y": 424, "w": 30, "h": 16, "step": 4, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -14} ] },
+				{"shape": "pyramid", "x": 32, "y": 424, "w": 46, "h": 26, "step": 5, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -32},
+				{"shape": "pyramid", "x": 190, "y": 424, "w": 46, "h": 26, "step": 5, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -32},
+				{"shape": "pyramid", "x": 100, "y": 424, "w": 30, "h": 16, "step": 4, "look": "far", "colour": "sand_a", "colour2": "sand_b", "every": 256, "z": -34} ] },
 			{ "factor": 0.25, "rise": 0.08, "items": [
 				{"shape": "pyramid", "x": 358, "y": 446, "w": 292, "h": 140, "step": 7, "look": "near", "colour": "pyr_a", "colour2": "pyr_b", "every": 512, "z": -34},
 				{"shape": "ridge", "x": 0, "y": 438, "w": 512, "h": 120, "amp": 11, "waves": 3, "sharp": 0.75, "seed": 2, "look": "near", "colour": "dune_a", "colour2": "dune_b", "every": 512, "z": 0} ] }

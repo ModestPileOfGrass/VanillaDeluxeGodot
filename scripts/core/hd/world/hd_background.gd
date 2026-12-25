@@ -7,6 +7,7 @@ extends Node3D
 const HdRock := preload("hd_rock.gd")
 const HdMasonry := preload("hd_masonry.gd")
 const HdWild := preload("hd_wild.gd")
+const HdHouse := preload("hd_house.gd")
 const TOP_ROW := 288.0
 const CAMERA := 700.0  # distance of the camera this was made for. Another distance works, too, with tiny shifts
 const SQUASH := 0.25   # round hills are flat in depth, so that they stay in their layer. Their light is that of round ones
@@ -200,7 +201,7 @@ func _layer(l: Dictionary, width: float) -> void:
 		var every: float = item.get("every", 0.0)
 		var down: float = item.get("every_y", 0.0)
 		var rows := maxi(1, ceili((_high * k + 260.0) / down) + 1) if down else 1   # one more: the camera may also look a little above the zone
-		var n := ceili((from - item.x) / every) if every else 0
+		var n := ceili((from - float(item.get("w", 0.0)) - item.x) / every) if every else 0      # a hill begins at its x: the one that reaches into the picture from the left, too
 		while true:
 			var x: float = item.x + n * every
 			if every and x > to: break
@@ -277,7 +278,7 @@ func _shape(item: Dictionary, l: Dictionary, m: MeshInstance3D) -> Node3D:
 				var balls := []
 				for b in item.balls: balls.append([Vector3(b[0], b[1], b[2]), float(b[3])])
 				var leaf: Array = item.get("leaf", [0.0, 0.0])  # size and number of the leaves, 0 = as the style says
-				_kept[key] = shapes.bush(balls, 7, item.look, 1.0, leaf[0], leaf[1])
+				_kept[key] = shapes.bush(balls, 7, item.look, 1.0, leaf[0], leaf[1], item.get("hangs", false))
 			return _kept[key].duplicate()
 		"box":  # fills the ground: x, y = upper left corner
 			var b := HdMesh.new()
@@ -316,11 +317,11 @@ func _shape(item: Dictionary, l: Dictionary, m: MeshInstance3D) -> Node3D:
 			if not _kept.has(key):
 				_kept[key] = HdRock.cave_wall(look) if item.shape == "cave_wall" else HdRock.chamber(look, int(item.get("seed", 1)), item.look, item.shape == "chamber_far")
 			m.mesh = _kept[key]
-		_ when item.shape in HdWild.NAMES:
+		_ when item.shape in HdWild.NAMES or item.shape in HdHouse.NAMES:
 			var plain := item.duplicate()
 			for k in ["x", "y", "z", "every", "every_y", "skip", "drift", "size", "mirror"]: plain.erase(k)
 			var key := str(plain)
-			if not _kept.has(key): _kept[key] = HdWild.new(shapes).make(item)
+			if not _kept.has(key): _kept[key] = (HdWild if item.shape in HdWild.NAMES else HdHouse).new(shapes).make(item)
 			m.mesh = _kept[key]
 			m.scale = Vector3.ONE * float(item.get("size", 1.0))
 			if item.get("mirror", false): m.scale.x *= -1.0

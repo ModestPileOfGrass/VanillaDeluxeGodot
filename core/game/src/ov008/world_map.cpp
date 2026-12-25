@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov008/world_map.h"
 #include "main/save_blocks.h"
 #include "ov008/common.h"
@@ -1000,7 +1001,7 @@ BOOL WorldMap::TryCreateModelsOrLocateTexture() {
     }
     s32 index;
     for (index = 0; index < 2; index++) {
-        if (mCharacterModels[index].TryInitModel(index, GetSlotPower(0), 1) == 0) {
+        if (mCharacterModels[index].TryInitModel(index, GetSlotPower(coop_campaign() ? index : 0), 1) == 0) {
             return FALSE;
         }
     }
@@ -1166,6 +1167,11 @@ s32 WorldMap::DrawObject() {
             }
         }
         mCharacterModels[mCharacterIndex].DrawWithMatrixAndScale(&drawMatrix, &mCharacterScale);
+        if (coop_campaign()) {  // PORT: coop, the partner stands behind his shoulder. Only a picture: the map knows one player
+            drawMatrix.mRows[3].x += MUL_FIXED12_ROUNDED(0x9000, drawMatrix.mRows[0].x) - MUL_FIXED12_ROUNDED(0xb000, drawMatrix.mRows[2].x);
+            drawMatrix.mRows[3].z += MUL_FIXED12_ROUNDED(0x9000, drawMatrix.mRows[0].z) - MUL_FIXED12_ROUNDED(0xb000, drawMatrix.mRows[2].z);
+            mCharacterModels[mCharacterIndex ^ 1].DrawWithMatrixAndScale(&drawMatrix, &mCharacterScale);
+        }
     }
     for (index = 0; index < 2; index++) {
         if (mRoamingReversedOrAbsent[index] >= 0) {
@@ -1408,6 +1414,15 @@ s32 WorldMap::AdvanceOnExecute() {
         }
     }
     mCharacterModels[mCharacterIndex].AdvanceAnimationUnlessFrozen(mAnimationFreezeFlags);
+    if (coop_campaign()) {  // PORT: coop, the partner does what the first one does
+        WorldMapCharacterModel *first = &mCharacterModels[mCharacterIndex];
+        WorldMapCharacterModel *partner = &mCharacterModels[mCharacterIndex ^ 1];
+        if (partner->mAnimationIndex != first->mAnimationIndex) {
+            partner->StartAnimation(first->mAnimationIndex, 0);
+        }
+        partner->mModel.SetAnimationSpeed(first->mModel.mBodyFrameCounter.mSpeedPerCall);
+        partner->AdvanceAnimationUnlessFrozen(mAnimationFreezeFlags);
+    }
     for (index = 0; index < 2; index++) {
         if (mRoamingReversedOrAbsent[index] >= 0) {
             mRoamingCursorNsbmdAndMoveNsbca[index].mFrameIndexCounter.mFramePosition = mRoamingFrame[index];

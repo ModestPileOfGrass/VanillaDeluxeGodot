@@ -21,6 +21,7 @@ var _now := PackedFloat32Array()
 var _last := PackedFloat32Array()
 var _back := HdMapBack.new()
 var keep := HdMapKeep.new()
+var ends := HdMapEnds.new()
 var _number := -1
 var _names := ""
 var _plants := {}      # key of a group of trees -> node
@@ -58,7 +59,7 @@ class Pieces extends HdPieces:
 			high = high.max(p)
 		return HdMapBack.hides(low, high)
 
-	func _material(l: Dictionary, b: PackedInt32Array, o: int) -> ShaderMaterial:
+	func _material(l: Dictionary, b: PackedInt32Array, o: int, _turn := 0) -> ShaderMaterial:
 		var t := b[o + HdFeed.Batch.TEXTURE]
 		var key: int = l.d3_tex[t * 3] if t >= 0 else 0
 		var kind := b[o + HdFeed.Batch.KIND]
@@ -231,6 +232,7 @@ func _init() -> void:
 	add_child(pieces)
 	add_child(_back)
 	add_child(keep)
+	add_child(ends)
 	pieces.hide_blocks = true  # asks _is_block for every piece
 	pieces.before = _look_again
 	camera.near = 40.0
@@ -309,12 +311,14 @@ func step(feed: HdFeed) -> void:
 	if number != _number and number >= 0 and number < 8:
 		_number = number
 		keep.forget()
+		ends.forget()
 		for name in _plants: _plants[name].queue_free()
 		_plants.clear()
 		_growing.clear()
 		_grown_once = false
 		_back.build(number, _look, _shapes)
 	pieces.update(feed)
+	if ends.waits: ends.update(pieces, feed, _number)
 	keep.watch(self)
 	can_show = _number != 0 or _grown_once
 
@@ -344,6 +348,7 @@ func _look_again(feed: HdFeed) -> void:
 	for i in b.size() / HdFeed.Batch.SIZE:
 		if b[i * HdFeed.Batch.SIZE + HdFeed.Batch.KIND] == HdPieces.Kind.SOFT: pieces.rank[i * HdFeed.Batch.SIZE] = mini(pieces.rank.size() + 1, 120)
 	_find_unseen(feed.lists)
+	ends.update(pieces, feed, _number)
 
 
 # The DS paints a polygon number only once per pixel. The game lays plain sheets over the water that therefore never show:
@@ -359,9 +364,13 @@ func _find_unseen(l: Dictionary) -> void:
 			var p := Vector2(place.decode_float(b[o] + v * 12), place.decode_float(b[o] + v * 12 + 8))
 			box = Rect2(p, Vector2.ZERO) if v == 0 else box.expand(p)
 		var picture: ImageTexture = pieces._pictures.get(l.d3_tex[b[o + HdFeed.Batch.TEXTURE] * 3]) if b[o + HdFeed.Batch.TEXTURE] >= 0 else null
-		if b[o + HdFeed.Batch.VERTICES] == 4 and picture and picture.get_width() <= 8 and picture.get_height() <= 8:
+		if picture and picture.get_width() <= 8 and picture.get_height() <= 8:
+			var plain := b[o + HdFeed.Batch.VERTICES] == 4
 			for x in before:
-				if x[0] == b[o + HdFeed.Batch.ID] and (x[1] as Rect2).grow(70.0).encloses(box): pieces.unseen[o] = true
+				var under: Rect2 = x[1]
+				if x[0] != b[o + HdFeed.Batch.ID]: continue
+				# at the edge of the map the sheet is cut and has more corners: then it must be as large as the water itself (World 3: a little larger)
+				if (under.grow(70.0).encloses(box) if plain else under.grow(70.0 if minf(box.size.x, box.size.y) > 200.0 else 1.0).encloses(box) and box.get_area() > under.get_area() * 0.95): pieces.unseen[o] = true
 		before.append([b[o + HdFeed.Batch.ID], box])
 
 
@@ -500,6 +509,7 @@ func forget() -> void:
 	_growing.clear()
 	_grown_once = false
 	keep.forget()
+	ends.forget()
 	pieces.forget()
 	pieces.trees.clear()
 	pieces.skip.clear()

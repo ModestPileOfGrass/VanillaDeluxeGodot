@@ -158,7 +158,7 @@ static func pompom(balls: Array, seed: int, tones: Array, length: float, wide: f
 
 
 class Shapes extends HdShapes:
-	func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, _size := 0.0, _per := 0.0) -> Node3D:
+	func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, _size := 0.0, _per := 0.0, _hangs := false) -> Node3D:
 		var far := material != "leaf"
 		var tones: Array = look.get_at("bush.far" if far else "bush.near")
 		var node := MeshInstance3D.new()

@@ -72,7 +72,11 @@ func step(feed) -> void:
 					if n.begins_with(b.name.get_slice("_", 0)) or b.name.begins_with("small") and n.begins_with("mario") or b.name.begins_with("s_luigi") and n.begins_with("luigi"): library.prepare("%s@%d" % [n, k])
 	var drawn := {}                   # the game leaves somebody who was hit out of every other picture
 	var parts_now: PackedInt32Array = l.d3_batch
-	for i in range(10, parts_now.size(), 20): drawn[parts_now[i]] = true
+	var hit := {}                     # those the game colours in this step
+	for i in range(10, parts_now.size(), 20):
+		drawn[parts_now[i]] = true
+		if parts_now[i + 7] & 32: hit[parts_now[i]] = true
+	var flash: Color = HdPieces.fog_of(l) if not hit.is_empty() else Color(0, 0, 0, 0)
 	var hide := {}; var used := {}
 	for b in bodies:
 		var ok := true
@@ -93,6 +97,7 @@ func step(feed) -> void:
 			hide[r.row] = true; r.id = id
 			if r.live:
 				_live(id, r, l, m, now, last, FIRE if skins.get(b.row, power == FIRE) else 0)
+				_parts[id].character.set_instance_shader_parameter("hd_flash", flash if hit.has(r.row) else Color(0, 0, 0, 0))
 				_note(_parts[id], m[r.row * MODEL + 2], feed)
 				if gone: _parts[id].character.visible = false
 				continue
@@ -105,6 +110,7 @@ func step(feed) -> void:
 			p.on = true; p.key = r.key; p.name = r.name; p.clips = r.clips; p.more = Library.Table.BY_CLIPS.get(r.name, 0.0)
 			p.now = r.now.translated(now); p.last = r.last.translated(last)
 			p.character.visible = not gone
+			p.character.flash(flash if hit.has(r.row) else Color(0, 0, 0, 0))
 			var kinds: Dictionary = Library.Table.BY_KIND.get(r.name, {})
 			for k in kinds:                   # back to the model's own picture first: figures are used again
 				for x in kinds[k]: p.character.picture(x, "_a0", kinds.get(m[r.row * MODEL + 3], {}).get(x, ""))

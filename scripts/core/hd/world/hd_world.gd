@@ -15,6 +15,8 @@ extends Node3D
 ##   look_at_view(camera, time)   once per picture: moves the background, turns coins and marks.
 ##                                camera = camera position, time = game time in seconds (stands still while the game does)
 
+const HdIvy := preload("hd_ivy.gd")
+const HdCarving := preload("hd_carving.gd")
 var course: HdCourse
 var look: HdTheme
 var ground: HdGround
@@ -54,7 +56,9 @@ func open(from: HdCourse, style := HdTheme.DEFAULT) -> void:
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
 	_zone = view
 	background.anchor(view)
-	background.build(look, shapes, view.end.x, -view.end.y + 96.0, view.size.y)
+	var longest := Vector2i(view.end.x, view.size.y)   # the background begins anew in every camera zone: it has to reach through the longest
+	for z in course.views: longest = longest.max(z.size)
+	background.build(look, shapes, longest.x, -view.end.y + 96.0, longest.y)
 
 
 ## The game's tile values, with one for soil that has none there because it is only drawn (under a slope).
@@ -82,6 +86,9 @@ func _build_rest(in_ground: Callable) -> void:
 		if things.knows(id) or props.knows(id) or in_ground.call(c) or _sinking(id): continue
 		if HdGround.one_way(course.behaviour.get(id, 0)): boards[c] = id
 		else: rest[c] = id
+	for carving in HdCarving.build(course.cells, ground.solid, look): add_child(carving)
+	if course.tileset == "jungle":
+		for ivy in HdIvy.build(course.cells, ground.solid, course.pictures, look): add_child(ivy)
 	for card in course.pictures.cards(rest, look, course.tileset): add_child(card)
 	for card in course.pictures.cards(boards, look, course.tileset, true): add_child(card)
 

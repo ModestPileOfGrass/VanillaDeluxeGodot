@@ -10,7 +10,7 @@ const CELL := 16
 
 ## tileset ("*" = all) -> kind -> tile ids. A pair [a, b] means all from a to b.
 const KINDS := {
-	"*": {"sign_door": [[58, 63]], "iron_door": [[96, 101]], "ring": [28], "outline": [29, 30], "clamp": [102], "vine": [23], "flagpole": [20, 21], "dotted_coin": [38], "outline_coin": [32, 33]},
+	"*": {"sign_door": [[58, 63]], "iron_door": [[96, 101]], "ring": [28], "outline": [29, 30], "clamp": [102], "vine": [22, 23], "flagpole": [20, 21], "dotted_coin": [38, 39], "outline_coin": [32, 33]},
 	"toride": {"bulb": [870], "track": [[834, 837], 849, 854, 865]},
 	"yakata": {"sign_door": [334, 335, 350, 351, 366, 367], "molten": [293, 309]},
 	"yakata2": {"gate": [[372, 377], [388, 393], [880, 888], [901, 904]]},
@@ -52,6 +52,9 @@ static func kind_of_value(v: int) -> String:
 
 
 var values := {}     # tile id -> the game's value
+var turned := false   # a switch of the castle turned the belts around
+var _run := 0.0       # seconds the belts have run forward
+var _last := 0.0
 var _belts := []     # [node with the links, pixels per second]
 var look: HdTheme
 var pictures: HdPictures
@@ -94,8 +97,10 @@ static func not_ground(behaviour: Dictionary, tileset := "") -> Dictionary:
 
 ## The belts run as fast as they carry the player. time: seconds, stands still while the game does.
 func look_at_view(time: float) -> void:
+	_run += clampf(time - _last, -0.5, 0.5) * (-1.0 if turned else 1.0)
+	_last = time
 	for b in _belts:
-		if is_instance_valid(b[0]): b[0].position.x = fposmod(time * b[1], 8.0)
+		if is_instance_valid(b[0]): b[0].position.x = fposmod(_run * b[1], 8.0)
 
 
 func open(cells: Dictionary, theme: HdTheme, tileset: String, from: HdPictures, behaviour := {}) -> void:
@@ -1194,10 +1199,10 @@ func _tower_wall(group: Dictionary, box: Rect2i) -> void:
 			_with("stone")
 			_box(middle.x - 17, middle.y + 26, 34, 5, -7, 8, 1.2, Color("#4a5a8c"))
 			_with("pane")
-			_box(middle.x - 13, middle.y - 8, 26, 34, -11, 1, 0.3, Color("#0c0c1c"), 1)
-			_ball(middle.x, middle.y - 8, -11.4, Vector3(13, 13, 0.6), Color("#0c0c1c"), 24)
+			_box(middle.x - 13, middle.y - 8, 26, 34, -11, 1, 0.3, Color("#b4d8f4"), 1)
+			_ball(middle.x, middle.y - 8, -11.4, Vector3(13, 13, 0.6), Color("#b4d8f4"), 24)
 			_with("iron")
-			_m.tint = Color("#5fa8e8")
+			_m.tint = Color("#3a5c9c")
 			var arch := PackedVector2Array([Vector2(middle.x - 14, -middle.y - 26)])
 			for i in 17: arch.append(Vector2(middle.x - cos(PI * i / 16.0) * 14, -middle.y + 8 + sin(PI * i / 16.0) * 15))
 			arch.append_array([Vector2(middle.x + 14, -middle.y - 26), Vector2(middle.x - 14, -middle.y - 26)])

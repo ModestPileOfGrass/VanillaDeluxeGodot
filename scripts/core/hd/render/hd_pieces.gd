@@ -7,6 +7,9 @@ extends MeshInstance3D
 const SHADERS := [preload("shaders/hd_piece_solid.gdshader"), preload("shaders/hd_piece_cut.gdshader"), preload("shaders/hd_piece_soft.gdshader")]
 enum Kind { SOLID, CUTOUT, SOFT, SHADOW_MASK, SHADOW_DRAW }
 const TILE := 16.0
+const PARTICLES := 3            # class of the effects: smoke, fire, sparks. They cover each other in the order of the list, like on the DS
+const FOG := 32                 # flag of a piece in the colour of the list d3_fog
+const FORWARD := {0xd5: 16.0, 3: 4.0}   # class -> how far to the front. The turning gates in pipes lie on the wall of bricks, not in it. Smoke is not cut off by the ground
 
 var hidden_objects := {}        # object id -> true: another module draws this object
 var hide_blocks := false        # the scenery draws ? blocks, bricks and coins itself
@@ -27,6 +30,7 @@ class Thing:
 	var known := false          # is that place known?
 	var now := Vector3.ZERO     # offsets of that step, for a thing that is held
 	var last := Vector3.ZERO
+	var front := 0.0
 
 var objects := {}               # object id -> Thing
 var _free: Array[MeshInstance3D] = []
@@ -87,6 +91,7 @@ func update(feed: HdFeed) -> void:
 		t.seen = false
 	pieces = 0
 	if wipe: wipe.clear()
+	var row := 0                    # place of a particle in the list
 	var b: PackedInt32Array = l.d3_batch
 	var f: PackedFloat32Array = l.d3_batch_f
 	for i in b.size() / HdFeed.Batch.SIZE:
@@ -106,19 +111,26 @@ func update(feed: HdFeed) -> void:
 		var look := b[o + HdFeed.Batch.LOOK]
 		var index := b[o + HdFeed.Batch.INDEX]
 		var indices := b[o + HdFeed.Batch.INDICES]
+		var turn := 0
+		if b[o + HdFeed.Batch.OBJECT_KIND] == PARTICLES and kind == Kind.SOFT:
+			row = mini(row + 1, 18)     # liquids have 20
+			turn = row
 		var id := b[o + HdFeed.Batch.OBJECT]
+		if id != 0: _thing(id).front = FORWARD.get(b[o + HdFeed.Batch.OBJECT_KIND], 0.0)
 		RenderingServer.mesh_add_surface((_thing(id).node.mesh if id != 0 else mesh).get_rid(), {
 			"primitive": Mesh.PRIMITIVE_TRIANGLES, "format": _format, "vertex_count": vertices, "index_count": indices,
 			"vertex_data": l.d3_place.slice(place, place + vertices * 16),
 			"attribute_data": l.d3_look.slice(look, look + vertices * 24),
 			"index_data": l.d3_index.slice(index, index + indices * 2),
-			"aabb": custom_aabb, "material": _material(l, b, o).get_rid()})
+			"aabb": custom_aabb, "material": _material(l, b, o, turn).get_rid()})
 		pieces += 1
 	for id: int in objects.keys():
 		var t: Thing = objects[id]
 		if t.seen:
 			t.now = feed.piece_offset(false)
 			t.last = feed.piece_offset(true)
+			t.now.z += t.front
+			t.last.z += t.front
 			if feed.inside.has(id):
 				t.now += HdFeed.INTO
 				t.last += HdFeed.INTO
@@ -162,6 +174,13 @@ func _is_block(feed: HdFeed, b: PackedInt32Array, f: PackedFloat32Array, i: int)
 	return absf(left - roundf(left / TILE) * TILE) < 1.05 and absf(top - roundf(top / TILE) * TILE) < 1.05   # drawn at whole pixels, the camera stands between them
 
 
+## What the game mixes over things that were hit. a = how much of it, 0 on the world map, where fog is distance.
+static func fog_of(l: Dictionary) -> Color:
+	var f: PackedFloat32Array = l.get("d3_fog", PackedFloat32Array())
+	var info: PackedInt32Array = l.get("d3_info", PackedInt32Array())
+	return Color(f[0], f[1], f[2], f[3]) if f.size() == 4 and info.size() > 4 and info[4] else Color(0, 0, 0, 0)
+
+
 func _take_pictures(l: Dictionary) -> void:
 	var info: PackedInt32Array = l.d3_tex_i
 	for i in info.size() / 5:
@@ -175,21 +194,24 @@ func _take_pictures(l: Dictionary) -> void:
 		_pictures[l.d3_tex[i * 3]] = ImageTexture.create_from_image(image)
 
 
-func _material(l: Dictionary, b: PackedInt32Array, o: int) -> ShaderMaterial:
+func _material(l: Dictionary, b: PackedInt32Array, o: int, turn := 0) -> ShaderMaterial:
 	var t := b[o + HdFeed.Batch.TEXTURE]
 	var key: int = l.d3_tex[t * 3] if t >= 0 else 0
 	var kind := b[o + HdFeed.Batch.KIND]
 	var wrap_s := b[o + HdFeed.Batch.WRAP_S]
 	var wrap_t := b[o + HdFeed.Batch.WRAP_T]
 	var lit := b[o + HdFeed.Batch.LIT]
-	var name := [key, kind, wrap_s, wrap_t, lit]
+	var flash := fog_of(l) if b[o + HdFeed.Batch.FLAGS] & FOG else Color(0, 0, 0, 0)
+	var name := [key, kind, wrap_s, wrap_t, lit, flash, turn]
 	if _materials.has(name):
 		return _materials[name]
 	var m := ShaderMaterial.new()
 	m.shader = SHADERS[kind]
+	m.render_priority = turn
 	m.set_shader_parameter("picture", _pictures.get(key))
 	m.set_shader_parameter("wrap", Vector4(wrap_s, wrap_t, 1.0 if _pictures.has(key) else 0.0, 0.0))
 	m.set_shader_parameter("lit", float(lit))
+	m.set_shader_parameter("flash", Vector4(flash.r, flash.g, flash.b, flash.a))
 	if key == 0 or _pictures.has(key):      # else its picture may still come
 		_materials[name] = m
 	return m

@@ -245,7 +245,10 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     }
     // d3_batch, 20 numbers each: place offset, look offset, index offset (bytes), vertices, indices, texture, kind, mode,
     // wrap s, wrap t, model, camera, object, object kind, polygon id, depth write, depth equal, flags, order, lit
-    // flags: 1 rect, 2 pixel exact, 4 flat, 8 wire, 16 clipped
+    // flags: 1 rect, 2 pixel exact, 4 flat, 8 wire, 16 clipped, 32 in the colour of d3_fog
+    // d3_fog: red, green, blue, share. In a level the game has no distance in its fog: it colours what was hit or is about to blow up.
+    const bool foggy = l->fog.on && !l->fog.alpha_only;
+    if (float *o = floats(f, "d3_fog", 4)) o[0] = l->fog.color[0], o[1] = l->fog.color[1], o[2] = l->fog.color[2], o[3] = l->fog.table[16];
     enum { BATCH = 20 };
     // d3_camera: 32 numbers for each camera, 16 world to eye, 16 eye to clip (clip z 0 near .. w far). Pictures with depth,
     // like the world map, need it to stand where the game's camera stands.
@@ -265,7 +268,7 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
         const gfx3d_batch &q = l->batch[i];
         const gfx3d_texture *t = q.texture >= 0 ? &l->texture[q.texture] : nullptr;
         const float tu = t ? 1.0f / (float) t->w : 0, tv = t ? 1.0f / (float) t->h : 0;
-        const int n = q.vertex_count > 65535 ? 0 : q.vertex_count, flags = q.rect | q.pixel_exact << 1 | q.flat << 2 | q.wire << 3 | q.clipped << 4;
+        const int n = q.vertex_count > 65535 ? 0 : q.vertex_count, flags = q.rect | q.pixel_exact << 1 | q.flat << 2 | q.wire << 3 | q.clipped << 4 | (foggy && q.fog && (i < l->first_soft || l->clear_fog)) << 5;
         int lit = 0;
         float *pos = (float *) (place + place_at);
         uint32_t *nor = (uint32_t *) (place + place_at + (uint32_t) n * 12);

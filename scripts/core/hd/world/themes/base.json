@@ -11,7 +11,7 @@
 		"used": [24],
 		"stone": [25],
 		"ledge": [26, 44], "metal": [27, 57],
-		"pyramid": [42],
+		"pyramid": [42], "red_block": [2001, 43, 103], "runner": [40], "coin_blue": [2002],
 		"coin": [34, 35, 41, 45, 104, 105, 106]
 	},
 	"hidden": [0, 1, 2, 9, 10, 11, 12, 13, 14, 15, 16, 17, 177, 178, 179, 180],
@@ -38,7 +38,7 @@
 	],
 	"colours": {
 		"gold": "#ffc21f", "gold_dark": "#d98a0b", "mark": "#fffdf2", "mark_side": "#a85a08",
-		"used": "#a5532a", "used_dark": "#7a3617",
+		"coin_blue": "#2fc8c0", "coin_blue_mark": "#c4fff4", "runner": "#12b81e", "runner_edge": "#0a6a12", "runner_eye": "#043a08", "red_block": "#e8261c", "red_block_edge": "#8c0f0c", "used": "#a5532a", "used_dark": "#7a3617",
 		"brick": "#cb6d20", "mortar": "#5e2a12",
 		"block": "#d9ae5e", "block_dark": "#a87a38",
 		"coin": "#ffc010", "coin_mark": "#ffe05a",

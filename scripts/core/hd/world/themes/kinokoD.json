@@ -5,7 +5,9 @@
 	"grass": {
 		"cover": 0
 	},
+	"tiles": {"pyramid": [42, 256, 257, 258, 272, 273, 274]},
 	"after": {
+		"colours": {"pyramid": "#f0c020", "metal": "#4cd49a"},
 		"grass": {
 			"cover": 0
 		},
@@ -13,17 +15,6 @@
 		"ground": {
 			"round": 2,
 			"front": 3
-		},
-		"masonry": {
-			"auto": false,
-			"out": 6.5,
-			"wear": 12,
-			"gap": 0.4,
-			"depth": 2.2,
-			"vary": 0.16,
-			"bright": 1.15,
-			"vivid": 0.95,
-			"sets": {"plain": ["#f0c020"]}
 		},
 		"materials": {
 			"earth": {"shader": "mortar", "colour": "#1a1824"}

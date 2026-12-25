@@ -40,7 +40,7 @@ func build(cells: Dictionary, look: HdTheme) -> void:
 			var n := 1
 			while own.has(cells.get(c + Vector2i(0, n), -1)): n += 1
 			var below: bool = c.y + n >= int(d.get("floor", 63))  # goes on under the screen
-			_add(_stem(float(d.r), n * CELL + (64.0 if below else 0.0), look), Vector3(c.x * CELL + float(d.wide) * CELL * 0.5, -c.y * CELL, -6))
+			_add(_stem(float(d.r), n * CELL + (64.0 if below else 0.0), look, d.get("colour", "")), Vector3(c.x * CELL + float(d.wide) * CELL * 0.5, -c.y * CELL, -6))
 
 
 func _add(mesh: ArrayMesh, at: Vector3) -> void:
@@ -66,7 +66,7 @@ func _cap(length: float, colour: Color, spot: Color, look: HdTheme) -> ArrayMesh
 		for w in ways:
 			var r: float = CAP[j][0]
 			m.vert(Vector3(w[2] + w[0] * r, CAP[j][1], w[1] * r * DEEP), Vector3(w[0] * -t.y, t.x, w[1] * -t.y), Vector2.ZERO, c)
-	m.grid(0, CAP.size(), ways.size(), true)
+	m.grid(0, CAP.size(), ways.size())
 	# spots: a row on the shoulder and one below it, moved by half a step
 	m.tint = spot
 	for row in 2:
@@ -92,9 +92,9 @@ func _cap(length: float, colour: Color, spot: Color, look: HdTheme) -> ArrayMesh
 	return m.build(null, look.material("cap") if look.get_at("materials.cap") != null else null)
 
 
-func _stem(r: float, high: float, look: HdTheme) -> ArrayMesh:
+func _stem(r: float, high: float, look: HdTheme, own := "") -> ArrayMesh:
 	var m := HdMesh.new()
-	var c := look.colour("colours.mushroom_stem")
+	var c := look.colour("colours.mushroom_stem") if own == "" else Color.html(own)
 	var line := [[r * 1.35, 5.0, 0.55], [r * 1.12, 0.0, 0.68], [r * 0.98, -7.0, 0.86], [r * 0.93, -18.0, 1.0], [r * 0.93, -maxf(high, 24.0), 1.0]]
 	var first := m.v.size()
 	for q in line:

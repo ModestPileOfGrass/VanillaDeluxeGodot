@@ -147,6 +147,7 @@ func use(viewport: Viewport, camera: Camera3D, q: Quality) -> bool:
 		c.compositor_effects = (camera.compositor.compositor_effects if camera.compositor else [] as Array[CompositorEffect]) + [self]
 		camera.compositor = c
 	viewport.msaa_3d = Viewport.MSAA_DISABLED   # DLSS smooths the edges
+	GfxShaders.prepare_for(Viewport.MSAA_DISABLED)
 	viewport.use_taa = false
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	fit()
@@ -176,6 +177,7 @@ func reset() -> void: _reset = true
 func keep_msaa(value: Viewport.MSAA) -> void:
 	_kept.msaa = value
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	GfxShaders.prepare_for(Viewport.MSAA_DISABLED)
 
 
 func keep_scale(value: float) -> void: _kept.scale = value
@@ -189,6 +191,7 @@ func stop() -> void:
 		_viewport.scaling_3d_scale = _kept.scale
 		_viewport.scaling_3d_mode = _kept.mode
 		_viewport.msaa_3d = _kept.msaa
+		GfxShaders.prepare_for(_kept.msaa)
 		_viewport.use_taa = _kept.taa
 	if is_instance_valid(_camera) and _camera.compositor:
 		var left: Array[CompositorEffect] = _camera.compositor.compositor_effects.filter(func(e: CompositorEffect) -> bool: return e != self)

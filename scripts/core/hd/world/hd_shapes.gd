@@ -90,6 +90,36 @@ func _used() -> ArrayMesh:
 	return m.build(null, look.material("used"))
 
 
+## Block of the ! switch, solid while it counts: a dark rim and a round red cushion.
+func _red_block() -> ArrayMesh:
+	var m := HdMesh.new()
+	var r := look.num("blocks.round", 2.0)
+	m.tint = _c("red_block_edge")
+	m.add_round_box(Vector3(16, 16, 16), r, 4)
+	m.tint = _c("red_block")
+	m.xf.origin = Vector3(0, 0, 7.4)
+	m.add_plate(_square(13.4, r * 1.2), 2.4, 1.1, 4)
+	m.tint = _c("red_block").lightened(0.22)
+	m.xf.origin = Vector3(0, 0, 8.3)
+	m.add_plate(_square(8.4, r), 1.6, 0.7, 4)
+	return m.build(null, look.material("used"))
+
+
+## The blocks between the two ends of the green one that runs along a path (small_things.gd draws the ends).
+func _runner() -> ArrayMesh:
+	var m := HdMesh.new()
+	var r := look.num("blocks.round", 2.0)
+	m.tint = _c("runner_edge")
+	m.add_round_box(Vector3(16, 16, 16), r, 4)
+	m.tint = _c("runner")
+	m.xf.origin = Vector3(0, 0, 7.6)
+	m.add_plate(_square(13.2, r), 2.0, 0.8, 4)
+	m.tint = _c("runner_eye")
+	m.xf.origin = Vector3(0, 0, 8.7)
+	for s: float in [-1.0, 1.0]: m.add_stroke(PackedVector2Array([Vector2(s * 4.0, 1.9), Vector2(s * 1.4, -0.4)]), 1.9, 0.9, 0.4)
+	return m.build(null, look.material("used"))
+
+
 func _brick() -> ArrayMesh:
 	var m := HdMesh.new()
 	m.tint = _c("mortar")
@@ -135,16 +165,19 @@ func _square(size: float, r: float) -> PackedVector2Array:
 
 
 ## Solid gold: a full disc with a raised rim and a raised bar, 13 wide, 15 high.
-func _coin() -> ArrayMesh:
+func _coin() -> ArrayMesh: return _coin_in("coin", "coin_mark")
+func _coin_blue() -> ArrayMesh: return _coin_in("coin_blue", "coin_blue_mark")
+
+func _coin_in(colour: String, mark: String) -> ArrayMesh:
 	var m := HdMesh.new()
 	m.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1, 1.13, 1)), Vector3.ZERO)
 	var p := PackedVector2Array()
 	for q in [[0, 0.80], [3.0, 0.78], [4.9, 0.70], [5.15, 0.80], [5.35, 1.10], [5.65, 1.25], [6.1, 1.20], [6.45, 0.95], [6.6, 0.5]]: p.append(Vector2(q[0], q[1]))
 	for i in range(p.size() - 1, -1, -1): p.append(Vector2(p[i].x, -p[i].y))
-	m.tint = _c("coin")
+	m.tint = _c(colour)
 	m.add_lathe(p, 48, 0.0, TAU, 0.3)
 	m.xf = Transform3D.IDENTITY
-	m.tint = _c("coin_mark")
+	m.tint = _c(mark)
 	m.add_round_box(Vector3(2.0, 7.4, 2.5), 0.55, 4)
 	return m.build(null, look.material("coin"))
 
@@ -224,7 +257,7 @@ func _pipe_body() -> ArrayMesh:
 
 ## Leaves on a group of balls: [centre, radius] each. Gives a node with the dark core and all leaves.
 ## Keep these parameters: styles H, I and J have their own version of this function.
-func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, size := 0.0, per := 0.0) -> Node3D:
+func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, size := 0.0, per := 0.0, hangs := false) -> Node3D:
 	var node := Node3D.new()
 	var core := HdMesh.new()
 	core.tint = _c("leaf_core") if material == "leaf" else _c("far_leaf_core")
@@ -254,7 +287,7 @@ func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, size := 0.0
 			var d := Vector3(cos(a) * s, y, sin(a) * s)
 			if d.z < -0.35: continue
 			var p: Vector3 = b[0] + d * Vector3(1, 1, depth) * r
-			if p.y < -0.5: continue
+			if p.y < -0.5 and not hangs: continue      # the ground is there
 			var inside := false
 			for o in close:
 				if ((p - o[0]) / squash).length_squared() < o[1]:

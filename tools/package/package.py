@@ -34,6 +34,7 @@ import json
 import os
 import re
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -251,7 +252,7 @@ def set_key(text, section, key, value):
     return text[:head.end()] + body + text[end:]
 
 
-def stage(start, version, build):
+def stage(start, version, build, shaders=None):
     if STAGE.exists():
         # The import cache is kept, it only depends on the files.
         for p in STAGE.iterdir():
@@ -263,6 +264,8 @@ def stage(start, version, build):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
         names.append(name)
+    if shaders:
+        shutil.copyfile(shaders, STAGE / "data" / "shaders.zip")
     for folder in {f.parent for f in STAGE.rglob(".gdignore") if ".godot" not in f.parts}:
         shutil.rmtree(folder)
     if start.startswith("res://") and not (STAGE / start[6:]).exists():
@@ -317,6 +320,8 @@ def stage_preset(template, version):
             ("application/company_name", json.dumps("Seimy and Hero88go")),
             ("application/file_description", json.dumps("Vanilla Deluxe"))):
         mine = set_key(mine, "preset.0.options", key, value)
+    filter_ = re.search(r'^include_filter="([^"]*)"', mine, re.M).group(1)
+    mine = set_key(mine, "preset.0", "include_filter", json.dumps(filter_ + ",data/shaders.zip"))
     (STAGE / "export_presets.cfg").write_text(mine, encoding="utf-8", newline="\n")
     return re.search(r'^name="([^"]*)"', mine, re.M).group(1)
 
@@ -326,12 +331,14 @@ HARMLESS = re.compile(r"ObjectDB instances leaked|resources still in use at exit
                       r"|Leaked instance|orphan|vkEnumerate|Condition \"!EditorSettings", re.I)
 
 
-def engine(exe, *args, timeout=900):
-    """Runs the editor without a window, with a settings folder of its own, away from controllers and sound."""
+def engine(exe, *args, timeout=900, screen=None):
+    """Runs the editor without a window, with a settings folder of its own, away from controllers and sound.
+    screen: a command put in front that gives it a screen (one nobody sees). Then it runs with the graphics card."""
     home = WORK / "home"
     home.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, APPDATA=str(home), LOCALAPPDATA=str(home), VD_MUTE="1", VD_NO_USB="1", SDL_JOYSTICK_HIDAPI="0")
-    p = subprocess.run([str(exe), "--headless", *map(str, args)], env=env, creationflags=QUIET, stdout=subprocess.PIPE,
+    how = ["--headless"] if screen is None else ["--rendering-driver", "vulkan"]
+    p = subprocess.run([*(screen or []), str(exe), *how, *map(str, args)], env=env, creationflags=QUIET, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, timeout=timeout)
     text = p.stdout.decode("utf-8", "replace")
     lines = text.splitlines()
@@ -342,7 +349,7 @@ def engine(exe, *args, timeout=900):
     return p.returncode, bad, text
 
 
-def export(godot, preset, target):
+def export(godot, preset, target, screen):
     say("importing the project")
     engine(godot, "--path", STAGE, "--import")          # the first pass makes the list of classes
     code, bad, text = engine(godot, "--path", STAGE, "--import")
@@ -354,9 +361,15 @@ def export(godot, preset, target):
         raise Stop("The project has errors:\n  " + "\n  ".join(bad[:20]))
     say("exporting")
     target.unlink(missing_ok=True)
-    code, bad, text = engine(godot, "--path", STAGE, "--export-release", preset, target)
+    # Without a graphics card the engine leaves the finished shaders out and says nothing. Then every player's PC has to make
+    # them at the first start, and the picture stands still for seconds. So this step needs a screen, and its result is checked.
+    code, bad, text = engine(godot, "--path", STAGE, "--export-release", preset, target, screen=screen)
     if code or bad or not target.exists():
         raise Stop("The export failed:\n  " + "\n  ".join(bad[:20] or text.splitlines()[-20:]))
+    baked = target.read_bytes().count(b".vulkan.cache")
+    if baked < 40:
+        raise Stop(f"Only {baked} finished shaders are in the program. The export needs a graphics card with Vulkan and --screen.")
+    say(f"{baked} finished shaders in the program")
 
 
 # ---------------------------------------------------------------- the result
@@ -476,6 +489,10 @@ def main():
     p.add_argument("--forbid", action="append", default=[])
     p.add_argument("--engine", type=Path, default=fetch.PINNED)
     p.add_argument("--jobs", type=int, default=2)
+    p.add_argument("--screen", default="", help="a command that starts the program behind it on a screen of its own, for the export. "
+                   "Without it the editor's window is seen for a moment")
+    p.add_argument("--shaders", type=Path, help="zip of the folder user://shader_cache of a run of this very version: "
+                   "what the game has made there is there from the first start on (scripts/core/gfx/gfx_shaders.gd)")
     p.add_argument("--no-zip", action="store_true")
     p.add_argument("--keep-core", action="store_true")
     p.add_argument("--dlss", type=Path)
@@ -508,7 +525,7 @@ def main():
 
     build, here = build_id(), commit()
     say(f"3/6 project, version {o.version}, build {build}")
-    names = stage(start, o.version, build)
+    names = stage(start, o.version, build, o.shaders)
     preset = stage_preset(template, o.version)
     if (STAGE / GFX).exists():
         target = STAGE / "core" / "build"
@@ -522,7 +539,7 @@ def main():
     new = WORK / "new"
     shutil.rmtree(new, ignore_errors=True)
     new.mkdir(parents=True)
-    export(godot, preset, new / GAME_EXE)
+    export(godot, preset, new / GAME_EXE, shlex.split(o.screen))
     for f in NATIVE + GRAPHICS:
         shutil.copyfile(WORK / "ext" / f, new / f)
     (new / "Read me.txt").write_text(read_me(o.version, build), encoding="utf-8-sig", newline="\r\n")

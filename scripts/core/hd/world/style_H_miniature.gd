@@ -95,7 +95,7 @@ func new_back() -> StyleBack: return Back.new()
 
 class Shapes extends HdShapes:
 	## Foam: a dark lump with a thick layer of crumbs.
-	func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, _size := 0.0, _per := 0.0) -> Node3D:
+	func bush(balls: Array, seed: int, material := "leaf", depth := 1.0, _size := 0.0, _per := 0.0, _hangs := false) -> Node3D:
 		var node := Node3D.new()
 		var far := material != "leaf"
 		var core := HdMesh.new()

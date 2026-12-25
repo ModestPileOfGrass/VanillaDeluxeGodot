@@ -37,6 +37,8 @@ var map := HdMap.new()
 var panel := HdPanel.new()
 var _on_map := false
 var actors: Node3D
+var house := preload("res://scripts/core/hd/wii/house_things.gd").new()   # blocks and cards in a Toad's house
+var mushrooms := preload("res://scripts/core/hd/world/hd_mushroom_lifts.gd").new()   # mushrooms that move
 var quality := HdLight.Quality.HIGH
 var _rom: NdsRom
 var _area := ""
@@ -70,6 +72,8 @@ func _init() -> void:
 	pieces.wipe = wipe
 	add_child(wipe)
 	stage.add_child(sprites)
+	stage.add_child(house)
+	add_child(mushrooms)
 
 
 func open(rom: PackedByteArray) -> void:
@@ -84,6 +88,7 @@ func open(rom: PackedByteArray) -> void:
 		actors = script.new()
 		stage.add_child(actors)
 		actors.open(rom)
+		if "small" in actors: add_child(actors.small.scenery)      # blocks and coins on their way stand beside the scenery
 
 
 func start() -> void:
@@ -160,7 +165,7 @@ func _process(_delta: float) -> void:
 func warm_up() -> bool:
 	if _warm < 0:
 		return false
-	if _warm == 0:
+	if _samples == null:
 		_samples = Node3D.new()
 		_samples.position = FAR_AWAY
 		add_child(_samples)
@@ -168,6 +173,13 @@ func warm_up() -> bool:
 		_warm_camera.position = Vector3(0, 0, HdCamera.distance_for(192.0))
 		_samples.add_child(_warm_camera)
 		_draw_plain_things()
+	if _plain_rest:                       # behind the camera until the threads have made them, then in view
+		_plain_seen += 1
+		if not _warm_camera.current: _warm_camera.make_current()
+		if _plain_seen < 4 or not _plain_rest.is_there(): return true
+		_plain_rest = null
+		for thing: Node3D in _plain: thing.position -= HdWarmUp.BEHIND
+		_plain.clear()
 	_warm += 1
 	# The level or the map may be built meanwhile. It must not be drawn yet, or everything would be made at once
 	if not _warm_camera.current: _warm_camera.make_current()
@@ -182,10 +194,9 @@ func warm_up() -> bool:
 				_scenery_warm_up = null
 				warmed = true)
 			_samples.add_child(_scenery_warm_up)
-	if _warm_mark >= 0:
-		if _warm < 10 or not WorkerThreadPool.is_group_task_completed(_warm_mark): return true
-		WorkerThreadPool.wait_for_group_task_completion(_warm_mark)
-		_warm_mark = -1
+	if _warm_mark:
+		if _warm < 10 or not _warm_mark.is_there(): return true
+		_warm_mark = null
 	if not _waiting_samples.is_empty():          # they are ready: each is drawn once, one per picture
 		var one: Node3D = _waiting_samples.pop_back()
 		one.position = Vector3(_waiting_samples.size() * 3.0 - 15.0, 0, 0)
@@ -220,13 +231,19 @@ func _draw_plain_things() -> void:
 		for thing: GeometryInstance3D in [one, many]:
 			thing.material_override = material
 			thing.layers = HdLight.SCENERY | 1
-			thing.position = Vector3(_samples.get_child_count() * 3.0, 0, 0)
+			thing.position = Vector3(_samples.get_child_count() * 3.0, 0, 0) + HdWarmUp.BEHIND
 			_samples.add_child(thing)
+			_plain.append(thing)
+	_plain_rest = _mark()
+	_plain_seen = 0
 
 
 const FAR_AWAY := Vector3(0, 400000, 0)
 var _warm_camera: HdCamera
-var _warm_mark := -1
+var _plain: Array[Node3D] = []       # see _draw_plain_things
+var _plain_rest: GfxShaders.Rest
+var _plain_seen := 0
+var _warm_mark: GfxShaders.Rest
 var _waiting_samples: Array[Node3D] = []
 
 func _add_sample(shader: Shader, mesh: Mesh, shadow: bool) -> void:
@@ -240,26 +257,24 @@ func _add_sample(shader: Shader, mesh: Mesh, shadow: bool) -> void:
 	_waiting_samples.append(m)
 
 
-## Done when the engine's threads have taken everything that was there before.
-static func _mark() -> int:
-	return WorkerThreadPool.add_group_task(func(_i: int) -> void: pass, OS.get_processor_count() * 2, -1, false)
+## Done when the engine's threads have finished everything that was there before.
+static func _mark() -> GfxShaders.Rest: return GfxShaders.Rest.new()
 
 
 ## A new place is in the scene, but its shaders may still be in work. It is shown when they are ready.
-var _settling := -1
+var _settling: GfxShaders.Rest
 var _settle_from := 0
 
 func _settle() -> void:
-	if _settling >= 0 or DisplayServer.get_name() == "headless": return
+	if _settling or DisplayServer.get_name() == "headless": return
 	_settling = _mark()
 	_settle_from = Engine.get_frames_drawn()
 
 
 func _is_settled() -> bool:
-	if _settling < 0: return true
-	if Engine.get_frames_drawn() < _settle_from + 4 or not WorkerThreadPool.is_group_task_completed(_settling): return false
-	WorkerThreadPool.wait_for_group_task_completion(_settling)
-	_settling = -1
+	if _settling == null: return true
+	if Engine.get_frames_drawn() < _settle_from + 4 or not _settling.is_there(): return false
+	_settling = null
 	return true
 
 
@@ -302,6 +317,8 @@ func _choose_place(on_map: bool) -> void:
 	map.sun.visible = on_map
 	panel.visible = on_map and panel.shown
 	stage.visible = not on_map
+	mushrooms.visible = not on_map
+	if actors and "small" in actors: actors.small.scenery.visible = not on_map
 	light.sun.visible = not on_map
 	light.show_finish(is_visible_in_tree())
 	light._finish.visible = not on_map and light._finish.material != null and light.air == null and quality >= HdLight.Quality.MEDIUM
@@ -328,9 +345,15 @@ func step(core: RefCounted) -> void:
 	if here:
 		return
 	feed.changes = world.course.all_around(feed.tiles_unlike(world.course.cells, world.course.behaviour)) if world else {}
+	if actors and "small" in actors:
+		actors.small.world = world
+		if world and not feed.changes.is_empty(): actors.small.tiles_change(feed.changes, world)
+	if world and world.props: world.props.turned = feed.switches & 8 != 0
 	if not feed.changes.is_empty():
 		world.set_tiles(feed.changes)
+	house.step(feed, world, sprites)                  # before the actors: a prize belongs on the front of its block
 	pieces.hidden_objects = actors.step(feed) if actors else {}
+	for id: int in mushrooms.step(feed, pieces._pictures, world): pieces.hidden_objects[id] = true
 	pieces.update(feed)
 	liquids.update(feed)
 	sprites.hidden_objects = pieces.hidden_objects
@@ -356,6 +379,8 @@ func show_moment(t: float, window: Vector2) -> void:
 	camera.follow(feed, t, window)
 	pieces.show_moment(feed, t)
 	sprites.show_moment(feed, t)
+	house.show_moment(feed, t)
+	mushrooms.show_moment(feed, t)
 	if actors:
 		actors.show_moment(feed, t)
 	liquids.show_moment(feed, t, camera.position)
@@ -559,10 +584,9 @@ func _forget_worlds() -> void:
 
 
 func _exit_tree() -> void:
-	for task: int in [_warm_mark, _settling]:
-		if task >= 0: WorkerThreadPool.wait_for_group_task_completion(task)
-	_warm_mark = -1
-	_settling = -1
+	_warm_mark = null
+	_plain_rest = null
+	_settling = null
 	for area: String in _tasks: _hurry[area] = true
 	for area: String in _tasks:
 		UiWork.finish(_tasks[area])        # a plain wait would block for ever: the thread needs this one to make its meshes

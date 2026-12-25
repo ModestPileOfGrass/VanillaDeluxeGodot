@@ -56,7 +56,7 @@ func _read() -> void:
 	# Blocks of ice stand in castles, too: their pictures are light and blue
 	if g.pictures:
 		for id: int in g.values:
-			if int(g.values[id]) & 0x1f000 != SLIPPERY or id < 256 or id > 1023: continue
+			if not _slips(int(g.values[id])) or id < 256 or id > 1023: continue
 			var c: Array = _look_at_tile(id)
 			if not c.is_empty() and c[1].v > 0.6 and c[1].b > c[1].r * 1.12: _set[id] = "ice"
 	_colours["ice"] = [Color("#8fd4ff"), Color("#78c6f8"), Color("#a8e0ff"), Color("#84ccf6")]
@@ -128,8 +128,11 @@ func _look_at_tile(id: int) -> Array:
 	return [j, sum / 90.0, cuts.slice(0, 1)]
 
 
+static func _slips(v: int) -> bool: return v & 0x1f000 == SLIPPERY or v & 0x21f000 == 0x201000      # the second is a slope
+
+
 ## One slips on this tile, and its picture is light and blue.
-func _icy(c: Vector2i) -> bool: return int(g.values.get(g.ids.get(c, 0), 0)) & 0x1f000 == SLIPPERY and _set.get(g.ids.get(c, 0), "") == "ice"
+func _icy(c: Vector2i) -> bool: return _slips(int(g.values.get(g.ids.get(c, 0), 0))) and _set.get(g.ids.get(c, 0), "") == "ice"
 
 
 func _id(c: Vector2i) -> int:

@@ -19,22 +19,25 @@
 		},
 		"haze_of": 0,
 		"colours": {
-			"toad_col": "#48c890",
-			"toad_wall": "#b8e8b0",
+			"toad_col": "#4cd49a", "toad_wall": "#9cd69c", "toad_paper": "#7ecca0", "toad_brick": "#7cac7c",
+			"toad_roof": "#358a76", "toad_frame": "#b4b48c",
 			"toad_star": "#ffd850"
 		},
 		"background": [
-			{ "factor": 0.1, "rise": 0.03, "items": [
-				{"shape": "cloud", "x": 35, "y": 379, "w": 81, "h": 22, "drift": 0.13, "every": 512, "z": -40},
-				{"shape": "cloud", "x": 162, "y": 325, "w": 127, "h": 19, "drift": 0.12, "every": 512, "z": -40},
-				{"shape": "cloud", "x": 255, "y": 349, "w": 77, "h": 24, "drift": 0.11, "every": 512, "z": -40},
-				{"shape": "cloud", "x": 364, "y": 369, "w": 117, "h": 24, "drift": 0.14, "every": 512, "z": -40},
-				{"shape": "cloud", "x": 438, "y": 338, "w": 123, "h": 17, "drift": 0.19, "every": 512, "z": -40} ] },
 			{ "factor": 0.25, "rise": 0.1, "items": [
-				{"shape": "block_wall", "x": 0, "y": 412, "every": 256, "z": -20, "look": "back_stones", "w": 256, "h": 256, "seed": 3, "colours": ["#84c48c", "#6cb078"], "high": [16, 16], "wide": [32, 32], "even": true, "wear": 1.1, "depth": 2.2, "vary": 0.2},
-				{"shape": "pane_wall", "x": 0, "y": 296, "w": 256, "h": 118, "look": "paint", "colour": "toad_wall", "board": 32, "every": 256, "z": -22},
-				{"shape": "toad_column", "x": 48, "y": 480, "w": 40, "h": 190, "look": "paint", "colour": "toad_col", "colour2": "toad_star", "every": 256, "z": -4},
-				{"shape": "toad_column", "x": 196, "y": 480, "w": 40, "h": 190, "look": "paint", "colour": "toad_col", "colour2": "toad_star", "every": 256, "z": -4} ] }
+				{"shape": "house_roof", "x": 0, "y": 276, "look": "paint", "colour": "toad_roof", "every": 128, "z": -26},
+				{"shape": "house_wall", "x": 0, "y": 326, "look": "paint", "colour": "toad_wall", "colour2": "toad_paper", "colour3": "toad_brick", "every": 128, "z": -24},
+				{"shape": "house_sky", "x": 0, "y": 392, "look": "pane", "every": 128, "z": -23},
+				{"shape": "house_window", "x": 0, "y": 392, "look": "paint", "colour": "toad_frame", "every": 128, "z": -22},
+				{"shape": "house_column", "x": 48, "y": 464, "look": "paint", "colour": "toad_col", "every": 256, "z": -6},
+				{"shape": "house_column", "x": 208, "y": 464, "look": "paint", "colour": "toad_col", "every": 256, "z": -6},
+				{"shape": "house_beam", "x": 16, "y": 336, "look": "paint", "colour": "toad_col", "every": 256, "z": -2},
+				{"shape": "house_beam", "x": 48, "y": 336, "look": "paint", "colour": "toad_col", "star": true, "every": 256, "z": -2},
+				{"shape": "house_beam", "x": 208, "y": 336, "look": "paint", "colour": "toad_col", "star": true, "every": 256, "z": -2},
+				{"shape": "house_beam", "x": 240, "y": 336, "look": "paint", "colour": "toad_col", "every": 256, "z": -2},
+				{"shape": "box", "x": -400, "y": 464, "look": "paint", "colour": "toad_roof", "w": 3000, "h": 100, "z": -3},
+				{"shape": "house_arch", "x": 128, "y": 351, "look": "paint", "colour": "toad_col", "every": 256, "z": -2},
+				{"shape": "house_star", "x": 128, "y": 319, "look": "paint", "colour": "toad_star", "every": 256, "z": 14} ] }
 		],
 		"background_more": 0,
 		"materials": {

@@ -47,6 +47,8 @@ static func open(area: String, files: Callable, tables: Callable) -> HdCourse:
 	for k in range(0, view.size() - 15, 16):
 		c.views.append(Rect2i(view.decode_u16(k), view.decode_u16(k + 2), view.decode_u16(k + 4), view.decode_u16(k + 6)))
 	c._place(files.call("/course/%s_bgdat.bin" % area))
+	c.behaviour[2001] = 0x80000   # HdFeed.RED_BLOCK
+	c.behaviour[2002] = 0x20004   # HdFeed.BLUE_COIN
 	if c.tileset == "obakeyasiki":   # steps that only a switch brings: the game takes them away at the start
 		for at: Vector2i in c.cells.keys():
 			if c.cells[at] in [436, 447]: c.cells.erase(at)

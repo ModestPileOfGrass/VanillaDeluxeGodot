@@ -11,6 +11,7 @@ enum Flag { SCREEN = 1, NEW = 2, JUMP = 4, AFFINE = 8, HFLIP = 16, VFLIP = 32, B
 const SHADER := preload("shaders/hd_sprite.gdshader")
 const FRONT := 8.0              # before the DS models
 const LAYER := 0.02
+const POINTS := 0x145           # numbers for points: before everything, also before a Star Coin that turns
 
 var hidden_objects := {}
 var used := {}                  # object class -> how often
@@ -67,7 +68,7 @@ func update(feed: HdFeed) -> void:
 		if not feed.has_level_lists:   # positions on the screen: put them into the level
 			now += feed.camera
 			last += feed.last_camera
-		var z := FRONT - float(i) * LAYER
+		var z := FRONT - float(i) * LAYER + (14.0 if s[o + Col.KIND] == POINTS else 0.0)
 		_places.append(Vector3(now.x, -now.y, z))
 		_places.append(Vector3(last.x, -last.y, z))
 		_owners.append(s[o + Col.OBJECT])

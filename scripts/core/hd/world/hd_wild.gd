@@ -351,6 +351,9 @@ func _toad_column(m: HdMesh, i: Dictionary, w: float, h: float, _seed: int) -> v
 
 # Shelf of the wild cliffs: leafy top and ribbed rock below, w x h, repeats. Upper left corner at the origin.
 func _rock_shelf(m: HdMesh, i: Dictionary, w: float, h: float, seed: int) -> void:
+	if i.get("worn", false):
+		_worn_cliff(m, i, w, h, seed)
+		return
 	var cols := 96
 	var rows := 10
 	for j in rows + 1:
@@ -362,6 +365,26 @@ func _rock_shelf(m: HdMesh, i: Dictionary, w: float, h: float, seed: int) -> voi
 			var d := cos(a * 24.0 + seed) * 0.9
 			var col := _c(i) * (0.62 + 0.45 * rib) * (1.0 + 0.10 * big)
 			m.vert(Vector3(w * k / cols, -h * t, rib * 3.0 + big * 5.0), Vector3(-d, 0.05, 1), Vector2.ZERO, col.lerp(_c(i, "colour2"), smoothstep(0.35, 1.0, t)))
+	m.grid(0, rows + 1, cols + 1)
+
+
+# The same as an old wall of rock: ribs of different width, ledges and shadows across them.
+func _worn_cliff(m: HdMesh, i: Dictionary, w: float, h: float, seed: int) -> void:
+	var cols := 192
+	var rows := 48
+	var deep := func(k: int, y: float) -> float:
+		var a := TAU * k / cols
+		var ribs := sin(a * 17.0 + 1.9 * sin(a * 3.0 + seed) + 0.5 * sin(y * 0.06)) + 0.55 * sin(a * 31.0 + 1.3 * sin(a * 5.0))
+		var step := fposmod(y + 7.0 * sin(a * 2.0 + seed) + 4.0 * sin(a * 5.0), 34.0) / 34.0
+		return ribs * 1.7 + 4.0 * sin(a * 2.0 + seed) + 3.2 * smoothstep(0.0, 0.85, step) * (1.0 - smoothstep(0.9, 1.0, step))
+	for j in rows + 1:
+		var y := h * j / rows
+		for k in cols + 1:
+			var q := posmod(k, cols)
+			var z: float = deep.call(q, y)
+			var n := Vector3((deep.call(posmod(q - 1, cols), y) - deep.call(posmod(q + 1, cols), y)) * 0.32, (deep.call(q, y + 2.0) - deep.call(q, y - 2.0)) * 0.2, 1.0)
+			var c := _c(i).lerp(_c(i, "colour2"), clampf(0.42 - z * 0.075, 0.0, 1.0) * 0.8)
+			m.vert(Vector3(w * k / cols, -y, z), n, Vector2.ZERO, c)
 	m.grid(0, rows + 1, cols + 1)
 
 

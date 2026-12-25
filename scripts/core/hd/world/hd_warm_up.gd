@@ -21,6 +21,7 @@ var _ready_to_show := []  # [node, name]
 var _next := []           # [material, name] that nobody has asked for yet
 var _begun := false
 var _marks := -1
+var _rest: GfxShaders.Rest
 var _waiting := true
 var _frames := 0
 var _last := ""
@@ -81,7 +82,11 @@ func _process(_delta: float) -> void:
 		_last = "waiting"
 		if _marks == -1:
 			if _frames == 0:
-				if _next.is_empty(): _waiting = false
+				if _next.is_empty():
+					# taken by the threads is not finished: drawn too early, the picture would stop for the last ones
+					if _rest == null: _rest = GfxShaders.Rest.new()
+					if not _rest.is_there(): return
+					_waiting = false
 				for i in mini(AT_ONCE, _next.size()):
 					var x: Array = _next.pop_back()
 					var node := _sample(x[0])

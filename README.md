@@ -1,150 +1,62 @@
-# Vanilla Deluxe
+# Vanilla Deluxe Godot
 
-By **Seimy** and **Hero88go**.
+A fan-made port of **New Super Mario Bros. DS** ("Vanilla Deluxe") to **Godot 4.7**, built to play
+like the original. Mario's physics and World 1-1 are checked frame by frame against recordings from
+the melonDS emulator.
 
-A native PC version of **New Super Mario Bros. DS**, with an **unlocked frame rate**, **rollback online play** and an
-optional **3D look in 13 styles**. All 8 worlds, alone or with a friend.
+On top of the original, it adds power-ups and 3D models taken from two fan games, at runtime and from
+the player's own copies: **Mario vs Luigi** (ice flower, blue shell, Mario's model and animations) and
+**MiiBumm's Mega Item Mod** (Super Leaf / tanooki suit).
 
-![World 4 in Deluxe graphics](docs/screenshots/hero.jpg)
+> **No game content is included.** This repository contains only original code and tools. You need
+> your own legally obtained copy of the game; the ROM is read at runtime and nothing extracted from it
+> is stored here. This is an unofficial fan project, not affiliated with or endorsed by Nintendo.
 
-**It is a source port, not an emulator.** The game is compiled for PC from C++ source code: the matching
-[decompilation](https://github.com/tylzars/nsmbds) of the DS game by Tyler Zars, used with permission. No DS machine code is run,
-emulated or translated. Our own code stands in for the console around it: 2D and 3D graphics, sound, files, saves and controllers.
-So the physics, the enemies and the levels are the real ones, because it is the real code.
-
-The game logic runs at the DS's 60 steps per second, the picture at any rate your screen can show.
-
-Nothing from the game is included. You bring your own copy. **Free forever.**
-
-## Play in 4 steps
-You need Windows 10 or 11 (64-bit) and **your own game file** (USA version, `.nds`).
-
-1. **[Download the newest version](https://github.com/seiiimy/VanillaDeluxeGodot/releases/latest)**: under *Assets*, take the zip **without** `DLSS5` in its name.
-2. Right-click the zip, choose **Extract All**, then **Extract**.
-3. Open the new folder and double-click **Vanilla Deluxe**. If Windows shows a blue warning, click **More info**, then **Run anyway**.
-4. Drag your `.nds` file onto the window. You only do this once.
-
-| Key | Does |
-|---|---|
-| Arrow keys or W A S D | Move |
-| Space or Z | Jump |
-| Shift or X | Run, throw fireballs |
-| Esc | Menu: options, back to the title, quit |
-| F8 | Classic or Deluxe graphics |
-| F1 | Report a bug |
-
-Or plug in a controller. Everything else is in the **[full guide](docs/PLAYING.md)**.
+> **New direction (December 22, 2026):** the plan is to run the original game code inside the engine. Start with
+> [docs/SEIMY_START_HERE.md](docs/SEIMY_START_HERE.md) and [docs/PLAN.md](docs/PLAN.md). Progress is in
+> [docs/STATUS.md](docs/STATUS.md).
 
 ## Features
+- 1:1 reproduction of Mario's movement, enemies, blocks, score and timer in World 1-1, verified against melonDS traces.
+- The original DS assets (models, textures, sequenced music and sound effects) are loaded straight from the ROM.
+- Optional widescreen HUD and reserve item box.
+- Optional power-ups from fan mods:
+  - **Ice flower**: ice balls freeze enemies into blocks you can stand on.
+  - **Super Leaf**: tail swipe and slow float.
+  - **Blue shell**: slide, bounce off walls and break blocks.
+- Mod assets are imported with `tools/import_mod_assets.py`. It reads Unity data through UnityPy and decodes FSB5 Vorbis audio through the system libvorbis.
 
-### Smooth and quick
-- **Unlocked frame rate:** your monitor's rate, a limit of your choice, or no limit. The physics stay exactly those of the DS.
-- **Run-ahead:** the game works out the next real step before it is shown, so the extra frames add no delay. At 240 fps a jump is ready to be
-  drawn about 4 ms after the press. With the timing of the DS it is about 30 ms. How it was measured: [docs/LATENCY.md](docs/LATENCY.md).
-- NVIDIA Reflex, DLSS and ray traced light on cards that have them. All optional.
+## Running
+1. Open `project.godot` in Godot 4.7.2.
+2. Run the project. The main scene, `scenes/port/rom_loader.tscn`, asks for your NSMB (USA) ROM.
+   For tests, set the environment variable `FIXTURE=/path/to/rom.nds`.
+3. Optional: generate the mod assets from your own copies:
+   ```
+   python3 tools/import_mod_assets.py <MarioVsLuigi folder> <MMIM folder> mod_assets
+   ```
+   Put the result in `mod_assets/` (it is ignored by git), `$MOD_ASSETS` or `user://mod_assets`.
+   Without it, the game falls back to the original DS content.
+4. For the menu, world map and saves, provide your own extracted copy of NSMB Wii (USA): set `WII_DIR` to its
+   `DATA/files` folder. Without it, the game starts directly in World 1-1.
 
-### Online with rollback
-- **No input delay for your own character**, at any distance.
-- **Subframe rollback (early inputs):** controllers are read about 1000 times a second, and a press is sent the moment it happens, not with the
-  next frame. The other PC can correct in the middle of a step. That helps most on long distance connections: in a test at 160 ms ping, the
-  other player's press was right on the screen after 89 ms instead of 101 ms, with about half as many visible corrections.
-- **PC to PC:** no server and no account. You send your friend a short text and you are connected.
-- Both games compare themselves at every step, and repair a difference instead of ending the match.
-- Co-op through all worlds for two, Mario vs. Luigi, and minigames for up to four, online or on one PC.
-
-How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
-
-### Two ways to play, two ways to look
-- **Vanilla** is the original game. **Deluxe** adds the Ice Flower, the Propeller Mushroom and the Super Acorn.
-- **Classic graphics** show the exact DS picture, now wide. **Deluxe graphics** draw the same game in 3D. F8 switches at any time.
-- One screen instead of two, with everything of the second DS screen in reach.
-- With your own Wii U files of New Super Mario Bros. U, Deluxe graphics use its character models.
-- In co-op you can pick each other up and throw.
-
-### Controllers
-Xbox, PlayStation, Switch Pro and GameCube adapters. Every button can be changed, for every player.
-
-## 13 styles, and you can mix them
-Every style changes the whole scenery. All of them are in the game: **Options, Video, Deluxe Style**.
-
-| | | |
-|---|---|---|
-| ![Golden Evening](docs/screenshots/golden.jpg) | ![Natural](docs/screenshots/natural.jpg) | ![Morning Mist](docs/screenshots/mist.jpg) |
-| Golden Evening | Natural | Morning Mist |
-| ![Storybook](docs/screenshots/storybook.jpg) | ![Knitted Wool](docs/screenshots/wool.jpg) | ![Anime Sky](docs/screenshots/anime.jpg) |
-| Storybook | Knitted Wool | Anime Sky |
-| ![Clay](docs/screenshots/clay.jpg) | ![Papercraft](docs/screenshots/paper.jpg) | ![Miniature](docs/screenshots/miniature.jpg) |
-| Clay | Papercraft | Miniature |
-| ![Lush Forest](docs/screenshots/forest.jpg) | ![Meadow](docs/screenshots/meadow.jpg) | ![Vivid](docs/screenshots/vivid.jpg) |
-| Lush Forest | Meadow | Vivid |
-| ![Clean](docs/screenshots/clean.jpg) |  |  |
-| Clean |  |  |
-
-**Mix your own:** take the ground from one style, the plants from another, the sky from a third. Styles that are built in their own way, like
-Knitted Wool or Papercraft, only work as a whole.
-
-![Mixing styles in the Deluxe Look menu](docs/screenshots/menu-mix.jpg)
-
-## Screenshots
-
-| | |
-|---|---|
-| ![World map](docs/screenshots/map.jpg) | ![World 8 castle](docs/screenshots/castle.jpg) |
-| World map | World 8 castle |
-| ![World 3](docs/screenshots/water.jpg) | ![World 3 tower in co-op](docs/screenshots/tower.jpg) |
-| World 3 | World 3 tower in co-op |
-| ![World 7](docs/screenshots/mushrooms.jpg) | ![Map of World 5](docs/screenshots/snowmap.jpg) |
-| World 7 | Map of World 5 |
-
-### Menus
-
-| | |
-|---|---|
-| ![Title screen](docs/screenshots/menu-title.jpg) | ![Main menu](docs/screenshots/menu-game.jpg) |
-| Title screen | Main menu |
-| ![Files, for Vanilla and for Deluxe](docs/screenshots/menu-files.jpg) | ![Play Together: online or on one PC](docs/screenshots/menu-together.jpg) |
-| Files, for Vanilla and for Deluxe | Play Together: online or on one PC |
-| ![Mario, Luigi or both](docs/screenshots/menu-player.jpg) | ![Video options](docs/screenshots/menu-video.jpg) |
-| Mario, Luigi or both | Video options |
-| ![Every button can be changed](docs/screenshots/menu-controls.jpg) | ![The menu over the game](docs/screenshots/menu-pause.jpg) |
-| Every button can be changed | The menu over the game |
-
-## Play online with a friend
-1. Both choose **Select a Game**, **Play Together**, **Online**.
-2. One takes **Create a Room**, then **Copy**, and sends that text to the other, for example in a chat.
-3. The other takes **Join a Room**, copies that text, and sends the **answer** back the same way.
-4. The first one copies the answer. Both press **Ready**, and the one who made the room starts.
-
-## How exact is it?
-All 80 levels were played from start to goal by test programs and compared with the DS, turn by turn. Classic graphics and sound were compared
-with the DS, too. Not tried yet: a match between two real homes, and real controllers of every kind. The full list, also of what is
-open: [docs/STATUS.md](docs/STATUS.md).
-
-> **No game files are included.** You need your own legally obtained copy of the game. The ROM is read when you play, and nothing extracted
-> from it is stored here, apart from the screenshots on this page. This is an unofficial fan project, not affiliated with or endorsed by Nintendo.
-
-## Build it yourself
-The game program is in `core/` ([core/README.md](core/README.md)), the menus and graphics are in `scripts/`, the downloads are made by
-`tools/package/package.py`. The plan and its history: [docs/PLAN.md](docs/PLAN.md).
-
-The first version of this project, a remake of World 1-1 by Seimy with its own physics, is still in `scripts/port/`.
+## Tests
+- `port_tests/power_test.tscn`: tests the ice flower and leaf; set `SHELLTEST=1` to test the blue shell instead.
+- `pruebas_melonds/verify_all.sh`: compares the port with the melonDS traces. The paths in this script need adjusting.
 
 ## Layout
-- `core/`: the game itself, the original code built for PC, with co-op and online.
-- `scripts/`: menus, graphics and sound around it. `scripts/port/` is the first version (World 1-1).
+- `scripts/port/`: the game. Main files: `mario.gd` (physics), `mario_model_view.gd` (3D model), `nds_sound.gd` (DS sound engine).
 - `tools/`: ROM reader, mod asset importer, FSB5 Vorbis decoder and a small .NET IL dumper.
-- `docs/`: how to play, status, co-op, online, plan. Start here.
-- `HANDOFF_HERO_EN.md`, `GUIA_RAPIDA.md`: notes and guide of the first version.
+- `HANDOFF_HERO_EN.md`: current status, required files, what to fix and what to test. Start here (Spanish: `HANDOFF_HERO.md`).
+- `GUIA_RAPIDA.md`: developer guide (in Spanish).
 - `legado/`: old prototype and its notes, not used by the game.
 
 ## Credits
-- **[tylzars/nsmbds](https://github.com/tylzars/nsmbds)** by Tyler Zars: the decompilation of New Super Mario Bros. DS that this port is built on. Used with permission.
-- **[Godot](https://godotengine.org)** 4.8 shows the picture and the menus.
-- GGPO and Slippi showed how good rollback online play can be. The online code here is our own.
+- [tylzars/nsmbds](https://github.com/tylzars/nsmbds), the decompilation of New Super Mario Bros. DS by Tyler Zars. Used with
+  permission for the native core.
 
 ## License
-Our own code is released under the MIT License (see `LICENSE`). The decompiled game source in `core/game/` is **not** under that license: it is used
-with permission from its author. The game's assets belong to their respective owners.
+The code is released under the MIT License (see `LICENSE`). It covers only the code in this
+repository, not any game assets, which belong to their respective owners.
 
 The largest melonDS traces (full memory dumps per frame) are not included. Record them again with
 melonDS before running the comparisons that use them.

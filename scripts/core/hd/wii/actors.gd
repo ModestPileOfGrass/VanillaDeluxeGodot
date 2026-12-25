@@ -15,6 +15,7 @@ const Reader := preload("sprite_reader.gd")
 const Players := preload("players.gd")
 const Frozen := preload("frozen.gd")
 const FeatherWings := preload("feather_wings.gd")
+const SmallThings := preload("small_things.gd")
 
 ## Items: number of the DS picture -> [model, height in pixels]. Number 3 (lightning) and 4 (shell of the versus game) keep it.
 const ITEMS := {0: ["x:mushroom", 16.0], 1: ["x:star", 16.0], 2: ["x:flower", 16.0], 20: ["x:mushroom_mini", 9.0]}
@@ -30,6 +31,7 @@ const TURN_STEPS := 7.0          # a figure turns around in this many steps, the
 var library := Library.new()
 var players := Players.new()
 var frozen := Frozen.new()
+var small := SmallThings.new()    # what no file has a model of
 var _extras := {}                 # object id of an item -> ExtraPower
 var _rom
 var _clip_ids := {}
@@ -47,6 +49,7 @@ var _gone := 1                    # turns since the last call, 0 = the same one 
 
 
 func open(rom: PackedByteArray) -> void:
+	add_child(small)
 	var r = load("res://scripts/port/nds_rom.gd").new()
 	if r.open(rom) == "":
 		library.ds_file = r.get_file
@@ -68,6 +71,7 @@ func _process(_dt: float) -> void:        # one model after the other, the impor
 
 ## New pictures of the lists: called with every step, also while something else is shown.
 func receive(l: Dictionary) -> void:
+	small.receive(l)
 	var keys: PackedInt64Array = l.get("w_sprite_key", PackedInt64Array())
 	if _rom and not keys.is_empty(): _reader.learn(l.w_sprite, keys, l.get("w_sprite_pixels", PackedByteArray()))
 
@@ -151,6 +155,7 @@ func show_moment(feed, t: float) -> void:
 			_flat[id].character.position += feed.move_of(id >> 12 if id > 0 else 0, Rect2(at.x - 8.0, at.y - 4.0, 16.0, 24.0))
 	players.show_moment(feed, t)
 	frozen.show_moment(t)
+	small.show_moment(feed, t)
 
 
 # ---------------------------------------------------------------- flat pictures of the DS
@@ -165,7 +170,7 @@ func _pictures(feed, done: Dictionary) -> void:
 		var k := i * 24
 		var flags := s[k + 4]
 		if flags & 1 or flags & 128: continue            # counters, masks
-		var w := _reader.what(keys[i])
+		var w := small.boo(keys[i]) if s[k + 2] == 0x29 and _has_boo() else _reader.what(keys[i])
 		if w.is_empty(): continue
 		if w[1] < 0: extra.append([i, k]); continue
 		var half := Vector2(s[k + 11], s[k + 12]) * 0.5
@@ -209,11 +214,19 @@ func _pictures(feed, done: Dictionary) -> void:
 				hidden_sprites[e[0]] = true
 				if r.wings and r.name == "koopa": r.flap = clampf((-30 - _reader.what(keys[e[0]])[1]) / 8.0, 0.0, 0.875)      # wings up or down, for the next step
 	for i in hidden_sprites: s[i * 24 + 4] |= 128            # HdSprites leaves masks out
-	if not hidden_sprites.is_empty(): feed.lists.w_sprite = s
+	small.step(feed, s, keys, _reader, _extras)
+	if not keys.is_empty(): feed.lists.w_sprite = s
 	for id in _flat.keys():
 		if not _flat[id].seen:
 			_drop(_flat[id])
 			_flat.erase(id)
+
+
+## The DS file has only a Boo that hides its face, so without the newer files small_things.gd draws both.
+var _boo_here := -1
+func _has_boo() -> bool:
+	if _boo_here < 0: _boo_here = 0 if library.find("balloon_teresa").is_empty() else 1
+	return _boo_here == 1
 
 
 # The same thing as in the step before: by the game's own number, or the nearest one of its kind.
@@ -243,6 +256,8 @@ func shadow_spots() -> Array:
 		var half: float = {"goomba": 8.0, "koopa": 7.5}.get(r.name, 7.0) * r.grow
 		var y: float = r.get("up", 0.0)
 		now.append(Vector4(r.place.x, r.place.y + y, half, 1.0)); last.append(Vector4(r.last_place.x, r.last_place.y + y, half, 1.0))
+	var more := small.shadow_spots()
+	now.append_array(more[0]); last.append_array(more[1])
 	return [now, last]
 
 
@@ -280,6 +295,11 @@ func _pose(r: Dictionary) -> bool:
 				r.clip = "fly" if r.wings else "walk"
 				r.phase = n / 16.0 if n < 16 else r.get("flap", 0.0) if r.wings else 0.0
 				if n in [21, 38, 41]: r.faces = false
+		"boo":
+			figure = "balloon_teresa"; tall = 21.0
+			r.up = -tall * 0.5
+			r.phase = fposmod(_step / 60.0, 1.0)
+			r.clip = "hide" if n else "wait"
 		"coin":
 			figure = "x:coin"; tall = 15.0
 			r.faces = false; r.up = -7.5
@@ -320,8 +340,12 @@ func _pose(r: Dictionary) -> bool:
 	if r.clip != "":
 		var m = r.character.model
 		var e: Dictionary = Library.entry(figure)
-		r.play = Library.Table.match_clip(r.clip, e, Array(m.clip_names()))
-		r.cycle = _cycle(figure, m, r.play)
+		if r.name == "boo":
+			r.play = "shay_teresaB_wait" if r.clip == "hide" and m.clip("shay_teresaB_wait") else "wait"
+			r.cycle = float(maxi(m.clip(r.play).frames, 1))
+		else:
+			r.play = Library.Table.match_clip(r.clip, e, Array(m.clip_names()))
+			r.cycle = _cycle(figure, m, r.play)
 		r.frame = r.phase * r.cycle
 		if m.clip(r.play).textures.size(): r.character.values(r.play, _step % maxi(m.clip(r.play).frames, 1))
 	return true

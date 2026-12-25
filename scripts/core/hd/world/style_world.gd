@@ -68,7 +68,9 @@ func open(from: HdCourse, style := "H_miniature") -> void:
 	back = new_back()
 	add_child(back)
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
-	back.build(look, shapes, view.end.x, -view.end.y + 96.0)
+	var longest: int = view.end.x   # through the longest camera zone, see hd_world.gd
+	for z in course.views: longest = maxi(longest, z.size.x)
+	back.build(look, shapes, longest, -view.end.y + 96.0)
 
 
 # "ink" in a style file: {outline material: [materials that get it]}. Turning things need a line that turns with them.

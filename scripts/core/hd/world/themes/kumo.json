@@ -3,6 +3,9 @@
 	"from": "open_air",
 	"after": {
 		"scatter": 0,
+		"materials": {
+			"earth": { "light": "#c3cee2", "band": "#93a8ca", "deep": "#4f6388", "stones": 0.0 }
+		},
 		"background": [
 			{ "factor": 0.25, "rise": 0.25, "items": [
 				{"shape": "cloud", "x": 30, "y": 312, "drift": 0.05, "w": 120, "h": 70, "every": 256, "z": -13, "haze": 0.3},

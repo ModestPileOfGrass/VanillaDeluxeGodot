@@ -515,6 +515,10 @@ BOOL Bakubaku::AdvanceSuckThenBite() {
                     contactPlayer->mVelocity.x = 0;
                     contactPlayer->mVelocity.y = 0;
                     contactPlayer->mVelocity.z = 0;
+                } else {  // PORT: only the mouth touches. The original's unset pointer is the chomp itself there (seen in a recording)
+                    mVelocity.x = 0;
+                    mVelocity.y = 0;
+                    mVelocity.z = 0;
                 }
             }
         }
