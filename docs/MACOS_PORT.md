@@ -16,6 +16,8 @@ The export preset is only a packaging step. It does not make the Windows native 
 
 The latest GitHub Actions probe compiled 1006 of 1011 C/C++ files with Clang 18 and WASI headers. The five remaining compile blockers are Windows host implementations: `host_fiber.cpp`, `host_win.cpp`, `state.cpp`, `snd_out_win.cpp`, and `coop/group_host.cpp`. The probe also reports 52 assembly files that still need replacements. It has not linked or run a game module, so this is compile progress rather than a playable port.
 
+A separate WASIX prototype in `tools/wasix_fork_probe.c` passes under Wasmer 7.5.0. It forks with a live stack, holds the child on a pipe while the parent changes memory, then checks that the child kept the original stack and the parent's writes stayed private. This validates one suspended C stack, not the game's multiple cooperative fibers or a Godot-hosted core.
+
 ## Why the native core needs a separate port
 
 The current core build uses a 32-bit Windows game process (`nsmb_core.exe`) and a 64-bit Windows Godot extension (`nsmb_core.windows.x86_64.dll`). The game code assumes 32-bit pointers, and the extension starts and communicates with that separate process. `scripts/core/core_native.gd` currently loads the Windows extension only.
