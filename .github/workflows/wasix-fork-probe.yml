@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up WASIX C compiler
-        uses: wasix-org/wasixcc@05254e68d335c33ad84647a82667803f0ea8d9c9
+        uses: wasix-org/wasixcc@d59389f68277c60b65cb1cc1524de641d845d336
       - name: Set up Wasmer
         uses: wasmerio/setup-wasmer@v3.1
         with:
