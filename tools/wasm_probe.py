@@ -22,6 +22,8 @@ LIBC = ["-isystem", "/usr/include/wasm32-wasi", "-msimd128", f"-I{B.CORE / 'wasm
 PFLAGS = ["--target=wasm32-wasi", "-O0", "-ferror-limit=5"] + [
     f for f in B.PLATFORM_FLAGS if f not in DROP and not f.startswith(("--target", "-m", "-ferror"))] + [
     f"-I{B.CORE / d}" for d in ("hw", "platform", "coop", "deluxe")]
+# Platform replacements still need the same WASI headers and SIMD compatibility layer as the game sources.
+PFLAGS += LIBC
 
 def build(f):
     cpp = f.endswith(".cpp") or f in B.AS_CPP
