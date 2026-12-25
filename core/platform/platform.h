@@ -19,6 +19,9 @@ void host_fiber_delete(HostFiber *fiber);
 void host_fiber_switch(HostFiber *fiber);                        // NULL = the host
 HostFiber *host_fiber_current(void);                             // NULL = the host
 void host_fibers_end(void);
+#ifdef __wasm__
+void host_run(void (*fn)(void *), void *arg);                  // Asyncify's root for calls that can switch game fibers
+#endif
 void host_reserve_hardware_range(void);
 void host_install_division_fix(void);                            // and the handler for address 0, see hw_low_memory
 void host_low_memory_goes_on(void *context);                     // for another fault handler that lets a fault go on

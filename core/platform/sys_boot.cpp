@@ -206,7 +206,11 @@ extern "C" void wide_frame_done(int pictures);  // sys_wide.cpp
 // A picture starts at the vertical blank: the game sees the new input, does its work and sleeps again. Then the lines
 // of the blank and the 192 visible lines follow, with the game's line interrupts in between.
 extern "C" int wide_wanted;  // wide.h
-extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
+struct HwStepArgs { uint32_t pad_bits; int touch_x, touch_y; };
+static void hw_step_inner(void *context) {
+    const HwStepArgs &args = *(const HwStepArgs *) context;
+    uint32_t pad_bits = args.pad_bits;
+    const int touch_x = args.touch_x, touch_y = args.touch_y;
     if (!sBooted) return;
     if (sRestart && !state_is_open()) core_restart();
     if (hw_frame == 0) game_run();  // start-up, until the game waits for the first time
@@ -247,6 +251,15 @@ extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
     }
     if (draw || lists) gfx2d_frame_end();
     wide_frame_done(!hw_no_draw);
+}
+
+extern "C" void hw_step(uint32_t pad_bits, int touch_x, int touch_y) {
+    HwStepArgs args = {pad_bits, touch_x, touch_y};
+#ifdef __wasm__
+    host_run(hw_step_inner, &args);
+#else
+    hw_step_inner(&args);
+#endif
 }
 
 extern "C" int game_is_booted(void) { return sBooted; }

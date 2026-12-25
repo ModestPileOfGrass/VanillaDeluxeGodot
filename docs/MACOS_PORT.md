@@ -14,9 +14,11 @@ The export preset is only a packaging step. It does not make the Windows native 
 
 ## Current compile checkpoint
 
-The latest GitHub Actions probe compiled 1006 of 1011 C/C++ files with Clang 18 and WASI headers. The five remaining compile blockers are Windows host implementations: `host_fiber.cpp`, `host_win.cpp`, `state.cpp`, `snd_out_win.cpp`, and `coop/group_host.cpp`. The probe also reports 52 assembly files that still need replacements. It has not linked or run a game module, so this is compile progress rather than a playable port.
+The latest GitHub Actions probe compiled 1011 of 1012 C/C++ files with Clang 18 and WASI headers. The remaining compile failure is the Windows audio source `snd_out_win.cpp`; the audio backend is being worked on separately. The probe also reports 52 assembly files that still need replacements. It has not linked or run a game module.
 
-A separate WASIX prototype in `tools/wasix_fork_probe.c` passes under Wasmer 7.5.0. It forks with a live stack, holds the child on a pipe while the parent changes memory, then checks that the child kept the original stack and the parent's writes stayed private. This validates one suspended C stack, not the game's multiple cooperative fibers or a Godot-hosted core.
+The WASIX job also runs `tools/wasm_fiber_test.cpp` under Wasmer. It switches two recursively nested game fibers, saves and reloads their stack and Asyncify buffers, and gets identical replay (`copy 3036 bytes, replay identical`). The `hw_step` entry now uses that Asyncify runner on WebAssembly, but the test still exercises the fiber layer separately from the full core.
+
+The WebAssembly save-state backend is still a placeholder that fails to open, and the cooperative multi-console backend is a stub. A full core link and runtime integration remain unverified, so this is not yet a playable Mac port.
 
 ## Why the native core needs a separate port
 
