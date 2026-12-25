@@ -24,6 +24,19 @@ You need Windows 10 or 11 (64-bit) and **your own game file** (USA version, `.nd
 3. Open the new folder and double-click **Vanilla Deluxe**. If Windows shows a blue warning, click **More info**, then **Run anyway**.
 4. Drag your `.nds` file onto the window. You only do this once.
 
+### Graphics card
+You do not need a big one. Video memory the game used in World 1-1 at 1080p, measured on an RTX 5070:
+
+| Graphics | Video memory |
+|---|---|
+| Classic | about 0.1 GB |
+| Deluxe, Low | about 0.25 GB |
+| Deluxe, Ultra | about 0.6 GB |
+
+Windows and the driver need some on top. Ray tracing and DLSS are optional extras and off by default.
+
+**Runs slowly?** In **Options, Video**, set Deluxe Quality to Low and turn Ray Tracing off. Or press **F8** for Classic, which needs the least.
+
 | Key | Does |
 |---|---|
 | Arrow keys or W A S D | Move |
