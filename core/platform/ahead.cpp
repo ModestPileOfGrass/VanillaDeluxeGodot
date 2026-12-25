@@ -1,6 +1,15 @@
 // The scheduler of the game's steps. See ahead.h.
 #define WIN32_LEAN_AND_MEAN
+#ifdef _WIN32
 #include <windows.h>
+#elif defined(__wasi__)
+#define _POSIX_C_SOURCE 200809L
+#include <time.h>
+#else
+#define _POSIX_C_SOURCE 200809L
+#include <pthread.h>
+#include <time.h>
+#endif
 #include <math.h>
 #include <string.h>
 #include "ahead.h"
@@ -65,11 +74,37 @@ uint32_t sSoundIn, sSoundOut;
 AheadStats sStats;
 
 // ---------------------------------------------------------------- shared with the controller thread
+#ifdef _WIN32
 SRWLOCK sLock = SRWLOCK_INIT;
 struct Locked {
     Locked() { AcquireSRWLockExclusive(&sLock); }
     ~Locked() { ReleaseSRWLockExclusive(&sLock); }
 };
+#elif defined(__wasi__)
+// The WASI build runs on one core thread; its scheduler callbacks are serialized by the host.
+struct Locked {
+    Locked() {}
+    ~Locked() {}
+};
+#else
+pthread_mutex_t sLock = PTHREAD_MUTEX_INITIALIZER;
+struct Locked {
+    Locked() { pthread_mutex_lock(&sLock); }
+    ~Locked() { pthread_mutex_unlock(&sLock); }
+};
+#endif
+
+int64_t clock_now() {
+#ifdef _WIN32
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+#else
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
+    return (int64_t) t.tv_sec * 1000000000 + t.tv_nsec;
+#endif
+}
 int64_t sStart;              // step sStartStep is due then
 uint32_t sStartStep;
 double sPerStep = 1;         // clock counts
@@ -172,7 +207,7 @@ const Pose *find_pose(const Record &r, uint32_t id, int hint) {
 int sToGo;
 
 void run_step(uint32_t step, bool shown) {
-    LARGE_INTEGER t0, t1;
+    int64_t t0, t1;
     if (sConfig.show > 0 || sConfig.back > 0) state_save();
     const AheadInput in = buttons_for(step);
     Record &r = record_of(step);
@@ -188,15 +223,15 @@ void run_step(uint32_t step, bool shown) {
         if (entry_of(p, step).step == step && entry_of(p, step).time > r.input_time) r.input_time = entry_of(p, step).time;
     const int writes = hw_save_writes;
     if (sConfig.before) sConfig.before(step, shown);
-    QueryPerformanceCounter(&t0);
+    t0 = clock_now();
     if (sConfig.remote) sound_log_begin(step);
     if (sConfig.run) sConfig.run(step, &in);
     else hw_step(in.pad[0] & 0xfffff, in.touch_x, in.touch_y);
-    QueryPerformanceCounter(&t1);
+    t1 = clock_now();
     if (sConfig.remote) sound_log_end();
     sLive = step;
     sStats.runs++;
-    const double us = (double) (t1.QuadPart - t0.QuadPart) * 1e6 / (double) sConfig.rate;
+    const double us = (double) (t1 - t0) * 1e6 / (double) sConfig.rate;
     sStats.run_us += (us - sStats.run_us) * (sStats.run_us == 0 ? 1.0 : 0.05);
 
     int frames = snd_ready();
@@ -426,9 +461,7 @@ int ahead_work(int64_t now) {
             if (!(sConfig.local >> s.player & 1)) continue;
             set_entry(s.player, s.step, s.pad, s.held, s.touch_x, s.touch_y, s.pen != 0, s.time);
             if (!sReacting) {
-                LARGE_INTEGER t;
-                QueryPerformanceCounter(&t);
-                sWorkStart = t.QuadPart;
+                sWorkStart = clock_now();
                 sReacting = true;
             }
         }
@@ -497,9 +530,7 @@ int ahead_work(int64_t now) {
         if (shown) sShownAt = now, did |= AHEAD_NEW_PICTURE;
         if (sLive == wanted) {
             if (sReacting) {
-                LARGE_INTEGER t;
-                QueryPerformanceCounter(&t);
-                const double us = (double) (t.QuadPart - sWorkStart) * 1e6 / (double) sConfig.rate;
+                const double us = (double) (clock_now() - sWorkStart) * 1e6 / (double) sConfig.rate;
                 sStats.react_us += (us - sStats.react_us) * (sStats.react_us == 0 ? 1.0 : 0.1);
                 sReacting = false;
             }
