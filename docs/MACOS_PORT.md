@@ -10,7 +10,7 @@ The no-ROM smoke check confirms that the linked WASI module starts, rejects an i
 
 The audio bridge exports `snd_host_take()` and `snd_host_buffer()` from the WASM core. They return stereo signed 16-bit samples at the existing DS rate (32728.5 Hz). The project's `CoreAudio` already accepts audio from a host object's `take_audio()` method, so the future Mac host can convert these samples to `PackedVector2Array` and use the existing buffering and rate correction. No such WASM-backed `NsmbCore` host exists yet.
 
-The full link and smoke/audio checks are now part of `.github/workflows/wasm-probe.yml`; their first CI result is still pending. Even a passing run only verifies the module boundary and the targeted audio path. The WebAssembly save-state backend currently fails to open, and the multi-console backend is a stub.
+The full-link workflow passed on December 25, 2026 ([run 51852430770](https://github.com/ModestPileOfGrass/VanillaDeluxeGodot/actions/runs/51852430770)). It checked 6,796 data sections with none outside their overlay blocks, linked an 8 MB module with 102 overlay constructors, and completed the no-ROM smoke check. The audio test generated 327,284 frames and measured a 440.0 Hz tone. These checks cover module linking, the invalid-ROM path, and the audio pull API; they do not boot the game. The WebAssembly save-state backend currently fails to open, and the multi-console backend is a stub.
 
 ## Why the Mac app still needs a host
 
