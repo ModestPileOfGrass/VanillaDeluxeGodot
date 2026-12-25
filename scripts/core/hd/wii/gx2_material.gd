@@ -32,6 +32,10 @@ static func build(m: Dictionary) -> Dictionary:
 	# without a tint, the light ones more than the dark ones, so the folds stay.
 	code += "\tfloat hi = max(c.r, max(c.g, c.b)), tint = hi - min(c.r, min(c.g, c.b));\n"
 	code += "\tfloat white = (1.0 - smoothstep(0.05, 0.16, tint)) * smoothstep(0.3, 0.62, hi);\n\tc.rgb = mix(c.rgb, 1.0 - (1.0 - c.rgb) * 0.4, white);\n"
+	# Ears, hair, soles and the sides of the players' faces have the shade of the other game's light painted in. With the light here on
+	# top they were too dark: the dark tones are lifted, the brown of the hair most, the bright ones stay.
+	if String(m.get("name", "")).begins_with("mat_player") and m.name != "mat_player_eye":
+		code += "\tfloat dark = 1.0 - smoothstep(0.30, 0.78, max(c.r, max(c.g, c.b)));\n\tfloat share = c.g / max(c.r, 0.02), brown = smoothstep(0.12, 0.24, share) * (1.0 - smoothstep(0.42, 0.62, share)) * (1.0 - smoothstep(0.42, 0.60, c.r));\n\tc.rgb = min(c.rgb * (1.0 + 0.45 * dark + 0.75 * brown) + 0.02 * dark + vec3(0.03, 0.03, 0.015) * brown, vec3(1.0));\n"
 	if m.get("corner_colors", false): code += "\tc *= in_col;\n"
 	if m.get("cutout", false): code += "\tif (c.a < %s) discard;\n" % str(m.get("alpha_ref", 0.5)).pad_decimals(3)
 	if maps.has("normal"):                # without stored tangents: worked out from the picture position

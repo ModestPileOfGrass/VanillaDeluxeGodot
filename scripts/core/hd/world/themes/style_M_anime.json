@@ -50,18 +50,18 @@
 		"stage": {"far": -300, "near": -170, "sky": -470, "towers": -400, "depth": 0.6},
 		"colours": {"far_ground": "#2fa868"},
 		"materials": {
-			"far_body": {"shader": "style_M_thing", "rim": 0.0, "haze": 0.12},
-			"far_leaflet": {"shader": "style_M_blade", "wind": 0.6, "flash": 0.2, "root": 0.7, "haze": 0.12},
-			"far_ground": {"shader": "style_M_thing", "rim": 0.0, "haze": 0.1},
-			"hill": {"shader": "style_M_thing", "kind": 2, "colour": "#63cf4e", "second": "#ffe3a0", "haze": 0.08, "rim": 0.0},
-			"castle": {"shader": "style_M_thing", "haze": 0.10},
-			"dome_gold": {"shader": "style_M_thing", "kind": 1, "colour": "#ffd530", "second": "#ff8a2a", "haze": 0.05},
-			"dome_sand": {"shader": "style_M_thing", "kind": 1, "colour": "#ffe294", "second": "#ff9c6c", "haze": 0.16},
-			"dome_peach": {"shader": "style_M_thing", "kind": 1, "colour": "#ffd0a6", "second": "#f7847a", "haze": 0.22},
-			"dome_teal": {"shader": "style_M_thing", "kind": 1, "colour": "#9fe8dc", "second": "#5cb8d8", "haze": 0.42},
-			"dome_cream": {"shader": "style_M_thing", "kind": 1, "colour": "#e2f4cc", "second": "#b89ce0", "haze": 0.42},
-			"dome_pink": {"shader": "style_M_thing", "kind": 1, "colour": "#f6c4ec", "second": "#c488e6", "haze": 0.42},
-			"dome_blue": {"shader": "style_M_thing", "kind": 1, "colour": "#aecbff", "second": "#7f98ec", "haze": 0.46}
+			"far_body": {"shader": "style_M_thing", "rim": 0.0, "haze": 0.12, "distant": 1.0},
+			"far_leaflet": {"shader": "style_M_blade", "wind": 0.6, "flash": 0.2, "root": 0.7, "haze": 0.12, "distant": 1.0},
+			"far_ground": {"shader": "style_M_thing", "rim": 0.0, "haze": 0.1, "distant": 1.0},
+			"hill": {"shader": "style_M_thing", "kind": 2, "colour": "#63cf4e", "second": "#ffe3a0", "haze": 0.08, "distant": 1.0, "rim": 0.0},
+			"castle": {"shader": "style_M_thing", "haze": 0.10, "distant": 1.0},
+			"dome_gold": {"shader": "style_M_thing", "kind": 1, "colour": "#ffd530", "second": "#ff8a2a", "haze": 0.05, "distant": 1.0},
+			"dome_sand": {"shader": "style_M_thing", "kind": 1, "colour": "#ffe294", "second": "#ff9c6c", "haze": 0.16, "distant": 1.0},
+			"dome_peach": {"shader": "style_M_thing", "kind": 1, "colour": "#ffd0a6", "second": "#f7847a", "haze": 0.22, "distant": 1.0},
+			"dome_teal": {"shader": "style_M_thing", "kind": 1, "colour": "#9fe8dc", "second": "#5cb8d8", "haze": 0.42, "distant": 1.0},
+			"dome_cream": {"shader": "style_M_thing", "kind": 1, "colour": "#e2f4cc", "second": "#b89ce0", "haze": 0.42, "distant": 1.0},
+			"dome_pink": {"shader": "style_M_thing", "kind": 1, "colour": "#f6c4ec", "second": "#c488e6", "haze": 0.42, "distant": 1.0},
+			"dome_blue": {"shader": "style_M_thing", "kind": 1, "colour": "#aecbff", "second": "#7f98ec", "haze": 0.46, "distant": 1.0}
 		}
 	},
 	"sky": {

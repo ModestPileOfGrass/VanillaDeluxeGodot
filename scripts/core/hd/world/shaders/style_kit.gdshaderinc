@@ -34,10 +34,10 @@ vec3 glint(vec3 p) {
 }
 
 // Place on a thing in pixels, different for every copy. The distance moves with the camera, its things get a fixed place in
-// "own" (StyleBack): with the one in the world their pattern would jump in every picture.
-instance uniform vec3 own = vec3(0.0);
+// fixed_spot (StyleBack): with the one in the world their pattern would jump in every picture.
+instance uniform vec3 fixed_spot = vec3(0.0);
 vec3 own_place(vec3 v, mat4 m) {
-	vec3 o = own == vec3(0.0) ? m[3].xyz : own;
+	vec3 o = fixed_spot == vec3(0.0) ? m[3].xyz : fixed_spot;
 	return v * vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)) + fract(floor(o) * 0.0137) * 91.0;
 }
 

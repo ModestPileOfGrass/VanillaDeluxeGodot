@@ -7,6 +7,9 @@ const Clip := preload("clip.gd")
 const Library := preload("library.gd")
 const ARCHIVE := "P_rcha"
 const CLIPS := ["carryP_start", "carryP_wait", "carryP_walk", "carryP_throw"]
+const GLIDE := "M_glide"         # Super Acorn: arms and legs stretched, the skin of the suit open
+const FLAP := "M_flutter"       # and the push up in the air
+const SPIN := "PL_spin_jump"    # Propeller Mushroom
 const LIFT := 11                 # steps of carryP_start, as in core/coop/coop_player.cpp
 const THROW := 22                # so long the throw is seen, then the game's own walking goes on
 const MODEL := 12
@@ -34,7 +37,10 @@ func prepare(library: Library) -> void:
 			var found := {}
 			for n in CLIPS:
 				if all.has(n): found[n] = r.clip(n, all[n])
-			if found.size() == CLIPS.size(): (func() -> void: clips = found).call_deferred())
+			if found.size() < CLIPS.size(): continue
+			for n in [GLIDE, FLAP, SPIN]:
+				if all.has(n): found[n] = r.clip(n, all[n])
+			(func() -> void: clips = found).call_deferred())
 
 
 func _notification(what: int) -> void:
@@ -83,6 +89,63 @@ func apply(l: Dictionary, names: PackedStringArray, clip_id: Callable) -> void:
 	l.d3_bone_f = b
 
 
+# [turn of the game, clip, its frame, share one step ago, share now, height of that step] per object
+var _moves := {}
+
+## The movements of the suits, out of the player's own files. suits: object -> suit (2 propeller, 3 acorn).
+## Propeller: the spin up with both arms out. Acorn: who holds jump falls 1.25 pixels per step, step after step (deluxe_powers.cpp:
+## GLIDE_FALL and one step of weight), who presses run in the air is pushed up once more and flaps.
+func suit_moves(l: Dictionary, names: PackedStringArray, clip_id: Callable, suits: Dictionary) -> void:
+	if not clips.has(GLIDE): return
+	var m: PackedInt32Array = l.d3_model
+	var f: PackedFloat32Array = l.d3_model_f
+	var turn := int(l.get("state", PackedInt32Array([0]))[0])
+	for k in m.size() / MODEL:
+		var id := m[k * MODEL + 2]
+		var suit: int = suits.get(id, 0)
+		if suit < 2 or not names[k].contains("\t" + ROOT): continue
+		var had: Array = _moves.get(id, [turn - 1, GLIDE, 0.0, 0.0, 0.0, 0.0])
+		if turn != had[0]:
+			var up := f[k * 24 + 10] - f[k * 24 + 22]
+			var a := k * 6 * 4
+			var anim := ""
+			if l.d3_anim.size() > a + 3 and l.d3_anim[a + 3] > 0 and clip_id.is_valid():
+				var n: Array = clip_id.call(l.d3_anim[a + 1], l.d3_anim[a + 2])
+				anim = n[1] if n.size() > 1 else ""
+			var air := not ("run" in anim or "walk" in anim or "wait" in anim or "slip" in anim)
+			var want := ""
+			if suit == 2 and "spin" in anim and absf(up) > 0.01: want = SPIN
+			elif suit == 3 and air:
+				if absf(up + 1.25) < 0.02 and absf(had[5] + 1.25) < 0.02: want = GLIDE
+				elif up > 2.0 and had[5] < 1.0 and had[5] != 0.0 or had[1] == FLAP and had[4] > 0.0 and up > 0.0: want = FLAP
+			if want != "" and not clips.has(want): want = ""
+			var frame: float = had[2] + (1.0 if had[1] == FLAP else 0.5) if want == "" or want == had[1] else 0.0
+			had = [turn, want if want != "" else had[1], frame, had[4], move_toward(had[4], 1.0 if want != "" else 0.0, 0.2), up]
+			_moves[id] = had
+		if had[3] <= 0.0 and had[4] <= 0.0: continue
+		var c: Clip = clips[had[1]]
+		var b: PackedFloat32Array = l.d3_bone_f
+		var node := names[k].split("\t").slice(1)
+		var first := m[k * MODEL + 6]
+		for t in 2:                       # 0 = now, 1 = one step ago
+			var at := t * 12
+			var share: float = had[4 - t]
+			if share <= 0.0: continue
+			var neck: int = (first + node.find("face_1")) * 24 + at
+			var before := _read(b, neck)
+			var frame := maxf(had[2] - t * (1.0 if had[1] == FLAP else 0.5), 0.0)
+			frame = minf(frame, c.frames) if had[1] == SPIN else fposmod(frame, c.frames)
+			_pose(b, l.d3_bone, first, node, at, c, frame, false, LEGS, 0.0, share)
+			if not node.has("face_1"): continue
+			var change := _read(b, neck) * before.affine_inverse()
+			for o in m.size() / MODEL:     # head and cap sit on the neck
+				if o == k or m[o * MODEL + 2] != id: continue
+				for j in m[o * MODEL + 7]:
+					var x := (m[o * MODEL + 6] + j) * 24 + at
+					_write(b, x, change * _read(b, x))
+		l.d3_bone_f = b
+
+
 # [clip, frame, only the upper body, frames per step]
 func _pick(who: PackedInt32Array, i: int, anim: String, phase: float) -> Array:
 	var lift := who[i + 2]; var letting := who[i + 3]
@@ -97,7 +160,7 @@ func _pick(who: PackedInt32Array, i: int, anim: String, phase: float) -> Array:
 	return ["carryP_wait", idle, false, 1.0]
 
 
-func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: PackedStringArray, at: int, c: Clip, frame: float, upper: bool, legs: float, reach: float) -> void:
+func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: PackedStringArray, at: int, c: Clip, frame: float, upper: bool, legs: float, reach: float, share := 1.0) -> void:
 	var was: Array[Transform3D] = []
 	for i in node.size(): was.append(_read(b, (first + i) * 24 + at))
 	var now := was.duplicate()
@@ -108,6 +171,7 @@ func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: P
 		if p < 0 or p >= node.size() or p == i: continue
 		var n := node[i]
 		var own := was[p].affine_inverse() * was[i]
+		var game := own
 		var mine: bool = c.bones.has(n) and (not upper or n == UPPER or moved.has(p))
 		if mine:
 			var v: Array = c.bones[n]
@@ -116,6 +180,7 @@ func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: P
 			if APART.has(n): own.basis = Basis(Vector3.UP, deg_to_rad(APART[n] * reach)) * own.basis
 			if REACH.has(n): own.origin *= lerpf(1.0, REACH[n], reach)
 			if n == ROOT: own.origin = Vector3(Clip.sample(v[6], frame), Clip.sample(v[7], frame), Clip.sample(v[8], frame)) * legs
+			if share < 1.0: own = Transform3D(game.basis.orthonormalized().slerp(own.basis.orthonormalized(), share), game.origin.lerp(own.origin, share))
 		if mine or moved.has(p):
 			now[i] = now[p] * own
 			moved[i] = true

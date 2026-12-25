@@ -11,6 +11,8 @@ const ROWS := 8
 var model: Model
 var materials: Array[ShaderMaterial] = []
 var size := 1.0                   # model units per DS model unit
+var spin := Vector2.ZERO           # turn of the parts that hang on a head (propeller), one step ago and now
+var _single := false
 var _partner := PackedInt32Array()  # bone -> bone of the DS model, -1 = none
 var _more := PackedVector3Array()   # how the joint sits on its parent, compared with the DS, in DS units
 var _data := PackedFloat32Array()
@@ -22,6 +24,7 @@ var _w := 0
 ## ds: the DS model (model_data.gd). single = true: the whole thing hangs on the DS model's first bone (heads, caps).
 func setup(m: Model, ds: RefCounted, single: bool, scale_by := 0.0, names := {}) -> void:
 	model = m
+	_single = single
 	mesh = m.mesh
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var d := m.data
@@ -32,7 +35,7 @@ func setup(m: Model, ds: RefCounted, single: bool, scale_by := 0.0, names := {})
 		if scale_by < 0.0: size = _ratio(d, ds, names)
 		elif a >= 0 and b >= 0: size = d.bind[a].origin.y / ds.bind[b].origin.y
 	for i in d.bone_name.size():
-		var k: int = 0 if single else ds.bone(names.get(d.bone_name[i], d.bone_name[i]))
+		var k: int = (0 if d.bone_parent[i] < 0 else -1) if single else ds.bone(names.get(d.bone_name[i], d.bone_name[i]))
 		_partner.append(k)
 		var more := Vector3.ZERO
 		var p := d.bone_parent[i]
@@ -85,7 +88,11 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3) -> void:
 		var p := model.data.bone_parent[i]
 		var k := _partner[i]
 		var t: Transform3D; var add := Vector3.ZERO
-		if k < 0: t = place[p] if p >= 0 else Transform3D.IDENTITY
+		if k < 0:
+			t = place[p] if p >= 0 else Transform3D.IDENTITY
+			if _single and p >= 0:           # it sits where the model has it, and turns around its own upright axis
+				var own := inv[p] * model.data.bind[i]
+				t = t * Transform3D(own.basis * Basis(Vector3.UP, spin.x if row == LAST else spin.y), own.origin / size)
 		else:
 			var o := at + k * 24
 			t = Transform3D(Vector3(b[o], b[o + 1], b[o + 2]), Vector3(b[o + 3], b[o + 4], b[o + 5]), Vector3(b[o + 6], b[o + 7], b[o + 8]), Vector3(b[o + 9], b[o + 10], b[o + 11]))

@@ -28,7 +28,7 @@ vec2 line_pos(int table, int l) {  // picture position at the left end of a DS l
 	return mix(vec2(uintBitsToFloat(b[i + 2]), uintBitsToFloat(b[i + 3])), vec2(uintBitsToFloat(b[i]), uintBitsToFloat(b[i + 1])), v.time.x);
 }
 
-vec4 background(int n, vec2 ds) {
+vec4 background(int n, vec2 ds, float up) {  // up: so many times finer than the pixels, for the distance
 	ds.x += v.slide[n];
 	vec2 at;
 	vec4 m = v.layer_mat[n];
@@ -37,7 +37,7 @@ vec4 background(int n, vec2 ds) {
 		float y = clamp(ds.y, 0., 191.999);
 		int l = int(y);
 		at = line_pos(table, l);
-		if (v.time.y > 0. && m.x == 1.) at = floor(at + 1e-4);
+		if (v.time.y > 0. && m.x == 1. && (int(v.time.w) >> n & 1) == 0) at = floor(at + 1e-4);
 		at += vec2(m.x * ds.x, y - float(l) + m.z * ds.x);
 		if (v.time.y == 0.) {  // waves are smooth between two lines; bands that move at different speeds stay apart
 			int o = int(clamp(y - .5, 0., 190.));
@@ -47,7 +47,7 @@ vec4 background(int n, vec2 ds) {
 	} else at = v.layer_pos[n].xy + vec2(m.x * ds.x + m.y * ds.y, m.z * ds.x + m.w * ds.y);
 	if (v.layer_info[n].w == 0 && (any(lessThan(at, vec2(0))) || any(greaterThanEqual(at, vec2(v.layer_size[n].zw))))) return vec4(0);
 	if (v.time.y > 0.) {
-		float k = v.screen.z / max(length(m.xz), 1e-3);
+		float k = v.screen.z * up / max(length(m.xz), 1e-3);
 		vec2 e = at - .5, f = fract(e);
 		e = floor(e) + clamp((f - .5) * k + .5, 0., 1.) + .5;
 		return textureLod(source[n], e * v.layer_pos[n].zw, 0.);
@@ -60,18 +60,20 @@ bool in_window(uint w0, uint w1, float x) {
 }
 
 void main() {
-	ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 full = ivec2(gl_GlobalInvocationID.xy);
+	int up = max(int(v.have.y), 1);
+	ivec2 q = full / up;
 	if (any(greaterThanEqual(vec2(q), v.screen.xy))) return;
 	vec2 ds = (vec2(q) + .5) / v.screen.z;
 	ds.x -= v.screen.w;
 	if (ds.x < v.edge.x || ds.x > v.edge.y) {  // beyond the end of the zone
-		imageStore(result, q, vec4(0, 0, 0, 1));
+		imageStore(result, full, vec4(0, 0, 0, 1));
 		return;
 	}
 	if (v.edge.w > 0. && ds.x > 0. && ds.x < 256.) {
 		uint e = exact[int(ds.y) * 256 + int(ds.x)];
 		if (e >> 24 != 0u) {
-			imageStore(result, q, vec4(unpackUnorm4x8(e).rgb, 1.));
+			imageStore(result, full, vec4(unpackUnorm4x8(e).rgb, 1.));
 			return;
 		}
 	}
@@ -109,7 +111,8 @@ void main() {
 					if (e.a < .01 && dot(e.rgb, vec3(1)) < .01) c = vec4(0, 0, 0, 1);
 				}
 			}
-			else c = background(n, ds);
+			else if (up > 1 && (int(v.time.w) >> n & 1) != 0) c = background(n, vec2((float(full.x) + .5) / (v.screen.z * float(up)) - v.screen.w, ds.y), float(up));
+			else c = background(n, ds, 1.);
 		} else {
 			int k = prio + (n == -2 ? 4 : 0);
 			bit = 16u;
@@ -130,5 +133,5 @@ void main() {
 		if (c.a >= .5) top = bit;
 	}
 	seen = master > 0. ? mix(seen, vec3(1), min(master, 1.)) : seen * (1. + max(master, -1.));
-	imageStore(result, q, vec4(seen, 1.));
+	imageStore(result, full, vec4(seen, 1.));
 }

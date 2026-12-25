@@ -55,6 +55,10 @@ var _buffer: Array[RID] = [RID(), RID(), RID(), RID(), RID()]     # their pixels
 var _buffer_dim: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO]
 var _new := [true, true, true, true, true]
 var _turn := 0
+var _far := [{}, {}, {}, {}]    # backgrounds in the distance, see _glide
+var _far_bits := 0
+var fine := 1                  # Pixels look: so many times finer is the finished picture, for the distance alone
+var _fine := 1
 var _blank := RID()
 var _samplers: Array[RID] = []
 var _shader := {}
@@ -114,6 +118,7 @@ func take(bytes: PackedByteArray, core: Object) -> bool:
 	_head = bytes.slice(0, 256).to_int32_array()
 	var n := _head[2]
 	_layers = bytes.slice(_head[8], _head[8] + 4 * LAYER_WORDS * 4).to_int32_array()
+	bytes = _glide(bytes)
 	_batches = bytes.slice(_head[33], _head[33] + _head[32] * 64).to_int32_array()
 	_clear = Color(bytes.decode_float(160), bytes.decode_float(164), bytes.decode_float(168), bytes.decode_float(172))
 	_sprite_kinds = 0
@@ -132,6 +137,57 @@ func take(bytes: PackedByteArray, core: Object) -> bool:
 	_fill_poly_view(bytes)
 	if size != Vector2i.ZERO: _redraw_pictures()
 	return true
+
+
+## The DS moves its distant backgrounds by whole pixels: 0, 1, 0, 1, 1 .. On its small screen nobody sees it, on a big one they
+## stutter while the level glides. So they are drawn between the pixels: where the game itself knows the fraction, with that, else
+## at the average of their last GLIDE places. The level, the figures and what the game does stay as they are.
+const GLIDE := 8
+const GLIDE_JUMP := 6.0          # more than this in one step is another place, not a movement
+func _glide(bytes: PackedByteArray) -> PackedByteArray:
+	_far_bits = 0
+	for n in 4:
+		var o := n * LAYER_WORDS
+		var far: Dictionary = _far[n]
+		# a picture that scrolls as a whole and slower than the level
+		if _head[3] & 1 == 0 or _layers[o] == 0 or _layers[o + 1] <= 1 or _layers[o + 4] == 0 or _layers[o + 6] != 0 or _layers[o + 29] >= 4096:
+			far.clear()
+			continue
+		_far_bits |= 1 << n
+		var table := _layers[o + 13]
+		var many := 192 if table else 1
+		if far.get("many", 0) != many:
+			var none := PackedFloat32Array(); none.resize(many)
+			far.many = many; far.at = none; far.sum = none.duplicate(); far.by = none.duplicate(); far.next = 0; far.known = false; far.ring = []
+			for i in GLIDE: far.ring.append(none.duplicate())
+		if table == 0 and (_layers[o + 16] | _layers[o + 18]) & 4095: far.known = true
+		if far.known: continue
+		var at: PackedFloat32Array = far.at; var sum: PackedFloat32Array = far.sum; var by: PackedFloat32Array = far.by
+		var ring: PackedFloat32Array = far.ring[far.next]
+		for i in many:
+			var p := table + i * 16
+			var now := bytes.decode_float(p) if table else _layers[o + 16] / 4096.0
+			var before := bytes.decode_float(p + 8) if table else _layers[o + 18] / 4096.0
+			var step := now - before
+			var last := by[i]
+			if absf(step) > GLIDE_JUMP:
+				at[i] = 0.0; sum[i] = 0.0; by[i] = 0.0; last = 0.0
+				for r: PackedFloat32Array in far.ring: r[i] = 0.0
+				ring[i] = 0.0
+			else:
+				at[i] += step
+				sum[i] += at[i] - ring[i]
+				ring[i] = at[i]
+				by[i] = sum[i] / GLIDE - at[i]
+			if table:
+				bytes.encode_float(p, now + by[i])
+				bytes.encode_float(p + 8, before + last)
+			else:
+				_layers[o + 16] = roundi((now + by[i]) * 4096.0)
+				_layers[o + 18] = roundi((before + last) * 4096.0)
+		far.at = at; far.sum = sum; far.by = by; far.ring[far.next] = ring
+		far.next = (far.next + 1) % GLIDE
+	return bytes
 
 
 ## Only the strips of 16 lines that changed come from the core.
@@ -303,10 +359,11 @@ func _drop_net() -> void:
 ## t: 0 = the game frame before the last, 1 = the last one. to: output pixels.
 func draw(t: float, to: Vector2i) -> void:
 	if _head.is_empty() or to.x < 1 or to.y < 1: return
-	if to != size:
+	var finer := clampi(fine, 1, 6) if look == Look.PIXELS and to.x > 256 else 1
+	if to != size or finer != _fine:
 		_drop_size()
-		size = to
-		_out = _make_texture(to, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT)
+		size = to; _fine = finer
+		_out = _make_texture(to * _fine, RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT)
 		if rd == RenderingServer.get_rendering_device(): texture.texture_rd_rid = _out
 		_redraw_pictures()
 	var k := to.y / 192.0
@@ -450,11 +507,11 @@ func _draw_sprites(t: float, k: float, origin: float, snap: Vector2, cam: Vector
 
 func _compose(t: float, k: float, origin: float, snap: Vector2, level: bool, has_poly: bool) -> void:
 	var u := PackedByteArray(); u.resize(48 + 16 * 16 + 48)
-	var f := PackedFloat32Array([size.x, size.y, k, origin, t, 1.0 if look == Look.PIXELS else 0.0, 1.0 if size.x <= 256.0 * k + 1.0 else 0.0, 0]).to_byte_array()
+	var f := PackedFloat32Array([size.x, size.y, k, origin, t, 1.0 if look == Look.PIXELS else 0.0, 1.0 if size.x <= 256.0 * k + 1.0 else 0.0, _far_bits]).to_byte_array()
 	for i in f.size(): u[i] = f[i]
 	u.encode_s32(32, _head[11] >> 2); u.encode_u32(36, _head[4] & 0xffffffff)
 	var aside := origin - (size.x / k - 256.0) / 2.0
-	var exact := _has_exact and look == Look.PIXELS and absf(aside) < 0.01
+	var exact := _far_bits == 0 and _has_exact and look == Look.PIXELS and absf(aside) < 0.01
 	for i in 4: u.encode_float(320 + i * 4, [_edge.x, _edge.y, _head[48], 1.0 if exact else 0.0][i])
 	for n in 4:
 		var o := n * LAYER_WORDS
@@ -462,20 +519,21 @@ func _compose(t: float, k: float, origin: float, snap: Vector2, level: bool, has
 		if _layers[o]: kind = 2 if _layers[o + 1] != 1 else (1 if has_poly else 0)
 		if kind == 2:
 			var slide := (1.0 - _layers[o + 29] / 4096.0) * aside if _head[3] & 1 else 0.0
-			if look == Look.PIXELS: slide = roundf(slide)
+			var far := _far_bits >> n & 1 != 0
+			if look == Look.PIXELS and not far: slide = roundf(slide)
 			elif _layers[o + 4]: slide = roundf(slide * k) / k
 			u.encode_float(304 + n * 4, slide)
 			var pos := Vector2(lerpf(_layers[o + 18], _layers[o + 16], t), lerpf(_layers[o + 19], _layers[o + 17], t)) / 4096.0
 			if _layers[o + 4]:  # not turned or zoomed: whole output pixels
-				if look == Look.PIXELS: pos = (pos + Vector2(0.001, 0.001)).floor()
+				if look == Look.PIXELS and not far: pos = (pos + Vector2(0.001, 0.001)).floor()
 				elif level and _layers[o + 6]: pos -= snap / k
-				else: pos = (((pos - Vector2(origin, 0)) * k + Vector2(0.5, 0.5)).floor()) / k + Vector2(origin, 0)
+				elif look != Look.PIXELS: pos = (((pos - Vector2(origin, 0)) * k + Vector2(0.5, 0.5)).floor()) / k + Vector2(origin, 0)
 			u.encode_float(48 + n * 16, pos.x); u.encode_float(52 + n * 16, pos.y)
 			u.encode_float(56 + n * 16, 1.0 / _layers[o + 8]); u.encode_float(60 + n * 16, 1.0 / _layers[o + 9])
 			for m in 4: u.encode_float(112 + n * 16 + m * 4, lerpf(_layers[o + 24 + m], _layers[o + 20 + m], t) / 256.0)
 		u.encode_s32(176 + n * 16, kind); u.encode_s32(180 + n * 16, _layers[o + 2]); u.encode_s32(184 + n * 16, _layers[o + 13] >> 2); u.encode_s32(188 + n * 16, _layers[o + 5])
 		u.encode_s32(240 + n * 16, _layers[o + 8]); u.encode_s32(244 + n * 16, _layers[o + 9]); u.encode_s32(248 + n * 16, _layers[o + 14]); u.encode_s32(252 + n * 16, _layers[o + 15])
-	u.encode_u32(336, _sprite_kinds)
+	u.encode_u32(336, _sprite_kinds); u.encode_u32(340, _fine)
 	rd.buffer_update(_view, 0, u.size(), u)
 	if not _sets.has("compose"):
 		var drawn := []; var source := []; var spr := []
@@ -485,7 +543,7 @@ func _compose(t: float, k: float, origin: float, snap: Vector2, level: bool, has
 		for n in 9: spr.append(_sprites[n].tex if _sprites.has(n) else _blank)
 		_sets.compose = _uniforms("compose", [[0, _block], [1, _view, -2], [2, drawn, REPEAT], [3, source, REPEAT], [4, _poly.flat if not _poly.is_empty() else _blank, POINT], [5, spr, POINT], [6, _out, -1], [7, _exact]])
 	var c := rd.compute_list_begin()
-	_dispatch(c, "compose", _sets.compose, PackedByteArray(), (size + Vector2i(7, 7)) / 8)
+	_dispatch(c, "compose", _sets.compose, PackedByteArray(), (size * _fine + Vector2i(7, 7)) / 8)
 	rd.compute_list_end()
 
 

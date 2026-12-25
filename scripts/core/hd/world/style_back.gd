@@ -41,7 +41,7 @@ func _settle() -> void:
 			while up != l[0]:
 				at += up.position
 				up = up.get_parent()
-			n.set_instance_shader_parameter("own", at + Vector3(0.5, 0.5, 0.5))
+			n.set_instance_shader_parameter("fixed_spot", at + Vector3(0.5, 0.5, 0.5))
 
 
 func sky(_parent: Node3D) -> void: pass

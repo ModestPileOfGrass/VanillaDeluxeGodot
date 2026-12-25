@@ -82,6 +82,7 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 				_clean.position = rect.position
 				_clean.size = rect.size
 			if look > 0: to = rect.size if hosted else (rect.size * get_viewport().get_final_transform().get_scale()).round()
+			_clean.fine = ceili(rect.size.y / DS.y - 0.01)
 			if to.x >= 1.0 and to.y >= 1.0:
 				shown = _clean.show_parts(core, block, look, Vector2i(to), core.get_screen(main) if look == 0 else PackedByteArray(), hosted and wide)
 	elif _clean:

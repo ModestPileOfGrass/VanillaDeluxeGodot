@@ -49,6 +49,9 @@ func step(feed) -> void:
 	if l.has("coop_carry"):
 		carry.prepare(library)
 		carry.apply(l, names, clip_id)
+	if l.has("deluxe") and l.deluxe.size():
+		carry.prepare(library)
+		carry.suit_moves(l, names, clip_id, Frozen.rows(l, Frozen.PLAYER))
 	var f: PackedFloat32Array = l.d3_model_f
 	var bodies := []; var parts := []
 	for i in m.size() / MODEL:
@@ -249,6 +252,7 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 	p.on = true; p.key = r.key
 	var c: LivePose = p.character
 	c.visible = true
+	if r.suited and r.suit == 2: _propeller(c, r, l)
 	c.pose(l.d3_bone_f, m[r.row * MODEL + 6] * 24, last, now)
 	if r.enemy:
 		var by: Array = Library.Table.SAME_BONES[r.name].get("by_param", [])
@@ -272,6 +276,18 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 	var skin := 0 if power != FIRE else 2 if r.suit == Library.Table.ICE else 1
 	c.picture("mat_player_body", "player_body.%d" % skin)
 	for x in ["mat_player_face", "mat_player_hair", "mat_player_hat"]: c.picture(x, "player_head.%d" % skin)
+
+
+# The propeller on the helmet: fast while its wearer goes up or floats with it, else it runs out.
+func _propeller(c: LivePose, r: Dictionary, l: Dictionary) -> void:
+	var turn := int(l.get("state", PackedInt32Array([0]))[0])
+	var steps := clampi(turn - int(c.get_meta("turn", turn - 1)), 0, 4)
+	c.set_meta("turn", turn)
+	if steps == 0: return
+	var flies: bool = absf(r.now.origin.y - r.last.origin.y) > 0.3
+	var speed: float = move_toward(c.get_meta("speed", 0.0), 0.9 if flies else 0.0, (0.2 if flies else 0.02) * steps)
+	c.set_meta("speed", speed)
+	c.spin = Vector2(fposmod(c.spin.y, TAU), fposmod(c.spin.y, TAU) + speed * steps)
 
 
 # How far the lower foot is above its place when the figure stands.

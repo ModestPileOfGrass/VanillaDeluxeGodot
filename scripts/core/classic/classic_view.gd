@@ -11,6 +11,7 @@ const DS := Vector2i(256, 192)
 const COUNTERS := [Rect2i(0, 0, 96, 24), Rect2i(160, 0, 96, 24)]   # where the game writes coins and time
 
 var draws := 0                 # pictures drawn so far, for tests
+var fine := 1                  # pixels of the screen for one of the DS, see ClassicDraw.fine
 var _draw: ClassicDraw
 var _look := -1
 var _blocks := 0               # since it was switched on
@@ -61,6 +62,7 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 			ds_picture = image.get_data()
 		_draw.use_exact(ds_picture)
 	if not _draw.take(block, core): return false
+	_draw.fine = fine
 	_draw.draw(1.0, to)
 	draws += 1
 	return true
