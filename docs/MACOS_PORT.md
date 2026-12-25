@@ -14,7 +14,7 @@ The export preset is only a packaging step. It does not make the Windows native 
 
 ## Current compile checkpoint
 
-The WASI probe skips the Windows-only `snd_out_win.cpp`; the target audio backend is being worked on separately. The current source set has 1011 C/C++ files, and the probe reports 52 assembly files that still need replacements. Its link step allows undefined imports, but checks for duplicate definitions and incompatible function signatures, so a successful probe is still not a full game-module link or run.
+The latest GitHub Actions run compiled all 1011 WASM-target C/C++ files and passed its link check with no duplicate definitions or incompatible function signatures. The probe skips the Windows-only `snd_out_win.cpp`; the target audio backend is being worked on separately. It still reports 52 assembly files that need replacements, and its link step allows undefined imports, so this is not a full game-module link or run.
 
 The WASIX job also runs `tools/wasm_fiber_test.cpp` under Wasmer. It switches two recursively nested game fibers, saves and reloads their stack and Asyncify buffers, and gets identical replay (`copy 3036 bytes, replay identical`). The `hw_step` entry now uses that Asyncify runner on WebAssembly, but the test still exercises the fiber layer separately from the full core.
 
