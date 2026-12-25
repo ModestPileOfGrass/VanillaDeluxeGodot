@@ -34,5 +34,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: wasm-probe-logs
-          path: core/build/wasm/errors.log
+          path: |
+            core/build/wasm/errors.log
+            core/build/wasm/link.log
           if-no-files-found: ignore
