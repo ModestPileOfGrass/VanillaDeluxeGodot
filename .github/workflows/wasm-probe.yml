@@ -1,0 +1,38 @@
+name: WebAssembly core probe
+
+on:
+  push:
+    branches:
+      - macos-port
+    paths:
+      - "core/**"
+      - "tools/wasm_probe.py"
+      - ".github/workflows/wasm-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install WebAssembly compiler and WASI headers
+        run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc
+
+      - name: Get SIMDe headers
+        run: git clone --depth 1 https://github.com/simd-everywhere/simde.git ../simde
+
+      - name: Compile and link the core probe
+        run: python3 tools/wasm_probe.py
+
+      - name: Upload compiler diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wasm-probe-logs
+          path: core/build/wasm/errors.log
+          if-no-files-found: ignore

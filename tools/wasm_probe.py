@@ -67,3 +67,6 @@ if not bad:
     mism = set(re.findall(r"function signature mismatch: (\S+)", p.stderr))
     dup = set(re.findall(r"duplicate symbol: (\S+)", p.stderr))
     print(f"link exit {p.returncode}: {len(mism)} signature mismatches, {len(dup)} duplicate symbols")
+    sys.exit(p.returncode)
+else:
+    sys.exit(1)

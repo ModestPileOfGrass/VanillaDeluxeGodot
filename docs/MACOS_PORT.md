@@ -7,6 +7,7 @@ This branch starts the macOS work. It adds a universal Godot export preset and k
 - Godot has a `macOS` export preset at `build/macos/Vanilla Deluxe.app` for both Intel and Apple Silicon Macs.
 - The preset exports the current Godot project content, including its existing GDScript game path.
 - The supplied WebAssembly compatibility patch is applied, and the compile probe is available as `tools/wasm_probe.py`.
+- GitHub Actions runs that compile probe on the `macos-port` branch and saves compiler diagnostics.
 
 The export preset is only a packaging step. It does not make the Windows native game core run on macOS.
 
