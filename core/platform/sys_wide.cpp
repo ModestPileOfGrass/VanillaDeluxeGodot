@@ -41,6 +41,12 @@
 #include "ov000/tile_map_view_ov000.h"
 #include "ov000/tile_map_view_display_layers.h"
 
+#ifdef __wasm__
+static inline unsigned long long profile_clock() { return 0; }  // profiling only
+#else
+#define profile_clock() __builtin_ia32_rdtsc()
+#endif
+
 extern "C" {
 void *malloc(__SIZE_TYPE__ size);
 void *memcpy(void *dst, const void *src, __SIZE_TYPE__ size);
@@ -600,7 +606,7 @@ static void create_early(s32 left, s32 right) {
 extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
     if (wide_wanted < 256 || wide_skip_pass) return;
     if (sAreas == 0) find_areas();
-    const u64 t0 = __builtin_ia32_rdtsc();
+    const u64 t0 = profile_clock();
     Prepared *f = &sKept.frame[gElapsedFrames & 3];
     WideSide *side = &f->side;
     f->valid = FALSE;
@@ -609,7 +615,7 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
     f->around = level_tiles_now(f->aroundTile, AROUND);
     memset(side, 0, sizeof *side);
     save_memory();
-    const u64 t1 = __builtin_ia32_rdtsc();
+    const u64 t1 = profile_clock();
     gfx3d_twin_begin();
     sPass = TRUE, sOpen = FALSE;
     memset(sOwner, 0, sizeof sOwner);
@@ -692,9 +698,9 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
     gfx3d_twin_end();
     if (map != NULL)
         for (s32 i = 0; i < f->patches; i++) map[f->patch[i] >> 16] = mapBefore[f->patch[i] >> 16];
-    const u64 t2 = __builtin_ia32_rdtsc();
+    const u64 t2 = profile_clock();
     restore_memory();
-    wide_clocks[0] += t1 - t0, wide_clocks[1] += t2 - t1, wide_clocks[2] += __builtin_ia32_rdtsc() - t2, wide_clocks[3]++;
+    wide_clocks[0] += t1 - t0, wide_clocks[1] += t2 - t1, wide_clocks[2] += profile_clock() - t2, wide_clocks[3]++;
     f->valid = TRUE;
 }
 

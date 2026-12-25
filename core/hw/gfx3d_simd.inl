@@ -27,7 +27,11 @@ VFN VI gather(const u32 *t, VI i) {
 }
 const VI LANE = {0, 1, 2, 3, 4, 5, 6, 7};
 #else
+#ifdef __wasm__
+VFN int bits(VI m) { return __builtin_wasm_bitmask_i32x4((__attribute__((vector_size(16))) int) m); }
+#else
 VFN int bits(VI m) { return __builtin_ia32_movmskps((__attribute__((vector_size(16))) float) m); }
+#endif
 VFN VI gather(const u32 *t, VI i) { return (VI) {(s32) t[i[0]], (s32) t[i[1]], (s32) t[i[2]], (s32) t[i[3]]}; }
 const VI LANE = {0, 1, 2, 3};
 #endif

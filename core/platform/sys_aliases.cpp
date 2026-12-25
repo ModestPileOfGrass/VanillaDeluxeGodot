@@ -4,6 +4,38 @@
 #include "main/zero_rotation.h"
 #include "main/zero_vector.h"
 
+#ifdef __wasm__
+extern "C" void alias_to0(void) __asm__("_Z17HaltWithRegistersv");
+extern "C" void alias0(void) __asm__("HaltWithRegisters");
+extern "C" void alias0(void) { alias_to0(); }
+extern "C" void * alias_to1(void *self) __asm__("_ZN19AnimationHolderBaseC1Ev");
+extern "C" void * alias1(void *self) __asm__("_ZN30WigglerTexturePatternAnimationC1Ev");
+extern "C" void * alias1(void *self) { return alias_to1(self); }
+extern "C" void * alias_to2(void *self) __asm__("_ZN19AnimationHolderBaseC2Ev");
+extern "C" void * alias2(void *self) __asm__("_ZN30WigglerTexturePatternAnimationC2Ev");
+extern "C" void * alias2(void *self) { return alias_to2(self); }
+extern "C" void * alias_to3(void *self) __asm__("_ZN19AnimationHolderBaseD1Ev");
+extern "C" void * alias3(void *self) __asm__("_ZN30WigglerTexturePatternAnimationD1Ev");
+extern "C" void * alias3(void *self) { return alias_to3(self); }
+extern "C" void * alias_to4(void *self) __asm__("_ZN19AnimationHolderBaseD2Ev");
+extern "C" void * alias4(void *self) __asm__("_ZN30WigglerTexturePatternAnimationD2Ev");
+extern "C" void * alias4(void *self) { return alias_to4(self); }
+extern "C" void * alias_to5(void *self) __asm__("_ZN6RibbonC2Ev");
+extern "C" void * alias5(void *self) __asm__("_ZN6RibbonC1Ev");
+extern "C" void * alias5(void *self) { return alias_to5(self); }
+extern "C" void * alias_to6(void *self, unsigned int id) __asm__("_Z26InitAnimationFileAndReturnPvj");
+extern "C" void * alias6(void *self, unsigned int id) __asm__("_ZN13AnimationFileC1Ej");
+extern "C" void * alias6(void *self, unsigned int id) { return alias_to6(self, id); }
+extern "C" void * alias_to7(void *self) __asm__("_Z37SetAnimationFileIdGlobalAndReturnFileP20ReferenceCountedFile");
+extern "C" void * alias7(void *self) __asm__("_ZN13AnimationFileD1Ev");
+extern "C" void * alias7(void *self) { return alias_to7(self); }
+extern "C" void * alias_to8(void *self, unsigned int id) __asm__("_Z22InitModelFileAndReturnPvj");
+extern "C" void * alias8(void *self, unsigned int id) __asm__("_ZN9ModelFileC1Ej");
+extern "C" void * alias8(void *self, unsigned int id) { return alias_to8(self, id); }
+extern "C" void * alias_to9(void *self) __asm__("_Z33SetModelFileIdGlobalAndReturnFileP20ReferenceCountedFile");
+extern "C" void * alias9(void *self) __asm__("_ZN9ModelFileD1Ev");
+extern "C" void * alias9(void *self) { return alias_to9(self); }
+#else
 // The linker takes the second name when nothing defines the first.
 #define ALIAS(name, target) asm(".section .drectve,\"yn\"\n.ascii \" /alternatename:" name "=" target "\"\n.text\n")
 ALIAS("_HaltWithRegisters", "__Z17HaltWithRegistersv");
@@ -16,6 +48,7 @@ ALIAS("__ZN13AnimationFileC1Ej", "__Z26InitAnimationFileAndReturnPvj");
 ALIAS("__ZN13AnimationFileD1Ev", "__Z37SetAnimationFileIdGlobalAndReturnFileP20ReferenceCountedFile");
 ALIAS("__ZN9ModelFileC1Ej", "__Z22InitModelFileAndReturnPvj");
 ALIAS("__ZN9ModelFileD1Ev", "__Z33SetModelFileIdGlobalAndReturnFileP20ReferenceCountedFile");
+#endif
 
 // These two classes borrowed the destructor and the table of Vector and Rotation, which do the same.
 ZeroVector::~ZeroVector() {}
