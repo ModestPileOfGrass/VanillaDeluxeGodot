@@ -7,6 +7,7 @@ package.py runs the same check on every build. With a ROM it also compares every
 import hashlib
 import ctypes as C
 import getpass
+import io
 import os
 import re
 import socket
@@ -44,7 +45,9 @@ MAGIC = {
 }
 # File kinds that may be in the game's pack. A picture, a sound or an unknown kind fails the check.
 PACKED = re.compile(r"\.(gdc?|gde|gdextension|remap|scn|tscn|gdshader|gdshaderinc|json|uid|cfg|import|glsl|res|fontdata|ttf|binary|txt)$|"
-                    r"/uid_cache\.bin$|^project\.binary$|/global_script_class_cache\.cfg$")
+                    r"/uid_cache\.bin$|^project\.binary$|/global_script_class_cache\.cfg$|"
+                    r"^\.godot/shader_cache/\w+/[0-9a-f]{64}/[0-9a-f]{40}\.vulkan\.cache$|^data/shaders\.zip$")   # finished shaders of our own and the engine's
+SHADER = re.compile(r"^\w+/[0-9a-f]{64}/[0-9a-f]{40}\.vulkan\.cache$")    # all that may be in data/shaders.zip, first bytes GDSC
 
 
 def words_to_forbid(extra):
@@ -357,11 +360,19 @@ def folder(path, template, staged=None, rom=None, forbid=(), project=None, compa
                 if re.search(r"(^|/)(tests?|port_tests|legado|pruebas_melonds|core/(game|hw|build))(/|_|\.|$)", inner):
                     problems.append(f"the pack holds {inner}, which is test data or source")
                 pieces[f"{name}: {inner}"] = content
+                if inner == "data/shaders.zip":     # looked into like everything else
+                    with zipfile.ZipFile(io.BytesIO(content)) as z:
+                        for part in z.namelist():
+                            if part.endswith("/"):
+                                continue
+                            if not SHADER.search(part) or z.read(part)[:4] != b"GDSC":
+                                problems.append(f"{inner} holds {part}, which is not a finished shader")
+                            pieces[f"{name}: {inner}: {part}"] = z.read(part)
             if staged is not None:
                 bases = {re.sub(r"\.(gd|tscn|json|gdextension|gdshader|gdshaderinc|ttf|glsl|cfg)$", "", s) for s in staged}
                 for inner in pack:
                     plain = re.sub(r"\.(remap|import|uid)$", "", inner)
-                    if not inner.startswith(".godot/") and inner != "project.binary" and re.sub(r"\.\w+$", "", plain) not in bases:
+                    if not inner.startswith(".godot/") and inner not in ("project.binary", "data/shaders.zip") and re.sub(r"\.\w+$", "", plain) not in bases:
                         problems.append(f"the pack holds {inner}, which is not one of the project's files")
             pieces[name + " (end of the program)"] = data[min(start, max(0, start - (64 << 10))):start]
         else:
