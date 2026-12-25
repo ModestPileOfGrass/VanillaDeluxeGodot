@@ -108,7 +108,7 @@ kinds = collections.Counter()
 for _, _, err in bad:
     for m in re.findall(r"error: (.*)", err):
         kinds[re.sub(r"'[^']*'", "'X'", m)] += 1
-print(f"{len(files) - len(bad)}/{len(files)} compiled, {len(bad)} failed, {len(asm)} assembly files need replacements")
+print(f"{len(files) - len(bad)}/{len(files)} compiled, {len(bad)} failed, {len(asm)} original ARM assembly inputs skipped")
 for k, n in kinds.most_common(12): print(f"{n:5}  {k}")
 (OUT / "errors.log").write_text("\n".join(f"=== {f}\n{e}" for f, _, e in bad))
 if bad:
@@ -130,7 +130,7 @@ if not bad:
                       if not module.startswith("wasi_") and module != "env")
     unresolved = sorted((module, name, kind) for module, name, kind in imports if module == "env")
     (OUT / "imports.log").write_text("\n".join(f"{module}.{name} kind={kind}" for module, name, kind in external + unresolved))
-    print(f"module imports: {len(external)} non-WASI host imports, {len(unresolved)} unresolved env imports")
+    print(f"module imports: {len(external)} non-WASI imports, {len(unresolved)} env imports (raw wasm-ld leaves libc calls open)")
     for module, name, kind in external + unresolved: print(f"  {module}.{name} kind={kind}")
     sys.exit(p.returncode or bool(mism or dup))
 else:
