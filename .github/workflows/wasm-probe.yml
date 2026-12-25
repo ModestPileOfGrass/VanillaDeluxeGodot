@@ -21,7 +21,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install WebAssembly compiler and WASI headers
-        run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc
+        run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc binaryen
+
+      - name: Set up Wasmer
+        uses: wasmerio/setup-wasmer@v3.1
+        with:
+          version: 'v7.5.0'
 
       - name: Get SIMDe headers
         run: git clone --depth 1 https://github.com/simd-everywhere/simde.git ../simde
@@ -38,4 +43,6 @@ jobs:
             core/build/wasm/errors.log
             core/build/wasm/link.log
             core/build/wasm/imports.log
+            core/build/wasm/asyncify.log
+            core/build/wasm/run.log
           if-no-files-found: ignore

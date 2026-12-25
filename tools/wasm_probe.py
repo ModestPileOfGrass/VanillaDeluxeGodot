@@ -114,24 +114,44 @@ for k, n in kinds.most_common(12): print(f"{n:5}  {k}")
 if bad:
     print("\n".join(f"=== {f}\n{err}" for f, _, err in bad))
 
-# Link step: undefined symbols are left open, so this only measures what is missing or mismatched.
+# Link the core with WASI libc, then process the fiber switch points with Binaryen Asyncify.
 if not bad:
     objs = [str(OUT / (f.replace("../", "").replace("/", "_") + ".o")) for f in files]
-    p = subprocess.run(["wasm-ld", "--no-entry", "--export-all", "--allow-undefined", "--error-limit=0",
-                        *objs, "-o", str(OUT / "game.wasm")], capture_output=True, text=True)
+    smoke_obj = OUT / "wasm_core_smoke.o"
+    smoke_compile = subprocess.run(["clang++", "--target=wasm32-wasi", "-O2", "-fno-exceptions", "-nostdlib++",
+                                    "-c", "tools/wasm_core_smoke.cpp", "-o", str(smoke_obj)], capture_output=True, text=True)
+    if smoke_compile.returncode:
+        (OUT / "link.log").write_text(smoke_compile.stderr)
+        print(smoke_compile.stderr)
+        sys.exit(smoke_compile.returncode)
+    raw = OUT / "game.raw.wasm"
+    p = subprocess.run(["clang++", "--target=wasm32-wasi", "-nostdlib++", "-Wl,--export-all", "-Wl,--allow-undefined",
+                        "-Wl,--error-limit=0", *objs, str(smoke_obj), "-o", str(raw)], capture_output=True, text=True)
     (OUT / "link.log").write_text(p.stderr)
     mism = set(re.findall(r"function signature mismatch: (\S+)", p.stderr))
     dup = set(re.findall(r"duplicate symbol: (\S+)", p.stderr))
     print(f"link exit {p.returncode}: {len(mism)} signature mismatches, {len(dup)} duplicate symbols")
     if mism: print("signature mismatch symbols: " + ", ".join(sorted(mism)))
     if dup: print("duplicate symbols: " + ", ".join(sorted(dup)))
-    imports = wasm_imports(OUT / "game.wasm") if p.returncode == 0 else []
+    imports = wasm_imports(raw) if p.returncode == 0 else []
     external = sorted((module, name, kind) for module, name, kind in imports
                       if not module.startswith("wasi_") and module != "env")
     unresolved = sorted((module, name, kind) for module, name, kind in imports if module == "env")
     (OUT / "imports.log").write_text("\n".join(f"{module}.{name} kind={kind}" for module, name, kind in external + unresolved))
-    print(f"module imports: {len(external)} non-WASI imports, {len(unresolved)} env imports (raw wasm-ld leaves libc calls open)")
+    print(f"module imports: {len(external)} non-WASI imports, {len(unresolved)} unresolved env imports")
     for module, name, kind in external + unresolved: print(f"  {module}.{name} kind={kind}")
-    sys.exit(p.returncode or bool(mism or dup))
+    if p.returncode or mism or dup: sys.exit(p.returncode or 1)
+    asyncified = OUT / "game.asyncified.wasm"
+    opt = subprocess.run(["wasm-opt", "--asyncify", "-O1", str(raw), "-o", str(asyncified)], capture_output=True, text=True)
+    (OUT / "asyncify.log").write_text(opt.stdout + opt.stderr)
+    if opt.returncode:
+        print(opt.stderr)
+        sys.exit(opt.returncode)
+    run = subprocess.run(["wasmer", "run", str(asyncified)], capture_output=True, text=True)
+    (OUT / "run.log").write_text(run.stdout + run.stderr)
+    if run.stdout: print(run.stdout.rstrip())
+    if run.stderr: print(run.stderr.rstrip())
+    print(f"Wasmer smoke exit {run.returncode}")
+    sys.exit(run.returncode)
 else:
     sys.exit(1)
