@@ -8,8 +8,13 @@ This branch starts the macOS work. It adds a universal Godot export preset and k
 - The preset exports the current Godot project content, including its existing GDScript game path.
 - The supplied WebAssembly compatibility patch is applied, and the compile probe is available as `tools/wasm_probe.py`.
 - GitHub Actions runs that compile probe on the `macos-port` branch and saves compiler diagnostics.
+- The run-ahead scheduler has a POSIX clock and lock path plus a single-thread WASI path. The 3D renderer also has a single-thread WASI path.
 
 The export preset is only a packaging step. It does not make the Windows native game core run on macOS.
+
+## Current compile checkpoint
+
+The latest GitHub Actions probe compiled 1006 of 1011 C/C++ files with Clang 18 and WASI headers. The five remaining compile blockers are Windows host implementations: `host_fiber.cpp`, `host_win.cpp`, `state.cpp`, `snd_out_win.cpp`, and `coop/group_host.cpp`. The probe also reports 52 assembly files that still need replacements. It has not linked or run a game module, so this is compile progress rather than a playable port.
 
 ## Why the native core needs a separate port
 
