@@ -19,7 +19,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#else
+#elif !defined(__wasi__)
 #include <pthread.h>
 #include <unistd.h>
 #endif
@@ -135,6 +135,8 @@ struct Locked {
     Locked() { AcquireSRWLockExclusive(&g_lock); }
     ~Locked() { ReleaseSRWLockExclusive(&g_lock); }
 };
+#elif defined(__wasi__)
+struct Locked {};
 #else
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 struct Locked {
