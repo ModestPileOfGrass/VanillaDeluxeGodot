@@ -57,6 +57,8 @@ for _, _, err in bad:
 print(f"{len(files) - len(bad)}/{len(files)} compiled, {len(bad)} failed, {len(asm)} assembly files need replacements")
 for k, n in kinds.most_common(12): print(f"{n:5}  {k}")
 (OUT / "errors.log").write_text("\n".join(f"=== {f}\n{e}" for f, _, e in bad))
+if bad:
+    print("\n".join(f"=== {f}\n{err}" for f, _, err in bad))
 
 # Link step: undefined symbols are left open, so this only measures what is missing or mismatched.
 if not bad:
