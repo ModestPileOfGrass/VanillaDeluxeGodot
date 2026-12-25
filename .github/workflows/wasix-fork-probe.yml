@@ -18,8 +18,10 @@ jobs:
       - name: Set up Wasmer
         uses: wasmerio/setup-wasmer@v3.1
         with:
-          version: '7.5.0'
+          version: 'v7.5.0'
       - name: Compile and run stack snapshot probe
+        env:
+          WASIXCC_WASM_EXCEPTIONS: no
         run: |
           mkdir -p build/wasix
           wasixcc tools/wasix_fork_probe.c -o build/wasix/wasix_fork_probe.wasm
