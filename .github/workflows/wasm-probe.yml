@@ -7,6 +7,9 @@ on:
     paths:
       - "core/**"
       - "tools/wasm_probe.py"
+      - "tools/wasm_build.py"
+      - "tools/wasm_core_smoke.cpp"
+      - "tools/wasm_audio_test.cpp"
       - ".github/workflows/wasm-probe.yml"
   workflow_dispatch:
 
@@ -21,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install WebAssembly compiler and WASI headers
-        run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc binaryen
+        run: sudo apt-get update && sudo apt-get install -y clang lld wasi-libc binaryen libclang-rt-18-dev-wasm32
 
       - name: Set up Wasmer
         uses: wasmerio/setup-wasmer@v3.1
@@ -31,8 +34,13 @@ jobs:
       - name: Get SIMDe headers
         run: git clone --depth 1 https://github.com/simd-everywhere/simde.git ../simde
 
-      - name: Compile and link the core probe
-        run: python3 tools/wasm_probe.py
+      - name: Link, Asyncify, and smoke run the core
+        run: python3 tools/wasm_build.py --smoke
+
+      - name: Test the WebAssembly audio pull API
+        run: |
+          clang++ --target=wasm32-wasi -O2 -fno-exceptions -nostdlib++ -Icore/hw core/hw/snd_spu.cpp core/hw/snd_host_wasm.cpp tools/wasm_audio_test.cpp -o core/build/wasm/audio_test.wasm
+          wasmer run core/build/wasm/audio_test.wasm | tee core/build/wasm/audio.log
 
       - name: Upload compiler diagnostics
         if: always()
@@ -40,9 +48,8 @@ jobs:
         with:
           name: wasm-probe-logs
           path: |
-            core/build/wasm/errors.log
-            core/build/wasm/link.log
-            core/build/wasm/imports.log
-            core/build/wasm/asyncify.log
-            core/build/wasm/run.log
+            core/build/wasm/build.log
+            core/build/wasm/core.map
+            core/build/wasm/smoke.log
+            core/build/wasm/audio.log
           if-no-files-found: ignore

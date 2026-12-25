@@ -1,45 +1,31 @@
 # macOS port status
 
-This branch starts the macOS work. It adds a universal Godot export preset and keeps the supplied WebAssembly compile work in the tree. The full C++ game core still needs a macOS-capable runtime.
+This branch has a universal macOS export preset for the existing Godot project. That preset packages the current GDScript path; it does not run the original C++ game core on macOS.
 
-## What this branch contains
+## WebAssembly core work
 
-- Godot has a `macOS` export preset at `build/macos/Vanilla Deluxe.app` for both Intel and Apple Silicon Macs.
-- The preset exports the current Godot project content, including its existing GDScript game path.
-- The supplied WebAssembly compatibility patch is applied, and the compile probe is available as `tools/wasm_probe.py`.
-- GitHub Actions runs that compile probe on the `macos-port` branch and saves compiler diagnostics.
-- The run-ahead scheduler has a POSIX clock and lock path plus a single-thread WASI path. The 3D renderer also has a single-thread WASI path.
+The WASM probe compiles the core sources with the project's build settings. `tools/wasm_build.py` now assembles those objects in the original overlay data order, supplies the missing overlay table and the one assembly data replacement, links against WASI libc, then runs Binaryen Asyncify. The CI job also builds a small audio check and a no-ROM core smoke program.
 
-The export preset is only a packaging step. It does not make the Windows native game core run on macOS.
+The no-ROM smoke check confirms that the linked WASI module starts, rejects an invalid ROM, and returns from `hw_step` through `host_run`. It does not enter a game or trigger a fiber switch. A separate WASIX job tests switching, saving, restoring, and replaying game fibers through Asyncify; it has reported identical replay (`copy 3036 bytes, replay identical`).
 
-## Current compile checkpoint
+The audio bridge exports `snd_host_take()` and `snd_host_buffer()` from the WASM core. They return stereo signed 16-bit samples at the existing DS rate (32728.5 Hz). The project's `CoreAudio` already accepts audio from a host object's `take_audio()` method, so the future Mac host can convert these samples to `PackedVector2Array` and use the existing buffering and rate correction. No such WASM-backed `NsmbCore` host exists yet.
 
-The latest GitHub Actions run compiled all 1011 WASM-target C/C++ files and passed its link check with no duplicate definitions or incompatible function signatures. The probe skips the Windows-only `snd_out_win.cpp`; the target audio backend is being worked on separately. It skips 52 original ARM assembly inputs, but the current link surfaced no missing game-specific symbols. Raw `wasm-ld` leaves 32 C library calls and four Asyncify hooks as imports, so the next check is linking through WASI libc and applying Asyncify before attempting a core boot.
+The full link and smoke/audio checks are now part of `.github/workflows/wasm-probe.yml`; their first CI result is still pending. Even a passing run only verifies the module boundary and the targeted audio path. The WebAssembly save-state backend currently fails to open, and the multi-console backend is a stub.
 
-The WASIX job also runs `tools/wasm_fiber_test.cpp` under Wasmer. It switches two recursively nested game fibers, saves and reloads their stack and Asyncify buffers, and gets identical replay (`copy 3036 bytes, replay identical`). The `hw_step` entry now uses that Asyncify runner on WebAssembly, but the test still exercises the fiber layer separately from the full core.
+## Why the Mac app still needs a host
 
-The WebAssembly save-state backend is still a placeholder that fails to open, and the cooperative multi-console backend is a stub. A full core link and runtime integration remain unverified, so this is not yet a playable Mac port.
+The current core build uses a 32-bit Windows game process (`nsmb_core.exe`) and a 64-bit Windows Godot extension (`nsmb_core.windows.x86_64.dll`). The game assumes 32-bit pointers, and the extension starts and communicates with that separate process. `scripts/core/core_native.gd` loads only the Windows extension today.
 
-## Why the native core needs a separate port
+A WASM module preserves 32-bit pointers, but it still needs an embedded runtime and a macOS GDExtension that implements the existing `NsmbCore` interface. That boundary must handle ROM loading, input, video output, audio, files, and lifecycle. The current workflow does not provide that host or a playable Mac build.
 
-The current core build uses a 32-bit Windows game process (`nsmb_core.exe`) and a 64-bit Windows Godot extension (`nsmb_core.windows.x86_64.dll`). The game code assumes 32-bit pointers, and the extension starts and communicates with that separate process. `scripts/core/core_native.gd` currently loads the Windows extension only.
+## Next milestones
 
-macOS does not run the existing 32-bit Windows executable or load its DLL. A macOS port needs a new core runtime and a Mach-O GDExtension; adding an export preset alone is not enough.
-
-## Port direction
-
-Keep the game's 32-bit pointer model. The supplied WebAssembly work is a useful starting point because `wasm32` also has 32-bit pointers. It is not a finished runtime: its notes report 1004 of 1011 C/C++ files compiling, with no full link or execution yet, plus remaining platform files and assembly replacements. The Mac app will also need a concrete way to run the module and connect it to Godot.
-
-The next core milestones are:
-
-1. Finish compiling and linking the 32-bit WebAssembly core, including the remaining platform code and assembly replacements.
-2. Choose and integrate a WebAssembly runtime for macOS, with a host layer for clocks, memory, threads, files, sound, and controller input.
-3. Replace the Windows process-link code with a Mac-compatible boundary between the core and Godot.
-4. Build and load the Godot extension for `arm64` and `x86_64`, then verify save states, rollback, audio, input, and the ROM loader on both architectures.
-5. Add a signed and notarized release path after local builds work.
+1. Get the full-link CI job green and resolve any remaining link or runtime issues.
+2. Choose an embedded WebAssembly runtime for macOS and implement a GDExtension host for the exported core calls.
+3. Implement usable save states and the remaining host services, then boot a valid ROM and verify video, audio, controls, and restart behavior.
+4. Build and test the Godot extension on Apple Silicon and Intel Macs.
+5. Add signing and notarization after local builds work.
 
 ## Exporting the current Godot project
 
-Use Godot 4.8 and install its matching macOS export templates. Select **Project → Export → macOS** and export the app. The preset targets the `universal` architecture, which Godot documents as `x86_64 + arm64`.
-
-This produces the current Godot project build, not a complete macOS version of the native C++ source port. Distribution outside local development will need an Apple signing and notarization setup.
+Use Godot 4.8 and install its matching macOS export templates. Select **Project → Export → macOS** and export the app. The preset targets the `universal` architecture (`x86_64` and `arm64`). This produces the current Godot project build, not a complete macOS version of the original C++ core.
