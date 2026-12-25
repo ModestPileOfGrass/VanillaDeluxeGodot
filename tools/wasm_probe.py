@@ -38,6 +38,58 @@ def build(f):
     p = subprocess.run(cmd, capture_output=True, text=True)
     return f, p.returncode, p.stderr
 
+def read_uleb(data, at):
+    value = shift = 0
+    while True:
+        byte = data[at]
+        at += 1
+        value |= (byte & 0x7f) << shift
+        if byte < 0x80: return value, at
+        shift += 7
+
+def read_name(data, at):
+    size, at = read_uleb(data, at)
+    return data[at:at + size].decode("utf-8", "replace"), at + size
+
+def wasm_imports(path):
+    data = path.read_bytes()
+    if data[:8] != b"\0asm\x01\0\0\0": raise ValueError(f"not a WebAssembly module: {path}")
+    at = 8
+    while at < len(data):
+        section = data[at]
+        size, start = read_uleb(data, at + 1)
+        end = start + size
+        if section == 2:
+            count, pos = read_uleb(data, start)
+            imports = []
+            for _ in range(count):
+                module, pos = read_name(data, pos)
+                name, pos = read_name(data, pos)
+                kind = data[pos]
+                pos += 1
+                if kind == 0:
+                    _, pos = read_uleb(data, pos)
+                elif kind == 1:
+                    pos += 1  # element type
+                    flags, pos = read_uleb(data, pos)
+                    _, pos = read_uleb(data, pos)
+                    if flags & 1: _, pos = read_uleb(data, pos)
+                elif kind == 2:
+                    flags, pos = read_uleb(data, pos)
+                    _, pos = read_uleb(data, pos)
+                    if flags & 1: _, pos = read_uleb(data, pos)
+                elif kind == 3:
+                    pos += 2  # value type and mutability
+                elif kind == 4:
+                    pos += 1  # tag attribute
+                    _, pos = read_uleb(data, pos)
+                else:
+                    raise ValueError(f"unknown WebAssembly import kind {kind}")
+                imports.append((module, name, kind))
+            return imports
+        at = end
+    return []
+
 files, asm = [], []
 for _, fs in B.read_link_order():
     for f in fs:
@@ -73,6 +125,13 @@ if not bad:
     print(f"link exit {p.returncode}: {len(mism)} signature mismatches, {len(dup)} duplicate symbols")
     if mism: print("signature mismatch symbols: " + ", ".join(sorted(mism)))
     if dup: print("duplicate symbols: " + ", ".join(sorted(dup)))
+    imports = wasm_imports(OUT / "game.wasm") if p.returncode == 0 else []
+    external = sorted((module, name, kind) for module, name, kind in imports
+                      if not module.startswith("wasi_") and module != "env")
+    unresolved = sorted((module, name, kind) for module, name, kind in imports if module == "env")
+    (OUT / "imports.log").write_text("\n".join(f"{module}.{name} kind={kind}" for module, name, kind in external + unresolved))
+    print(f"module imports: {len(external)} non-WASI host imports, {len(unresolved)} unresolved env imports")
+    for module, name, kind in external + unresolved: print(f"  {module}.{name} kind={kind}")
     sys.exit(p.returncode or bool(mism or dup))
 else:
     sys.exit(1)
