@@ -128,6 +128,7 @@ if not bad:
     p = subprocess.run(["clang++", "--target=wasm32-wasi", "-nostdlib++", "-Wl,--export-all", "-Wl,--allow-undefined",
                         "-Wl,--error-limit=0", *objs, str(smoke_obj), "-o", str(raw)], capture_output=True, text=True)
     (OUT / "link.log").write_text(p.stderr)
+    if p.stderr: print(p.stderr.rstrip())
     mism = set(re.findall(r"function signature mismatch: (\S+)", p.stderr))
     dup = set(re.findall(r"duplicate symbol: (\S+)", p.stderr))
     print(f"link exit {p.returncode}: {len(mism)} signature mismatches, {len(dup)} duplicate symbols")
