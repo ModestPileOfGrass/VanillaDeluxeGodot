@@ -1,4 +1,5 @@
 // See group.h. Built like a normal program: nothing here belongs to the saved state of the game.
+#ifdef _WIN32  // other targets: see group_host_wasm.cpp
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <intrin.h>
@@ -397,3 +398,4 @@ int group_main(int argc, char **argv) {
     }
 }
 }
+#endif

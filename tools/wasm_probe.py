@@ -46,7 +46,7 @@ for _, fs in B.read_link_order():
 # The project's replacements for the DS assembly and hardware, plus co-op and power-ups.
 for d in ("platform", "hw", "coop", "deluxe"):
     files += [f"../{d}/{p.relative_to(B.CORE / d).as_posix()}"
-              for p in sorted((B.CORE / d).rglob("*")) if p.suffix in (".c", ".cpp") and "tests" not in p.parts]
+              for p in sorted((B.CORE / d).rglob("*")) if p.suffix in (".c", ".cpp") and "tests" not in p.parts and "stubs" not in p.parts]
 with cf.ThreadPoolExecutor(8) as ex:
     results = list(ex.map(build, files))
 bad = [r for r in results if r[1]]

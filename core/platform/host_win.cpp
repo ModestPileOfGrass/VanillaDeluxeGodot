@@ -1,4 +1,5 @@
 // The Windows side: 64-bit division helpers, crash reports. The stacks of the game's threads are in host_fiber.cpp.
+#ifdef _WIN32  // other targets: see host_wasm.cpp
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>
@@ -306,3 +307,4 @@ extern "C" void host_clock(int out[7]) {
     out[5] = t.wMinute;
     out[6] = t.wSecond;
 }
+#endif

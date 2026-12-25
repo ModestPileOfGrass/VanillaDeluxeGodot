@@ -1,5 +1,6 @@
 // Stacks for the game's threads. A switch only exchanges the stack pointer, so the complete state of every thread is on
 // its own stack and can be copied away and back (state.cpp). Windows fibers keep it in a hidden place instead.
+#ifdef _WIN32  // other targets: see host_fiber_wasm.cpp
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <string.h>
@@ -246,3 +247,4 @@ extern "C" void host_fibers_poison(uint32_t seed) {
         }
     }
 }
+#endif

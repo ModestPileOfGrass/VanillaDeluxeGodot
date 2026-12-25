@@ -3,6 +3,7 @@
 // Every tracked page has a copy ("shadow") that holds what the page was at the newest save. A new save looks only at the
 // warm pages: where the page differs from its shadow, the old shadow goes into the save's list of changes and a new copy
 // is made. Going back walks these lists from the newest save to the wanted one and copies each touched page once.
+#ifdef _WIN32  // other targets: see state_wasm.cpp
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <emmintrin.h>
@@ -900,3 +901,4 @@ uint64_t state_hash(void) {
 }
 
 }  // extern "C"
+#endif

@@ -5,6 +5,8 @@ on:
     branches: [macos-port]
     paths:
       - 'tools/wasix_fork_probe.c'
+      - 'tools/wasm_fiber_test.cpp'
+      - 'core/platform/host_fiber_wasm.cpp'
       - '.github/workflows/wasix-fork-probe.yml'
   workflow_dispatch:
 
@@ -26,3 +28,11 @@ jobs:
           mkdir -p build/wasix
           wasixcc tools/wasix_fork_probe.c -o build/wasix/wasix_fork_probe.wasm
           wasmer run build/wasix/wasix_fork_probe.wasm
+      - name: Compile and run Asyncify fiber replay test
+        env:
+          WASIXCC_WASM_EXCEPTIONS: no
+          WASIXCC_RUN_WASM_OPT: no
+        run: |
+          wasix++ -O2 -fno-exceptions -Icore/platform -Icore/hw core/platform/host_fiber_wasm.cpp tools/wasm_fiber_test.cpp -Wl,--allow-undefined -o build/wasix/wasm_fiber_test.raw.wasm
+          wasm-opt --asyncify -O1 build/wasix/wasm_fiber_test.raw.wasm -o build/wasix/wasm_fiber_test.wasm
+          wasmer run build/wasix/wasm_fiber_test.wasm
