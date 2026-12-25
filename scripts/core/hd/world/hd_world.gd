@@ -86,7 +86,7 @@ func _build_rest(in_ground: Callable) -> void:
 		if things.knows(id) or props.knows(id) or in_ground.call(c) or _sinking(id): continue
 		if HdGround.one_way(course.behaviour.get(id, 0)): boards[c] = id
 		else: rest[c] = id
-	for carving in HdCarving.build(course.cells, ground.solid, look): add_child(carving)
+	for carving in HdCarving.build(course.cells, ground.solid if ground else {}, look): add_child(carving)
 	if course.tileset == "jungle":
 		for ivy in HdIvy.build(course.cells, ground.solid, course.pictures, look): add_child(ivy)
 	for card in course.pictures.cards(rest, look, course.tileset): add_child(card)

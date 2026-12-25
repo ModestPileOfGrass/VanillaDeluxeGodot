@@ -25,10 +25,23 @@ func build(theme: HdTheme, from: HdShapes, width: float, home: float) -> void:
 	sky(s)
 	for l in look.get_at("background", []): _fill(l, width)
 	more(width)
+	_settle()
 	for key in _kept.keys():   # the copies stand in the scene, the patterns nowhere
 		if _kept[key] is Node:
 			_kept[key].free()
 			_kept.erase(key)
+
+
+# A fixed place for the patterns of everything in the distance, see own_place in style_kit.gdshaderinc.
+func _settle() -> void:
+	for l in _layers:
+		for n: GeometryInstance3D in l[0].find_children("*", "GeometryInstance3D", true, false):
+			var at := n.position
+			var up := n.get_parent()
+			while up != l[0]:
+				at += up.position
+				up = up.get_parent()
+			n.set_instance_shader_parameter("own", at + Vector3(0.5, 0.5, 0.5))
 
 
 func sky(_parent: Node3D) -> void: pass

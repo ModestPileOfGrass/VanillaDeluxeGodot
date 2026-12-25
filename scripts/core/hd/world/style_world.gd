@@ -27,7 +27,7 @@ func _meadow() -> bool:
 	if course.tileset != "nohara": return false
 	for l in look.get_at("background", []):
 		for item in l.items:
-			if not item.shape in ["dome", "cloud", "hill", "bush", "box"]: return false
+			if not item.shape in ["dome", "cloud", "hill", "bush", "box", "castle"]: return false
 	return true
 
 

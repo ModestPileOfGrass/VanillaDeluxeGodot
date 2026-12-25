@@ -21,6 +21,8 @@ const FIRE := 2
 const SHELL := 5
 ## Face pictures of the DS (mario_eye.1 open, 2 half, 3 closed, 4 hurt) -> number of the newer game's picture.
 const FACES := {1: 0, 2: 1, 3: 2, 4: 5}
+## How the bosses with a skeleton of their own stand while they wait.
+const WAITS := {"koopa": "kp_wait", "koopa_jr": "lkp_wait"}
 
 var library: Library
 var carry := CarryPose.new()
@@ -220,6 +222,8 @@ func _cover(r: Dictionary, power: int) -> String:
 		elif library._models[r.key].has_clip("%s#%d" % [id[0], a.index]): c = "%s#%d" % [id[0], a.index]
 		if c == "": return "no clip for " + id[1]
 		r.clips.append([c, a.last, a.frame, maxf(a.frames, 1.0), a.weight])
+	if r.clips.is_empty() and r.by_clips and WAITS.has(r.name):      # the game has not started a movement yet: never the stiff pose the model was built in
+		r.clips.append([WAITS[r.name], 0.0, 0.0, 1.0, 1.0])
 	return ""
 
 

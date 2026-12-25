@@ -39,4 +39,5 @@ func follow(feed: HdFeed, t: float, window: Vector2) -> void:
 	var width := minf(DS.y * window.x / maxf(window.y, 1.0), MAX_WIDTH)
 	var middle := Vector2(wide_left(width, feed.last_room.lerp(feed.room, t)) + width * 0.5, DS.y * 0.5) * zoom
 	position = Vector3(corner.x + middle.x, -(corner.y + middle.y), distance_for(DS.y * zoom))
+	far = maxf(40000.0, position.z * 24.0)   # the sky stands 21 times as far away: with a wide view it was cut off
 	near = position.z - NEAR_ROOM   # the shadow maps begin here, so nothing of them is wasted on empty air

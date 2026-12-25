@@ -530,7 +530,7 @@ func _castle() -> ArrayMesh:
 			var y := 20.5 + 9.5 * pow(t, 1.25)
 			for q in [[y, -8.0], [20.0 - 0.8 * (1 - t), 4.0 + 3.5 * t]]:
 				m.vert(Vector3(x, q[0], q[1]), Vector3(0.35 * s, 0.75, 0.6), Vector2(t, 0))
-		m.grid(first, 7, 2, s > 0)
+		m.grid(first, 7, 2, s < 0)
 		m.xf.origin = Vector3(8.3 * s, 21.0, 5.5)
 		m.tint = _c("roof_trim")
 		m.xf.basis = Basis.IDENTITY

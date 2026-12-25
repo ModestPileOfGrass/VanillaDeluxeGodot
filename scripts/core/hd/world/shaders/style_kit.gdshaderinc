@@ -8,7 +8,8 @@ uniform float half_turn = 0.5333;  // seconds, as in the original
 float rnd1(float a) { return fract(sin(a * 12.9898) * 43758.5453); }
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 rnd2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
-vec3 paint(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }  // vertex colours are written as sRGB
+vec3 paint(vec3 c) { return pow(clamp(c, vec3(0.0), vec3(1.1)), vec3(2.2)); }  // vertex colours are written as sRGB. On the edge of a sliver the card reads
+// them far beyond its corners: such a pixel would glow over everything around it
 
 // surface noise from three sides, size = pixels of one repeat
 vec4 around(vec3 p, vec3 n, float size) {
@@ -32,9 +33,11 @@ vec3 glint(vec3 p) {
 	return vec3(1.0, 0.94, 0.78) * shine * exp(-d * d / 9.0) * smoothstep(5.0, 7.0, p.z);
 }
 
-// Place on a thing in pixels, different for every copy.
+// Place on a thing in pixels, different for every copy. The distance moves with the camera, its things get a fixed place in
+// "own" (StyleBack): with the one in the world their pattern would jump in every picture.
+instance uniform vec3 own = vec3(0.0);
 vec3 own_place(vec3 v, mat4 m) {
-	vec3 o = m[3].xyz;
+	vec3 o = own == vec3(0.0) ? m[3].xyz : own;
 	return v * vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)) + fract(floor(o) * 0.0137) * 91.0;
 }
 
