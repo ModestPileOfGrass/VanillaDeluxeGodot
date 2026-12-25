@@ -2,7 +2,7 @@
 
 This branch starts the macOS work. It adds a universal Godot export preset and keeps the supplied WebAssembly compile work in the tree. The full C++ game core still needs a macOS-capable runtime.
 
-## What works in this branch
+## What this branch contains
 
 - Godot has a `macOS` export preset at `build/macos/Vanilla Deluxe.app` for both Intel and Apple Silicon Macs.
 - The preset exports the current Godot project content, including its existing GDScript game path.

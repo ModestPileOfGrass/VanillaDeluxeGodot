@@ -139,6 +139,9 @@ open: [docs/STATUS.md](docs/STATUS.md).
 > **No game files are included.** You need your own legally obtained copy of the game. The ROM is read when you play, and nothing extracted
 > from it is stored here, apart from the screenshots on this page. This is an unofficial fan project, not affiliated with or endorsed by Nintendo.
 
+## macOS port
+The `macos-port` branch adds a universal macOS export preset and the first WebAssembly compile work. The native C++ game core still needs a macOS runtime; see [docs/MACOS_PORT.md](docs/MACOS_PORT.md) for the port status.
+
 ## Build it yourself
 The game program is in `core/` ([core/README.md](core/README.md)), the menus and graphics are in `scripts/`, the downloads are made by
 `tools/package/package.py`. The plan and its history: [docs/PLAN.md](docs/PLAN.md).
