@@ -1,0 +1,26 @@
+name: WASIX fork snapshot probe
+
+on:
+  push:
+    branches: [macos-port]
+    paths:
+      - 'tools/wasix_fork_probe.c'
+      - '.github/workflows/wasix-fork-probe.yml'
+  workflow_dispatch:
+
+jobs:
+  fork-snapshot:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up WASIX C compiler
+        uses: wasix-org/wasixcc@05254e68d335c33ad84647a82667803f0ea8d9c9
+      - name: Set up Wasmer
+        uses: wasmerio/setup-wasmer@v3.1
+        with:
+          version: '7.5.0'
+      - name: Compile and run stack snapshot probe
+        run: |
+          mkdir -p build/wasix
+          wasixcc tools/wasix_fork_probe.c -o build/wasix/wasix_fork_probe.wasm
+          wasmer run build/wasix/wasix_fork_probe.wasm
