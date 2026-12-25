@@ -20,6 +20,8 @@ struct Pool {
     HANDLE thread[MAX], wake, done;
     static DWORD WINAPI entry(void *);
     long take() { return InterlockedIncrement(&next) - 1; }
+#elif defined(__wasi__)
+    long take() { return __sync_fetch_and_add(&next, 1); }
 #else
     pthread_t thread[MAX];
     pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
@@ -41,6 +43,8 @@ int cpu_count() {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
     return (int) si.dwNumberOfProcessors;
+#elif defined(__wasi__)
+    return 1;
 #else
     return (int) sysconf(_SC_NPROCESSORS_ONLN);
 #endif
@@ -100,6 +104,16 @@ void Pool::run(Fn f, void *c, int n) {
     while (WaitForSingleObject(wake, 0) == WAIT_OBJECT_0)
         if (!InterlockedDecrement(&busy)) return;
     WaitForSingleObject(done, INFINITE);
+}
+#elif defined(__wasi__)
+void Pool::start() { running = 0; }
+void Pool::stop() { running = 0; }
+void Pool::run(Fn f, void *c, int n) {
+    fn = f;
+    ctx = c;
+    count = n;
+    next = 0;
+    work(0);
 }
 #else
 int g_thread_ids;
