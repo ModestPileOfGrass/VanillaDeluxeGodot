@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Links the game core for wasm32 with nothing left undefined, in the data layout build.py makes on Windows.
-Run from the repo root: python3 tools/wasm_build.py [--smoke]
+Run from the repo root: python3 tools/wasm_build.py [--smoke | --boot]
 Needs what wasm_probe.py needs, and wasm-opt (binaryen)."""
 import concurrent.futures as cf, re, subprocess, sys
 from pathlib import Path
@@ -104,15 +104,17 @@ def main():
     wasm, mapfile = OUT / "core.wasm", OUT / "core.map"
     link = ["--no-entry", "--export=__wasm_call_ctors"]
     start = []
-    if "--smoke" in sys.argv:  # a program around tools/wasm_core_smoke.cpp instead of a library for the host
-        run(["clang++", "--target=wasm32-wasi", "-O2", "-fno-exceptions", "-c", "tools/wasm_core_smoke.cpp", "-o", OUT / "smoke.o"])
-        link, start = [], [OUT / "smoke.o", "/usr/lib/wasm32-wasi/crt1-command.o"]
+    test = "smoke" if "--smoke" in sys.argv else "boot" if "--boot" in sys.argv else None
+    if test:  # a program around the test instead of a library for the host
+        source = "tools/wasm_core_smoke.cpp" if test == "smoke" else "tools/wasm_boot_test.cpp"
+        run(["clang++", "--target=wasm32-wasi", "-O2", "-fno-exceptions", f"-I{B.CORE / 'hw'}", "-c", source, "-o", OUT / "test.o"])
+        link, start = [], [OUT / "test.o", "/usr/lib/wasm32-wasi/crt1-command.o"]
     run(["wasm-ld", *link, "--export-all", "--no-gc-sections", "--global-base=65536", f"-Map={mapfile}",
          *start, *objs, OUT / "groups.o", *LIBS, "-o", wasm])
     check_layout(mapfile.read_text(), ranges)
     final = OUT / "core.asyncified.wasm"
     run(["wasm-opt", "--enable-simd", "--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
-         "--enable-nontrapping-float-to-int", "--asyncify", "-O1", wasm, "-o", final])
+         "--enable-nontrapping-float-to-int", "--asyncify", "-O1", "-g", wasm, "-o", final])
     print(f"built {final} ({final.stat().st_size >> 20} MB), {sum(len(c) for _, c in built.values())} overlay constructors")
     if "--smoke" in sys.argv:
         smoke = subprocess.run(["wasmer", "run", str(final)], capture_output=True, text=True)
